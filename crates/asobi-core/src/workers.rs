@@ -14,6 +14,9 @@ use std::sync::atomic::Ordering;
 use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+const SLOW: Duration = Duration::from_secs(5);
 
 /// What to do with an extension, or with the reason why it didn't open.
 type Work = Box<dyn FnOnce(Result<&Extension, &Error>) + Send>;
@@ -155,8 +158,13 @@ impl Workers {
             for job in inbox {
                 if !job.stop.load(Ordering::Relaxed) {
                     stop_with(Some(job.stop.clone()));
+                    let started = Instant::now();
                     (job.work)(extension.as_ref());
                     stop_with(None);
+                    // Mostly a slow site. In an emulator, or on a console that is too slow, the extension itself.
+                    if started.elapsed() > SLOW {
+                        log::line(&format!("slow: {name} worked for {} s", started.elapsed().as_secs()));
+                    }
                 }
                 this.finished(&name, number, extension.is_err());
             }
@@ -218,7 +226,6 @@ mod tests {
     use serde_json::json;
     use std::path::Path;
     use std::sync::mpsc::{Receiver, RecvTimeoutError};
-    use std::time::{Duration, Instant};
 
     const FOUR: [&str; 4] =
         ["en.mangapill-v1.6.1", "en.mangasushi-v1.6.72", "all.mangadex-v1.6.9", "ja.shonenjumpplus-v1.6.3"];

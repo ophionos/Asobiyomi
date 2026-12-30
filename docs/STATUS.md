@@ -26,6 +26,9 @@ owner), then W216, the release.
 
 - Scrolling through covers stutters in the emulator: borealis waits for the graphics chip at each new picture, and the emulator draws
   without one. Not seen on a PC. If W218 sees it on a console, the upload in borealis's deko3d part must change.
+- In the emulator an extension's first use after a start takes 10 to 25 seconds: it translates the code while it runs. Once a search in
+  all sources had no answer after 60. 32 more starts and 240 searches didn't show it again. `log.txt` now names what works for more
+  than 5 seconds: look for `slow:` after W218.
 - After a pause, the strip goes on at the top of the page, not at the exact spot.
 - On a PC and in the emulator, Japanese, Chinese and Korean titles are boxes: our own font has none of them. A console has its own
   fonts for them (W218 checks it).
