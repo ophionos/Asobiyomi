@@ -33,4 +33,8 @@ press right
 press A
 sleep 2500
 picture source
+press A
+wait source: error
+sleep 500
+picture source-again
 quit

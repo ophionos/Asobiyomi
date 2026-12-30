@@ -75,6 +75,8 @@ class CoverGrid : public brls::ScrollingFrame {
     void rebind();
     // The focused item (or the one that gets the focus when the grid gets it).
     std::size_t focusIndex() const { return focus_; }
+    // Asobiyomi: how many items fit on the screen, in whole rows.
+    std::size_t screenful();
     // Asobiyomi: how many cells there are, in use or not.
     std::size_t cells() const;
 

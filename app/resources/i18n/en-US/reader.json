@@ -1,7 +1,10 @@
 {
-  "close": "Close",
-  "rotate": "Rotate",
+  "close": "  Close",
+  "rotate": "  Rotate",
   "settings": "Reading settings",
+  "settings_button": "  Settings",
+  "setting": "{}: {}",
+  "how": " opens the menu,  goes back",
   "go_to_page": "Go to page…",
   "show_number": "Show the page number",
   "hide_number": "Hide the page number",

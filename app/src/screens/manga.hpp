@@ -29,6 +29,7 @@ class MangaScreen : public Screen
     Json manga;
     bool asked   = false;
     bool asking  = false;
+    bool placed  = false;
     Picture* cover         = nullptr;
     brls::Label* name      = nullptr;
     brls::Label* people    = nullptr;
@@ -36,6 +37,7 @@ class MangaScreen : public Screen
     brls::Label* genres    = nullptr;
     brls::Label* about     = nullptr;
     brls::Label* count     = nullptr;
+    brls::Label* upcoming  = nullptr;
     brls::Button* next     = nullptr;
     brls::Button* keep     = nullptr;
     List* list             = nullptr;

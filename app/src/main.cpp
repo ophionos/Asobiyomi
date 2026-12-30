@@ -64,6 +64,11 @@ static void chooseLook()
     brls::Theme light = brls::Theme::getLightTheme(), dark = brls::Theme::getDarkTheme();
     light.addColor("asobi/faint", nvgRGB(95, 95, 100));
     dark.addColor("asobi/faint", nvgRGB(175, 175, 182));
+    // borealis's own are hardly readable: "Off", and a button that can't be used yet.
+    light.addColor("brls/text_disabled", nvgRGB(112, 112, 116));
+    dark.addColor("brls/text_disabled", nvgRGB(150, 150, 156));
+    light.addColor("brls/button/primary_disabled_text", nvgRGB(120, 120, 128));
+    dark.addColor("brls/button/primary_disabled_text", nvgRGB(165, 168, 170));
     light.addColor("asobi/line", nvgRGB(200, 200, 204));
     dark.addColor("asobi/line", nvgRGB(85, 85, 90));
     light.addColor("asobi/placeholder", nvgRGB(205, 205, 210));

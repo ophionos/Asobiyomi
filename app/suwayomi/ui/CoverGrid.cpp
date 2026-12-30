@@ -77,6 +77,14 @@ void CoverGrid::reload(std::size_t focus) {
     }
 }
 
+std::size_t CoverGrid::screenful() {
+    if (layoutWidth_ <= 0) {
+        return 1;
+    }
+    const float row = layout_.rowTop(1) - layout_.rowTop(0);
+    return static_cast<std::size_t>(layout_.columns()) * static_cast<std::size_t>(std::max(1.0f, getHeight() / row));
+}
+
 std::size_t CoverGrid::cells() const {
     return pool_.size() + content_->getChildren().size();
 }

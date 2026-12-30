@@ -79,7 +79,9 @@ void StatusView::error(const std::string& where, const core::Json& event, std::f
 {
     const words::Problem problem = words::problem(event);
     core::log(where + ": error " + event.value("error", "") + " " + problem.detail);
-    show(problem.title, problem.detail, retry ? "status/retry"_i18n : "", std::move(retry));
+    // Before the call: std::move in the same call may empty it first.
+    const std::string action = retry ? "status/retry"_i18n : "";
+    show(problem.title, problem.detail, action, std::move(retry));
 }
 
 void StatusView::message(const std::string& title, const std::string& text, const std::string& action, std::function<void()> run)

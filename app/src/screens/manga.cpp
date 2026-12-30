@@ -46,7 +46,7 @@ brls::View* MangaScreen::content()
     const NVGcolor faint = brls::Application::getTheme()["asobi/faint"];
     auto* left           = new brls::Box(brls::Axis::COLUMN);
     left->setPadding(20, 16, 24, 60);
-    cover = new Picture(180, 270);
+    cover = new Picture(160, 240);
     left->addView(cover);
     left->addView(name = text(24, 14));
     left->addView(people = text(18, 6));
@@ -54,6 +54,9 @@ brls::View* MangaScreen::content()
     people->setTextColor(faint);
     facts->setTextColor(faint);
     left->addView(next = wide([this] { read(); }));
+    left->addView(upcoming = text(18, 8));
+    upcoming->setSingleLine(true);
+    upcoming->setTextColor(faint);
     left->addView(keep = wide([this] { favorite(); }));
     next->setStyle(&brls::BUTTONSTYLE_PRIMARY);
     left->addView(genres = text(18, 16));
@@ -72,6 +75,7 @@ brls::View* MangaScreen::content()
     count = new brls::Label();
     count->setFontSize(20);
     count->setMargins(20, 24, 10, 44);
+    count->setVisibility(brls::Visibility::GONE);
     right->addView(count);
     list = new List(List::Rows);
     list->onSelect = [this](size_t index) { openReader(manga["chapters"][index]["id"]); };
@@ -161,7 +165,14 @@ void MangaScreen::show(const Json& event)
         const bool begun = chapter.value("page", 0) > 0 || manga["unread"] != manga["total"];
         next->setText(begun ? "manga/continue"_i18n : "manga/start"_i18n);
     }
-    else
+    if (chapter.is_object())
+    {
+        const int page         = chapter.value("page", 0);
+        const std::string name = chapter["name"];
+        upcoming->setText(page > 0 ? brls::getStr("manga/upcoming_at", name, page + 1) : name);
+    }
+    upcoming->setVisibility(chapter.is_object() ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
+    if (!chapter.is_object())
         next->setText(manga["total"] == 0 ? "manga/start"_i18n : "manga/again"_i18n);
     next->setState(manga["total"] == 0 ? brls::ButtonState::DISABLED : brls::ButtonState::ENABLED);
     showChapters();
@@ -186,6 +197,8 @@ void MangaScreen::showChapters()
     if (static_cast<size_t>(total) > items.size())
         words = brls::getStr("manga/filtered", items.size(), total);
     count->setText(total > 0 ? words : "");
+    // An empty label takes half of the screen.
+    count->setVisibility(total > 0 ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
     core::log("screen manga: " + std::to_string(items.size()) + " chapters" + (asking ? ", asking the source" : ""));
     if (items.empty())
     {
@@ -202,6 +215,14 @@ void MangaScreen::showChapters()
         list->change(std::move(items));
     else
         list->set(std::move(items), true);
+    if (!std::exchange(placed, true) && manga["next"].is_object())
+    {
+        // The first time, the list opens where the user is, if they have begun.
+        const Json& chapters = manga["chapters"];
+        for (size_t i = 0; manga["unread"] != manga["total"] && i < chapters.size(); i++)
+            if (chapters[i]["id"] == manga["next"]["id"])
+                list->focusOn(i);
+    }
     place->showContent();
 }
 

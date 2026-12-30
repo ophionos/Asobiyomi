@@ -173,6 +173,23 @@ List::List(Shape shape)
 {
     setGrow(1);
     setSource(this);
+    // A screenful at a time.
+    for (const auto& [which, by] : { std::pair { brls::BUTTON_LT, -1 }, std::pair { brls::BUTTON_RT, 1 } })
+        registerAction("", which, [this, by = by](brls::View*) {
+            leap(by);
+            return true;
+        }, true, true);
+}
+
+void List::leap(int by)
+{
+    if (items.empty())
+        return;
+    const auto last = static_cast<ptrdiff_t>(items.size()) - 1;
+    auto to         = std::clamp<ptrdiff_t>(static_cast<ptrdiff_t>(focusIndex()) + by * static_cast<ptrdiff_t>(screenful()), 0, last);
+    while (to < last && items[to].heading)
+        to++;
+    reload(to);
 }
 
 List::~List()
@@ -187,7 +204,7 @@ List::~List()
 void List::set(std::vector<Item> items, bool stay)
 {
     size_t focus = stay ? focusIndex() : 0;
-    if (focus < this->items.size() && !this->items[focus].picture.empty())
+    if (focus < this->items.size() && !this->items[focus].heading)
     {
         // The focus follows its item to another place.
         const Item& before = this->items[focus];

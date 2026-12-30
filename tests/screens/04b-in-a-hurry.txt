@@ -42,6 +42,15 @@ sleep 1000
 press B
 sleep 1000
 picture no-second-filters
+# Its answer takes a while.
+press right
+press A
+sleep 1200
+picture manga-loading
+press B
+sleep 800
+press left
+sleep 300
 # A setting from a list, and back.
 press -
 sleep 500

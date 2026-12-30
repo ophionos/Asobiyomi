@@ -355,7 +355,7 @@ brls::View* ReaderScreen::createContentView()
     bottom->setJustifyContent(brls::JustifyContent::SPACE_BETWEEN);
     bottom->setBackgroundColor(bar);
     buttons    = { button("reader/close"_i18n, [this] { close(); }), button("reader/rotate"_i18n, [this] { rotate(); }),
-           button("reader/settings"_i18n, [this] { settingsMenu(); }) };
+           button("reader/settings_button"_i18n, [this] { settingsMenu(); }) };
     turnScreen = buttons[1];
     where      = text(22);
     bottom->addView(buttons[0]);
@@ -437,6 +437,12 @@ void ReaderScreen::ask()
         {
             own.flags = backend.manga["reader_flags"];
             begin(first, list.chapter.read ? 0 : list.chapter.lastPage);
+            // Nothing on the screen says which buttons work. Once.
+            if (!settings::get("reader_told", false).get<bool>())
+            {
+                settings::set("reader_told", true);
+                popups::message("reader/how"_i18n);
+            }
         }
         updateMessage();
     });
@@ -782,9 +788,13 @@ void ReaderScreen::settingsMenu()
         return;
     brls::Application::giveFocus(view);
     std::vector<popups::Choice> choices;
+    const auto labelOf = [](const std::string& name, const std::vector<std::string>& values, auto now) {
+        return brls::getStr("reader/setting", brls::getStr("settings/" + name + "/title"),
+            brls::getStr("settings/" + name + "/" + values[static_cast<size_t>(now)]));
+    };
     if ((strip ? strip->pageCount() : model->pageCount()) > 1)
         choices.push_back({ "reader/go_to_page"_i18n, [this] { goToPage(); } });
-    choices.push_back({ "settings/reader_direction/title"_i18n, [this] {
+    choices.push_back({ labelOf("reader_direction", { "left_to_right", "right_to_left", "vertical" }, direction()), [this] {
         choose<ReadingDirection>("reader_direction", { "left_to_right", "right_to_left", "vertical" }, direction(), [this](ReadingDirection chosen) {
             own.setDirection(chosen);
             shapeChecked = true;
@@ -800,7 +810,7 @@ void ReaderScreen::settingsMenu()
         });
     } });
     if (strip)
-        choices.push_back({ "settings/reader_strip_width/title"_i18n, [this] {
+        choices.push_back({ labelOf("reader_strip_width", { "half", "three_quarters", "full" }, reader.stripWidth), [this] {
             choose<math::StripWidth>("reader_strip_width", { "half", "three_quarters", "full" }, reader.stripWidth, [this](math::StripWidth chosen) {
                 settings::set("reader_strip_width", static_cast<int>(reader.stripWidth = chosen));
                 strip->setStripWidth(chosen);
@@ -808,27 +818,27 @@ void ReaderScreen::settingsMenu()
         } });
     else
     {
-        choices.push_back({ "settings/reader_fit/title"_i18n, [this] {
+        choices.push_back({ labelOf("reader_fit", { "screen", "width", "height", "original" }, fit()), [this] {
             choose<PageFit>("reader_fit", { "screen", "width", "height", "original" }, fit(), [this](PageFit chosen) {
                 own.setFit(chosen);
                 keep();
                 model->setFit(chosen);
             });
         } });
-        choices.push_back({ "settings/reader_split/title"_i18n, [this] {
+        choices.push_back({ labelOf("reader_split", { "portrait", "always", "never" }, reader.splitSpreads), [this] {
             choose<math::SpreadSplit>("reader_split", { "portrait", "always", "never" }, reader.splitSpreads, [this](math::SpreadSplit chosen) {
                 settings::set("reader_split", static_cast<int>(reader.splitSpreads = chosen));
                 model->setSpreadSplit(chosen);
             });
         } });
-        choices.push_back({ "settings/reader_zoom_on_turn/title"_i18n, [this] {
+        choices.push_back({ labelOf("reader_zoom_on_turn", { "reset", "keep" }, reader.zoomOnTurn), [this] {
             choose<math::ZoomOnTurn>("reader_zoom_on_turn", { "reset", "keep" }, reader.zoomOnTurn, [this](math::ZoomOnTurn chosen) {
                 settings::set("reader_zoom_on_turn", static_cast<int>(reader.zoomOnTurn = chosen));
                 view->setKeepZoomOnTurn(chosen == math::ZoomOnTurn::Keep);
             });
         } });
     }
-    choices.push_back({ "settings/reader_background/title"_i18n, [this] {
+    choices.push_back({ labelOf("reader_background", { "black", "gray", "white" }, reader.background), [this] {
         choose<math::ReaderBackground>("reader_background", { "black", "gray", "white" }, reader.background, [this](math::ReaderBackground chosen) {
             settings::set("reader_background", static_cast<int>(reader.background = chosen));
             look();

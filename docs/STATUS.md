@@ -15,6 +15,7 @@ owner), then W216, the release.
   `tools/release.sh`, which packs a release.
 - Four extensions used at once got in each other's way: 50 seconds in the emulator, now 9 (D30). A console should gain too.
 - W220: a review of all the code. 18 mistakes repaired, two of them crashes.
+- W221: a second look at the screens. "Try again" was missing nearly everywhere; ZL and ZR leap through lists; Continue says where.
 - Scripts walk through every screen, on a PC and in the emulator (docs/TESTING.md, "Walking through the screens").
 
 ## Not proven yet

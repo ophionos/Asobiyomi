@@ -146,8 +146,14 @@ void SourceSettingsScreen::show(const Json& preferences)
             label->setText(summary);
             label->setFontSize(18);
             label->setTextColor(brls::Application::getTheme()["asobi/faint"]);
-            label->setMargins(0, 16, 14, 16);
-            added.push_back(label);
+            // The line belongs below both.
+            auto* under = new brls::Box(brls::Axis::COLUMN);
+            under->setPadding(0, 16, 14, 16);
+            under->setLineColor(brls::Application::getTheme()["asobi/line"]);
+            under->setLineBottom(1);
+            under->addView(label);
+            view->setLineBottom(0);
+            added.push_back(under);
         }
     }
     // Above the old ones, where they stay, or the list would jump when those go.

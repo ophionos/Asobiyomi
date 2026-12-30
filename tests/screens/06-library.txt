@@ -13,6 +13,10 @@ repeat 125 press up
 frames library-again
 sleep 2000
 picture bottom
+repeat 3 press ZR
+sleep 1000
+picture three-screens-down
+repeat 3 press ZL
 press left
 press down
 wait list closed
