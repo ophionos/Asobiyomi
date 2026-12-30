@@ -24,7 +24,13 @@ static inline void set_thread_pointer(void) {
     __asm__ volatile("msr tpidr_el0, %0" ::"r"(tp));
 }
 
-__attribute__((constructor(101))) static void main_thread_pointer(void) { set_thread_pointer(); }
+extern __thread unsigned long asobi_tls_first[64];  // tls_first.c
+
+__attribute__((constructor(101))) static void main_thread_pointer(void) {
+    set_thread_pointer();
+    // Used here so that the linker keeps it.
+    __asm__ volatile("" ::"r"(asobi_tls_first));
+}
 
 typedef struct {
     void* (*start)(void*);

@@ -7,7 +7,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export ASOBI_CURL_LIBS="$("$DEVKITPRO/portlibs/switch/bin/aarch64-none-elf-pkg-config" --libs --static libcurl)"
 echo "curl needs: $ASOBI_CURL_LIBS"
 cd "$ROOT/switch/app"
-cargo build --release --locked $BUILD_STD
+"$A64-gcc" $FLAGS -O2 -c src/tls_first.c -o "$WORK/tls_first.o"
+cargo rustc --release --locked $BUILD_STD -- -Zpre-link-args="$WORK/tls_first.o"
 OUT="$ROOT/switch/app/target"
 VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
 # hbmenu and loaders refuse an .nro without this name-and-version block.

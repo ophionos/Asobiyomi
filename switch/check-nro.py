@@ -24,16 +24,19 @@ if nro[size:size + 4] == b"ASET":
     name = nacp[:0x200].split(b"\0")[0].decode()
     check(name == "Asobiyomi test" and icon_size > 0, f"is named {name!r} and has an icon")
 
-symbols = {}
+symbols, addresses = {}, {}
 for line in subprocess.run([nm, elf_path], check=True, capture_output=True, text=True).stdout.splitlines():
     parts = line.split()
     symbols[parts[-1]] = parts[-2]
+    if len(parts) == 3:
+        addresses[parts[-1]] = int(parts[0], 16)
 for wanted, why in [
     ("__wrap_pthread_create", "threads get their thread-local memory"),
     ("main_thread_pointer", "the main thread gets its thread-local memory"),
     ("asobi_http", "networking is linked in"),
 ]:
     check(symbols.get(wanted) in ("T", "t"), f"{wanted}: {why}")
+check(addresses.get("asobi_tls_first") == 0, "the zeroes for the emulator come first in thread-local memory")
 missing = [name for name, kind in symbols.items() if kind == "U"]
 check(not missing, f"nothing is left unresolved {missing[:5]}")
 sys.exit(1 if problems else 0)
