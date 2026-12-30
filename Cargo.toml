@@ -1,0 +1,13 @@
+# The PC side: the engine and its tests. The Switch app (switch/app) has its own workspace, because it builds for
+# another target with its own toolchain.
+[workspace]
+resolver = "2"
+members = ["crates/asobi-engine", "crates/asobi-testsites"]
+exclude = ["vendor", "switch"]
+
+[profile.release]
+opt-level = 3
+
+# dexvm is slow without optimization, and the tests run real extensions.
+[profile.dev.package."*"]
+opt-level = 2

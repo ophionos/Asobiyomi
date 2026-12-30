@@ -1,0 +1,34 @@
+# W218 The first run on a real Switch
+
+Status: todo · Size: M · Needs: W209, W213, W214, W215, W217 · Who: Owner, on the console
+
+## Goal
+
+Everything the emulator can't prove, checked in one go on a complete app (D15).
+
+## Do
+
+- Install the release candidate and use it for an hour: add a store, install, browse, read pages and a strip, read
+  without a network.
+- Run the diagnostics screen: extensions, 200 scrambled pages, image decoding, 1,000 small writes.
+- Sleep and wake while reading and while loading. Close and start it 10 times. Dock and undock.
+- Start it from the Album as well.
+- Pull the plug once while it writes (only with a backup of the card).
+- Send the log, and crash reports if there are any.
+
+## Not here
+
+- Fixing what fails: W216.
+
+## Done when
+
+- [ ] Every row of the table "Needs a console" in PLAN.md says passed or failed, with its number.
+
+## Good to know
+
+- Expect a second and a third round. This is the first time that any of it meets real hardware.
+- A test on a borrowed or second console earlier would lower the risk. The test app from stage 1 is enough for that.
+
+## Result
+
+(Fill in at the end: what was done, how it was tested, what was not.)

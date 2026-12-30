@@ -1,0 +1,38 @@
+
+--- a/vendor/dexvm/src/vm/mod.rs	2026-12-30 01:43:12.634165146 +0000
++++ b/vendor/dexvm/src/vm/mod.rs	2026-12-30 02:03:10.740371944 +0000
+@@ -232,7 +232,7 @@
+ pub const OP_BUDGET: i64 = 1_000_000_000;
+ 
+ /// Live objects from which on an operation is followed by a collection.
+-const GC_THRESHOLD: usize = 1_000_000;
++const GC_THRESHOLD: usize = 100_000;
+ 
+ /// Whether `DEXVM_TRACE` is set; looked up once.
+ pub(crate) fn trace_enabled() -> bool {
+@@ -269,6 +269,8 @@
+     pub out: Box<dyn Write>,
+     pub budget: i64,
+     gc_threshold: usize,
++    /// Set by the host when much memory (not many objects) was allocated.
++    pub gc_requested: bool,
+     pub depth_limit: usize,
+     /// Nested VM-entry depth (each entry = one Rust stack level via [`interpret::run`]).
+     pub recursion_depth: usize,
+@@ -377,6 +379,7 @@
+             out,
+             budget: OP_BUDGET,
+             gc_threshold: GC_THRESHOLD,
++            gc_requested: false,
+             depth_limit: 700,
+             recursion_depth: 0,
+             trace_ring: VecDeque::with_capacity(24),
+@@ -1321,7 +1324,7 @@
+     /// Collects the garbage of finished operations once there is a lot of it.
+     /// `held` are the objects the host keeps.
+     pub fn gc_if_large(&mut self, held: &[u32]) {
+-        if !self.frames.is_empty() || self.arena.live_count() < self.gc_threshold {
++        if !self.frames.is_empty() || (self.arena.live_count() < self.gc_threshold && !std::mem::take(&mut self.gc_requested)) {
+             return;
+         }
+         let mut roots = held.to_vec();

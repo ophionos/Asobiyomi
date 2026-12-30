@@ -1,0 +1,54 @@
+# Decisions
+
+Newest last. Change one only on purpose, and write down why.
+
+**D1. A new app, not a fork.** (2026-12-30) Mihon's code is tied to Android. suwayomi-nx is good, but every feature assumes
+a Suwayomi server. We follow Mihon's behaviour and reuse suwayomi-nx's reader later.
+
+**D2. Extensions run unchanged, through dexvm.** (2026-12-30) Translating them would mean maintaining our own copy of about
+1,800 extensions. Embedded Java also works on the Switch, but it is far heavier. dexvm is young, so:
+
+**D3. Only `asobi-engine` may use dexvm.** (2026-12-30) The rest of the app sees a small typed API. If dexvm fails us,
+one crate changes.
+
+**D4. dexvm is a pinned copy in `vendor/`.** (2026-12-30) One user reported that its original repository had disappeared.
+Updates are deliberate: compare, copy, run the tests, write it in CREDITS.md.
+
+**D5. Clean up by memory used.** (2026-12-30) dexvm counted objects, not bytes. Measured on a PC: 150 rounds with one
+scrambled 1114 x 1600 page each held 4.8 GB. With our change the same run peaked at 86 MB. `tests/memory.rs` guards this.
+
+**D6. Rust core, C++ interface.** (2026-12-30) borealis already does controllers, touch and Switch-style menus, and the core
+can be tested on a PC. The two meet at a C interface.
+
+**D7. Rust's std through a custom target.** (2026-12-30) The official Switch target has no std, which dexvm needs.
+`switch/env.sh` builds std from source with patched C types, a method taken from wotlk-nx. It needs a nightly compiler, so the
+version is pinned.
+
+**D8. Mihon's identifiers are kept exactly.** (2026-12-30) Source ids, and manga and chapter addresses, go into the library
+unchanged. Backups depend on them.
+
+**D9. No extension files in this repository.** (2026-12-30) Tests download four at a fixed commit and check them. The site
+answers in `asobi-testsites` are invented.
+
+**D10. Zeroes at the start of each thread's memory.** (2026-12-30) Ryubing 1.4.0 looks for a thread's name where official
+games keep one. Homebrew keeps other data there, and our app sent the emulator into an endless loop. `tls_first.c` puts zeroes
+in that place. The console doesn't need it; `check-nro.py` keeps it in order.
+
+**D11. Test in an emulator on GitHub.** (2026-12-30) Ryubing runs our app without a screen, keys or firmware. It is downloaded
+from its own server at a fixed version and checksum. It can't judge speed or memory limits: see D15.
+
+**D12. The library follows Mihon's columns.** (2026-12-30) See docs/specs/library.md. It makes backups a translation of names
+instead of a guess.
+
+**D13. We check an extension's signature ourselves.** (2026-12-30) Android does this for Mihon. dexvm doesn't, and nothing else
+on the Switch would. See docs/specs/extension-stores.md and W207.
+
+**D14. Documents that a new session can start from.** (2026-12-30) STATUS.md says where we are, ROADMAP.md what there is to do,
+one file for each item what done means. The idea comes from suwayomi-nx, whose code held up well in our review.
+
+**D15. The console waits until 0.1.** (2026-12-30, owner) A real Switch isn't easy for the owner to set up now, so stage 2 is built
+on the PC tests and the emulator. The price: a problem with speed, memory or sleep may show up late. So everything unproven is
+listed in PLAN.md with a stand-in, work items keep within fixed budgets, and W218 checks all of it before 0.1 is released.
+
+**D16. Labels in JSON files, one folder for each language.** (2026-12-30, owner) English first. borealis reads this format itself, so
+no other library is needed. The core sends codes, never sentences. See docs/specs/languages.md.

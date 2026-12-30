@@ -1,0 +1,17 @@
+[package]
+name = "asobi-engine"
+version = "0.0.1"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "Asobiyomi's extension engine: runs Mihon extensions through dexvm behind a small typed API"
+
+[dependencies]
+dexvm = { path = "../../vendor/dexvm", default-features = false, features = ["java", "kotlin", "injekt", "jsoup", "android", "okhttp", "tachiyomi", "keiyoushi"] }
+dexvm-bridge = { path = "../../vendor/dexvm-bridge" }
+serde_json = { version = "1", features = ["preserve_order"] }
+base64 = "0.22"
+
+[dev-dependencies]
+asobi-testsites = { path = "../asobi-testsites" }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
