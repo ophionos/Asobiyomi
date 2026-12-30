@@ -10,38 +10,75 @@
 
 using namespace brls::literals;
 
-// A long text from a file, such as the licences.
+static std::string readAll(const std::string& file)
+{
+    std::ifstream in(file);
+    return { std::istreambuf_iterator<char>(in), {} };
+}
+
+// A long text, such as the licences.
 class TextScreen : public Screen
 {
   public:
-    TextScreen(const std::string& title, const std::string& file)
+    TextScreen(const std::string& title, std::string text)
         : Screen(title)
-        , file(file)
+        , all(std::move(text))
     {
     }
     brls::View* content() override
     {
         brls::Box* box;
         brls::ScrollingFrame* scroll = column(box);
-        std::ifstream in(file);
-        const std::string all { std::istreambuf_iterator<char>(in), {} };
-        // One label for each part, so that the focus can walk down.
+        // One label for each part, and for ten lines of a long part, so that the focus can walk down.
         for (size_t from = 0; from < all.size();)
         {
-            const size_t end = std::min(all.find("\n\n", from), all.size());
+            const size_t part = std::min(all.find("\n\n", from), all.size());
+            size_t end        = from;
+            for (int line = 0; line < 10 && end < part; ++line)
+                end = std::min(all.find('\n', end + 1), part);
             auto* label      = new brls::Label();
             label->setText(all.substr(from, end - from));
             label->setFontSize(18);
-            label->setMarginBottom(16);
+            label->setMarginBottom(end == part ? 16 : 8);
             label->setFocusable(true);
             box->addView(label);
-            from = end + 2;
+            from = end + (end == part ? 2 : 1);
         }
         return scroll;
     }
 
   private:
-    std::string file;
+    std::string all;
+};
+
+// The notices of the libraries, one row each. tools/notices.py writes the file.
+class NoticesScreen : public Screen
+{
+  public:
+    NoticesScreen()
+        : Screen("settings/notices"_i18n)
+    {
+    }
+    brls::View* content() override
+    {
+        const std::string all = readAll(BRLS_ASSET("notices.txt"));
+        std::vector<Item> items;
+        for (size_t from = 0; from < all.size();)
+        {
+            const size_t end = std::min(all.find('\f', from), all.size());
+            sections.push_back(all.substr(from, end - from));
+            items.push_back({ .title = sections.back().substr(0, sections.back().find('\n')) });
+            from = end + 1;
+        }
+        auto* list = new List(List::Rows);
+        list->set(std::move(items));
+        list->onSelect = [this](size_t i) { Screen::open(new TextScreen("settings/notices"_i18n, sections[i])); };
+        core::log("screen notices: " + std::to_string(sections.size()));
+        return list;
+    }
+
+  private:
+    std::vector<std::string> sections;
 };
 
 // A setting with several values, stored as the number of the one chosen.
@@ -100,7 +137,8 @@ SettingsTab::SettingsTab()
             // Hidden: nothing says so (docs/TESTING.md).
             brls::Application::pushActivity(new DiagnosticsScreen());
         }));
-        box->addView(cell("settings/licences"_i18n, "", [] { Screen::open(new TextScreen("settings/licences"_i18n, BRLS_ASSET("licences.txt"))); }));
+        box->addView(cell("settings/licences"_i18n, "", [] { Screen::open(new TextScreen("settings/licences"_i18n, readAll(BRLS_ASSET("licences.txt")))); }));
+        box->addView(cell("settings/notices"_i18n, "", [] { Screen::open(new NoticesScreen()); }));
         auto* note = new brls::Label();
         note->setText("settings/note"_i18n);
         note->setFontSize(18);

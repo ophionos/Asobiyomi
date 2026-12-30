@@ -11,7 +11,8 @@ owner), then W216, the release.
 
 - W208 to W215: every screen, the reader as pages and as a strip, library, history, settings of a source.
 - W217: unscrambling takes less than a third of the time. A survey tool tells which extensions of a store don't work.
-- W219: crash reports, a way out of crashes at every start, a warning from the Album, a user guide.
+- W219: crash reports, a way out of crashes at every start, a warning from the Album, a user guide, the notices of all libraries, and
+  `tools/release.sh`, which packs a release.
 - Scripts walk through every screen, on a PC and in the emulator (docs/TESTING.md, "Walking through the screens").
 
 ## Not proven yet

@@ -9,8 +9,9 @@ A version that others can use.
 ## Do
 
 - Fix what W218 finds.
-- Pack the release: the `.nro`, and the `.elf` that turns crash addresses into function names.
-- Licences of everything included, a check of the name. (Crash handling, the Album and the guide are done: W219.)
+- Set the version in `crates/asobi-core/Cargo.toml` to 0.1.0, build, then `tools/release.sh 0.1.0`. It makes the zip for the SD card,
+  and keeps the `.elf` that turns crash addresses into function names.
+- A check of the name. (Crash handling, the Album, the guide, the licences and the packing are done: W219.)
 - A first review of the Rust and C++ by an experienced developer.
 - A separate review of `crates/asobi-core/src/signature.rs` by someone who didn't write it (from W207).
 

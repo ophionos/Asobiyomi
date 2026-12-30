@@ -57,4 +57,16 @@ press down
 press down
 wait screen settings
 picture settings
+press right
+repeat 40 press down
+picture settings-end
+press A
+wait screen notices
+press A
+sleep 800
+repeat 12 press down
+sleep 500
+picture notice
+press B
+press B
 quit

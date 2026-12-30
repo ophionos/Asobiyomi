@@ -22,6 +22,8 @@ jobs:
         run: python3 tools/check-docs.py
       - name: No label is missing or unused
         run: python3 tools/check-labels.py
+      - name: The notices name every library
+        run: python3 tools/notices.py --check
       - name: Libraries
         run: |
           sudo apt-get update

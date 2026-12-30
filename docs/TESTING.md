@@ -39,6 +39,11 @@ emulator, and `EMULATOR_SCRIPTS` chooses some. `app/src/script.hpp` lists the st
 | `# only on a PC` | The emulator skips it: it passes no mouse on, so touch is tried on the PC only |
 | `# crashed`, `# crashed often` | The last run crashed, or the last two ended early |
 
+## After changing a library
+
+`tools/notices.py` writes the notices that the app shows. GitHub fails if they don't fit `switch/core/Cargo.lock`. A C or C++ library's
+notice goes into `tools/notices` by hand.
+
 ## The app's files and the diagnostics
 
 SD card layout:
