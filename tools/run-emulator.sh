@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # Runs the test app in the Ryubing emulator without a screen, keys or firmware, and checks what it did.
-# Usage: tools/run-emulator.sh app.nro    (Linux x64. Needs xvfb, a software Vulkan driver and python3-pil.)
+# Usage: tools/run-emulator.sh app.nro [app.elf]    (Linux x64. Needs xvfb, a software Vulkan driver and python3-pil.)
 #
 # It proves that the app starts, that the extensions run on the Switch's processor code and that files work. It says
 # nothing about the console's speed or memory limits.
 set -euo pipefail
 NRO="$(realpath "$1")"
+ELF="${2:+$(realpath "$2")}"
 cd "$(dirname "$0")/.."
 VERSION=1.4.0
-SHA256=PIN
+SHA256=a1fba9f2036af5bb8550b92b8aeaf3e5aba3ff5cdab9438bc64236a19307eeb9
 LIMIT="${EMULATOR_LIMIT:-600}"
 WORK="${EMULATOR_DIR:-$PWD/.emulator}"
 mkdir -p "$WORK"
@@ -16,8 +17,7 @@ mkdir -p "$WORK"
 if [ ! -d "$WORK/app" ]; then
     curl -fsSL --retry 3 -o "$WORK/ryujinx.tar.gz" \
         "https://git.ryujinx.app/projects/Ryubing/releases/download/$VERSION/ryujinx-$VERSION-linux_x64.tar.gz"
-    sha256sum "$WORK/ryujinx.tar.gz"
-    [ "$SHA256" = PIN ] || echo "$SHA256  $WORK/ryujinx.tar.gz" | sha256sum --check
+    echo "$SHA256  $WORK/ryujinx.tar.gz" | sha256sum --check
     mkdir "$WORK/app" && tar xzf "$WORK/ryujinx.tar.gz" -C "$WORK/app"
 fi
 EMULATOR="$(find "$WORK/app" -type f -name Ryujinx | head -1)"
@@ -46,6 +46,17 @@ wait $RUN || true
 echo "===== the app's log"
 cat "$CARD/log.txt" 2>/dev/null || echo "(none: the app did not get as far as opening it)"
 echo "===== the emulator's warnings and errors"
-grep -E '\|[EW]\|' "$WORK/emulator.log" | cut -c1-300 | sort | uniq -c | sort -rn | head -40 || true
+# Without the emulator's own call stacks, which hide everything else.
+grep -aE '\|[EWG]\|' "$WORK/emulator.log" | grep -vE ' at (Ryujinx|System|ARMeilleure|DynamicClass)' | cut -c1-240 | head -60 || true
+if grep -qa InvalidAccessHandler "$WORK/emulator.log"; then
+    echo "===== where the app crashed"
+    grep -aE -A46 'Guest (stack trace|registers)|PrintGuest|^ *(X[0-9]+|FP|LR|SP|PC)[ :]|0x[0-9a-f]+ .*:0x' "$WORK/emulator.log" \
+        | grep -vE ' at (Ryujinx|System|ARMeilleure|DynamicClass)' | cut -c1-200 | head -90 || true
+    if [ -n "$ELF" ]; then
+        # Lines like "asobiyomi-test:0x1234 (...)" are offsets into the .elf.
+        grep -aoE '[A-Za-z0-9_-]+:0x[0-9a-f]+' "$WORK/emulator.log" | sed 's/.*://' | awk '!seen[$0]++' | head -24 \
+            | while read -r at; do echo "$at $(llvm-addr2line-18 -f -C -e "$ELF" "$at" | tr '\n' ' ')"; done
+    fi
+fi
 echo "===== result"
 python3 tools/check-emulator-run.py "$CARD"

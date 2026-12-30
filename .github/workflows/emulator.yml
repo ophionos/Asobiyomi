@@ -35,11 +35,12 @@ jobs:
           id=$(gh api "repos/$GH_REPO/actions/artifacts?name=asobiyomi-test&per_page=50" \
             --jq "[.artifacts[] | select(.workflow_run.head_branch == \"$BRANCH\" and .expired == false)][0].workflow_run.id")
           gh run download "$id" --name asobiyomi-test --dir built
+          gh run download "$id" --name asobiyomi-test-elf --dir built
           sha256sum built/asobiyomi-test.nro
       - name: Tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xvfb mesa-vulkan-drivers libgl1-mesa-dri python3-pil libicu74 libpulse0
+          sudo apt-get install -y --no-install-recommends xvfb mesa-vulkan-drivers libgl1-mesa-dri python3-pil llvm-18 libicu74 libpulse0
       - run: tools/fetch-fixtures.sh
       - name: Run it
-        run: tools/run-emulator.sh built/asobiyomi-test.nro
+        run: tools/run-emulator.sh built/asobiyomi-test.nro built/asobiyomi-test.elf
