@@ -21,7 +21,7 @@ jobs:
     # devkitPro's own image: its package server refuses GitHub's machines. It includes libnx and curl.
     container: devkitpro/devkita64:20260219
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Tools
         run: |
           apt-get update
