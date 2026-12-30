@@ -1,0 +1,45 @@
+name: Emulator
+
+# Runs the test app in the Ryubing emulator, on the last successful build of asobiyomi-test.nro from this branch. Runs
+# after each Switch build, by hand, or for a commit with [emulator] in its message.
+on:
+  push:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [Switch app]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  run:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
+      contains(github.event.head_commit.message, '[emulator]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+      - name: The built app
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ github.event.workflow_run.head_branch || github.ref_name }}
+        run: |
+          id=$(gh api "repos/$GH_REPO/actions/artifacts?name=asobiyomi-test&per_page=50" \
+            --jq "[.artifacts[] | select(.workflow_run.head_branch == \"$BRANCH\" and .expired == false)][0].workflow_run.id")
+          gh run download "$id" --name asobiyomi-test --dir built
+          sha256sum built/asobiyomi-test.nro
+      - name: Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb mesa-vulkan-drivers libgl1-mesa-dri python3-pil libicu74 libpulse0
+      - run: tools/fetch-fixtures.sh
+      - name: Run it
+        run: tools/run-emulator.sh built/asobiyomi-test.nro
