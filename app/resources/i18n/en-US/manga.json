@@ -11,7 +11,7 @@
   "upcoming_at": "{} · Page {}",
   "mark": "Mark",
   "more": "More",
-  "facts": "{} · {}",
+  "facts": "{}\n{}",
   "chapter_facts": "{} · {}",
   "read": "Read",
   "at_page": "Page {}",

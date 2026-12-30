@@ -76,6 +76,30 @@ pub struct TestSites {
 
 const TEST_STORE: &str = "https://store.example/";
 
+impl TestSites {
+    /// Other answers than the built-in ones: `answers.json` is a list of [part of the address, file], the first that fits counts.
+    /// A file that isn't there is a 404. tools/make-awkward-sites.py writes them.
+    fn replaced(&self, url: &str) -> Option<HttpResponse> {
+        let list = std::fs::read(self.store.join("answers.json")).ok()?;
+        let list: Vec<(String, String)> = serde_json::from_slice(&list).ok()?;
+        let (_, name) = list.into_iter().find(|(part, _)| url.contains(part.as_str()))?;
+        let body = std::fs::read(self.store.join(&name)).ok();
+        let kind = match name.rsplit('.').next() {
+            Some("json") => "application/json",
+            Some("png") => "image/png",
+            Some("webp") => "image/webp",
+            _ => "image/jpeg",
+        };
+        Some(HttpResponse {
+            status: if body.is_some() { 200 } else { 404 },
+            headers: vec![("content-type".into(), kind.into())],
+            body: body.unwrap_or_default(),
+            final_url: url.into(),
+            ..Default::default()
+        })
+    }
+}
+
 impl Host for TestSites {
     fn http(&mut self, r: &HttpRequest) -> Result<HttpResponse, String> {
         if stopped() {
@@ -100,6 +124,9 @@ impl Host for TestSites {
                 body: body.unwrap_or_default(),
                 final_url: r.url.clone(),
             });
+        }
+        if let Some(answer) = self.replaced(&r.url) {
+            return Ok(answer);
         }
         Ok(match asobi_testsites::answer(&r.url, r.body.as_deref().unwrap_or_default()) {
             Some((body, kind)) => HttpResponse {

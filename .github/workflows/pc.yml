@@ -51,7 +51,7 @@ jobs:
       - name: Tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ninja-build dbus xvfb xdotool imagemagick tesseract-ocr \
+          sudo apt-get install -y --no-install-recommends ninja-build dbus xvfb xdotool imagemagick python3-pil tesseract-ocr \
             tesseract-ocr-eng libgl1-mesa-dri libgl1-mesa-dev libdbus-1-dev libx11-dev libxrandr-dev libxinerama-dev \
             libxcursor-dev libxi-dev libcurl4-openssl-dev libjpeg-turbo8-dev libpng-dev
       - uses: actions/cache@v4

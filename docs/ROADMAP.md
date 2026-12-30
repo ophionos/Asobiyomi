@@ -36,8 +36,9 @@ Status: `todo`, `doing`, `done`, `blocked`. `tools/check-docs.py` compares this 
 | [W219](work/W219-crashes-little-memory-and-the-guide.md) | Crashes, little memory, and the guide | W208 | M | done |
 | [W220](work/W220-a-review-before-the-first-run.md) | A review before the first run | W219 | M | done |
 | [W221](work/W221-a-second-look-at-the-screens.md) | A second look at the screens | W220 | M | done |
+| [W222](work/W222-the-screens-with-realistic-content.md) | The screens with realistic content | W221 | M | done |
 
-A good order: W201, W202, W204, W205, W203, W208, W210, W206, W207, W217, W209, W211, W212, W214, W213, W215, W219, W220, W221, W218, W216.
+A good order: W201, W202, W204, W205, W203, W208, W210, W206, W207, W217, W209, W211, W212, W214, W213, W215, W219, W220, W221, W222, W218, W216.
 
 ## Later stages
 

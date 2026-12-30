@@ -1,10 +1,21 @@
 #include "ui/TextFit.hpp"
 
 #include <borealis.hpp>
-#include <vector>
 
 namespace snx::ui {
 
+void dropLast(std::string& text) {
+    // In UTF-8 the bytes after a character's first are 10xxxxxx.
+    while (!text.empty() && (static_cast<unsigned char>(text.back()) & 0xC0) == 0x80) {
+        text.pop_back();
+    }
+    if (!text.empty()) {
+        text.pop_back();
+    }
+}
+
+// Asobiyomi: rewritten. The lines are broken here and not again when drawn, where a space could start a line, and a line that
+// fits by a hair could break before its last word.
 FittedText fitLines(const std::string& text, float width, int font, float fontSize, float lineHeight, int maxLines) {
     FittedText fitted{text, false};
     if (maxLines < 1 || text.empty()) {
@@ -15,20 +26,38 @@ FittedText fitLines(const std::string& text, float width, int font, float fontSi
     nvgFontFaceId(vg, font);
     nvgFontSize(vg, fontSize);
     nvgTextLineHeight(vg, lineHeight);
-    std::vector<NVGtextRow> rows(static_cast<std::size_t>(maxLines) + 1);
-    const int count = nvgTextBreakLines(vg, text.c_str(), nullptr, width, rows.data(), maxLines + 1);
-    if (count > maxLines) {
-        const char* const ellipsis = "…";
-        const NVGtextRow& last = rows[static_cast<std::size_t>(maxLines) - 1];
-        std::string tail(last.start, last.end);
-        // Drop whole UTF-8 characters from the end until "…" fits too.
-        while (!tail.empty() && nvgTextBounds(vg, 0, 0, (tail + ellipsis).c_str(), nullptr, nullptr) > width) {
-            do {
-                tail.pop_back();
-            } while (!tail.empty() && (static_cast<unsigned char>(tail.back()) & 0xC0) == 0x80);
+    // A little to spare: at another scale, as in the dock, the same line comes out slightly wider.
+    width *= 0.97f;
+    fitted.text.clear();
+    const char* at = text.c_str();
+    const char* const end = at + text.size();
+    for (int line = 0; at < end; ++line) {
+        while (*at == ' ') {
+            ++at;
         }
-        fitted.text = std::string(text.c_str(), last.start) + tail + ellipsis;
-        fitted.cut = true;
+        NVGtextRow row;
+        if (at == end || nvgTextBreakLines(vg, at, end, width, &row, 1) == 0) {
+            break;
+        }
+        if (line == maxLines) {
+            fitted.cut = true;
+            break;
+        }
+        const char* last = row.end;
+        while (last > row.start && last[-1] == ' ') {
+            --last;
+        }
+        fitted.text.append(line > 0 ? "\n" : "").append(row.start, last);
+        at = row.next;
+    }
+    if (fitted.cut) {
+        const std::string ellipsis = "…";
+        const std::size_t start = fitted.text.rfind('\n') == std::string::npos ? 0 : fitted.text.rfind('\n') + 1;
+        const auto fits = [&] { return nvgTextBounds(vg, 0, 0, (fitted.text.substr(start) + ellipsis).c_str(), nullptr, nullptr) <= width; };
+        while (fitted.text.size() > start && !fits()) {
+            dropLast(fitted.text);
+        }
+        fitted.text += ellipsis;
     }
     nvgRestore(vg);
     return fitted;

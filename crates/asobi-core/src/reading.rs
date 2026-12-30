@@ -17,6 +17,7 @@
 //!
 //! `manga` holds what is stored about it, its `chapters` in the order to show them, and `next`: the chapter to continue with.
 
+use crate::following::{next_chapter, step, Languages};
 use crate::app::{App, Pages};
 use crate::cache::{key, Cache};
 use crate::limits::{HISTORY, PAGE_LISTS};
@@ -110,13 +111,6 @@ fn shown(c: &Chapter, flags: i64) -> bool {
         || flags & ONLY_READ != 0 && !c.read
         || flags & ONLY_BOOKMARKED != 0 && !c.bookmark
         || flags & NOT_BOOKMARKED != 0 && c.bookmark)
-}
-
-/// The chapter to continue with: the one last opened if it isn't finished, else the first unread one after what was read last.
-fn next_chapter(chapters: &[Chapter]) -> Option<&Chapter> {
-    let last = chapters.iter().rposition(|c| c.read || c.last_page > 0);
-    let from = last.unwrap_or(0);
-    chapters[from..].iter().chain(&chapters[..from]).find(|c| !c.read)
 }
 
 fn genres(m: &Manga) -> Vec<&str> {
@@ -278,20 +272,26 @@ impl App {
         });
     }
 
+    fn languages(&self) -> Languages {
+        let chosen = self.settings["values"]["languages"].as_array();
+        let chosen: Vec<String> = chosen.into_iter().flatten().filter_map(|l| Some(l.as_str()?.to_string())).collect();
+        Languages(if chosen.is_empty() { vec!["en".into()] } else { chosen })
+    }
+
     fn manga_facts(&mut self, id: i64) -> Result<Value, Fail> {
         let m = self.stored_manga(id)?;
         let known = self.library(|l| l.source_name(m.source))?;
         let (source, language) = known.unwrap_or_default();
         let flags = m.chapter_flags;
         let chapters = in_reading_order(self.library(|l| l.chapters(id))?, flags);
-        let next = next_chapter(&chapters).map(|c| json!({ "id": c.id, "name": c.info.name, "page": c.last_page }));
+        let next = next_chapter(&chapters, &self.languages()).map(|c| json!({ "id": c.id, "name": c.info.name, "page": c.last_page }));
         let mut list: Vec<Value> = chapters.iter().filter(|c| shown(c, flags)).map(chapter_json).collect();
         if flags & ASCENDING == 0 {
             list.reverse();
         }
         Ok(json!({ "id": id, "source": m.source, "source_name": source, "language": language,
             "installed": self.sources.contains_key(&m.source), "title": m.info.title, "author": m.info.author,
-            "artist": m.info.artist, "description": m.info.description, "genres": genres(&m), "status": m.info.status,
+            "artist": m.info.artist, "description": plain_text(&m.info.description), "genres": genres(&m), "status": m.info.status,
             "favorite": m.favorite_at.is_some(), "complete": m.initialized, "total": m.chapters, "unread": m.unread,
             "chapter_flags": flags, "reader_flags": m.reader_flags, "chapters": list, "next": next }))
     }
@@ -351,8 +351,9 @@ impl App {
         let found = self.stored_chapter(id).and_then(|(c, m)| {
             let all = in_reading_order(self.library(|l| l.chapters(m.id))?, m.chapter_flags);
             let at = all.iter().position(|c| c.id == id).unwrap_or_default();
-            let previous = at.checked_sub(1).and_then(|i| all.get(i)).map(chapter_json);
-            let facts = json!({ "chapter": chapter_json(&c), "previous": previous, "next": all.get(at + 1).map(chapter_json),
+            let languages = self.languages();
+            let beside = |forward| step(&all, at, forward, &languages).map(|i| chapter_json(&all[i]));
+            let facts = json!({ "chapter": chapter_json(&c), "previous": beside(false), "next": beside(true),
                 "manga": { "id": m.id, "title": m.info.title, "genres": genres(&m), "reader_flags": m.reader_flags } });
             Ok((self.package_of(m.source)?, c, m, facts))
         });
@@ -479,10 +480,61 @@ impl App {
                     let page = pages.get(index).ok_or_else(|| Error::new("source", "the chapter has fewer pages now"))?;
                     e.image(source, page)
                 });
-                keep.end(&reply, image.map(|i| i.bytes).map_err(Fail::from));
+                let image = image.map(|i| i.bytes).map_err(Fail::from);
+                if let Err(fail) = &image {
+                    if fail.code != "cancelled" {
+                        log::line(&format!("page {} not shown: {} {}", index + 1, fail.code, fail.detail));
+                    }
+                }
+                keep.end(&reply, image);
             });
         });
     }
+}
+
+/// A description without the marks that sites put into it (Markdown, a little HTML), which the screen would show as they are.
+fn plain_text(text: &str) -> String {
+    let mut lines: Vec<String> = Vec::new();
+    let text = text.replace("\r\n", "\n").replace("<br>", "\n").replace("<br/>", "\n").replace("<br />", "\n");
+    for line in text.lines() {
+        let line = line.trim();
+        let rule = line.len() >= 3 && ["-", "*", "_"].iter().any(|mark| line.replace(mark, "").trim().is_empty());
+        let line = if rule { "" } else { line.trim_start_matches('#').trim_start() };
+        let line = match line.strip_prefix("- ").or_else(|| line.strip_prefix("* ")) {
+            Some(rest) => format!("• {rest}"),
+            None => line.to_string(),
+        };
+        let line = links(&line).replace("**", "").replace("__", "");
+        // At most one empty line in a row, and none on top.
+        if !line.is_empty() || lines.last().is_some_and(|l| !l.is_empty()) {
+            lines.push(line);
+        }
+    }
+    lines.join("\n").trim_end().to_string()
+}
+
+/// "[text](address)" becomes "text".
+fn links(line: &str) -> String {
+    let (mut out, mut rest) = (String::new(), line);
+    while let Some(open) = rest.find('[') {
+        let link = rest[open..].find("](").and_then(|middle| {
+            let middle = open + middle;
+            Some((middle, middle + rest[middle..].find(')')?))
+        });
+        // Another "[" before the end: only the inner one can be a link.
+        match link {
+            Some((middle, end)) if !rest[open + 1..middle].contains('[') => {
+                out.push_str(&rest[..open]);
+                out.push_str(&rest[open + 1..middle]);
+                rest = &rest[end + 1..];
+            }
+            _ => {
+                out.push_str(&rest[..=open]);
+                rest = &rest[open + 1..];
+            }
+        }
+    }
+    out + rest
 }
 
 #[cfg(test)]
@@ -496,7 +548,7 @@ mod tests {
 
     #[test]
     fn what_comes_next() {
-        let next = |c: &[Chapter]| next_chapter(c).map(|c| c.id);
+        let next = |c: &[Chapter]| next_chapter(c, &Languages(Vec::new())).map(|c| c.id);
         let c = |id, read, page| chapter(id, 0.0, read, page);
         assert_eq!(next(&[c(1, false, 0), c(2, false, 0)]), Some(1));
         assert_eq!(next(&[c(1, true, 0), c(2, false, 0)]), Some(2));
@@ -526,5 +578,20 @@ mod tests {
         assert!(!shown(&read, ONLY_UNREAD) && shown(&unread, ONLY_UNREAD));
         assert!(shown(&read, ONLY_READ) && !shown(&unread, ONLY_READ));
         assert!(!shown(&read, ONLY_BOOKMARKED) && shown(&read, NOT_BOOKMARKED));
+    }
+    #[test]
+    fn a_description_loses_its_marks_but_no_words() {
+        let text = "# About\r\n**Bold** and [a site](https://x.example/a) [sic].\n\n\n---\n\n- one\n- two<br>three\n\n";
+        assert_eq!(super::plain_text(text), "About\nBold and a site [sic].\n\n• one\n• two\nthree");
+        assert_eq!(super::plain_text("5 * 3 [x [y](z) 説明 [open](never"), "5 * 3 [x y 説明 [open](never");
+        assert_eq!(super::plain_text(""), "");
+    }
+
+    #[test]
+    fn a_sites_error_is_not_blamed_on_the_extension() {
+        assert_eq!(crate::http_status("uncaught java.lang.Exception: HTTP error 404"), Some("404"));
+        assert_eq!(crate::http_status("vm: HTTP 503"), Some("503"));
+        assert_eq!(crate::http_status("HTTP error in the log"), None);
+        assert_eq!(crate::http_status("HTTP 12 über"), None);
     }
 }

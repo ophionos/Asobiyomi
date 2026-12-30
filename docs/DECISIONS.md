@@ -110,3 +110,8 @@ most and gives it back when it ends. Taking turns was the other choice, but the 
 **D31. dexvm follows an extension's redirects, not curl.** (2026-12-30) A login often sets its cookie on the step that leads elsewhere,
 and the next address wants it. curl showed us only the last step, so that cookie was lost. dexvm goes step by step like OkHttp. Pictures
 and stores, which we fetch ourselves, still leave it to curl.
+
+**D32. A chapter comes once, in a language the user chose.** (2026-12-30) MangaDex lists a chapter for each language and each group, up
+to nine times in what we saw. "Start reading" opened a Ukrainian one, and the next chapter was the same one in Indonesian. Now the next
+chapter is the next number, from the same group if it made it, else in the same language, else in a chosen one. The list still shows
+all of them. Mihon has a setting for this that is off; we need none until someone misses it.

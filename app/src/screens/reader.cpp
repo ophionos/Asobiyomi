@@ -242,6 +242,7 @@ class ReaderScreen : public brls::Activity
     brls::Label* numberText = nullptr;
     brls::Box* top         = nullptr;
     brls::Label* name      = nullptr;
+    brls::Label* book      = nullptr;
     brls::Box* bottom      = nullptr;
     brls::Label* where     = nullptr;
     brls::Button* turnScreen = nullptr;
@@ -344,9 +345,13 @@ brls::View* ReaderScreen::createContentView()
     top->setHeight(72);
     top->setAlignItems(brls::AlignItems::CENTER);
     top->setBackgroundColor(bar);
-    name = text(22);
-    name->setSingleLine(true);
-    top->addView(name);
+    auto* names = new brls::Box(brls::Axis::COLUMN);
+    names->addView(name = text(22));
+    names->addView(book = text(18));
+    for (brls::Label* label : { name, book })
+        label->setSingleLine(true);
+    book->setTextColor(nvgRGB(175, 175, 182));
+    top->addView(names);
     place(top, true);
 
     bottom = new brls::Box(brls::Axis::ROW);
@@ -622,7 +627,10 @@ void ReaderScreen::updateBars()
     else if (!strip && model && model->onPage())
         count = brls::getStr("reader/page_of", model->position() + 1, model->pageCount());
     if (model)
-        name->setText(backend.manga["title"].get<std::string>() + " · " + chapter().name);
+    {
+        name->setText(chapter().name);
+        book->setText(backend.manga["title"]);
+    }
     numberText->setText(count);
     where->setText(count);
     if (!menu && isInside(brls::Application::getCurrentFocus(), bottom))
@@ -664,7 +672,8 @@ void ReaderScreen::layout()
         bar->setPaddingRight(side);
     }
     number->setWidth(screen.width);
-    name->setWidth(screen.width - 2 * side);
+    for (brls::Label* label : { name, book })
+        label->setWidth(screen.width - 2 * side);
     for (brls::Button* b : buttons)
         b->setWidth(upright ? 168 : 200);
 }

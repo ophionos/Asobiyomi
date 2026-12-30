@@ -33,7 +33,7 @@ While reading:
 | ZL and ZR | Zoom out and in | Zoom out and in |
 | Right stick | Move a zoomed page | Scroll |
 | Y | Hold the console sideways | The same |
-| Touch | Sides turn, the middle opens the menu | Drag, or tap at the top or bottom |
+| Touch | Sides turn, the middle opens the menu, two fingers zoom | Drag, or tap at the top or bottom; two fingers zoom |
 
 The app picks pages or a strip by the shape of the pages. The reading settings change it for one manga, or for all of them in
 **Settings**.

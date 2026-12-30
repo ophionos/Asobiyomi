@@ -30,7 +30,7 @@ sleep 1500
 tap 600 300
 wait screen manga: 500 chapters
 sleep 800
-tap 200 500
+tap 200 360
 wait reader: page 1
 sleep 1500
 tap 180 360

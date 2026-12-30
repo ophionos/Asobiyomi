@@ -16,13 +16,14 @@ owner), then W216, the release.
 - Four extensions used at once got in each other's way: 50 seconds in the emulator, now 9 (D30). A console should gain too.
 - W220: a review of all the code. 18 mistakes repaired, two of them crashes.
 - W221: a second look at the screens. "Try again" was missing nearly everywhere; ZL and ZR leap through lists; Continue says where.
+- W222: realistic content and MangaDex's real catalogue. A chapter comes once, in a language the user chose (D32).
 - Scripts walk through every screen, on a PC and in the emulator (docs/TESTING.md, "Walking through the screens").
 
 ## Not proven yet
 
 - Anything on a real console: speed, memory limits, the network, sleep, closing the app, drawing with deko3d, the system's own font,
   a real power cut, a real touch screen, the crash report, and whether threads on the other two cores help.
-- Live sites, and any extension except the four in the tests. Claude's machine can't reach sites or a store.
+- Live sites, except MangaDex's lists on a PC (not its pictures), and any extension except the four in the tests.
 - The full list is in PLAN.md, "Needs a console".
 
 ## Known problems

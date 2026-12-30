@@ -2,6 +2,7 @@
 
 #include "../images.hpp"
 #include "../settings.hpp"
+#include "ui/TextFit.hpp"
 #include "reader.hpp"
 
 using namespace brls::literals;
@@ -9,7 +10,7 @@ using namespace brls::literals;
 // Mihon's numbers for how chapters are shown (crates/asobi-core/src/reading.rs).
 static constexpr int64_t ASCENDING = 0x1, ONLY_UNREAD = 0x2, ONLY_READ = 0x4, SORT_BY = 0x300, BY_NUMBER = 0x100, BY_DATE = 0x200;
 
-static constexpr float LEFT = 430, TEXT = LEFT - 76;
+static constexpr float LEFT = 430, TEXT = LEFT - 84, COVER = 144, BESIDE = TEXT - COVER - 16;
 
 MangaScreen::MangaScreen(int64_t id)
     : Screen("")
@@ -25,6 +26,12 @@ static brls::Label* text(float size, float top)
     label->setWidth(TEXT);
     label->setLineHeight(1.35f);
     return label;
+}
+
+// The title bar has the whole title, as far as it fits there.
+static std::string fitted(brls::Label* label, const std::string& text, int lines, float width = BESIDE)
+{
+    return snx::ui::fitLines(text, width, label->getFont(), label->getFontSize(), 1.35f, lines).text;
 }
 
 static brls::Button* wide(std::function<void()> run)
@@ -46,15 +53,23 @@ brls::View* MangaScreen::content()
     const NVGcolor faint = brls::Application::getTheme()["asobi/faint"];
     auto* left           = new brls::Box(brls::Axis::COLUMN);
     left->setPadding(20, 16, 24, 60);
-    cover = new Picture(160, 240);
-    left->addView(cover);
-    left->addView(name = text(24, 14));
-    left->addView(people = text(18, 6));
-    left->addView(facts = text(18, 4));
+    // Beside the cover, so that a long title can't push the buttons off the screen.
+    auto* above = new brls::Box(brls::Axis::ROW);
+    cover       = new Picture(COVER, COVER * 1.5f);
+    cover->setMarginRight(16);
+    above->addView(cover);
+    auto* beside = new brls::Box(brls::Axis::COLUMN);
+    beside->addView(name = text(22, 0));
+    beside->addView(people = text(18, 8));
+    beside->addView(facts = text(18, 8));
+    for (brls::Label* label : { name, people, facts })
+        label->setWidth(BESIDE);
+    above->addView(beside);
+    left->addView(above);
     people->setTextColor(faint);
     facts->setTextColor(faint);
     left->addView(next = wide([this] { read(); }));
-    left->addView(upcoming = text(18, 8));
+    left->addView(upcoming = text(18, 12));
     upcoming->setSingleLine(true);
     upcoming->setTextColor(faint);
     left->addView(keep = wide([this] { favorite(); }));
@@ -64,7 +79,7 @@ brls::View* MangaScreen::content()
     genres->setTextColor(faint);
     // Focus on the text scrolls to it.
     about->setFocusable(true);
-    left->setDefaultFocusedIndex(4);
+    left->setDefaultFocusedIndex(1);
 
     auto* scroll = new brls::ScrollingFrame();
     scroll->setWidth(LEFT);
@@ -145,16 +160,17 @@ void MangaScreen::show(const Json& event)
 {
     manga = event;
     frame->setTitle(manga["title"]);
-    name->setText(manga["title"]);
+    name->setText(fitted(name, manga["title"], 5));
     cover->show(images::cover(id));
     const std::string author = manga["author"], artist = manga["artist"];
-    people->setText(author == artist || artist.empty() ? author : author + ", " + artist);
-    people->setVisibility(people->getFullText().empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
+    const std::string both   = author == artist || artist.empty() ? author : author + ", " + artist;
+    people->setText(fitted(people, both, 2));
+    people->setVisibility(both.empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
     const std::string known  = words::find("manga/status/" + std::to_string(manga["status"].get<int>()));
     const std::string source = manga["source_name"];
     facts->setText(known.empty() ? source : brls::getStr("manga/facts", known, source));
     genres->setText(joined(manga["genres"], ", "));
-    about->setText(manga["description"]);
+    about->setText(fitted(about, manga["description"], 1000, TEXT));
 
     const bool favorite = manga["favorite"];
     keep->setText(favorite ? "manga/drop"_i18n : "manga/keep"_i18n);

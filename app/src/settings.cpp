@@ -9,12 +9,20 @@ namespace settings
 static core::Json values = core::Json::object();
 static std::unique_ptr<core::Requests> requests;
 
+// The core needs them too, and doesn't know the console's language.
+static void keepLanguages()
+{
+    if (!values.contains("languages"))
+        set("languages", languages());
+}
+
 void load(std::function<void()> ready)
 {
     requests        = std::make_unique<core::Requests>();
     const bool sent = 0 != requests->send({ { "request", "settings" } }, [ready](const core::Json& event) {
         if (event.contains("settings") && event["settings"].is_object())
             values = event["settings"];
+        keepLanguages();
         ready();
     });
     if (!sent)
@@ -47,6 +55,7 @@ void reset()
 {
     values = core::Json::object();
     requests->send({ { "request", "reset_settings" } }, [](const core::Json&) {});
+    keepLanguages();
 }
 
 std::vector<std::string> languages()

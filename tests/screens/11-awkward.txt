@@ -1,0 +1,98 @@
+# after 02-reading
+# awkward
+wait screen library
+press down
+press down
+wait screen browse
+press right
+press A
+wait screen source: 20
+sleep 2000
+picture source
+press A
+wait screen manga: 6 chapters
+sleep 1500
+picture long-title
+press down
+press down
+sleep 600
+repeat 6 press down
+sleep 600
+picture description
+repeat 9 press up
+sleep 600
+picture buttons-again
+press right
+press down
+sleep 500
+picture chapters
+press B
+sleep 800
+press right
+press A
+wait screen manga
+sleep 1500
+picture nothing-there
+press B
+sleep 800
+press right
+press A
+wait screen manga: 1 chapters
+sleep 1500
+picture accents
+press A
+wait reader: page 1 / 1
+sleep 1500
+press left
+sleep 1000
+picture last-page
+press B
+sleep 800
+press B
+sleep 800
+press right
+press A
+wait screen manga: 3 chapters
+sleep 1000
+press A
+wait reader: 
+sleep 3000
+picture tall
+press B
+sleep 800
+press B
+sleep 800
+press left
+press left
+press left
+press A
+wait screen manga: 6 chapters
+sleep 1000
+press right
+press down
+press down
+press down
+press down
+press down
+press A
+wait reader: 
+sleep 2000
+picture page
+press left
+sleep 1200
+picture spread
+press left
+sleep 1200
+picture broken
+press left
+sleep 1200
+picture gone
+press left
+press left
+press left
+sleep 1200
+picture wide
+press A
+sleep 600
+picture menu
+quit

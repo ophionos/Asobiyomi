@@ -31,6 +31,9 @@ To use it: `cd build/desktop && ./asobiyomi`. Arrows, Enter and Escape work, and
 pictures in `build/screens` (`DARK=1` for the dark look). `EMULATOR_RUN=screens tools/run-emulator.sh` runs the same ones in the
 emulator, and `EMULATOR_SCRIPTS` chooses some. `app/src/script.hpp` lists the steps. A script's comments prepare its run:
 
+`11-awkward` uses content like that of real sites. To see it with real pages, put some in a folder outside the repository and run
+`ASOBI_PAGES=/that/folder tools/test-screens.sh tests/screens/01* tests/screens/02* tests/screens/11*`.
+
 | Comment | Means |
 |---|---|
 | `# after 02-reading` | Goes on with what that script left. Without it the data start empty (on the PC) |

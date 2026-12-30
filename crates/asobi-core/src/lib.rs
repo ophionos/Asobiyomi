@@ -27,6 +27,7 @@ mod chapter_names;
 mod diagnostics;
 mod extensions;
 pub mod ffi;
+mod following;
 mod last_run;
 mod limits;
 pub mod log;
@@ -95,12 +96,22 @@ impl From<&str> for Fail {
     }
 }
 
+/// Extensions throw "HTTP error 404" or "HTTP 404" when a site answers with an error: that is the site's problem, not theirs.
+fn http_status(message: &str) -> Option<&str> {
+    let rest = ["HTTP error ", "HTTP "].iter().find_map(|start| message.split_once(start))?.1;
+    let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
+    (digits == 3).then(|| &rest[..3])
+}
+
 impl From<&asobi_engine::Error> for Fail {
     fn from(e: &asobi_engine::Error) -> Fail {
         if let Some((code, text)) = e.network.as_deref().and_then(|n| n.split_once(": ")) {
             if code.bytes().all(|b| b.is_ascii_lowercase() || b == b'_') {
                 return Fail { code: code.into(), detail: text.into() };
             }
+        }
+        if let Some(status) = http_status(&e.message) {
+            return Fail { code: "http".into(), detail: status.into() };
         }
         let code = match e.kind.as_str() {
             "not_installed" => "not_installed",

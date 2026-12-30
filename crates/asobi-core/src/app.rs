@@ -239,7 +239,7 @@ impl App {
         }
     }
 
-    /// The interface's settings. The core keeps them and needs to know none.
+    /// The interface's settings. The core keeps them; it reads only `languages` (reading.rs).
     fn set(&mut self, reply: Reply, values: &Value) {
         let Some(values) = values.as_object() else { return reply.error("bad_request") };
         if !self.settings["values"].is_object() {

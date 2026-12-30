@@ -12,6 +12,9 @@ struct FittedText {
     bool cut = false;  // the whole text needs more lines
 };
 
+// Takes the last character away, however many bytes it has.
+void dropLast(std::string& text);
+
 // `text` broken into lines of `width` at this font, size and line height; at most `maxLines` of them.
 FittedText fitLines(const std::string& text, float width, int font, float fontSize, float lineHeight, int maxLines);
 
