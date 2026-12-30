@@ -36,6 +36,7 @@ struct Captured {
 
 thread_local! {
     static ENGINES: RefCell<Vec<Option<Engine>>> = const { RefCell::new(Vec::new()) };
+    static AFTER_GC: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     static CAPTURE: RefCell<Option<Captured>> = const { RefCell::new(None) };
     static LAST_HTTP_ERROR: RefCell<Option<String>> = const { RefCell::new(None) };
     static LAST_CONTENT_TYPE: RefCell<Option<String>> = const { RefCell::new(None) };
@@ -229,9 +230,13 @@ fn with_engine<T>(h: u32, f: impl FnOnce(&mut Engine) -> R<T>) -> R<T> {
                 eng.k.ctx().vm().finish_main_loop();
                 let sources = eng.sources.iter().flatten().map(Source::inst);
                 let held: Vec<u32> = sources.chain(eng.pref_screens.values().copied()).collect();
-                if let Some(heap) = HEAP_BYTES.get() { eng.k.ctx().vm().gc_requested = heap() > GC_BYTES.load(std::sync::atomic::Ordering::Relaxed); }
+                // Asobiyomi: by what this thread has added since its last clean-up, not by what the whole app holds.
+                let heap = HEAP_BYTES.get().map(|heap| heap());
+                let large = heap.is_some_and(|h| h.saturating_sub(AFTER_GC.get()) > GC_BYTES.load(std::sync::atomic::Ordering::Relaxed));
+                if heap.is_some() { eng.k.ctx().vm().gc_requested = large; }
                 let t0 = std::time::Instant::now();
                 eng.k.gc_if_large(&held);
+                if large { AFTER_GC.set(HEAP_BYTES.get().map_or(0, |heap| heap())); }
                 GC_NS.fetch_add(t0.elapsed().as_nanos() as u64, std::sync::atomic::Ordering::Relaxed);
                 result
             }

@@ -20,19 +20,33 @@ static std::string shorten(const std::string& text, size_t count)
     return text;
 }
 
-DiagnosticsScreen::DiagnosticsScreen(bool automatic)
-    : automatic(automatic)
+DiagnosticsScreen::DiagnosticsScreen(const std::string& autorun)
+    : autorun(autorun)
 {
 }
 
 void DiagnosticsScreen::onContentAvailable()
 {
-    if (automatic)
+    if (autorun == "writes")
     {
-        run("offline", [this] {
-            run("endurance", [] {
-                core::log("autorun finished");
-                brls::Application::quit();
+        // Until the emulator is stopped (tools/run-emulator.sh).
+        run("writes");
+        return;
+    }
+    const auto quit = [] {
+        core::log("autorun finished");
+        brls::Application::quit();
+    };
+    if (autorun == "network")
+    {
+        run("live", quit);
+        return;
+    }
+    if (!autorun.empty())
+    {
+        run("offline", [this, quit] {
+            run("endurance", [this, quit] {
+                run("database", quit);
             });
         });
         return;
@@ -46,6 +60,8 @@ void DiagnosticsScreen::onContentAvailable()
     button("diagnostics/live"_i18n, brls::BUTTON_A, "live");
     button("diagnostics/offline"_i18n, brls::BUTTON_X, "offline");
     button("diagnostics/endurance"_i18n, brls::BUTTON_Y, "endurance");
+    button("diagnostics/database"_i18n, brls::BUTTON_LB, "database");
+    button("diagnostics/writes"_i18n, brls::BUTTON_RB, "writes");
 }
 
 void DiagnosticsScreen::run(const std::string& test, std::function<void()> then)

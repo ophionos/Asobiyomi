@@ -1,0 +1,70 @@
+//! The network as the extensions see it.
+
+use asobi_engine::{Host, HttpRequest, HttpResponse};
+use asobi_net::{Client, Request};
+use std::cell::RefCell;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+
+pub const USER_AGENT: &str =
+    "Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36";
+
+/// "Please stop", shared between a request and those who work on it.
+pub type Stop = Arc<AtomicBool>;
+
+/// Makes one host for each thread that runs an extension.
+pub type MakeHost = Arc<dyn Fn() -> Box<dyn Host> + Send + Sync>;
+
+thread_local! {
+    static STOP: RefCell<Option<Stop>> = const { RefCell::new(None) };
+}
+
+/// What this thread's network waits for besides the answer.
+pub fn stop_with(stop: Option<Stop>) {
+    STOP.with(|s| *s.borrow_mut() = stop);
+}
+
+pub fn stopped() -> bool {
+    STOP.with(|s| s.borrow().as_ref().is_some_and(|s| s.load(Ordering::Relaxed)))
+}
+
+/// The real network. Errors are "code: text".
+#[derive(Default)]
+pub struct Real(Client);
+
+impl Host for Real {
+    fn http(&mut self, r: &HttpRequest) -> Result<HttpResponse, String> {
+        let request = Request {
+            method: r.method.clone(),
+            url: r.url.clone(),
+            headers: r.headers.clone(),
+            body: r.body.clone(),
+            limit: 0,
+        };
+        let answer = self.0.fetch(&request, &stopped).map_err(|e| e.to_string())?;
+        if answer.asks_for_a_browser() {
+            return Err(format!("browser: status {}", answer.status));
+        }
+        Ok(HttpResponse { status: answer.status, headers: answer.headers, body: answer.body, final_url: answer.final_url })
+    }
+}
+
+/// Answers from asobi-testsites, so that no site is contacted.
+pub struct TestSites;
+
+impl Host for TestSites {
+    fn http(&mut self, r: &HttpRequest) -> Result<HttpResponse, String> {
+        if stopped() {
+            return Err("cancelled: ".into());
+        }
+        Ok(match asobi_testsites::answer(&r.url, r.body.as_deref().unwrap_or_default()) {
+            Some((body, kind)) => HttpResponse {
+                status: 200,
+                headers: vec![("content-type".into(), kind.into())],
+                body: body.to_vec(),
+                final_url: r.url.clone(),
+            },
+            None => HttpResponse { status: 404, final_url: r.url.clone(), ..Default::default() },
+        })
+    }
+}

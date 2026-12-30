@@ -9,6 +9,10 @@
 | [Material Icons](https://github.com/google/material-design-icons) | from borealis | Apache-2.0 | Icons |
 | [Noto Sans](https://github.com/googlei18n/noto-fonts) | `app/resources/font` | OFL-1.1 | Text where the console's font is missing |
 | [glm](https://github.com/g-truc/glm) 1.0.3 | downloaded by `app/CMakeLists.txt` | MIT | borealis's deko3d part |
+| [SQLite](https://sqlite.org), through [rusqlite](https://github.com/rusqlite/rusqlite) 0.44 | downloaded by cargo | public domain, MIT | The library |
+| [curl](https://curl.se) 8.12.1 | downloaded by `switch/curl.sh` | curl's own (like MIT) | The network on the Switch |
+| [mbedTLS](https://github.com/Mbed-TLS/mbedtls) 2.28 | from devkitPro | Apache-2.0 | HTTPS on the Switch |
+| Mozilla's certificates, as [webpki-root-certs](https://github.com/rustls/webpki-roots) | downloaded by cargo | CDLA-Permissive-2.0 | Whom HTTPS trusts |
 | [libc](https://github.com/rust-lang/libc) 0.2.186 | downloaded by `switch/env.sh` | MIT or Apache-2.0 | C types |
 | [libnx](https://github.com/switchbrew/libnx) and [devkitPro](https://devkitpro.org) | build tools and libraries | ISC and others | Building and running on the Switch |
 
@@ -22,4 +26,7 @@ The behaviour to match is [Mihon](https://github.com/mihonapp/mihon)'s (Apache-2
   used.
 - `vendor/dexvm/src/vm/mod.rs`: on the Switch (`target_os = "horizon"`) extensions get the in-memory files that
   dexvm-wasm made for WebAssembly, so they never touch the SD card.
+- `vendor/dexvm-bridge/src/cookies.rs`: one cookie jar for all threads.
+- `vendor/dexvm-bridge/src/engine.rs`: a clean-up when a thread's memory has grown since its last one, not when the whole app is
+  above a limit.
 - `vendor/dexvm-bridge/Cargo.toml`: paths, and no release profile.

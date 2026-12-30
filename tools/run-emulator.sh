@@ -5,6 +5,9 @@
 #
 # EMULATOR_RUN=tests   (the default) opens the diagnostics, runs the offline tests, and the app closes itself
 # EMULATOR_RUN=starts  presses + on the first screen, 20 times in a row (EMULATOR_STARTS)
+# EMULATOR_RUN=kills   kills the app at a random moment while it changes a database, 200 times in a row (EMULATOR_KILLS)
+# EMULATOR_RUN=network runs the extensions over real HTTPS, against a server on this machine with made-up answers
+# EMULATOR_RUN=live    the same on the four real sites. By hand only: they are other people's servers
 #
 # It proves that the app starts and draws, that the extensions run on the Switch's processor code, that files work and that
 # the app closes. It says nothing about the console's speed or memory limits. Pictures: .emulator/screen-*.png
@@ -35,6 +38,23 @@ rm -rf "$XDG_CONFIG_HOME" "$WORK"/screen-*.png && mkdir -p "$CARD/extensions"
 if [ "$MODE" = tests ]; then
     cp fixtures/*.apk "$CARD/extensions/"
     echo tests > "$CARD/autorun"
+elif [ "$MODE" = kills ]; then
+    echo writes > "$CARD/autorun"
+elif [ "$MODE" = live ]; then
+    cp fixtures/*.apk "$CARD/extensions/"
+    echo network > "$CARD/autorun"
+elif [ "$MODE" = network ]; then
+    cp fixtures/*.apk "$CARD/extensions/"
+    echo network > "$CARD/autorun"
+    cargo build --release --locked -p asobi-testsites
+    PROXY="$WORK/proxy-$$"
+    # One of the four sites can't prove who it is.
+    python3 -I tools/test-proxy.py "$PROXY" "$PROXY.port" target/release/answer --strangers mangapill.com > "$WORK/proxy.log" 2>&1 &
+    PROXY_RUN=$!
+    trap 'kill $PROXY_RUN 2>/dev/null || true' EXIT
+    for _ in $(seq 100); do [ -s "$PROXY.port" ] && break; sleep 0.1; done
+    cp "$PROXY/ca.pem" "$CARD/"
+    echo "{\"proxy\": \"http://127.0.0.1:$(cat "$PROXY.port")\", \"certificates\": \"ca.pem\"}" > "$CARD/network.json"
 fi
 
 # Ryubing refuses to run as root, which is what cloud machines and containers often are: then an ordinary user runs it.
@@ -53,7 +73,7 @@ SCREEN=$!
 RUN=
 stop_all() {
     [ -z "$RUN" ] || kill "$RUN" 2>/dev/null || true
-    kill $SCREEN 2>/dev/null || true
+    kill $SCREEN ${PROXY_RUN:-} 2>/dev/null || true
 }
 trap stop_all EXIT
 for _ in $(seq 100); do [ -s "$WORK/display" ] && break; sleep 0.1; done
@@ -69,9 +89,11 @@ run_once() {
     before=$(said '^core stopped')
     # When to take the picture: with tests the first screen is gone at once, so once they are under way.
     local moment='^home shows' ; [ "$MODE" = starts ] || moment='^ 20 pages'
+    [[ "$MODE" != network && "$MODE" != live ]] || moment='^(FAILED|OK)'
     local moments=$(said "$moment")
     # Without a wrapper around it, so that RUN is the emulator itself.
     "${AS_USER[@]}" "$EMULATOR" --no-gui --memory-manager-mode SoftwarePageTable --enable-keyboard \
+        --enable-internet-connection \
         "$NRO" > "$WORK/emulator.log" 2>&1 &
     RUN=$!
     local end=$((SECONDS + LIMIT))
@@ -81,8 +103,12 @@ run_once() {
         broken && break
         if [ -z "$shown" ] && [ "$(said "$moment")" -gt "$moments" ]; then
             shown=1
-            sleep 1
-            import -window root "$WORK/screen-$name.png" || true
+            # A busy machine may still be fading the screen in: until then it has a handful of colours.
+            for _ in $(seq 10); do
+                sleep 1
+                import -window root "$WORK/screen-$name.png" || true
+                [ "$(identify -format %k "$WORK/screen-$name.png" 2>/dev/null || echo 0)" -lt 30 ] || break
+            done
         fi
         [ -z "$shown" ] || [ "$press" = no ] || xdotool key --delay 150 equal
         sleep 0.5
@@ -94,14 +120,28 @@ run_once() {
     RUN=
 }
 
-if [ "$MODE" = starts ]; then
+if [ "$MODE" = kills ]; then
+    # Each start first checks what the kill before it left behind. The last start is only for that check.
+    for i in $(seq $(("${EMULATOR_KILLS:-200}" + 1))); do
+        "${AS_USER[@]}" "$EMULATOR" --no-gui --memory-manager-mode SoftwarePageTable "$NRO" > "$WORK/emulator.log" 2>&1 &
+        RUN=$!
+        end=$((SECONDS + 90))
+        while kill -0 $RUN 2>/dev/null && [ $SECONDS -lt $end ] && [ "$(said '^found')" -lt "$i" ]; do sleep 0.1; done
+        sleep "$(printf '%d.%03d' $((RANDOM % 2)) $((RANDOM % 1000)))"
+        kill -KILL $RUN 2>/dev/null || true
+        wait $RUN 2>/dev/null || true
+        RUN=
+        [ "$(said '^found')" = "$i" ] || break
+        [ $((i % 20)) != 0 ] || echo "kill $i after ${SECONDS} s in total"
+    done
+elif [ "$MODE" = starts ]; then
     for i in $(seq "${EMULATOR_STARTS:-20}"); do
         run_once start-$i yes
         [ "$(said '^core stopped')" = "$i" ] || break
         echo "start $i: closed after ${SECONDS} s in total"
     done
 else
-    run_once tests no
+    run_once "$MODE" no
 fi
 
 echo "===== the app's log"
@@ -110,7 +150,7 @@ echo "===== the emulator's warnings and errors"
 # Without the emulator's own call stacks, which hide everything else.
 grep -aE '\|[EWG]\|' "$WORK/emulator.log" | grep -vE ' at (Ryujinx|System|ARMeilleure|DynamicClass)' | cut -c1-240 | head -60 || true
 echo "===== the last lines of the emulator's log"
-tail -n 45 "$WORK/emulator.log" | cut -c1-210
+tail -n 25 "$WORK/emulator.log" | cut -c1-210
 if grep -qa InvalidAccessHandler "$WORK/emulator.log"; then
     echo "===== where the app crashed"
     grep -aE -A46 'Guest (stack trace|registers)|PrintGuest|^ *(X[0-9]+|FP|LR|SP|PC)[ :]|0x[0-9a-f]+ .*:0x' "$WORK/emulator.log" \
@@ -122,4 +162,5 @@ if grep -qa InvalidAccessHandler "$WORK/emulator.log"; then
     fi
 fi
 echo "===== result"
-python3 tools/check-emulator-run.py "$MODE" "$CARD" "$WORK" "${EMULATOR_STARTS:-20}"
+python3 tools/check-emulator-run.py "$MODE" "$CARD" "$WORK" \
+    "$([ "$MODE" = kills ] && echo "${EMULATOR_KILLS:-200}" || echo "${EMULATOR_STARTS:-20}")"

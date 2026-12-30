@@ -6,23 +6,32 @@
 //! | Request | Events |
 //! |---|---|
 //! | `{"request": "ping"}` | `pong` with `version` |
-//! | `{"request": "diagnostics", "test": "offline"}`, or `live`, `endurance` | `line` with `text`, then `done` with `ok` |
+//! | `{"request": "diagnostics", "test": "offline"}`, or `live`, `endurance`, `database`, `writes` | `line` with `text`, then `done` with `ok` |
+//! | `{"request": "pause"}`: the app goes to the background | `done` |
 //!
 //! Any request can end in `error` with a code in `error`: `bad_request`, `unknown_request`, `busy`, `cancelled` or
 //! `no_thread`. Events with id 0 come from the core itself: `autorun` with `run` (docs/TESTING.md).
 
+mod app;
 mod diagnostics;
 pub mod ffi;
+mod limits;
 pub mod log;
+mod network;
+mod workers;
 
-use asobi_engine::Host;
+use app::Message;
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::JoinHandle;
+
+/// Counts each thread's memory, for the extensions' clean-up.
+#[global_allocator]
+static MEMORY: asobi_engine::Counting = asobi_engine::Counting;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -33,18 +42,18 @@ pub struct Platform {
     /// Bytes in use and in total. 0 where nobody counts them.
     pub memory_used: fn() -> usize,
     pub memory_total: fn() -> usize,
-    /// The real network, where there is one.
-    pub network: Option<fn() -> Box<dyn Host>>,
+    /// Whether there is an internet connection, where the system says so.
+    pub online: Option<fn() -> bool>,
 }
 
 impl Default for Platform {
     fn default() -> Self {
-        Platform { name: "PC", memory_used: || 0, memory_total: || 0, network: None }
+        Platform { name: "PC", memory_used: || 0, memory_total: || 0, online: None }
     }
 }
 
 /// Requests that have not ended, each with its "please stop" flag.
-type Open = Arc<Mutex<HashMap<u64, Arc<AtomicBool>>>>;
+type Open = Arc<Mutex<HashMap<u64, network::Stop>>>;
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
@@ -53,13 +62,17 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 /// The way back to the interface for one request. The request counts as open until this is dropped.
 struct Reply {
     id: u64,
-    stop: Arc<AtomicBool>,
+    stop: network::Stop,
     open: Open,
     events: Sender<String>,
 }
 
 impl Reply {
+    /// A cancelled request has had its last event already.
     fn send(&self, event: &str, mut facts: Value) {
+        if self.cancelled() {
+            return;
+        }
         facts["id"] = self.id.into();
         facts["event"] = event.into();
         // Fails only when the core is closing.
@@ -82,7 +95,7 @@ impl Drop for Reply {
 /// Dropping it cancels what is running and waits for every thread.
 pub struct Core {
     next: AtomicU64,
-    requests: Option<Sender<(Reply, String)>>,
+    messages: Sender<Message>,
     events: Mutex<Receiver<String>>,
     event_sender: Sender<String>,
     open: Open,
@@ -93,17 +106,18 @@ impl Core {
     /// `dir` holds everything the app writes.
     pub fn start(dir: &Path, platform: Platform) -> std::io::Result<Core> {
         std::fs::create_dir_all(dir)?;
-        let (requests, inbox) = channel();
+        let (messages, inbox) = channel();
         let (event_sender, events) = channel();
         if let Ok(text) = std::fs::read_to_string(dir.join("autorun")) {
-            let run = if text.trim() == "start" { "start" } else { "tests" };
+            let run = Some(text.trim()).filter(|r| matches!(*r, "start" | "writes" | "network")).unwrap_or("tests");
             let _ = event_sender.send(json!({ "id": 0, "event": "autorun", "run": run }).to_string());
         }
-        let dir = dir.to_path_buf();
-        let thread = std::thread::Builder::new().name("core".into()).spawn(move || serve(inbox, dir, platform))?;
+        let (dir, to_self) = (dir.to_path_buf(), messages.clone());
+        let thread =
+            std::thread::Builder::new().name("core".into()).spawn(move || app::run(inbox, to_self, &dir, platform))?;
         Ok(Core {
             next: AtomicU64::new(1),
-            requests: Some(requests),
+            messages,
             events: Mutex::new(events),
             event_sender,
             open: Open::default(),
@@ -114,19 +128,18 @@ impl Core {
     /// Returns at once with the request's number.
     pub fn request(&self, json: &str) -> u64 {
         let id = self.next.fetch_add(1, Ordering::Relaxed);
-        let stop = Arc::<AtomicBool>::default();
+        let stop = network::Stop::default();
         lock(&self.open).insert(id, stop.clone());
         let reply = Reply { id, stop, open: self.open.clone(), events: self.event_sender.clone() };
-        if let Some(requests) = &self.requests {
-            let _ = requests.send((reply, json.to_string()));
-        }
+        let _ = self.messages.send(Message::Request(reply, json.to_string()));
         id
     }
 
-    /// Asks a request to stop. It still ends with an event: `cancelled`, or its answer if that was ready first.
+    /// Ends a request with the event `cancelled`, at once. Whoever works on it stops as soon as they notice.
     pub fn cancel(&self, id: u64) {
-        if let Some(stop) = lock(&self.open).get(&id) {
+        if let Some(stop) = lock(&self.open).remove(&id) {
             stop.store(true, Ordering::Relaxed);
+            let _ = self.event_sender.send(json!({ "id": id, "event": "error", "error": "cancelled" }).to_string());
         }
     }
 
@@ -140,49 +153,9 @@ impl Drop for Core {
         for stop in lock(&self.open).values() {
             stop.store(true, Ordering::Relaxed);
         }
-        // The core's thread ends when nobody can send requests any more.
-        self.requests = None;
+        let _ = self.messages.send(Message::Quit);
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
-    }
-}
-
-/// The core's thread. Slow work goes to a thread of its own, so that this one can always answer.
-fn serve(inbox: Receiver<(Reply, String)>, dir: PathBuf, platform: Platform) {
-    let mut test: Option<JoinHandle<()>> = None;
-    for (reply, text) in inbox {
-        let request: Value = serde_json::from_str(&text).unwrap_or_default();
-        let name = request["request"].as_str();
-        if reply.cancelled() {
-            reply.error("cancelled");
-            continue;
-        }
-        match name {
-            Some("ping") => {
-                log::line("ping answered");
-                reply.send("pong", json!({ "version": VERSION }));
-            }
-            Some("diagnostics") => {
-                let Some(which) = request["test"].as_str().and_then(diagnostics::Test::named) else {
-                    reply.error("bad_request");
-                    continue;
-                };
-                // One at a time: they measure memory.
-                if test.as_ref().is_some_and(|t| !t.is_finished()) {
-                    reply.error("busy");
-                    continue;
-                }
-                if let Some(ended) = test.take() {
-                    let _ = ended.join();
-                }
-                test = diagnostics::start(which, reply, dir.clone(), platform);
-            }
-            Some(_) => reply.error("unknown_request"),
-            None => reply.error("bad_request"),
-        }
-    }
-    if let Some(test) = test {
-        let _ = test.join();
     }
 }

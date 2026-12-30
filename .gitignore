@@ -5,6 +5,5 @@
 *.nro
 *.nacp
 *.elf
-/.emulator
-/.emulator-starts
+/.emulator*
 /build

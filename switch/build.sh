@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds asobiyomi.nro in build/switch. Needs devkitPro (devkitA64, libnx, deko3d, uam, switch-tools, switch-curl), cmake,
+# Builds asobiyomi.nro in build/switch. Needs devkitPro (devkitA64, libnx, deko3d, uam, switch-tools, switch-mbedtls, switch-zlib), cmake,
 # ninja, git, and rustup with the nightly named in env.sh plus rust-src. devkitPro's Docker image has everything except Rust:
 # switch/build-in-docker.sh. GitHub does this too: .github/workflows/switch.yml.
 #
@@ -7,6 +7,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT/switch/env.sh"
+. "$ROOT/switch/curl.sh"
 OPENGL="${ASOBI_OPENGL:-OFF}"
 OUT="$ROOT/build/switch"
 [ "$OPENGL" = OFF ] || OUT="$OUT-opengl"
@@ -14,7 +15,7 @@ OUT="$ROOT/build/switch"
 (cd "$ROOT/switch/core" && cargo build --release --locked $BUILD_STD)
 cmake -S "$ROOT/app" -B "$OUT" -G Ninja -DCMAKE_BUILD_TYPE=Release -DASOBI_OPENGL="$OPENGL" \
     -DCMAKE_TOOLCHAIN_FILE="$DEVKITPRO/cmake/Switch.cmake" \
-    -DASOBI_CORE="$ROOT/switch/core/target/aarch64-nintendo-switch-newlib/release/libasobi_switch.a"
+    -DASOBI_CORE="$ROOT/switch/core/target/aarch64-nintendo-switch-newlib/release/libasobi_switch.a" -DASOBI_CURL="$CURL_DIR/lib/libcurl.a"
 cmake --build "$OUT"
 
 ls -l "$OUT/asobiyomi.nro"

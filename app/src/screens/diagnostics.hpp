@@ -9,15 +9,16 @@
 class DiagnosticsScreen : public brls::Activity
 {
   public:
-    // With `automatic` it runs the offline tests one after the other and closes the app.
-    explicit DiagnosticsScreen(bool automatic);
+    // `autorun` (docs/TESTING.md): "tests" runs the offline tests one after the other and closes the app, "writes" changes a
+    // database without end. Empty: the user chooses.
+    explicit DiagnosticsScreen(const std::string& autorun = "");
     CONTENT_FROM_XML_RES("activity/diagnostics.xml");
     void onContentAvailable() override;
 
   private:
     void run(const std::string& test, std::function<void()> then = nullptr);
 
-    bool automatic;
+    std::string autorun;
     bool running = false;
     std::deque<std::string> shown;
     core::Requests requests;

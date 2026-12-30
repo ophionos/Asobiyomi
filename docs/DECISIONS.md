@@ -69,3 +69,16 @@ Nintendo's.
 **D20. borealis without its two GPL files.** (2026-12-30) borealis is under Apache-2.0, but its pop-up messages
 (`notification_manager`) are under the GPL. The build deletes both files after the download, uses an empty stand-in from
 `app/replacements`, and stops if another file in borealis's own code names the GPL. Our messages come with W208.
+
+**D21. SQLite with our own file code, and a second file for changes.** (2026-12-30) The Switch has no file locks and no mapped
+files. So SQLite gets a small file layer of ours, and only the core's thread opens the database. A change first goes to the end of a
+second file (`library.db-wal`), each part with a checksum, and counts as saved when the card has confirmed it. Both 200 kills in the
+emulator and 3,000 simulated power cuts left it whole. The card's own faults are the rest: W218.
+
+**D22. Our own curl, with our own certificates.** (2026-12-30) devkitPro's curl is from 2020 and asks the console's system for
+certificates, so HTTPS would depend on the firmware and couldn't be tested in the emulator. We build a current curl with devkitPro's
+mbedTLS, and bring Mozilla's list along. The price: a new list needs a new version of the app.
+
+**D23. One thread for each open extension.** (2026-12-30) Two or three shared threads were planned. But then a site that never
+answers would hold up any other extension on its thread. With its own thread it holds up nobody, its memory can be counted, and
+closing it gives everything back. At most four are open.

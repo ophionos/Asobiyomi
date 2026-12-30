@@ -37,7 +37,8 @@ for line in subprocess.run([nm, elf_path], check=True, capture_output=True, text
 for wanted, why in [
     ("__wrap_pthread_create", "threads get their thread-local memory"),
     ("main_thread_pointer", "the main thread gets its thread-local memory"),
-    ("asobi_http", "networking is linked in"),
+    ("asobi_net_fetch", "networking is linked in"),
+    ("mbedtls_ssl_handshake", "with our own HTTPS, not the console's"),
     ("asobi_start", "the core is linked in"),
 ]:
     check(symbols.get(wanted) in ("T", "t"), f"{wanted}: {why}")

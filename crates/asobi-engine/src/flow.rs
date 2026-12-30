@@ -33,7 +33,7 @@ pub fn run_flow(apk: &[u8], lang: &str, user_agent: &str, mut report: impl FnMut
         report(&Step { name, ms: started.elapsed().as_millis(), detail });
         Ok(value)
     }
-    let none = |what: &str| Error { kind: "empty".into(), message: format!("no {what}") };
+    let none = |what: &str| Error::new("empty", format!("no {what}"));
 
     let ext = step("open", &mut report, || Ok((Extension::open(apk, user_agent)?, format!("{} KB", apk.len() / 1024))))?;
     let source = step("sources", &mut report, || {
@@ -43,29 +43,29 @@ pub fn run_flow(apk: &[u8], lang: &str, user_agent: &str, mut report: impl FnMut
         Ok((pick, detail))
     })?;
     let popular = step("popular", &mut report, || {
-        let list = ext.popular(&source, 1)?;
+        let list = ext.popular(source.id, 1)?;
         let detail = format!("{} titles", list.manga.len());
         Ok((list, detail))
     })?;
     let manga = popular.manga.first().cloned().ok_or_else(|| none("manga"))?;
     step("search", &mut report, || {
-        let list = ext.search(&source, &manga.title, 1)?;
+        let list = ext.search(source.id, &manga.title, &serde_json::json!([]), 1)?;
         Ok(((), format!("{} titles", list.manga.len())))
     })?;
     let (_, chapters) = step("update", &mut report, || {
-        let r = ext.update(&source, &manga)?;
+        let r = ext.update(source.id, &manga)?;
         let detail = format!("{} chapters", r.1.len());
         Ok((r, detail))
     })?;
     let chapter = chapters.first().cloned().ok_or_else(|| none("chapters"))?;
     let pages = step("pages", &mut report, || {
-        let p = ext.pages(&source, &chapter)?;
+        let p = ext.pages(source.id, &chapter)?;
         let detail = format!("{} pages", p.len());
         Ok((p, detail))
     })?;
     let page = pages.first().cloned().ok_or_else(|| none("pages"))?;
     let image = step("image", &mut report, || {
-        let i = ext.image(&source, &page)?;
+        let i = ext.image(source.id, &page)?;
         let detail = format!("{} KB", i.bytes.len() / 1024);
         Ok((i, detail))
     })?;

@@ -1,0 +1,538 @@
+use crate::{now_ms, Result};
+use rusqlite::{params, Connection, OptionalExtension, Row};
+use std::collections::HashMap;
+
+pub struct Library {
+    pub(crate) db: Connection,
+}
+
+/// What a source says about a manga. Stored exactly as given.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MangaInfo {
+    pub url: String,
+    pub title: String,
+    pub author: String,
+    pub artist: String,
+    pub description: String,
+    pub genre: String,
+    pub status: i64,
+    pub cover: String,
+    pub update_strategy: String,
+    pub memo: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Manga {
+    pub id: i64,
+    pub source: i64,
+    pub info: MangaInfo,
+    /// When it was added to the library.
+    pub favorite_at: Option<i64>,
+    pub reader_flags: i64,
+    pub chapter_flags: i64,
+    /// The source has told us the details, not only what a list shows.
+    pub initialized: bool,
+    pub chapters: i64,
+    pub unread: i64,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ChapterInfo {
+    pub url: String,
+    pub name: String,
+    pub scanlators: String,
+    /// Negative: nobody knows.
+    pub number: f64,
+    pub date_upload: i64,
+    pub memo: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Chapter {
+    pub id: i64,
+    pub manga: i64,
+    pub info: ChapterInfo,
+    /// Its place in the source's list: 0 is the first there, usually the newest.
+    pub order: i64,
+    pub read: bool,
+    pub bookmark: bool,
+    pub last_page: i64,
+    pub date_fetch: i64,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct LibraryEntry {
+    pub manga: Manga,
+    pub last_read_at: Option<i64>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct HistoryEntry {
+    pub manga: i64,
+    pub chapter: i64,
+    pub source: i64,
+    pub title: String,
+    pub cover: String,
+    pub chapter_name: String,
+    pub chapter_number: f64,
+    pub last_page: i64,
+    pub read: bool,
+    pub read_at: i64,
+}
+
+/// What [`Library::merge_chapters`] did.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Merged {
+    pub added: usize,
+    pub removed: usize,
+    /// Of the added ones, how many took over from a removed one.
+    pub moved: usize,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Store {
+    pub index_url: String,
+    pub name: String,
+    pub badge_label: String,
+    pub signing_key: String,
+    pub contact_website: String,
+    pub contact_discord: String,
+    pub legacy: bool,
+    pub list_url: String,
+    pub icon_url: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Extension {
+    pub package: String,
+    pub name: String,
+    pub version_code: i64,
+    pub version_name: String,
+    pub lib_version: String,
+    /// Empty when the user put the file on the card.
+    pub store_url: String,
+    /// SHA-256 of its certificate.
+    pub signing_key: String,
+    pub file: String,
+    pub sources: String,
+    pub preferences: String,
+}
+
+const MANGA: &str = "m.id, m.source_id, m.remote_url, m.remote_title, m.remote_author, m.remote_artist, m.remote_description, \
+    m.remote_genre, m.remote_status, m.remote_cover, m.remote_update_strategy, m.remote_memo, m.user_favorite_at, \
+    m.user_reader_flags, m.user_chapter_flags, m.state_initialized, m.state_chapters, m.state_unread";
+
+fn manga(r: &Row) -> Result<Manga> {
+    Ok(Manga {
+        id: r.get(0)?,
+        source: r.get(1)?,
+        info: MangaInfo {
+            url: r.get(2)?,
+            title: r.get(3)?,
+            author: r.get(4)?,
+            artist: r.get(5)?,
+            description: r.get(6)?,
+            genre: r.get(7)?,
+            status: r.get(8)?,
+            cover: r.get(9)?,
+            update_strategy: r.get(10)?,
+            memo: r.get(11)?,
+        },
+        favorite_at: r.get(12)?,
+        reader_flags: r.get(13)?,
+        chapter_flags: r.get(14)?,
+        initialized: r.get(15)?,
+        chapters: r.get(16)?,
+        unread: r.get(17)?,
+    })
+}
+
+const CHAPTER: &str = "id, manga_id, remote_url, remote_name, remote_scanlators, remote_number, remote_date_upload, remote_memo, \
+    remote_order, user_read, user_bookmark, user_last_page_read, state_date_fetch";
+
+fn chapter(r: &Row) -> Result<Chapter> {
+    Ok(Chapter {
+        id: r.get(0)?,
+        manga: r.get(1)?,
+        info: ChapterInfo {
+            url: r.get(2)?,
+            name: r.get(3)?,
+            scanlators: r.get(4)?,
+            number: r.get(5)?,
+            date_upload: r.get(6)?,
+            memo: r.get(7)?,
+        },
+        order: r.get(8)?,
+        read: r.get(9)?,
+        bookmark: r.get(10)?,
+        last_page: r.get(11)?,
+        date_fetch: r.get(12)?,
+    })
+}
+
+impl Library {
+    // ---- Manga ----
+
+    /// Remembers manga from a source's list and returns their rows, in the same order. What a list says is often short, so a
+    /// manga whose details we have keeps them.
+    pub fn remember(&mut self, source: i64, list: &[MangaInfo]) -> Result<Vec<Manga>> {
+        let change = self.db.transaction()?;
+        let mut found = Vec::with_capacity(list.len());
+        {
+            let mut add = change.prepare_cached(
+                "INSERT INTO manga (source_id, remote_url, remote_title, remote_author, remote_artist, remote_description,
+                    remote_genre, remote_status, remote_cover, remote_update_strategy, remote_memo)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
+                 ON CONFLICT DO UPDATE SET remote_title = excluded.remote_title,
+                    remote_cover = iif(excluded.remote_cover = '', remote_cover, excluded.remote_cover),
+                    remote_memo = coalesce(excluded.remote_memo, remote_memo)
+                 WHERE state_initialized = 0",
+            )?;
+            let mut get = change.prepare_cached(&format!("SELECT {MANGA} FROM manga m WHERE source_id = ?1 AND remote_url = ?2"))?;
+            for m in list {
+                add.execute(params![
+                    source, m.url, m.title, m.author, m.artist, m.description, m.genre, m.status, m.cover, m.update_strategy, m.memo
+                ])?;
+                found.push(get.query_row(params![source, m.url], manga)?);
+            }
+        }
+        change.commit()?;
+        Ok(found)
+    }
+
+    pub fn manga(&self, id: i64) -> Result<Option<Manga>> {
+        self.db.prepare_cached(&format!("SELECT {MANGA} FROM manga m WHERE id = ?1"))?.query_row([id], manga).optional()
+    }
+
+    /// The source's details. They replace the earlier ones, except that an empty title or cover doesn't, and the address stays:
+    /// it is what identifies the manga.
+    pub fn set_details(&self, id: i64, m: &MangaInfo) -> Result<()> {
+        self.db
+            .prepare_cached(
+                "UPDATE manga SET remote_title = iif(?2 = '', remote_title, ?2), remote_author = ?3, remote_artist = ?4,
+                    remote_description = ?5, remote_genre = ?6, remote_status = ?7,
+                    remote_cover = iif(?8 = '', remote_cover, ?8), remote_update_strategy = ?9, remote_memo = ?10,
+                    state_initialized = 1
+                 WHERE id = ?1",
+            )?
+            .execute(params![
+                id, m.title, m.author, m.artist, m.description, m.genre, m.status, m.cover, m.update_strategy, m.memo
+            ])?;
+        Ok(())
+    }
+
+    /// Puts a manga into the library or takes it out. Its chapters and progress stay either way.
+    pub fn set_favorite(&self, id: i64, favorite: bool) -> Result<()> {
+        let at = favorite.then(now_ms);
+        // A second "add" keeps the first date.
+        self.db.execute(
+            "UPDATE manga SET user_favorite_at = iif(?2 IS NULL, NULL, coalesce(user_favorite_at, ?2)) WHERE id = ?1",
+            params![id, at],
+        )?;
+        Ok(())
+    }
+
+    pub fn set_reader_flags(&self, id: i64, flags: i64) -> Result<()> {
+        self.db.execute("UPDATE manga SET user_reader_flags = ?2 WHERE id = ?1", [id, flags]).map(drop)
+    }
+
+    pub fn set_chapter_flags(&self, id: i64, flags: i64) -> Result<()> {
+        self.db.execute("UPDATE manga SET user_chapter_flags = ?2 WHERE id = ?1", [id, flags]).map(drop)
+    }
+
+    /// Everything in the library, by title.
+    pub fn library(&self) -> Result<Vec<LibraryEntry>> {
+        // The description isn't on that screen, and it is most of the data.
+        let columns = MANGA.replace("m.remote_description", "''");
+        self.db
+            .prepare_cached(&format!(
+                "SELECT {columns}, (SELECT max(read_at) FROM history h WHERE h.manga_id = m.id)
+                 FROM manga m WHERE user_favorite_at IS NOT NULL ORDER BY remote_title COLLATE NOCASE, id"
+            ))?
+            .query_map([], |r| Ok(LibraryEntry { manga: manga(r)?, last_read_at: r.get(18)? }))?
+            .collect()
+    }
+
+    // ---- Chapters ----
+
+    /// In the source's order.
+    pub fn chapters(&self, manga: i64) -> Result<Vec<Chapter>> {
+        self.db
+            .prepare_cached(&format!("SELECT {CHAPTER} FROM chapter WHERE manga_id = ?1 ORDER BY remote_order, id"))?
+            .query_map([manga], chapter)?
+            .collect()
+    }
+
+    pub fn chapter(&self, id: i64) -> Result<Option<Chapter>> {
+        self.db.prepare_cached(&format!("SELECT {CHAPTER} FROM chapter WHERE id = ?1"))?.query_row([id], chapter).optional()
+    }
+
+    /// Brings the stored chapters in line with the source's new list. An empty list changes nothing: it is far more often a
+    /// broken site than a manga that lost every chapter.
+    pub fn merge_chapters(&mut self, manga: i64, list: &[ChapterInfo]) -> Result<Merged> {
+        let mut merged = Merged::default();
+        if list.is_empty() {
+            return Ok(merged);
+        }
+        let mut gone: HashMap<String, Chapter> = self.chapters(manga)?.into_iter().map(|c| (c.info.url.clone(), c)).collect();
+        let now = now_ms();
+        let change = self.db.transaction()?;
+        {
+            let mut update = change.prepare_cached(
+                "UPDATE chapter SET remote_name = ?2, remote_scanlators = ?3, remote_number = ?4, remote_date_upload = ?5,
+                    remote_order = ?6, remote_memo = ?7 WHERE id = ?1",
+            )?;
+            let mut add = change.prepare_cached(
+                "INSERT INTO chapter (manga_id, remote_url, remote_name, remote_scanlators, remote_number, remote_date_upload,
+                    remote_order, remote_memo, state_date_fetch)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) ON CONFLICT DO NOTHING",
+            )?;
+            let mut new = Vec::new();
+            for (order, c) in list.iter().enumerate() {
+                let order = order as i64;
+                if let Some(old) = gone.remove(&c.url) {
+                    // Most lists change little: don't write what is the same.
+                    if old.info != *c || old.order != order {
+                        update.execute(params![old.id, c.name, c.scanlators, c.number, c.date_upload, order, c.memo])?;
+                    }
+                } else if add.execute(params![
+                    manga, c.url, c.name, c.scanlators, c.number, c.date_upload, order, c.memo, now
+                ])? == 1
+                {
+                    merged.added += 1;
+                    new.push((change.last_insert_rowid(), c.number));
+                }
+            }
+            for (id, number) in new {
+                // Several groups may have made the same chapter: any of them being read counts, as in Mihon.
+                let same: Vec<&Chapter> = gone.values().filter(|o| number >= 0.0 && o.info.number == number).collect();
+                if same.is_empty() {
+                    continue;
+                }
+                merged.moved += 1;
+                change.execute(
+                    "UPDATE chapter SET user_read = ?2, user_bookmark = ?3, state_date_fetch = ?4 WHERE id = ?1",
+                    params![
+                        id,
+                        same.iter().any(|o| o.read),
+                        same.iter().any(|o| o.bookmark),
+                        same.iter().map(|o| o.date_fetch).min()
+                    ],
+                )?;
+                for old in same {
+                    // Keeps "last read" and "continue". Only one row for each chapter fits.
+                    change.execute("UPDATE OR IGNORE history SET chapter_id = ?2 WHERE chapter_id = ?1", [old.id, id])?;
+                }
+            }
+            for old in gone.values() {
+                merged.removed += change.execute("DELETE FROM chapter WHERE id = ?1", [old.id])?;
+            }
+        }
+        change.commit()?;
+        Ok(merged)
+    }
+
+    /// Marks chapters. Marking one as unread also forgets the page.
+    pub fn set_read(&mut self, chapters: &[i64], read: bool) -> Result<()> {
+        let change = self.db.transaction()?;
+        for id in chapters {
+            change.prepare_cached("UPDATE chapter SET user_read = ?2, user_last_page_read = 0 WHERE id = ?1")?.execute(params![id, read])?;
+        }
+        change.commit()
+    }
+
+    pub fn set_bookmark(&self, chapter: i64, bookmark: bool) -> Result<()> {
+        self.db.execute("UPDATE chapter SET user_bookmark = ?2 WHERE id = ?1", params![chapter, bookmark]).map(drop)
+    }
+
+    /// Where the reader is, and that it was read now. A chapter that was finished once stays read.
+    pub fn save_progress(&mut self, chapter: i64, page: i64, finished: bool, duration: i64) -> Result<()> {
+        let change = self.db.transaction()?;
+        change.execute(
+            "UPDATE chapter SET user_last_page_read = iif(?3, 0, ?2), user_read = user_read OR ?3 WHERE id = ?1",
+            params![chapter, page, finished],
+        )?;
+        change.execute(
+            "INSERT INTO history (manga_id, chapter_id, read_at, read_duration)
+             SELECT manga_id, id, ?2, ?3 FROM chapter WHERE id = ?1
+             ON CONFLICT (chapter_id) DO UPDATE SET read_at = excluded.read_at, read_duration = read_duration + excluded.read_duration",
+            params![chapter, now_ms(), duration],
+        )?;
+        change.commit()
+    }
+
+    // ---- History ----
+
+    /// The last chapter read of each manga, newest first. `before` continues an earlier list.
+    pub fn history(&self, before: i64, count: usize) -> Result<Vec<HistoryEntry>> {
+        self.db
+            .prepare_cached(
+                "SELECT h.manga_id, h.chapter_id, m.source_id, m.remote_title, m.remote_cover, c.remote_name, c.remote_number,
+                    c.user_last_page_read, c.user_read, h.read_at
+                 FROM history h JOIN manga m ON m.id = h.manga_id JOIN chapter c ON c.id = h.chapter_id
+                 WHERE h.read_at < ?1 AND NOT EXISTS (SELECT 1 FROM history later WHERE later.manga_id = h.manga_id
+                    AND (later.read_at, later.id) > (h.read_at, h.id))
+                 ORDER BY h.read_at DESC LIMIT ?2",
+            )?
+            .query_map(params![before, count as i64], |r| {
+                Ok(HistoryEntry {
+                    manga: r.get(0)?,
+                    chapter: r.get(1)?,
+                    source: r.get(2)?,
+                    title: r.get(3)?,
+                    cover: r.get(4)?,
+                    chapter_name: r.get(5)?,
+                    chapter_number: r.get(6)?,
+                    last_page: r.get(7)?,
+                    read: r.get(8)?,
+                    read_at: r.get(9)?,
+                })
+            })?
+            .collect()
+    }
+
+    /// Forgets when a manga was read, not what was read. `None` means all manga.
+    pub fn forget_history(&self, manga: Option<i64>) -> Result<()> {
+        self.db.execute("DELETE FROM history WHERE ?1 IS NULL OR manga_id = ?1", [manga]).map(drop)
+    }
+
+    // ---- Sources, stores and extensions ----
+
+    pub fn remember_source(&self, id: i64, name: &str, language: &str) -> Result<()> {
+        self.db.execute("INSERT OR REPLACE INTO source VALUES (?1, ?2, ?3)", params![id, name, language]).map(drop)
+    }
+
+    /// Name and language, also of a source whose extension is gone.
+    pub fn source_name(&self, id: i64) -> Result<Option<(String, String)>> {
+        self.db.query_row("SELECT name, language FROM source WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?))).optional()
+    }
+
+    pub fn save_store(&self, s: &Store) -> Result<()> {
+        self.db
+            .execute(
+                "INSERT OR REPLACE INTO extension_store (index_url, name, badge_label, signing_key, contact_website, contact_discord,
+                    is_legacy, extension_list_url, icon_url) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                params![
+                    s.index_url, s.name, s.badge_label, s.signing_key, s.contact_website, s.contact_discord, s.legacy, s.list_url,
+                    s.icon_url
+                ],
+            )
+            .map(drop)
+    }
+
+    pub fn remove_store(&self, index_url: &str) -> Result<()> {
+        self.db.execute("DELETE FROM extension_store WHERE index_url = ?1", [index_url]).map(drop)
+    }
+
+    pub fn stores(&self) -> Result<Vec<Store>> {
+        self.db
+            .prepare(
+                "SELECT index_url, name, badge_label, signing_key, contact_website, contact_discord, is_legacy, extension_list_url,
+                    icon_url FROM extension_store ORDER BY name COLLATE NOCASE",
+            )?
+            .query_map([], |r| {
+                Ok(Store {
+                    index_url: r.get(0)?,
+                    name: r.get(1)?,
+                    badge_label: r.get(2)?,
+                    signing_key: r.get(3)?,
+                    contact_website: r.get(4)?,
+                    contact_discord: r.get(5)?,
+                    legacy: r.get(6)?,
+                    list_url: r.get(7)?,
+                    icon_url: r.get(8)?,
+                })
+            })?
+            .collect()
+    }
+
+    /// Adds an extension, or replaces an older version of it. The user's settings stay.
+    pub fn save_extension(&self, e: &Extension) -> Result<()> {
+        self.db
+            .execute(
+                "INSERT INTO extension (package, name, version_code, version_name, lib_version, store_url, signing_key, file, sources)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+                 ON CONFLICT DO UPDATE SET name = excluded.name, version_code = excluded.version_code,
+                    version_name = excluded.version_name, lib_version = excluded.lib_version, store_url = excluded.store_url,
+                    signing_key = excluded.signing_key, file = excluded.file, sources = excluded.sources",
+                params![
+                    e.package, e.name, e.version_code, e.version_name, e.lib_version, e.store_url, e.signing_key, e.file, e.sources
+                ],
+            )
+            .map(drop)
+    }
+
+    pub fn save_preferences(&self, package: &str, preferences: &str) -> Result<()> {
+        self.db.execute("UPDATE extension SET user_preferences = ?2 WHERE package = ?1", [package, preferences]).map(drop)
+    }
+
+    pub fn remove_extension(&self, package: &str) -> Result<()> {
+        self.db.execute("DELETE FROM extension WHERE package = ?1", [package]).map(drop)
+    }
+
+    pub fn extensions(&self) -> Result<Vec<Extension>> {
+        self.db
+            .prepare(
+                "SELECT package, name, version_code, version_name, lib_version, store_url, signing_key, file, sources, user_preferences
+                 FROM extension ORDER BY name COLLATE NOCASE",
+            )?
+            .query_map([], |r| {
+                Ok(Extension {
+                    package: r.get(0)?,
+                    name: r.get(1)?,
+                    version_code: r.get(2)?,
+                    version_name: r.get(3)?,
+                    lib_version: r.get(4)?,
+                    store_url: r.get(5)?,
+                    signing_key: r.get(6)?,
+                    file: r.get(7)?,
+                    sources: r.get(8)?,
+                    preferences: r.get(9)?,
+                })
+            })?
+            .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::*;
+
+    fn titles(path: &Path) -> i64 {
+        connect(&path.to_string_lossy(), vfs::NAME).unwrap().query_row("SELECT count(*) FROM manga", [], |r| r.get(0)).unwrap()
+    }
+
+    #[test]
+    fn an_older_library_is_copied_and_then_updated() {
+        let dir = std::env::temp_dir().join(format!("asobi-db-old-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("library.db");
+        let copy = dir.join("library.db.bak");
+        let mut newer = MIGRATIONS.to_vec();
+        newer.push("ALTER TABLE manga ADD COLUMN test TEXT;");
+
+        let (library, _) = Library::open(&path).unwrap();
+        library.db.execute("INSERT INTO manga (source_id, remote_url, remote_title) VALUES (1, '/a', 'A')", []).unwrap();
+        drop(library);
+        assert!(!copy.exists());
+
+        let (library, opened) = Library::open_with(&path, &newer).unwrap();
+        assert_eq!(opened, Opened::Normally);
+        assert_eq!(library.db.query_row("SELECT count(*) FROM manga WHERE test IS NULL", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
+        assert_eq!(titles(&copy), 1);
+
+        // A step that fails halfway leaves nothing behind.
+        let mut bad = newer.clone();
+        bad.push("CREATE TABLE half (id); SELECT nonsense;");
+        drop(library);
+        assert!(Library::open_with(&path, &bad).is_err());
+        let (library, _) = Library::open_with(&path, &newer).unwrap();
+        assert!(library.db.prepare("SELECT * FROM half").is_err());
+        drop(library);
+
+        // Made by a newer app: refused, and left where it is.
+        assert!(Library::open(&path).is_err());
+        assert_eq!(titles(&path), 1);
+    }
+}

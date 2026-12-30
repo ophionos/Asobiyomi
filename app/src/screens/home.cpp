@@ -15,7 +15,7 @@ void HomeScreen::onContentAvailable()
     // Hidden: it isn't in the bar at the bottom (docs/TESTING.md).
     this->registerAction(
         "diagnostics/title"_i18n, brls::BUTTON_BACK, [](brls::View*) {
-            brls::Application::pushActivity(new DiagnosticsScreen(false));
+            brls::Application::pushActivity(new DiagnosticsScreen());
             return true;
         },
         true);

@@ -9,25 +9,24 @@
         v
  asobi-core (Rust)             library, sources, downloads, stores, settings
    |        |         |
-   |        |         +--> asobi-net      HTTP: curl on the Switch, the same on a PC
+   |        |         +--> asobi-net      HTTP: curl, on the Switch our own build (D22)
    |        +------------> asobi-db       SQLite and its migrations
    +---------------------> asobi-engine   the only user of dexvm (D3)
 ```
 
-Today `app/`, `asobi-core`, `asobi-engine` and `asobi-testsites` exist, with one screen and the hidden diagnostics. The rest is
-planned: see [ROADMAP.md](ROADMAP.md).
+All of these exist. `asobi-testsites` adds invented answers for tests. What is still to come: [ROADMAP.md](ROADMAP.md).
 
 `app/` holds the program's `main` and links the core as a static library: `libasobi_core.a` on a PC, and `libasobi_switch.a` from
-`switch/core` on the Switch. That one adds what only the console has: its network, memory numbers and random numbers. The C files
+`switch/core` on the Switch. That one adds what only the console has: memory numbers, whether it is online, and random numbers. The C files
 in `switch/` set up threads and system services.
 
 ## Rules
 
 1. Arrows point one way. The core knows nothing about screens; the engine knows nothing about the library.
-2. Everything except `app/` and the Switch side of `asobi-net` builds and is tested on a PC.
+2. Everything except `app/` and `switch/` builds and is tested on a PC.
 3. The interface thread never waits for the network, the SD card or an extension. It asks the core and gets an event.
 4. Every request can be cancelled. Leaving a screen cancels its work.
-5. Limits (memory, threads, downloads at once) live in one table, not in the code that uses them.
+5. Limits (memory, threads, downloads at once) live in one table, `crates/asobi-core/src/limits.rs`, not in the code that uses them.
 6. The app writes only inside `sdmc:/switch/asobiyomi/`, and replaces a file only when the new one is complete.
 
 ## Threads
@@ -36,12 +35,12 @@ in `switch/` set up threads and system services.
 |---|---|
 | Interface | borealis, drawing, texture upload |
 | Core | Takes requests, owns the database, sends events |
-| Source workers (2 or 3) | Run extensions |
+| One for each open extension, at most 4 | Runs it |
 | Image workers (2) | Decode and scale pages |
 
-**Why source workers:** dexvm keeps its state per thread, and an extension waits while its request is on the network. So each
-opened extension belongs to one worker for its whole life, and one slow site holds up only that worker. An application may use
-three of the console's cores.
+**Why a thread for each extension (D23):** dexvm keeps its state per thread, and an extension waits while its request is on the
+network. So a slow site holds up only itself. An application may use three of the console's cores: the interface has the first, all
+other threads share the second and third.
 
 ## Memory
 
@@ -51,7 +50,7 @@ Over a game an app has about 3.2 GB; from the Album about 260 MB. First budgets,
 |---|---|
 | Decoded pages | 256 MB |
 | Covers | 32 MB |
-| Each opened extension | cleans up above 48 MB |
+| Each opened extension | cleans up after 48 MB more |
 | Opened extensions kept at once | 4, the least used is closed |
 
 ## Between C++ and Rust

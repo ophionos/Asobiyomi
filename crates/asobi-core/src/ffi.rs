@@ -30,9 +30,10 @@ pub unsafe extern "C" fn asobi_start(dir: *const c_char) -> c_int {
     let _ = std::fs::create_dir_all(&dir);
     log::open(&Path::new(&dir).join("log.txt"));
     log::line(&format!(
-        "\nAsobiyomi {} on {}, {} KB of {} MB in use",
+        "\nAsobiyomi {} on {}, clock {}, {} KB of {} MB in use",
         crate::VERSION,
         platform.name,
+        asobi_db::now_ms() / 1000,
         (platform.memory_used)() >> 10,
         (platform.memory_total)() >> 20
     ));

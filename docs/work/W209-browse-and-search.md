@@ -19,6 +19,7 @@ Find a manga in any installed source.
 ## Done when
 
 - [ ] Works with all four test extensions in the emulator.
+- [ ] The four test extensions reach a page image on their live sites (`EMULATOR_RUN=live`, moved here from W205).
 - [ ] Leaving the screen stops its requests (visible in the log).
 
 ## Result

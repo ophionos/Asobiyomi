@@ -18,9 +18,11 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
-      contains(github.event.head_commit.message, '[emulator]')
+      contains(github.event.head_commit.message, '[emulator]') ||
+      contains(github.event.head_commit.message, '[kills]') ||
+      contains(github.event.head_commit.message, '[live]')
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
         with:
@@ -52,6 +54,23 @@ jobs:
         run: |
           mkdir -p .emulator-starts && cp -r .emulator/app .emulator-starts/
           EMULATOR_DIR="$PWD/.emulator-starts" tools/run-emulator.sh built/asobiyomi.nro built/asobiyomi.elf
+      - name: HTTPS, against a server on this machine
+        if: success() || failure()
+        env:
+          EMULATOR_RUN: network
+        run: |
+          mkdir -p .emulator-net && cp -r .emulator/app .emulator-net/
+          EMULATOR_DIR="$PWD/.emulator-net" tools/run-emulator.sh built/asobiyomi.nro built/asobiyomi.elf
+      - name: The four real sites
+        if: (success() || failure()) && contains(github.event.head_commit.message, '[live]')
+        env:
+          EMULATOR_RUN: live
+        run: EMULATOR_DIR="$PWD/.emulator-net" tools/run-emulator.sh built/asobiyomi.nro built/asobiyomi.elf
+      - name: 200 kills while writing
+        if: (success() || failure()) && contains(github.event.head_commit.message, '[kills]')
+        env:
+          EMULATOR_RUN: kills
+        run: EMULATOR_DIR="$PWD/.emulator-net" tools/run-emulator.sh built/asobiyomi.nro built/asobiyomi.elf
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -59,5 +78,6 @@ jobs:
           path: |
             .emulator/screen-*.png
             .emulator-starts/screen-*.png
+            .emulator-net/screen-*.png
           include-hidden-files: true
           retention-days: 14

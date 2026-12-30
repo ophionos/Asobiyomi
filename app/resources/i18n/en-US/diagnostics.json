@@ -4,6 +4,8 @@
   "live": "Real sites",
   "offline": "Offline test",
   "endurance": "Endurance",
+  "database": "Database",
+  "writes": "Power cut",
   "running": "Running…",
   "passed": "Passed",
   "failed": "Failed"

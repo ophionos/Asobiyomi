@@ -75,18 +75,25 @@ int main(int, char**)
     addKeys();
 #endif
 
-    // docs/TESTING.md: "tests" runs the diagnostics and quits, "start" quits as soon as the core has answered.
+    // docs/TESTING.md: "tests" runs the diagnostics and quits, "writes" changes a database until it is killed, "network"
+    // tries the sites through network.json's proxy, "start" quits as soon as the core has answered.
     std::string autorun;
     core::onCoreEvent([&autorun](const core::Json& event) {
         if (event.value("event", "") == "autorun")
             autorun = event.value("run", "");
     });
     brls::Application::pushActivity(new HomeScreen(coreRuns, [&autorun] {
-        if (autorun == "tests")
-            brls::Application::pushActivity(new DiagnosticsScreen(true));
-        else if (autorun == "start")
+        if (autorun == "start")
             brls::Application::quit();
+        else if (!autorun.empty())
+            brls::Application::pushActivity(new DiagnosticsScreen(autorun));
     }));
+
+    core::Requests requests;
+    brls::Application::getWindowFocusChangedEvent()->subscribe([&requests](bool inFront) {
+        if (!inFront)
+            requests.send({ { "request", "pause" } }, [](const core::Json&) {});
+    });
 
     // borealis frees its screens and the window when the loop ends.
     while (brls::Application::mainLoop())

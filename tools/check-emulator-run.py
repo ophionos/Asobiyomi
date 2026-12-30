@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Checks a run of the app in the emulator. Usage: check-emulator-run.py tests|starts card-folder picture-folder starts"""
+"""Checks a run of the app in the emulator. Usage: check-emulator-run.py tests|starts|kills|network|live card-folder picture-folder count"""
 import pathlib
 import re
+import sqlite3
 import subprocess
 import sys
 
@@ -20,6 +21,26 @@ def check(ok, text):
         problems.append(text)
 
 
+if mode == "kills":
+    # What was reported as saved before each kill, and what the next start found.
+    saved, found, saves, wrong = 0, 0, 0, []
+    for line in log.splitlines():
+        if m := re.fullmatch(r"changed (\d+)", line):
+            saved = int(m[1])
+            saves += 1
+        elif m := re.fullmatch(r"found (\d+), undamaged", line):
+            found += 1
+            # One more is right too: killed between saving and saying so.
+            if int(m[1]) not in (saved, saved + 1):
+                wrong.append(f"{saved} saved, {m[1]} found")
+            saved = int(m[1])
+    check(found == starts + 1, f"checks of the database after a kill: {found - 1} of {starts}")
+    check(not wrong, f"every change that was saved is still there, {saves} in all {wrong[:5]}")
+    check("PANIC" not in log and "FAILED" not in log, "no failure in the log")
+    database = sqlite3.connect(card / "out/writes.db")
+    check(database.execute("PRAGMA integrity_check").fetchone()[0] == "ok", "a PC reads the database too")
+    sys.exit(1 if problems else 0)
+
 runs = starts if mode == "starts" else 1
 for line, what in [
     ("ping answered", "the core answered"),
@@ -29,21 +50,32 @@ for line, what in [
 ]:
     count = len(re.findall(f"^{re.escape(line)}", log, re.M))
     check(count == runs, f"{what}: {count} of {runs} times")
-check("PANIC" not in log and "FAILED" not in log, "no failure in the log")
+if mode not in ("network", "live"):
+    check("PANIC" not in log and "FAILED" not in log, "no failure in the log")
 
-picture = pictures / ("screen-start-1.png" if mode == "starts" else "screen-tests.png")
+picture = pictures / ("screen-start-1.png" if mode == "starts" else f"screen-{mode}.png")
 text = ""
 if picture.exists():
     # Twice as large reads better.
     image = Image.open(picture).convert("L")
     image.resize((image.width * 2, image.height * 2)).save(pictures / "ocr.png")
     text = subprocess.run(["tesseract", pictures / "ocr.png", "-", "--psm", "11"], capture_output=True, text=True).stdout
-wanted = ["Diagnostics", "20 pages"] if mode == "tests" else [f"Core version {version}"]
+wanted = {"tests": ["Diagnostics", "20 pages"], "network": ["Diagnostics"], "live": ["Diagnostics"]}.get(mode, [f"Core version {version}"])
 check(all(w in text for w in wanted), f"the picture shows {' and '.join(map(repr, wanted))}")
+
+if mode == "live":
+    check("4 of 4 passed" in log, "all four extensions went from APK to image on their real sites")
+
+if mode == "network":
+    check("PANIC" not in log, "no crash")
+    check("3 of 4 passed" in log, "three sites worked over HTTPS")
+    failure = re.search(r"^FAILED .*", log[log.find("mangapill"):], re.M)
+    check(failure and "certificate" in failure[0], f"the one with a wrong certificate was refused: {failure and failure[0]}")
 
 if mode == "tests":
     check("4 of 4 passed" in log, "all four extensions went from APK to image")
     check("200 pages" in log, "200 scrambled pages in a row")
+    check(len(re.findall(r"ms each, .* ms at most", log)) == 2, "1,000 small changes to a database, timed twice")
     check("autorun finished" in log, "the tests reached their end")
     sites = root / "crates/asobi-testsites/sites"
     result = next((card / "out").glob("*shonenjumpplus*"), None)
