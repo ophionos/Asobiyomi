@@ -1,0 +1,13 @@
+{
+  "title": "Asobiyomi",
+  "library": "Library",
+  "history": "History",
+  "browse": "Browse",
+  "extensions": "Extensions",
+  "settings": "Settings",
+  "core_failed": "The app's core could not start.",
+  "core_failed_hint": "Close the app and check that the SD card has free space.",
+  "library_put_aside": "The library's file was damaged. It was put aside as library.db.broken, and a new library was started.",
+  "library_newer": "The library comes from a newer version of the app. Update the app to use it. Nothing was changed.",
+  "library_failed": "The library could not be opened. Check that the SD card has free space, and start the app again."
+}

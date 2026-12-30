@@ -1,0 +1,130 @@
+#include "status.hpp"
+
+#include "words.hpp"
+
+using namespace brls::literals;
+
+bool isInside(brls::View* view, const brls::View* parent)
+{
+    for (; view; view = view->getParent())
+        if (view == parent)
+            return true;
+    return false;
+}
+
+StatusView::StatusView()
+{
+    setAxis(brls::Axis::COLUMN);
+    setJustifyContent(brls::JustifyContent::CENTER);
+    setAlignItems(brls::AlignItems::CENTER);
+    setGrow(1);
+    setPadding(30, 60, 30, 60);
+    // So that the buttons of the screen work while there is nothing else to focus.
+    setFocusable(true);
+    setHideHighlight(true);
+    setHideClickAnimation(true);
+
+    title = new brls::Label();
+    title->setFontSize(26);
+    title->setHorizontalAlign(brls::HorizontalAlign::CENTER);
+    addView(title);
+    text = new brls::Label();
+    text->setFontSize(20);
+    text->setMarginTop(14);
+    text->setHorizontalAlign(brls::HorizontalAlign::CENTER);
+    addView(text);
+    button = new brls::Button();
+    button->setStyle(&brls::BUTTONSTYLE_PRIMARY);
+    button->setMarginTop(28);
+    button->setMinWidth(280);
+    button->setHeight(72);
+    button->setFontSize(22);
+    button->registerClickAction([this](brls::View*) {
+        // A copy: it may show something else here at once.
+        const auto action = run;
+        if (action)
+            action();
+        return true;
+    });
+    addView(button);
+    show("", "", "", nullptr);
+}
+
+void StatusView::show(const std::string& title, const std::string& text, const std::string& action, std::function<void()> run)
+{
+    this->run = std::move(run);
+    this->title->setText(title);
+    this->text->setText(text);
+    this->text->setVisibility(text.empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
+    const bool had = isInside(brls::Application::getCurrentFocus(), this);
+    if (action.empty())
+    {
+        if (had)
+            brls::Application::giveFocus(this);
+        button->setVisibility(brls::Visibility::GONE);
+        return;
+    }
+    button->setText(action);
+    button->setVisibility(brls::Visibility::VISIBLE);
+    if (had)
+        brls::Application::giveFocus(button);
+}
+
+void StatusView::loading()
+{
+    show("status/loading"_i18n, "", "", nullptr);
+}
+
+void StatusView::error(const std::string& where, const core::Json& event, std::function<void()> retry)
+{
+    const words::Problem problem = words::problem(event);
+    core::log(where + ": error " + event.value("error", "") + " " + problem.detail);
+    show(problem.title, problem.detail, retry ? "status/retry"_i18n : "", std::move(retry));
+}
+
+void StatusView::message(const std::string& title, const std::string& text, const std::string& action, std::function<void()> run)
+{
+    show(title, text, action, std::move(run));
+}
+
+brls::View* StatusView::getDefaultFocus()
+{
+    if (getVisibility() != brls::Visibility::VISIBLE)
+        return nullptr;
+    return button->getVisibility() == brls::Visibility::VISIBLE ? static_cast<brls::View*>(button) : this;
+}
+
+Switcher::Switcher(brls::View* content)
+    : statusView(new StatusView())
+    , content(content)
+{
+    setAxis(brls::Axis::COLUMN);
+    setGrow(1);
+    addView(statusView);
+    content->setGrow(1);
+    content->setVisibility(brls::Visibility::GONE);
+    addView(content);
+}
+
+void Switcher::swap(brls::View* from, brls::View* to)
+{
+    if (to->getVisibility() == brls::Visibility::VISIBLE)
+        return;
+    const bool had = isInside(brls::Application::getCurrentFocus(), from);
+    from->setVisibility(brls::Visibility::GONE);
+    to->setVisibility(brls::Visibility::VISIBLE);
+    // Only now: a hidden view refuses the focus.
+    if (had)
+        brls::Application::giveFocus(to);
+}
+
+void Switcher::showContent()
+{
+    swap(statusView, content);
+}
+
+StatusView* Switcher::status()
+{
+    swap(content, statusView);
+    return statusView;
+}

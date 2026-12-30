@@ -1,0 +1,224 @@
+#include "extensions.hpp"
+
+#include <algorithm>
+
+#include "../images.hpp"
+#include "../settings.hpp"
+#include "source.hpp"
+#include "source_settings.hpp"
+#include "stores.hpp"
+
+using namespace brls::literals;
+
+ExtensionsTab::ExtensionsTab()
+{
+    list = new List(List::RowsWithIcons);
+    list->onSelect = [this](size_t index) { select(index); };
+    place = new Switcher(list);
+    addView(place);
+    button("extensions/search"_i18n, brls::BUTTON_Y, [this] { search(); });
+    button("extensions/remove"_i18n, brls::BUTTON_X, [this] { remove(); });
+    button("extensions/more"_i18n, brls::BUTTON_BACK, [this] { menu(); });
+    load(false);
+}
+
+void ExtensionsTab::refresh()
+{
+    load(false);
+}
+
+void ExtensionsTab::load(bool ask)
+{
+    if (ask)
+        popups::message("extensions/asking"_i18n);
+    requests.send({ { "request", "extensions" }, { "refresh", ask } }, [this](const Json& event) { show(event); });
+}
+
+void ExtensionsTab::show(const Json& event)
+{
+    if (failed(event))
+        return place->status()->error("extensions", event, [this] { load(false); });
+    for (const Json& store : event["failed"])
+        popups::message(brls::getStr("extensions/store_failed", store.is_string() ? store.get<std::string>() : store.dump()));
+    all = event["extensions"];
+    rebuild(true);
+}
+
+static std::string lower(std::string text)
+{
+    std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return c < 128 ? std::tolower(c) : c; });
+    return text;
+}
+
+void ExtensionsTab::rebuild(bool stay)
+{
+    std::vector<Item> items;
+    shown.clear();
+    const auto part = [&](const std::string& title, std::vector<std::string> states) {
+        bool first = true;
+        for (size_t i = 0; i < all.size(); i++)
+        {
+            const Json& e           = all[i];
+            const std::string state = e["state"], name = e["name"];
+            if (std::find(states.begin(), states.end(), state) == states.end())
+                continue;
+            if (!query.empty() && lower(name).find(lower(query)) == std::string::npos)
+                continue;
+            const std::string language = e.value("language", "all");
+            const bool offered         = state == "available" || state == "too_old";
+            const bool adult           = e.value("adult", false);
+            if (offered && (!settings::showsLanguage(language) || (adult && !settings::get("adult", true).get<bool>())))
+                continue;
+            if (std::exchange(first, false))
+            {
+                Item heading { title };
+                heading.heading = true;
+                items.push_back(heading);
+                shown.push_back(-1);
+            }
+            Item item { name };
+            if (state == "untrusted")
+                item.subtitle = "extensions/file"_i18n;
+            else
+            {
+                const std::string version = e.value("version", "");
+                item.subtitle = brls::getStr(adult ? "extensions/facts_adult" : "extensions/facts", words::language(language), version);
+                item.picture  = images::icon(e["package"]);
+            }
+            if (working.count(e.value("package", name)))
+                item.detail = "extensions/working"_i18n;
+            else if (state == "update")
+                item.detail = brls::getStr("extensions/update_to", e.value("new_version", ""));
+            else if (state == "too_old")
+                item.detail = "extensions/too_old"_i18n;
+            item.dim = state == "too_old";
+            items.push_back(item);
+            shown.push_back(static_cast<int>(i));
+        }
+    };
+    part("extensions/updates"_i18n, { "update" });
+    part("extensions/untrusted"_i18n, { "untrusted" });
+    part("extensions/installed"_i18n, { "installed" });
+    part("extensions/available"_i18n, { "available", "too_old" });
+    core::log("screen extensions: " + std::to_string(items.size()) + " of " + std::to_string(all.size()));
+    if (!items.empty())
+    {
+        if (items.size() == list->size())
+            list->change(std::move(items));
+        else
+            list->set(std::move(items), stay);
+        return place->showContent();
+    }
+    list->set({});
+    if (!query.empty())
+        place->status()->message(brls::getStr("library/nothing_found", query), "", "library/show_all"_i18n, [this] {
+            query.clear();
+            rebuild(false);
+        });
+    else if (!all.empty())
+        place->status()->message("extensions/other_languages"_i18n, "", "browse/languages"_i18n,
+            [this] { chooseLanguages([this] { rebuild(false); }); });
+    else
+        place->status()->message("extensions/empty"_i18n, "extensions/empty_hint"_i18n, "extensions/stores"_i18n,
+            [] { Screen::open(new StoresScreen()); });
+}
+
+void ExtensionsTab::select(size_t index)
+{
+    const Json e            = all[shown[index]];
+    const std::string state = e["state"];
+    if (working.count(e.value("package", "")))
+        return;
+    if (state == "available" || state == "update")
+        return install(e);
+    if (state == "too_old")
+        return popups::inform("extensions/too_old_hint"_i18n);
+    if (state == "untrusted")
+        return popups::ask(brls::getStr("extensions/trust_question", e["file"].get<std::string>()), "extensions/trust"_i18n, [this, e] {
+            requests.send({ { "request", "trust" }, { "file", e["file"] } }, [this](const Json& event) {
+                if (failed(event))
+                    popups::inform(words::problem(event).title);
+                load(false);
+            });
+        });
+    // Installed: what it brings.
+    requests.send({ { "request", "sources" } }, [e](const Json& event) {
+        if (failed(event))
+            return complain(event);
+        std::vector<popups::Choice> choices;
+        for (const Json& source : event["sources"])
+        {
+            if (source["package"] != e["package"] || (event["sources"].size() > 8 && !settings::showsLanguage(source["language"])))
+                continue;
+            const std::string name = brls::getStr("extensions/source", source["name"].get<std::string>(), words::language(source["language"]));
+            choices.push_back({ name, [source] { Screen::open(new SourceScreen(source)); } });
+            if (source.value("configurable", false))
+                choices.push_back({ brls::getStr("extensions/settings_of", name), [source] { Screen::open(new SourceSettingsScreen(source)); } });
+        }
+        if (!choices.empty())
+            popups::menu(e["name"], choices);
+    });
+}
+
+void ExtensionsTab::install(const Json& e)
+{
+    const std::string package = e["package"], name = e["name"];
+    working.insert(package);
+    rebuild(true);
+    requests.send({ { "request", "install" }, { "package", package }, { "store", e["store"] } }, [this, package, name](const Json& event) {
+        working.erase(package);
+        if (failed(event))
+        {
+            const words::Problem problem = words::problem(event);
+            core::log("not installed: " + package + " " + event.value("error", "") + " " + problem.detail);
+            popups::inform(brls::getStr("extensions/not_installed", name, problem.title));
+        }
+        else
+            popups::message(brls::getStr("extensions/is_installed", name));
+        load(false);
+    });
+}
+
+void ExtensionsTab::updateAll()
+{
+    const Json before = all;
+    for (const Json& e : before)
+        if (e["state"] == "update" && !working.count(e["package"]))
+            install(e);
+}
+
+void ExtensionsTab::remove()
+{
+    const auto index = list->current();
+    if (!index)
+        return;
+    const Json e            = all[shown[*index]];
+    const std::string state = e["state"];
+    if (state != "installed" && state != "update")
+        return;
+    popups::ask(brls::getStr("extensions/remove_question", e["name"].get<std::string>()), "extensions/remove"_i18n, [this, e] {
+        requests.send({ { "request", "remove_extension" }, { "package", e["package"] } }, [this](const Json& event) {
+            complain(event);
+            load(false);
+        });
+    });
+}
+
+void ExtensionsTab::search()
+{
+    popups::keyboard("extensions/search"_i18n, query, [this](const std::string& text) {
+        query = text;
+        rebuild(false);
+    });
+}
+
+void ExtensionsTab::menu()
+{
+    std::vector<popups::Choice> choices;
+    if (std::any_of(all.begin(), all.end(), [](const Json& e) { return e["state"] == "update"; }))
+        choices.push_back({ "extensions/update_all"_i18n, [this] { updateAll(); } });
+    choices.push_back({ "extensions/refresh"_i18n, [this] { load(true); } });
+    choices.push_back({ "browse/languages"_i18n, [this] { chooseLanguages([this] { rebuild(false); }); } });
+    choices.push_back({ "extensions/stores"_i18n, [] { Screen::open(new StoresScreen()); } });
+    popups::menu("extensions/more"_i18n, choices);
+}

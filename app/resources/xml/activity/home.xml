@@ -1,5 +1,0 @@
-<brls:AppletFrame>
-    <brls:Box title="@i18n/home/title" axis="column" grow="1.0" alignItems="center" justifyContent="center" focusable="true" hideHighlight="true" id="home">
-        <brls:Label id="status" fontSize="28" text="@i18n/home/starting" horizontalAlign="center" />
-    </brls:Box>
-</brls:AppletFrame>

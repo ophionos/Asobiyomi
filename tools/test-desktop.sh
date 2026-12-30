@@ -16,11 +16,10 @@ has() { [ "$(grep -c "$1" "$LOG" 2>/dev/null)" = "$2" ] || fail "'$1' should be 
 ./asobiyomi > app.txt 2>&1 &
 APP=$!
 trap 'kill $APP 2>/dev/null || true' EXIT
-for _ in $(seq 100); do grep -qs '^home shows' "$LOG" && break; sleep 0.1; done
+for _ in $(seq 100); do grep -qs '^interface ready' "$LOG" && break; sleep 0.1; done
 has '^ping answered' 1
-has '^home shows' 1
+has '^interface ready' 1
 sleep 1
-VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' ../../crates/asobi-core/Cargo.toml)"
 # Takes a picture and looks for a text in it.
 shows() {
     import -window root "$1.png"
@@ -29,9 +28,10 @@ shows() {
     echo "$1.png says: $text"
     case "$text" in *"$2"*) echo "ok    $3" ;; *) fail "'$2' is not on the screen" ;; esac
 }
-shows screen "Ready. Core version $VERSION" "the first screen shows the core's answer"
-# Nothing on the screen names this button. There are no extensions here, so the test it starts must say so.
-xdotool key minus; sleep 1.5; xdotool key x; sleep 1.5
+shows screen "Welcome" "the first screen says what to do first"
+# Hidden under Settings, Version. There are no extensions here, so the test it starts must say so.
+xdotool key --delay 200 Down Down Down Down Right; sleep 0.5; xdotool key --delay 120 $(printf 'Down %.0s' $(seq 12)) Return; sleep 1.5
+xdotool key x; sleep 1.5
 shows screen-diagnostics "no .apk files" "the hidden diagnostics screen shows the core's lines"
 
 xdotool key equal
@@ -44,7 +44,7 @@ echo "ok    + closes the app cleanly"
 echo start > "$ASOBIYOMI_DIR/autorun"
 rm "$LOG"
 for i in $(seq 20); do timeout 20 ./asobiyomi > app.txt 2>&1 || fail "start $i ended with an error"; done
-has '^home shows' 20
+has '^interface ready' 20
 has '^core stopped' 20
 echo "ok    20 starts in a row"
 ! grep -E 'PANIC|FAILED' "$LOG" || fail "a failure in the log"

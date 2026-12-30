@@ -1,0 +1,43 @@
+#pragma once
+
+#include "../ui/picture.hpp"
+#include "screen.hpp"
+
+// A manga: its details on the left, its chapters on the right.
+class MangaScreen : public Screen
+{
+  public:
+    explicit MangaScreen(int64_t id);
+    brls::View* content() override;
+    void onContentAvailable() override;
+    void onResume() override;
+
+  private:
+    // Shows what is stored; then asks the source if that isn't complete, or if the user wants it.
+    void load(bool refresh);
+    void ask();
+    void show(const Json& event);
+    void showChapters();
+    void favorite();
+    void read();
+    void markMenu();
+    void mark(const std::vector<int64_t>& chapters, bool on);
+    void menu();
+    void setFlags(int64_t clear, int64_t set);
+
+    int64_t id;
+    Json manga;
+    bool asked   = false;
+    bool asking  = false;
+    Picture* cover         = nullptr;
+    brls::Label* name      = nullptr;
+    brls::Label* people    = nullptr;
+    brls::Label* facts     = nullptr;
+    brls::Label* genres    = nullptr;
+    brls::Label* about     = nullptr;
+    brls::Label* count     = nullptr;
+    brls::Button* next     = nullptr;
+    brls::Button* keep     = nullptr;
+    List* list             = nullptr;
+    Switcher* place        = nullptr;
+};

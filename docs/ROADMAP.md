@@ -22,7 +22,7 @@ Status: `todo`, `doing`, `done`, `blocked`. `tools/check-docs.py` compares this 
 | [W205](work/W205-the-network-client.md) | The network client | W201 | M | done |
 | [W206](work/W206-extension-stores.md) | Extension stores | W203, W205 | M | done |
 | [W207](work/W207-install-update-and-remove-extensions.md) | Install, update and remove extensions | W204, W206 | M | done |
-| [W208](work/W208-tabs-settings-and-the-look.md) | Tabs, settings and the look | W201 | M | todo |
+| [W208](work/W208-tabs-settings-and-the-look.md) | Tabs, settings and the look | W201 | M | doing |
 | [W209](work/W209-browse-and-search.md) | Browse and search | W207, W208, W210 | L | todo |
 | [W210](work/W210-images.md) | Images | W205 | L | done |
 | [W211](work/W211-the-manga-screen.md) | The manga screen | W203, W208, W210 | M | todo |

@@ -1,0 +1,17 @@
+{
+  "popular": "Popular",
+  "latest": "Latest",
+  "search": "Search",
+  "search_for": "Search: {}",
+  "previous": "Previous list",
+  "next": "Next list",
+  "filter": "Filter",
+  "more": "More",
+  "in_library": "In library",
+  "empty": "Nothing here",
+  "empty_hint": "Try other words or filters.",
+  "no_filters": "This source has no filters.",
+  "settings": "Settings of this source",
+  "reset_filters": "Reset the filters",
+  "reload": "Load again"
+}

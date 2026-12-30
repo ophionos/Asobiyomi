@@ -1,0 +1,51 @@
+{
+  "sources": "Sources",
+  "adult": "Show extensions for adults (18+)",
+  "reader": "Reading",
+  "reader_direction": {
+    "title": "Direction",
+    "left_to_right": "Left to right",
+    "right_to_left": "Right to left",
+    "vertical": "Long strip"
+  },
+  "reader_fit": {
+    "title": "Page size",
+    "screen": "Whole page",
+    "width": "Full width",
+    "height": "Full height",
+    "original": "Original size"
+  },
+  "reader_split": {
+    "title": "Split double pages",
+    "portrait": "When held upright",
+    "always": "Always",
+    "never": "Never"
+  },
+  "reader_zoom_on_turn": {
+    "title": "Zoom on the next page",
+    "reset": "Start again",
+    "keep": "Keep"
+  },
+  "reader_background": {
+    "title": "Background",
+    "black": "Black",
+    "gray": "Grey",
+    "white": "White"
+  },
+  "reader_page_number": "Show the page number",
+  "reader_auto_strip": "Show webtoons as a long strip",
+  "reader_strip_width": {
+    "title": "Width of a long strip",
+    "half": "Half",
+    "three_quarters": "Three quarters",
+    "full": "Full"
+  },
+  "storage": "Storage",
+  "cache": "Covers and pages kept on the SD card",
+  "clear_question": "Delete the covers and pages kept on the SD card? They load again when needed. Your library stays.",
+  "clear": "Delete",
+  "about": "About",
+  "version": "Version",
+  "licences": "Credits and licences",
+  "note": "Asobiyomi is not connected to Nintendo, to Mihon, or to any site or extension."
+}

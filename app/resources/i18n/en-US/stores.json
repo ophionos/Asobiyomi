@@ -1,0 +1,10 @@
+{
+  "title": "Extension stores",
+  "add": "Add a store",
+  "address": "Address of the store",
+  "empty": "No stores yet",
+  "empty_hint": "Type the address of a store you trust.\nExtensions run code from the people who made them.",
+  "change": "Change the address",
+  "added": "Added: {}",
+  "remove": "Remove this store"
+}

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks a run of the app in the emulator. Usage: check-emulator-run.py tests|starts|kills|network|live card-folder picture-folder count"""
+"""Checks a run of the app in the emulator. Usage: check-emulator-run.py tests|starts|kills|network|live|screens card-folder picture-folder count"""
 import pathlib
 import re
 import sqlite3
@@ -41,10 +41,10 @@ if mode == "kills":
     check(database.execute("PRAGMA integrity_check").fetchone()[0] == "ok", "a PC reads the database too")
     sys.exit(1 if problems else 0)
 
-runs = starts if mode == "starts" else 1
+runs = starts if mode in ("starts", "screens") else 1
 for line, what in [
     ("ping answered", "the core answered"),
-    (f"home shows core version {version}", "the first screen got the answer"),
+    (f"interface ready, core version {version}", "the first screen got the answer"),
     ("interface closed", "the interface closed"),
     ("core stopped", "the core stopped"),
 ]:
@@ -53,6 +53,11 @@ for line, what in [
 if mode not in ("network", "live"):
     check("PANIC" not in log and "FAILED" not in log, "no failure in the log")
 
+if mode == "screens":
+    check(log.count("script finished") == runs, "every script reached its end")
+    print(f"      {len(re.findall('^picture ', log, re.M))} pictures to look at")
+    sys.exit(1 if problems else 0)
+
 picture = pictures / ("screen-start-1.png" if mode == "starts" else f"screen-{mode}.png")
 text = ""
 if picture.exists():
@@ -60,7 +65,7 @@ if picture.exists():
     image = Image.open(picture).convert("L")
     image.resize((image.width * 2, image.height * 2)).save(pictures / "ocr.png")
     text = subprocess.run(["tesseract", pictures / "ocr.png", "-", "--psm", "11"], capture_output=True, text=True).stdout
-wanted = {"tests": ["Diagnostics", "20 pages"], "network": ["Diagnostics"], "live": ["Diagnostics"]}.get(mode, [f"Core version {version}"])
+wanted = {"tests": ["Diagnostics", "20 pages"], "network": ["Diagnostics"], "live": ["Diagnostics"]}.get(mode, ["Welcome"])
 check(all(w in text for w in wanted), f"the picture shows {' and '.join(map(repr, wanted))}")
 
 if mode == "live":

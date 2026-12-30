@@ -1,6 +1,7 @@
 #include "core.hpp"
 
 #include "asobi_core.h"
+#include "script.hpp"
 
 namespace core
 {
@@ -38,6 +39,7 @@ void stop()
 void log(const std::string& line)
 {
     asobi_log(line.c_str());
+    script::heard(line);
 }
 
 void onCoreEvent(Handler handler)

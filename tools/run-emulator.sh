@@ -7,6 +7,7 @@
 # EMULATOR_RUN=starts  presses + on the first screen, 20 times in a row (EMULATOR_STARTS)
 # EMULATOR_RUN=kills   kills the app at a random moment while it changes a database, 200 times in a row (EMULATOR_KILLS)
 # EMULATOR_RUN=network runs the extensions over real HTTPS, against a server on this machine with made-up answers
+# EMULATOR_RUN=screens walks through the screens as tests/screens/*.txt say, with an invented store and invented sites
 # EMULATOR_RUN=live    the same on the four real sites. By hand only: they are other people's servers
 #
 # It proves that the app starts and draws, that the extensions run on the Switch's processor code, that files work and that
@@ -40,6 +41,8 @@ if [ "$MODE" = tests ]; then
     echo tests > "$CARD/autorun"
 elif [ "$MODE" = kills ]; then
     echo writes > "$CARD/autorun"
+elif [ "$MODE" = screens ]; then
+    cargo run -q --release --locked -p asobi-core --example make-test-store -- fixtures "$CARD/test-sites"
 elif [ "$MODE" = live ]; then
     cp fixtures/*.apk "$CARD/extensions/"
     echo network > "$CARD/autorun"
@@ -88,7 +91,8 @@ run_once() {
     local name=$1 press=$2 before shown=
     before=$(said '^core stopped')
     # When to take the picture: with tests the first screen is gone at once, so once they are under way.
-    local moment='^home shows' ; [ "$MODE" = starts ] || moment='^ 20 pages'
+    local moment='^interface ready' ; [ "$MODE" = starts ] || moment='^ 20 pages'
+    [ "$MODE" != screens ] || moment='^never'
     [[ "$MODE" != network && "$MODE" != live ]] || moment='^(FAILED|OK)'
     local moments=$(said "$moment")
     # Without a wrapper around it, so that RUN is the emulator itself.
@@ -109,6 +113,16 @@ run_once() {
                 import -window root "$WORK/screen-$name.png" || true
                 [ "$(identify -format %k "$WORK/screen-$name.png" 2>/dev/null || echo 0)" -lt 30 ] || break
             done
+        fi
+        if [ "$MODE" = screens ]; then
+            wanted="$(grep '^picture ' "$CARD/log.txt" 2>/dev/null | sed -n "$((taken + 1))p" | cut -d' ' -f2 || true)"
+            if [ -n "$wanted" ]; then
+                taken=$((taken + 1))
+                sleep 0.8
+                import -window root "$WORK/screen-$(printf %02d $taken)-$wanted.png" || true
+            fi
+            sleep 0.1
+            continue
         fi
         [ -z "$shown" ] || [ "$press" = no ] || xdotool key --delay 150 equal
         sleep 0.5
@@ -140,6 +154,12 @@ elif [ "$MODE" = starts ]; then
         [ "$(said '^core stopped')" = "$i" ] || break
         echo "start $i: closed after ${SECONDS} s in total"
     done
+elif [ "$MODE" = screens ]; then
+    taken=0
+    for script in tests/screens/*.txt; do
+        cp "$script" "$CARD/script" && chmod a+r "$CARD/script"
+        run_once "$(basename "$script" .txt)" no
+    done
 else
     run_once "$MODE" no
 fi
@@ -163,4 +183,4 @@ if grep -qa InvalidAccessHandler "$WORK/emulator.log"; then
 fi
 echo "===== result"
 python3 tools/check-emulator-run.py "$MODE" "$CARD" "$WORK" \
-    "$([ "$MODE" = kills ] && echo "${EMULATOR_KILLS:-200}" || echo "${EMULATOR_STARTS:-20}")"
+    "$([ "$MODE" = kills ] && echo "${EMULATOR_KILLS:-200}" || { [ "$MODE" = screens ] && ls tests/screens | wc -l; } || echo "${EMULATOR_STARTS:-20}")"

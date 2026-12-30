@@ -1,6 +1,6 @@
 # W208 Tabs, settings and the look
 
-Status: todo · Size: M · Needs: W201 · Who: AI, the owner judges it
+Status: doing · Size: M · Needs: W201 · Who: AI, the owner judges it
 
 ## Goal
 

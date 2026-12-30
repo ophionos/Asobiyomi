@@ -8,7 +8,9 @@
 #include "core.hpp"
 #include "images.hpp"
 #include "screens/diagnostics.hpp"
-#include "screens/home.hpp"
+#include "screens/main_screen.hpp"
+#include "script.hpp"
+#include "settings.hpp"
 
 using namespace brls::literals;
 
@@ -22,7 +24,7 @@ static std::string dataFolder()
 #endif
 }
 
-// The console's own font, or ours where there is none: on a PC, and in an emulator without the console's firmware.
+// Text in the console's own font, or ours where there is none: on a PC, and in an emulator without the console's firmware.
 static void chooseFont()
 {
 #ifdef __SWITCH__
@@ -33,6 +35,42 @@ static void chooseFont()
     core::log(fmt::format("no fonts from system {}.{}.{}: using our own", HOSVER_MAJOR(v), HOSVER_MINOR(v), HOSVER_MICRO(v)));
 #endif
     brls::FontLoader::USER_FONT_PATH = BRLS_ASSET("font/NotoSans-Regular.ttf");
+    brls::FontLoader::USER_ICON_PATH = BRLS_ASSET("font/buttons.ttf");
+}
+
+// The same for the pictures of the buttons, once the window is there.
+static void chooseButtons()
+{
+#ifdef __SWITCH__
+    PlFontData font;
+    if (R_SUCCEEDED(plGetSharedFontByType(&font, PlSharedFontType_NintendoExt)) && font.size > 0)
+        return;
+    // Before borealis's icons, which use the same numbers for other pictures.
+    NVGcontext* vg = brls::Application::getNVGContext();
+    const int text = brls::Application::getFont(brls::FONT_REGULAR);
+    nvgResetFallbackFontsId(vg, text);
+    if (brls::Application::loadFontFromFile("buttons", BRLS_ASSET("font/buttons.ttf")))
+        nvgAddFallbackFontId(vg, text, brls::Application::getFont("buttons"));
+    nvgAddFallbackFontId(vg, text, brls::Application::getFont(brls::FONT_MATERIAL_ICONS));
+#endif
+}
+
+static void chooseLook()
+{
+    brls::Theme light = brls::Theme::getLightTheme(), dark = brls::Theme::getDarkTheme();
+    light.addColor("asobi/faint", nvgRGB(95, 95, 100));
+    dark.addColor("asobi/faint", nvgRGB(175, 175, 182));
+    light.addColor("asobi/line", nvgRGB(200, 200, 204));
+    dark.addColor("asobi/line", nvgRGB(85, 85, 90));
+    light.addColor("asobi/placeholder", nvgRGB(205, 205, 210));
+    dark.addColor("asobi/placeholder", nvgRGB(62, 62, 67));
+    // More room for covers.
+    brls::getStyle().addMetric("brls/tab_frame/sidebar_width", 290);
+    brls::getStyle().addMetric("brls/sidebar/padding_left", 40);
+    brls::getStyle().addMetric("brls/sidebar/padding_right", 24);
+    brls::getStyle().addMetric("brls/sidebar/padding_top", 20);
+    brls::getStyle().addMetric("brls/sidebar/item_height", 74);
+    brls::getStyle().addMetric("brls/applet_frame/header_height", 76);
 }
 
 #ifndef __SWITCH__
@@ -45,6 +83,10 @@ static void addKeys()
             { brls::BRLS_KBD_KEY_MINUS, brls::BUTTON_BACK },
             { brls::BRLS_KBD_KEY_X, brls::BUTTON_X },
             { brls::BRLS_KBD_KEY_Y, brls::BUTTON_Y },
+            { brls::BRLS_KBD_KEY_Q, brls::BUTTON_LB },
+            { brls::BRLS_KBD_KEY_E, brls::BUTTON_RB },
+            { brls::BRLS_KBD_KEY_1, brls::BUTTON_LT },
+            { brls::BRLS_KBD_KEY_3, brls::BUTTON_RT },
         };
         const auto found = buttons.find(key.key);
         if (key.pressed && found != buttons.end())
@@ -70,8 +112,10 @@ int main(int, char**)
         return EXIT_FAILURE;
     }
     chooseFont();
+    chooseLook();
     images::start();
-    brls::Application::createWindow("home/title"_i18n);
+    brls::Application::createWindow("app/title"_i18n);
+    chooseButtons();
     brls::Application::setGlobalQuit(true);
 #ifndef __SWITCH__
     addKeys();
@@ -84,11 +128,12 @@ int main(int, char**)
         if (event.value("event", "") == "autorun")
             autorun = event.value("run", "");
     });
-    brls::Application::pushActivity(new HomeScreen(coreRuns, [&autorun] {
+    brls::Application::pushActivity(new MainScreen(coreRuns, [&autorun] {
         if (autorun == "start")
             brls::Application::quit();
         else if (!autorun.empty())
             brls::Application::pushActivity(new DiagnosticsScreen(autorun));
+        script::start(dataFolder() + "/script");
     }));
 
     core::Requests requests;
@@ -102,9 +147,11 @@ int main(int, char**)
     {
         core::poll();
         images::poll();
+        script::poll();
     }
     core::log("interface closed");
     images::stop();
+    settings::stop();
     core::stop();
     return EXIT_SUCCESS;
 }
