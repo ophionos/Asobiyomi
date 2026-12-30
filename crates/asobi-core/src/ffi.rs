@@ -94,6 +94,22 @@ pub unsafe extern "C" fn asobi_free_event(event: *mut c_char) {
     }
 }
 
+/// The data that came with an event, or null. Its size is in the event. Give it back with `asobi_free_bytes`.
+#[no_mangle]
+pub extern "C" fn asobi_take_bytes(id: u64) -> *mut u8 {
+    let bytes = lock(&CORE).as_ref().and_then(|core| core.take_bytes(id)).filter(|b| !b.is_empty());
+    bytes.map_or(std::ptr::null_mut(), |b| Box::into_raw(b.into_boxed_slice()).cast())
+}
+
+/// # Safety
+/// `bytes` is null or came from `asobi_take_bytes`, `size` is what its event said, and it is not used again.
+#[no_mangle]
+pub unsafe extern "C" fn asobi_free_bytes(bytes: *mut u8, size: usize) {
+    if !bytes.is_null() {
+        drop(Box::from_raw(std::ptr::slice_from_raw_parts_mut(bytes, size)));
+    }
+}
+
 /// A line from the interface for log.txt.
 ///
 /// # Safety

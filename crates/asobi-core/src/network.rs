@@ -1,5 +1,6 @@
 //! The network as the extensions see it.
 
+use crate::Fail;
 use asobi_engine::{Host, HttpRequest, HttpResponse};
 use asobi_net::{Client, Request};
 use std::cell::RefCell;
@@ -49,13 +50,44 @@ impl Host for Real {
     }
 }
 
-/// Answers from asobi-testsites, so that no site is contacted.
-pub struct TestSites;
+/// Fetches a file. Any answer but success is a failure.
+pub fn get(host: &mut dyn Host, address: &str, headers: Vec<(String, String)>) -> Result<Vec<u8>, Fail> {
+    let mut headers = headers;
+    if !headers.iter().any(|(name, _)| name.eq_ignore_ascii_case("user-agent")) {
+        headers.push(("User-Agent".into(), USER_AGENT.into()));
+    }
+    let request = HttpRequest { method: "GET".into(), url: address.into(), headers, body: None };
+    let answer = host.http(&request).map_err(|e| {
+        let (code, detail) = e.split_once(": ").unwrap_or(("connection", &e));
+        Fail { code: code.into(), detail: detail.into() }
+    })?;
+    if !(200..300).contains(&answer.status) {
+        return Err(Fail { code: "http".into(), detail: answer.status.to_string() });
+    }
+    Ok(answer.body)
+}
+
+/// Answers from asobi-testsites, so that no site is contacted. Files in `store` are at [`TEST_STORE`].
+#[derive(Default)]
+pub struct TestSites {
+    pub store: std::path::PathBuf,
+}
+
+const TEST_STORE: &str = "https://store.example/";
 
 impl Host for TestSites {
     fn http(&mut self, r: &HttpRequest) -> Result<HttpResponse, String> {
         if stopped() {
             return Err("cancelled: ".into());
+        }
+        if let Some(name) = r.url.strip_prefix(TEST_STORE).filter(|n| !n.contains("..")) {
+            let body = std::fs::read(self.store.join(name)).ok();
+            return Ok(HttpResponse {
+                status: if body.is_some() { 200 } else { 404 },
+                headers: Vec::new(),
+                body: body.unwrap_or_default(),
+                final_url: r.url.clone(),
+            });
         }
         Ok(match asobi_testsites::answer(&r.url, r.body.as_deref().unwrap_or_default()) {
             Some((body, kind)) => HttpResponse {

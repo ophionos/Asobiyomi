@@ -73,7 +73,7 @@ impl Run {
             let _ = fs::create_dir_all(self.dir.join(folder));
         }
         let result = match test {
-            Test::Offline => self.every_extension(&|| Box::new(TestSites)),
+            Test::Offline => self.every_extension(&|| Box::<TestSites>::default()),
             Test::Live => self.every_extension(&*self.host),
             Test::Endurance => self.endurance(),
             Test::Database => self.database().map_err(|e| e.to_string()),
@@ -146,7 +146,7 @@ impl Run {
             .find(|p| p.to_string_lossy().contains("shonenjumpplus"))
             .ok_or("this needs the Shonen Jump+ extension")?;
         self.line(&format!("== Endurance: {PAGES} scrambled pages"));
-        set_host(Box::new(TestSites));
+        set_host(Box::<TestSites>::default());
         let text = |e: asobi_engine::Error| e.to_string();
         let apk = fs::read(&path).map_err(|e| e.to_string())?;
         let ext = Extension::open(&apk, USER_AGENT).map_err(text)?;

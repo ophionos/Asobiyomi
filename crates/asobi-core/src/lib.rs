@@ -5,19 +5,35 @@
 //!
 //! | Request | Events |
 //! |---|---|
-//! | `{"request": "ping"}` | `pong` with `version` |
-//! | `{"request": "diagnostics", "test": "offline"}`, or `live`, `endurance`, `database`, `writes` | `line` with `text`, then `done` with `ok` |
-//! | `{"request": "pause"}`: the app goes to the background | `done` |
+//! | `ping` | `pong` with `version`, `library` |
+//! | `diagnostics`, `test`: `offline`, `live`, `endurance`, `database` or `writes` | `line` with `text`, then `done` with `ok` |
+//! | `pause`: the app goes to the background | `done` |
+//! | `settings`; `set` with `values` | `settings` with `settings`; `done` |
+//! | `space`; `clear_cache` | `space` with bytes of `covers` and `pages`; `done` |
 //!
-//! Any request can end in `error` with a code in `error`: `bad_request`, `unknown_request`, `busy`, `cancelled` or
-//! `no_thread`. Events with id 0 come from the core itself: `autorun` with `run` (docs/TESTING.md).
+//! extensions.rs and reading.rs list the rest.
+//!
+//! Any request can end in `error` with a code in `error`, and sometimes `detail`: words from an extension or a site. Codes:
+//! `bad_request`, `unknown_request`, `busy`, `cancelled`, `no_thread`, `storage`, `no_library`, `not_found`; from the network
+//! `offline`, `no_such_site`, `certificate`, `clock`, `timeout`, `connection`, `too_large`, `bad_address`, `http` (`detail` is
+//! the status) and `browser`; from extensions `source`, `not_installed`, `extension_broken`; and those in extensions.rs.
+//!
+//! An event with `bytes` comes with that many bytes of data, which [`Core::take_bytes`] hands over. Events with id 0 come from the
+//! core itself: `autorun` with `run` (docs/TESTING.md).
 
 mod app;
+mod cache;
+mod chapter_names;
 mod diagnostics;
+mod extensions;
 pub mod ffi;
 mod limits;
 pub mod log;
 mod network;
+mod pool;
+mod reading;
+pub mod signature;
+mod stores;
 mod workers;
 
 use app::Message;
@@ -59,15 +75,74 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+/// Why a request failed: a code for the interface, and words from outside if there are any.
+#[derive(Clone, Debug, PartialEq)]
+struct Fail {
+    code: String,
+    detail: String,
+}
+
+impl Fail {
+    fn new(code: &str) -> Fail {
+        Fail { code: code.into(), detail: String::new() }
+    }
+}
+
+impl From<&asobi_engine::Error> for Fail {
+    fn from(e: &asobi_engine::Error) -> Fail {
+        if let Some((code, text)) = e.network.as_deref().and_then(|n| n.split_once(": ")) {
+            if code.bytes().all(|b| b.is_ascii_lowercase() || b == b'_') {
+                return Fail { code: code.into(), detail: text.into() };
+            }
+        }
+        let code = match e.kind.as_str() {
+            "not_installed" => "not_installed",
+            "file" | "load" | "signature" => "extension_broken",
+            _ => "source",
+        };
+        Fail { code: code.into(), detail: e.message.clone() }
+    }
+}
+
+impl From<asobi_engine::Error> for Fail {
+    fn from(e: asobi_engine::Error) -> Fail {
+        Fail::from(&e)
+    }
+}
+
+/// Data for the interface that is too large for an event, by the request's number.
+type Blobs = Arc<Mutex<HashMap<u64, Vec<u8>>>>;
+
 /// The way back to the interface for one request. The request counts as open until this is dropped.
 struct Reply {
     id: u64,
     stop: network::Stop,
     open: Open,
     events: Sender<String>,
+    blobs: Blobs,
 }
 
 impl Reply {
+    fn fail(&self, fail: &Fail) {
+        self.send("error", json!({ "error": fail.code, "detail": fail.detail }));
+    }
+    /// Ends the request with facts, or with what went wrong.
+    fn end(&self, event: &str, result: Result<Value, Fail>) {
+        match result {
+            Ok(facts) => self.send(event, facts),
+            Err(fail) => self.fail(&fail),
+        }
+    }
+    fn data(&self, event: &str, bytes: Vec<u8>) {
+        let length = bytes.len();
+        // Under the same lock as in `cancel`, so that nothing stays here that nobody will take.
+        let mut blobs = lock(&self.blobs);
+        if !self.cancelled() {
+            blobs.insert(self.id, bytes);
+            drop(blobs);
+            self.send(event, json!({ "bytes": length }));
+        }
+    }
     /// A cancelled request has had its last event already.
     fn send(&self, event: &str, mut facts: Value) {
         if self.cancelled() {
@@ -99,6 +174,7 @@ pub struct Core {
     events: Mutex<Receiver<String>>,
     event_sender: Sender<String>,
     open: Open,
+    blobs: Blobs,
     thread: Option<JoinHandle<()>>,
 }
 
@@ -121,6 +197,7 @@ impl Core {
             events: Mutex::new(events),
             event_sender,
             open: Open::default(),
+            blobs: Blobs::default(),
             thread: Some(thread),
         })
     }
@@ -130,7 +207,7 @@ impl Core {
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         let stop = network::Stop::default();
         lock(&self.open).insert(id, stop.clone());
-        let reply = Reply { id, stop, open: self.open.clone(), events: self.event_sender.clone() };
+        let reply = Reply { id, stop, open: self.open.clone(), events: self.event_sender.clone(), blobs: self.blobs.clone() };
         let _ = self.messages.send(Message::Request(reply, json.to_string()));
         id
     }
@@ -138,9 +215,18 @@ impl Core {
     /// Ends a request with the event `cancelled`, at once. Whoever works on it stops as soon as they notice.
     pub fn cancel(&self, id: u64) {
         if let Some(stop) = lock(&self.open).remove(&id) {
-            stop.store(true, Ordering::Relaxed);
+            {
+                let mut blobs = lock(&self.blobs);
+                stop.store(true, Ordering::Relaxed);
+                blobs.remove(&id);
+            }
             let _ = self.event_sender.send(json!({ "id": id, "event": "error", "error": "cancelled" }).to_string());
         }
+    }
+
+    /// The data of an event with `bytes`. Once.
+    pub fn take_bytes(&self, id: u64) -> Option<Vec<u8>> {
+        lock(&self.blobs).remove(&id)
     }
 
     pub fn next_event(&self) -> Option<String> {

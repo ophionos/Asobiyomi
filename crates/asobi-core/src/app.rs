@@ -1,38 +1,87 @@
 //! The core's thread. It owns the library, and hands slow work to other threads, so that it can always answer.
 
-use crate::network::{MakeHost, Real, TestSites};
+use crate::cache::Cache;
+use crate::limits::{COVERS_ON_CARD, PAGES_ON_CARD};
+use crate::network::{MakeHost, Real, Stop, TestSites};
+use crate::pool::Pool;
+use crate::stores::Offer;
 use crate::workers::Workers;
-use crate::{diagnostics, log, Platform, Reply, VERSION};
+use crate::{diagnostics, log, Fail, Platform, Reply, VERSION};
+use asobi_db::{Library, Opened};
+use asobi_engine::Page;
 use serde_json::{json, Value};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
+
+/// Work for the core's thread, such as writing down what another thread found out.
+pub(crate) type Then = Box<dyn FnOnce(&mut App) + Send>;
 
 pub(crate) enum Message {
     Request(Reply, String),
+    Then(Then),
     Quit,
 }
 
+/// A chapter's pages, as the extension gave them.
+pub(crate) type Pages = Arc<Vec<Page>>;
+
 pub(crate) struct App {
-    dir: PathBuf,
+    pub(crate) dir: PathBuf,
     platform: Platform,
-    host: MakeHost,
-    workers: Workers,
+    pub(crate) host: MakeHost,
+    pub(crate) workers: Workers,
+    pub(crate) pool: Pool,
+    pub(crate) back: Back,
     test: Option<JoinHandle<()>>,
     /// What cookies.json holds.
     cookies: String,
+    library: Option<Library>,
+    /// How opening the library went, for the interface: `ok`, `put_aside`, `newer` or `failed`.
+    library_state: &'static str,
+    pub(crate) covers: Cache,
+    pub(crate) pages_on_card: Cache,
+    pub(crate) settings: Value,
+    /// Installed sources, by id.
+    pub(crate) sources: HashMap<i64, crate::extensions::Source>,
+    /// What each store offered last.
+    pub(crate) offers: Vec<(String, Vec<Offer>)>,
+    /// The pages of the chapters opened last, newest at the end.
+    pub(crate) pages: Vec<(i64, Pages)>,
+    /// The headers each source wants for its covers.
+    pub(crate) headers: Arc<Mutex<HashMap<i64, Vec<(String, String)>>>>,
 }
 
-pub(crate) fn run(inbox: Receiver<Message>, _to_self: Sender<Message>, dir: &Path, platform: Platform) {
-    let mut app = App::new(dir, platform);
-    for message in inbox {
+/// The way for other threads to have something done on the core's thread.
+#[derive(Clone)]
+pub(crate) struct Back(Sender<Message>);
+
+impl Back {
+    pub fn run(&self, then: impl FnOnce(&mut App) + Send + 'static) {
+        // Fails only when the core is closing.
+        let _ = self.0.send(Message::Then(Box::new(then)));
+    }
+}
+
+pub(crate) fn run(inbox: Receiver<Message>, to_self: Sender<Message>, dir: &Path, platform: Platform) {
+    let mut app = App::new(dir, platform, Back(to_self));
+    for message in &inbox {
         match message {
             Message::Request(reply, text) => app.request(reply, &text),
+            Message::Then(then) => then(&mut app),
             Message::Quit => break,
         }
     }
     app.workers.close();
+    app.pool.close();
+    // What those had to say before they ended, such as a finished installation.
+    for message in inbox.try_iter() {
+        if let Message::Then(then) = message {
+            then(&mut app);
+        }
+    }
     if let Some(test) = app.test.take() {
         let _ = test.join();
     }
@@ -52,17 +101,60 @@ fn set_up_network(dir: &Path, online: Option<fn() -> bool>) {
 }
 
 impl App {
-    fn new(dir: &Path, platform: Platform) -> App {
+    fn new(dir: &Path, platform: Platform, back: Back) -> App {
         set_up_network(dir, platform.online);
         let cookies = std::fs::read_to_string(dir.join("cookies.json")).unwrap_or_default();
         asobi_engine::load_cookies(&cookies);
         // For tests of the whole app: invented answers instead of the network.
-        let host: MakeHost = if dir.join("test-sites").exists() {
-            Arc::new(|| Box::new(TestSites))
+        let test_sites = dir.join("test-sites");
+        let host: MakeHost = if test_sites.exists() {
+            Arc::new(move || Box::new(TestSites { store: test_sites.clone() }))
         } else {
             Arc::new(|| Box::<Real>::default())
         };
-        App { dir: dir.into(), platform, workers: Workers::new(host.clone()), host, test: None, cookies }
+        let (library, library_state) = open_library(&dir.join("library.db"));
+        let cache = dir.join("cache");
+        let mut app = App {
+            dir: dir.into(),
+            platform,
+            workers: Workers::new(host.clone()),
+            pool: Pool::new(&host),
+            back,
+            host,
+            test: None,
+            cookies,
+            library,
+            library_state,
+            covers: Cache::new(&cache.join("covers"), COVERS_ON_CARD),
+            pages_on_card: Cache::new(&cache.join("pages"), PAGES_ON_CARD),
+            settings: read_json(&dir.join("settings.json")),
+            sources: HashMap::new(),
+            offers: Vec::new(),
+            pages: Vec::new(),
+            headers: Arc::default(),
+        };
+        app.load_extensions();
+        app
+    }
+
+    /// Runs something on the library. A failure is written to the log; the interface hears that storage failed.
+    pub(crate) fn library<T>(&mut self, what: impl FnOnce(&mut Library) -> asobi_db::Result<T>) -> Result<T, Fail> {
+        let library = self.library.as_mut().ok_or_else(|| Fail::new("no_library"))?;
+        what(library).map_err(|e| {
+            log::line(&format!("FAILED library: {e}"));
+            Fail::new("storage")
+        })
+    }
+
+    /// Fetches one address on a thread of the pool.
+    pub(crate) fn fetch_with(
+        &self,
+        stop: Stop,
+        work: impl FnOnce(&mut dyn FnMut(&str) -> Result<Vec<u8>, String>) + Send + 'static,
+    ) {
+        self.pool.run(stop, move |host| {
+            work(&mut |address| crate::network::get(host, address, Vec::new()).map_err(|f| f.code));
+        });
     }
 
     fn save_cookies(&mut self) {
@@ -80,7 +172,7 @@ impl App {
         match request["request"].as_str() {
             Some("ping") => {
                 log::line("ping answered");
-                reply.send("pong", json!({ "version": VERSION }));
+                reply.send("pong", json!({ "version": VERSION, "library": self.library_state }));
             }
             Some("diagnostics") => self.diagnostics(reply, &request),
             // The app goes to the background, where the console may end it without asking.
@@ -88,8 +180,48 @@ impl App {
                 self.save_cookies();
                 reply.send("done", json!({}));
             }
-            Some(_) => reply.error("unknown_request"),
+            Some("settings") => reply.send("settings", json!({ "settings": self.settings["values"] })),
+            Some("set") => self.set(reply, &request["values"]),
+            Some("space") => {
+                let (covers, pages) = (self.covers.clone(), self.pages_on_card.clone());
+                self.pool.run(reply.stop.clone(), move |_| {
+                    reply.send("space", json!({ "covers": covers.used(), "pages": pages.used() }));
+                });
+            }
+            Some("clear_cache") => {
+                let (covers, pages) = (self.covers.clone(), self.pages_on_card.clone());
+                self.pool.run(reply.stop.clone(), move |_| {
+                    covers.clear();
+                    pages.clear();
+                    reply.send("done", json!({}));
+                });
+            }
+            Some(name) => {
+                if let Some(reply) = self.extension_request(name, reply, &request) {
+                    if let Some(reply) = self.reading_request(name, reply, &request) {
+                        reply.error("unknown_request");
+                    }
+                }
+            }
             None => reply.error("bad_request"),
+        }
+    }
+
+    /// The interface's settings. The core keeps them and needs to know none.
+    fn set(&mut self, reply: Reply, values: &Value) {
+        let Some(values) = values.as_object() else { return reply.error("bad_request") };
+        if !self.settings["values"].is_object() {
+            self.settings = json!({ "version": 1, "values": {} });
+        }
+        for (key, value) in values {
+            self.settings["values"][key] = value.clone();
+        }
+        match replace_file(&self.dir.join("settings.json"), self.settings.to_string().as_bytes()) {
+            Ok(()) => reply.send("done", json!({})),
+            Err(e) => {
+                log::line(&format!("settings not saved: {e}"));
+                reply.error("storage");
+            }
         }
     }
 
@@ -106,6 +238,24 @@ impl App {
         }
         self.test = diagnostics::start(which, reply, self.dir.clone(), self.platform, self.host.clone());
     }
+}
+
+fn open_library(path: &Path) -> (Option<Library>, &'static str) {
+    match Library::open(path) {
+        Ok((library, Opened::Normally)) => (Some(library), "ok"),
+        Ok((library, Opened::PutAside(aside))) => {
+            log::line(&format!("FAILED the library was damaged. It is {} now, and a new one was made", aside.display()));
+            (Some(library), "put_aside")
+        }
+        Err(e) => {
+            log::line(&format!("FAILED the library doesn't open: {e}"));
+            (None, if e.to_string().contains("newer app") { "newer" } else { "failed" })
+        }
+    }
+}
+
+pub(crate) fn read_json(path: &Path) -> Value {
+    std::fs::read(path).ok().and_then(|t| serde_json::from_slice(&t).ok()).unwrap_or_default()
 }
 
 /// Writes a file so that a crash leaves either the old one or the new one.

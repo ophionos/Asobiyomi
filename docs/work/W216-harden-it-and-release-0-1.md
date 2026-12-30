@@ -13,6 +13,7 @@ A version that others can use.
 - The Album: work with less memory, or say clearly how to start the app.
 - User guide, licences of everything included, a check of the name.
 - A first review of the Rust and C++ by an experienced developer.
+- A separate review of `crates/asobi-core/src/signature.rs` by someone who didn't write it (from W207).
 
 ## Done when
 

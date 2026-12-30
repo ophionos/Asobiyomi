@@ -5,6 +5,7 @@
 
 use crate::limits::{EXTENSION_GROWTH, EXTENSION_STACK, OPEN_EXTENSIONS};
 use crate::network::{stop_with, MakeHost, Stop, USER_AGENT};
+use crate::signature::signer;
 use crate::{lock, log};
 use asobi_engine::{set_host, set_memory_guard, thread_memory, Error, Extension};
 use std::collections::{HashMap, VecDeque};
@@ -34,6 +35,8 @@ struct Open {
 #[derive(Clone)]
 struct Installed {
     file: PathBuf,
+    /// Whose signature the file must have (signature.rs).
+    key: String,
     preferences: String,
 }
 
@@ -62,10 +65,10 @@ impl Workers {
     }
 
     /// Makes an extension known, or replaces it: a new version, or other settings. An open one is closed once it is done.
-    pub fn install(&self, package: &str, file: PathBuf, preferences: String) {
+    pub fn install(&self, package: &str, file: PathBuf, key: String, preferences: String) {
         let mut state = lock(&self.0.state);
         state.open.remove(package);
-        state.installed.insert(package.into(), Installed { file, preferences });
+        state.installed.insert(package.into(), Installed { file, key, preferences });
     }
 
     /// Later openings get these settings. The open one has them already.
@@ -139,6 +142,11 @@ impl Workers {
             set_host((this.0.host)());
             let extension = std::fs::read(&installed.file)
                 .map_err(|e| Error::new("file", e.to_string()))
+                .and_then(|apk| match signer(&apk) {
+                    Ok(key) if key == installed.key => Ok(apk),
+                    // Someone changed the file on the card after it was installed.
+                    other => Err(Error::new("signature", format!("{other:?}"))),
+                })
                 .and_then(|apk| Extension::open_with(&apk, USER_AGENT, &installed.preferences));
             match &extension {
                 Ok(_) => log::line(&format!("opened {name}")),
@@ -219,10 +227,15 @@ mod tests {
             .unwrap()
     }
 
+    fn install(w: &Workers, package: &str, name: &str, preferences: String) {
+        let key = signer(&std::fs::read(file(name)).unwrap()).unwrap();
+        w.install(package, file(name), key, preferences);
+    }
+
     fn workers(host: impl Fn() -> Box<dyn Host> + Send + Sync + 'static) -> Workers {
         let w = Workers::new(Arc::new(host));
         for name in FOUR {
-            w.install(name, file(name), "{}".into());
+            install(&w, name, name, "{}".into());
         }
         w
     }
@@ -247,7 +260,7 @@ mod tests {
                 }
                 return Err("cancelled: ".into());
             }
-            TestSites.http(r)
+            TestSites::default().http(r)
         }
     }
 
@@ -273,8 +286,8 @@ mod tests {
 
     #[test]
     fn at_most_four_are_open() {
-        let w = workers(|| Box::new(TestSites));
-        w.install("fifth", file(FOUR[0]), "{}".into());
+        let w = workers(|| Box::<TestSites>::default());
+        install(&w, "fifth", FOUR[0], "{}".into());
         let stop = Stop::default();
         let mut all: Vec<_> = (0..3).flat_map(|_| FOUR.iter().chain(&["fifth"])).map(|n| popular(&w, n, &stop)).collect();
         for told in all.drain(..) {
@@ -290,18 +303,20 @@ mod tests {
 
     #[test]
     fn a_broken_file_is_an_error_each_time() {
-        let w = Workers::new(Arc::new(|| Box::new(TestSites)));
-        w.install("x", "/nowhere".into(), "{}".into());
+        let w = Workers::new(Arc::new(|| Box::<TestSites>::default()));
+        w.install("x", "/nowhere".into(), String::new(), "{}".into());
+        w.install("y", file(FOUR[0]), "someone else's".into(), "{}".into());
         for _ in 0..2 {
-            let error = popular(&w, "x", &Stop::default()).recv().unwrap().unwrap_err();
-            assert_eq!(error.kind, "file");
+            for (name, kind) in [("x", "file"), ("y", "signature")] {
+                assert_eq!(popular(&w, name, &Stop::default()).recv().unwrap().unwrap_err().kind, kind);
+            }
         }
         w.close();
     }
 
     #[test]
     fn settings_reach_the_extension_and_outlive_it() {
-        let w = workers(|| Box::new(TestSites));
+        let w = workers(|| Box::<TestSites>::default());
         let ask = |change: bool| {
             let (tell, told) = channel();
             w.run(FOUR[2], Stop::default(), move |e| {
@@ -325,7 +340,7 @@ mod tests {
         assert_eq!((switch, list), ((PreferenceKind::Switch, json!(false), 0), (PreferenceKind::List, json!(""), 3)));
         let kept = ask(true).2;
         // As after a restart.
-        w.install(FOUR[2], file(FOUR[2]), kept);
+        install(&w, FOUR[2], FOUR[2], kept);
         let (switch, list, _) = ask(false);
         assert_eq!((switch.1, list.1), (json!(true), json!(".256.jpg")));
         w.close();

@@ -36,6 +36,7 @@ in `switch/` set up threads and system services.
 | Interface | borealis, drawing, texture upload |
 | Core | Takes requests, owns the database, sends events |
 | One for each open extension, at most 4 | Runs it |
+| Pool (4) | Covers, stores, files on the card |
 | Image workers (2) | Decode and scale pages |
 
 **Why a thread for each extension (D23):** dexvm keeps its state per thread, and an extension waits while its request is on the

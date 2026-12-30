@@ -13,6 +13,7 @@
 | [curl](https://curl.se) 8.12.1 | downloaded by `switch/curl.sh` | curl's own (like MIT) | The network on the Switch |
 | [mbedTLS](https://github.com/Mbed-TLS/mbedtls) 2.28 | from devkitPro | Apache-2.0 | HTTPS on the Switch |
 | Mozilla's certificates, as [webpki-root-certs](https://github.com/rustls/webpki-roots) | downloaded by cargo | CDLA-Permissive-2.0 | Whom HTTPS trusts |
+| [rsa](https://github.com/RustCrypto/RSA) 0.10 and [p256](https://github.com/RustCrypto/elliptic-curves) 0.14 | downloaded by cargo | MIT or Apache-2.0 | Checking who signed an extension |
 | [libc](https://github.com/rust-lang/libc) 0.2.186 | downloaded by `switch/env.sh` | MIT or Apache-2.0 | C types |
 | [libnx](https://github.com/switchbrew/libnx) and [devkitPro](https://devkitpro.org) | build tools and libraries | ISC and others | Building and running on the Switch |
 

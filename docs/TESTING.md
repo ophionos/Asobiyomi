@@ -37,7 +37,8 @@ SD card layout:
 /switch/asobiyomi/library.db          the library, with library.db-wal while the app runs
 /switch/asobiyomi/cookies.json        what sites asked us to remember
 /switch/asobiyomi/network.json        optional: {"proxy": "http://address:port", "certificates": "file.pem"}
-/switch/asobiyomi/test-sites          optional, may be empty: invented answers instead of the network
+/switch/asobiyomi/test-sites          optional folder: invented answers instead of the network. With an invented
+                                      store in it (`make-test-store`), add https://store.example/repo.json
 /switch/asobiyomi/autorun             optional: "tests" runs the offline tests and closes, "start" closes at once
 ```
 

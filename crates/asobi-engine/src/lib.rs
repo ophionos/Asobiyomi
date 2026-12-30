@@ -421,6 +421,19 @@ pub enum PreferenceKind {
     Note,
 }
 
+impl PreferenceKind {
+    pub fn name(self) -> &'static str {
+        match self {
+            PreferenceKind::Header => "header",
+            PreferenceKind::Switch => "switch",
+            PreferenceKind::List => "list",
+            PreferenceKind::MultiList => "multi_list",
+            PreferenceKind::Text => "text",
+            PreferenceKind::Note => "note",
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Preference {
     pub kind: PreferenceKind,
