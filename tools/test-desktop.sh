@@ -32,7 +32,7 @@ shows screen "Welcome" "the first screen says what to do first"
 # Hidden under Settings, Version. There are no extensions here, so the test it starts must say so.
 xdotool key --delay 200 Down Down Down Down Right; sleep 0.5; xdotool key --delay 120 $(printf 'Down %.0s' $(seq 12)) Return; sleep 1.5
 xdotool key x; sleep 1.5
-shows screen-diagnostics "no .apk files" "the hidden diagnostics screen shows the core's lines"
+shows screen-diagnostics "no extension to test" "the hidden diagnostics screen shows the core's lines"
 
 xdotool key equal
 for _ in $(seq 100); do kill -0 $APP 2>/dev/null || break; sleep 0.1; done
