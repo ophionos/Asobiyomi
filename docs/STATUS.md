@@ -25,6 +25,8 @@ owner), then W216, the release.
 
 - With 1,000 manga in the library one frame took 0.2 to 1 s in the emulator, less the second time. Not seen on a PC (W218 looks at it).
 - After a pause, the strip goes on at the top of the page, not at the exact spot.
+- On a PC and in the emulator, Japanese, Chinese and Korean titles are boxes: our own font has none of them. A console has its own
+  fonts for them (W218 checks it).
 - No AVIF or JPEG XL images. The survey counts who names them.
 
 ## Questions for the owner

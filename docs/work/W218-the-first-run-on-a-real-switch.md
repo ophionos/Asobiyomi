@@ -14,7 +14,9 @@ Everything the emulator can't prove, checked in one go on a complete app (D15).
 - Sleep and wake while reading and while loading. Close and start it 10 times. Dock and undock.
 - Start it from the Album as well.
 - Pull the plug once while it writes (only with a backup of the card).
-- Say whether the look is right (from W208), or what should change. Before that, the pictures in the pull request.
+- Say whether the look is right (from W208), or what should change. Pictures: `desktop-pictures` under "PC tests" on GitHub's
+  Actions page.
+- Look at a Japanese, a Chinese and a Korean title: real letters, or boxes?
 - The four test extensions on their live sites: A in the diagnostics (from W209).
 - On a PC with your store's address: the survey of W217, and send its table. It asks only the store.
 - Look at the 1,000 manga of W214 if your library is large: does scrolling stutter?
