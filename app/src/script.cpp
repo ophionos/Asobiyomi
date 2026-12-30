@@ -17,7 +17,10 @@ static constexpr auto PATIENCE = std::chrono::seconds(60);
 static std::deque<std::string> steps;
 static std::vector<std::string> lines;
 static std::optional<std::string> text;
-static Clock::time_point next, deadline;
+static Clock::time_point next, deadline, frame;
+static bool timing    = false;
+static int frames     = 0, slow = 0;
+static double longest = 0;
 static brls::ControllerButton pressed = brls::_BUTTON_MAX;
 
 void start(const std::string& path)
@@ -79,6 +82,14 @@ static void stop(const std::string& why)
 void poll()
 {
     const auto now = Clock::now();
+    if (timing)
+    {
+        const double ms = std::chrono::duration<double, std::milli>(now - frame).count();
+        frames++;
+        slow += ms > 20;
+        longest = std::max(longest, ms);
+    }
+    frame = now;
     if (steps.empty() || now < next)
         return;
     const std::string step = steps.front();
@@ -135,6 +146,22 @@ void poll()
             return;
         core::log("picture " + rest);
         pause = std::chrono::milliseconds(2500);
+    }
+    else if (verb == "tap" || verb == "swipe")
+    {
+        if (brls::Application::isInputBlocks())
+            return;
+        core::log(verb + " " + rest);
+        pause = std::chrono::milliseconds(1500);
+    }
+    else if (verb == "frames")
+    {
+        // The first one starts counting, the next one tells.
+        if (timing)
+            core::log(fmt::format("frames: {} {}, {:.0f} ms at most, {} over 20 ms", rest, frames, longest, slow));
+        timing = !timing;
+        frames = slow = 0;
+        longest = 0;
     }
     else if (verb == "quit")
     {

@@ -1,5 +1,8 @@
+#include <algorithm>
 #include "list.hpp"
 
+#include "../core.hpp"
+#include "../images.hpp"
 #include "picture.hpp"
 #include "ui/TextFit.hpp"
 
@@ -174,13 +177,27 @@ List::List(Shape shape)
 
 List::~List()
 {
+    // To see in the tests that a long list needs no more of them than a short one.
+    if (items.size() > 100)
+        core::log(fmt::format("list closed: {} items in {} cells, {} MB of pictures", items.size(), cells(),
+            images::textures().used() / 1048576));
     setSource(nullptr);
 }
 
 void List::set(std::vector<Item> items, bool stay)
 {
     size_t focus = stay ? focusIndex() : 0;
-    // The cells must let go of the old items first.
+    if (focus < this->items.size() && !this->items[focus].picture.empty())
+    {
+        // The focus follows its item to another place.
+        const Item& before = this->items[focus];
+        const auto away    = [focus](size_t i) { return i > focus ? i - focus : focus - i; };
+        std::optional<size_t> nearest;
+        for (size_t i = 0; i < items.size(); i++)
+            if (items[i].picture == before.picture && items[i].title == before.title && (!nearest || away(i) < away(*nearest)))
+                nearest = i;
+        focus = nearest.value_or(focus);
+    }
     this->items = std::move(items);
     while (focus + 1 < this->items.size() && this->items[focus].heading)
         focus++;
@@ -195,6 +212,9 @@ void List::add(std::vector<Item> items)
 
 void List::change(std::vector<Item> items)
 {
+    const auto same = [](const Item& a, const Item& b) { return a.title == b.title && a.heading == b.heading; };
+    if (!std::equal(items.begin(), items.end(), this->items.begin(), this->items.end(), same))
+        return set(std::move(items), true);
     this->items = std::move(items);
     rebind();
 }

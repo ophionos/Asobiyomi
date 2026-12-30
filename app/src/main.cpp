@@ -1,6 +1,8 @@
 // Asobiyomi's interface. Everything that isn't a screen is in the Rust core (docs/ARCHITECTURE.md).
 #include <borealis.hpp>
+#include <cstdio>
 #include <cstdlib>
+#include <exception>
 #ifdef __SWITCH__
 #include <switch.h>
 #endif
@@ -95,8 +97,58 @@ static void addKeys()
 }
 #endif
 
+// An exception that nobody caught, and that main's loop could not get over.
+static void leaveReport()
+{
+    std::string what = "unknown";
+    try
+    {
+        if (const auto e = std::current_exception())
+            std::rethrow_exception(e);
+    }
+    catch (const std::exception& e)
+    {
+        what = e.what();
+    }
+    catch (...)
+    {
+    }
+    what = "Asobiyomi " APP_VERSION " ended by an exception: " + what + "\n";
+    core::log("FAILED " + what);
+    if (FILE* file = std::fopen((dataFolder() + "/crash.txt").c_str(), "w"))
+    {
+        std::fputs(what.c_str(), file);
+        std::fclose(file);
+    }
+    std::abort();
+}
+
+// One frame. What goes wrong on one screen, such as an answer it didn't expect, must not end the app.
+static bool frame()
+{
+    static int failures = 0;
+    try
+    {
+        const bool more = brls::Application::mainLoop();
+        images::poll();
+        script::poll();
+        core::poll();
+        failures = 0;
+        return more;
+    }
+    catch (const std::exception& e)
+    {
+        core::log(std::string("FAILED on a screen: ") + e.what());
+        // The same in every frame: there is no way on.
+        if (++failures == 30)
+            throw;
+        return true;
+    }
+}
+
 int main(int, char**)
 {
+    std::set_terminate(leaveReport);
     const bool coreRuns = core::start(dataFolder());
 
     // borealis's own warnings, in our log.
@@ -143,11 +195,8 @@ int main(int, char**)
     });
 
     // borealis frees its screens and the window when the loop ends.
-    while (brls::Application::mainLoop())
+    while (frame())
     {
-        core::poll();
-        images::poll();
-        script::poll();
     }
     core::log("interface closed");
     images::stop();

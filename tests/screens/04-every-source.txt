@@ -1,0 +1,76 @@
+# after 03-sources: a manga and its first page from the other three extensions, and MangaDex's settings after a restart.
+wait screen library
+press down
+press down
+wait screen browse
+press right
+picture sources
+press -
+sleep 300
+press B
+press A
+wait screen source
+press -
+press A
+wait screen source settings
+picture source-settings
+press B
+press B
+sleep 500
+repeat 2 press down
+press A
+wait screen source
+sleep 1500
+picture mangapill
+press A
+wait screen manga
+wait screen manga
+sleep 800
+press A
+wait reader: 
+sleep 2000
+picture mangapill-page
+press B
+sleep 500
+press B
+sleep 500
+press B
+sleep 500
+repeat 1 press down
+press A
+wait screen source
+sleep 1500
+picture mangasushi
+press A
+wait screen manga
+wait screen manga
+sleep 1500
+press A
+wait reader: 
+sleep 2000
+picture mangasushi-page
+press B
+sleep 500
+press B
+sleep 500
+press B
+sleep 500
+repeat 1 press down
+press A
+wait screen source
+sleep 1500
+picture shonen
+press A
+wait screen manga
+wait screen manga
+sleep 1500
+press A
+wait reader: 
+sleep 2000
+picture shonen-page
+press B
+sleep 500
+press B
+sleep 500
+press B
+quit

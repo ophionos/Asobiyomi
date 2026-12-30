@@ -3,6 +3,8 @@
 
 pub const MB: usize = 1 << 20;
 
+/// Less than this means that the app was started from the Album. The user hears how to do better.
+pub const LITTLE_MEMORY: usize = 1024 * MB;
 /// Extensions kept open at once. The one used least recently is closed.
 pub const OPEN_EXTENSIONS: usize = 4;
 /// An extension cleans up after this much new memory.

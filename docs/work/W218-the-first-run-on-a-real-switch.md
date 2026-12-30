@@ -14,6 +14,10 @@ Everything the emulator can't prove, checked in one go on a complete app (D15).
 - Sleep and wake while reading and while loading. Close and start it 10 times. Dock and undock.
 - Start it from the Album as well.
 - Pull the plug once while it writes (only with a backup of the card).
+- Say whether the look is right (from W208), or what should change. Before that, the pictures in the pull request.
+- The four test extensions on their live sites: A in the diagnostics (from W209).
+- On a PC with your store's address: the survey of W217, and send its table. It asks only the store.
+- Look at the 1,000 manga of W214 if your library is large: does scrolling stutter?
 - Send the log, and crash reports if there are any.
 
 ## Not here
@@ -27,7 +31,7 @@ Everything the emulator can't prove, checked in one go on a complete app (D15).
 ## Good to know
 
 - Expect a second and a third round. This is the first time that any of it meets real hardware.
-- A test on a borrowed or second console earlier would lower the risk. Today's app is enough for that: − opens the tests.
+- A test on a borrowed or second console earlier would lower the risk. Today's app is enough for that: **Settings > Version** opens the tests.
 
 ## Result
 

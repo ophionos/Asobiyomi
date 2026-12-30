@@ -50,6 +50,11 @@ for line, what in [
 ]:
     count = len(re.findall(f"^{re.escape(line)}", log, re.M))
     # The diagnostics and the settings ask the core again.
+    if line.startswith("core stopped") and count < runs:
+        # Ryubing itself sometimes crashes while the app closes its window, also when nothing is going on (docs/TESTING.md).
+        ended = len(list(pictures.glob("ended-*.log")))
+        print(f"      the emulator crashed {ended} times while the app was closing")
+        count += min(ended, log.count("interface closed") - count)
     check(count == runs or line == "ping answered" and count > runs, f"{what}: {count} of {runs} times")
 if mode not in ("network", "live"):
     check("PANIC" not in log and "FAILED" not in log, "no failure in the log")

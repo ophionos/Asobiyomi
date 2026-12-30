@@ -35,7 +35,7 @@ chmod +x "$EMULATOR"
 # A fresh virtual SD card.
 export XDG_CONFIG_HOME="$WORK/config"
 CARD="$XDG_CONFIG_HOME/Ryujinx/sdcard/switch/asobiyomi"
-rm -rf "$XDG_CONFIG_HOME" "$WORK"/screen-*.png && mkdir -p "$CARD/extensions"
+rm -rf "$XDG_CONFIG_HOME" "$WORK"/screen-*.png "$WORK"/ended-*.log && mkdir -p "$CARD/extensions"
 if [ "$MODE" = tests ]; then
     cp fixtures/*.apk "$CARD/extensions/"
     echo tests > "$CARD/autorun"
@@ -104,7 +104,8 @@ run_once() {
     while kill -0 $RUN 2>/dev/null && [ $SECONDS -lt $end ]; do
         [ "$(said '^core stopped')" -gt "$before" ] && break
         [ "$(said '^PANIC')" -gt 0 ] && break
-        broken && break
+        # Long enough for it to write down where.
+        broken && sleep 8 && break
         if [ -z "$shown" ] && [ "$(said "$moment")" -gt "$moments" ]; then
             shown=1
             # A busy machine may still be fading the screen in: until then it has a handful of colours.
@@ -115,20 +116,16 @@ run_once() {
             done
         fi
         if [ "$MODE" = screens ]; then
-            wanted="$(grep '^picture ' "$CARD/log.txt" 2>/dev/null | sed -n "$((taken + 1))p" | cut -d' ' -f2 || true)"
-            if [ -n "$wanted" ]; then
-                taken=$((taken + 1))
-                sleep 0.8
-                import -window root "$WORK/screen-$(printf %02d $taken)-$wanted.png" || true
-            fi
+            if grant_wish "$CARD/log.txt" $((taken + 1)) "$WORK/screen-"; then taken=$((taken + 1)); fi
             sleep 0.1
             continue
         fi
         [ -z "$shown" ] || [ "$press" = no ] || xdotool key --delay 150 equal
         sleep 0.5
     done
-    # The emulator stays open after the app has closed.
+    # The emulator stays open after the app has closed. If it isn't, it crashed: keep what it said.
     sleep 1
+    kill -0 $RUN 2>/dev/null || { echo "the emulator ended by itself in run $name"; cp "$WORK/emulator.log" "$WORK/ended-$name.log"; }
     kill $RUN 2>/dev/null || true
     wait $RUN 2>/dev/null || true
     RUN=
@@ -155,9 +152,11 @@ elif [ "$MODE" = starts ]; then
         echo "start $i: closed after ${SECONDS} s in total"
     done
 elif [ "$MODE" = screens ]; then
-    taken=0
-    for script in tests/screens/*.txt; do
-        cp "$script" "$CARD/script" && chmod a+r "$CARD/script"
+    source tools/script-wishes.sh
+    EMULATOR_SCRIPTS="${EMULATOR_SCRIPTS:-$(grep -L '^# only on a PC' tests/screens/*.txt)}"
+    taken=0 pictures=0
+    for script in $EMULATOR_SCRIPTS; do
+        tools/prepare-script.sh "$script" "$CARD" && chmod -R a+rwX "$CARD"
         run_once "$(basename "$script" .txt)" no
     done
 else
@@ -183,4 +182,4 @@ if grep -qa InvalidAccessHandler "$WORK/emulator.log"; then
 fi
 echo "===== result"
 python3 tools/check-emulator-run.py "$MODE" "$CARD" "$WORK" \
-    "$([ "$MODE" = kills ] && echo "${EMULATOR_KILLS:-200}" || { [ "$MODE" = screens ] && ls tests/screens | wc -l; } || echo "${EMULATOR_STARTS:-20}")"
+    "$([ "$MODE" = kills ] && echo "${EMULATOR_KILLS:-200}" || { [ "$MODE" = screens ] && wc -w <<< "$(echo $EMULATOR_SCRIPTS)"; } || echo "${EMULATOR_STARTS:-20}")"

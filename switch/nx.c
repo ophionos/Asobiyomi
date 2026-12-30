@@ -57,6 +57,15 @@ int __wrap_pthread_create(pthread_t* thread, const pthread_attr_t* attr, void* (
     return r;
 }
 
+// Ryubing lets an ended thread run a little longer than the system says, sometimes until after its stack is gone, and then ends
+// with an error. On a console an ended thread is ended, and this only costs a moment.
+extern Result __real_threadClose(Thread* t);
+Result __wrap_threadClose(Thread* t);
+Result __wrap_threadClose(Thread* t) {
+    svcSleepThread(10 * 1000 * 1000);
+    return __real_threadClose(t);
+}
+
 // ---- Memory ---------------------------------------------------------------------------------------------------
 
 // 1 when started over a game (full memory), 0 from the Album.

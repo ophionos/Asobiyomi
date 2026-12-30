@@ -82,3 +82,22 @@ mbedTLS, and bring Mozilla's list along. The price: a new list needs a new versi
 **D23. One thread for each open extension.** (2026-12-30) Two or three shared threads were planned. But then a site that never
 answers would hold up any other extension on its thread. With its own thread it holds up nobody, its memory can be counted, and
 closing it gives everything back. At most four are open.
+
+**D24. A test script presses the buttons.** (2026-12-30) A file `script` in the app's folder presses, touches, types, waits for lines in
+the log and asks for pictures. The same scripts walk through every screen on a PC and in the emulator. So "it works" can be repeated.
+
+**D25. Actions are in the bar at the bottom.** (2026-12-30) As on the console's own screens: what a button does is written there, and
+can be tapped. − opens the rest. No icons to guess.
+
+**D26. One setting for how the console is held.** (2026-12-30) suwayomi-nx has one for pages and another for strips. Ours is the same
+for both: people hold the console the way they hold it. Direction and fit can be chosen for one manga (`reader_flags`: bits 0-1
+direction, 2-4 fit, 0 means "as in the settings").
+
+**D27. libwebp from its authors.** (2026-12-30) devkitPro's version is from before the fix of CVE-2023-4863, and our images come from
+strangers.
+
+**D28. Unscrambled pages stay PNG.** (2026-12-30) Handing over bare pixels would save about 4 of 14 ms, and take about four times the
+space on the card.
+
+**D29. A moment before a thread's memory is freed.** (2026-12-30) In Ryubing an ended thread sometimes runs a little longer, and the
+emulator crashed when its stack was already gone. `nx.c` waits 10 ms before. On a console it isn't needed and does no harm.

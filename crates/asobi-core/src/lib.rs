@@ -27,13 +27,14 @@ mod chapter_names;
 mod diagnostics;
 mod extensions;
 pub mod ffi;
+mod last_run;
 mod limits;
 pub mod log;
 mod network;
 mod pool;
 mod reading;
 pub mod signature;
-mod stores;
+pub mod stores;
 mod workers;
 
 use app::Message;

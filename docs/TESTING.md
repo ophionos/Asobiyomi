@@ -23,7 +23,21 @@ misbehaves.
 text in a picture of it, closes it, and starts it 20 times. GitHub does both after each push and keeps the pictures.
 
 To use it: `cd build/desktop && ./asobiyomi`. Arrows, Enter and Escape work, and the keys `=` `-` `X` `Y` are the buttons
-+ − X Y. It writes in `asobiyomi-data` there, or in the folder named by `ASOBIYOMI_DIR`. It uses your real network.
++ − X Y, and `Q` `E` `1` `3` are L R ZL ZR. It writes in `asobiyomi-data` there, or in the folder named by `ASOBIYOMI_DIR`. It uses your real network.
+
+## Walking through the screens
+
+`tools/test-screens.sh` runs the scripts in `tests/screens` on the desktop app: an invented store, invented sites, every screen, with
+pictures in `build/screens` (`DARK=1` for the dark look). `EMULATOR_RUN=screens tools/run-emulator.sh` runs the same ones in the
+emulator, and `EMULATOR_SCRIPTS` chooses some. `app/src/script.hpp` lists the steps. A script's comments prepare its run:
+
+| Comment | Means |
+|---|---|
+| `# after 02-reading` | Goes on with what that script left. Without it the data start empty (on the PC) |
+| `# offline`, `# slow` | No network, or 5 seconds for each answer |
+| `# library 1000` | So many invented manga in the library |
+| `# only on a PC` | The emulator skips it: it passes no mouse on, so touch is tried on the PC only |
+| `# crashed`, `# crashed often` | The last run crashed, or the last two ended early |
 
 ## The app's files and the diagnostics
 
@@ -38,11 +52,14 @@ SD card layout:
 /switch/asobiyomi/cookies.json        what sites asked us to remember
 /switch/asobiyomi/network.json        optional: {"proxy": "http://address:port", "certificates": "file.pem"}
 /switch/asobiyomi/test-sites          optional folder: invented answers instead of the network. With an invented
-                                      store in it (`make-test-store`), add https://store.example/repo.json
+                                      store in it (`make-test-store`), add https://store.example/repo.json.
+                                      A file `offline` or `slow` in it cuts or slows that network
+/switch/asobiyomi/script              optional: presses buttons by itself, see "Walking through the screens"
+/switch/asobiyomi/crash-last.txt      a report, if the app crashed
 /switch/asobiyomi/autorun             optional: "tests" runs the offline tests and closes, "start" closes at once
 ```
 
-**−** on the first screen opens the diagnostics. The bar at the bottom doesn't mention it.
+**Settings > Version** opens the diagnostics.
 
 | Button | Does |
 |---|---|
@@ -70,6 +87,7 @@ contacted. `EMULATOR_RUN` chooses something else:
 | `starts` | Checks the first screen and presses + on it, 20 times in a row | 5 min |
 | `kills` | Kills the app at a random moment while it changes a database, 200 times, and checks the database each time | 25 min |
 | `network` | The four extensions over real HTTPS, against `tools/test-proxy.py` on the same machine | 1 min |
+| `screens` | Walks through every screen (`tests/screens`) and takes pictures | 9 min |
 | `live` | The four extensions on their real sites. By hand only: they are other people's servers | 1 min |
 
 - On GitHub: put `[emulator]` in a commit message, `[kills]` or `[live]` for those. It takes the newest `asobiyomi.nro` of the branch, so build that first
@@ -79,7 +97,10 @@ contacted. `EMULATOR_RUN` chooses something else:
 - By hand on any PC: open the `.nro` in Ryubing. Its SD card is the `sdcard` folder in the emulator's own folder.
 
 Its times are not the console's: the emulator translates the program while it runs. HTTPS works, because
-the app brings its own certificates (D22). Without firmware there are no system fonts: the text is in our own font, and the pictures of the buttons are missing or wrong.
+the app brings its own certificates (D22). Without firmware there are no system fonts: the text is in our own font, and so are the pictures of the buttons.
+
+Ryubing itself crashes in about one of twelve runs while an app closes its window, also when nothing is going on: 2 of 21 quiet runs and
+3 of 36 busy ones. The check says so when it happens, and doesn't count it against the app.
 
 ## On Claude's cloud machine
 

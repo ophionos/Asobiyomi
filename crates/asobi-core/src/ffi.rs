@@ -28,6 +28,7 @@ pub unsafe extern "C" fn asobi_start(dir: *const c_char) -> c_int {
     let dir = string(dir);
     let platform = lock(&PLATFORM).unwrap_or_default();
     let _ = std::fs::create_dir_all(&dir);
+    crate::last_run::shorten_log(Path::new(&dir));
     log::open(&Path::new(&dir).join("log.txt"));
     log::line(&format!(
         "\nAsobiyomi {} on {}, clock {}, {} KB of {} MB in use",

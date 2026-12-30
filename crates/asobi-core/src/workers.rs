@@ -163,7 +163,12 @@ impl Workers {
             drop(extension);
             log::line(&format!("closed {name}"));
         });
-        state.threads.retain(|t| !t.is_finished());
+        // Joined, not only forgotten: the Switch gives a thread's memory back only then.
+        let (ended, running): (Vec<_>, Vec<_>) = std::mem::take(&mut state.threads).into_iter().partition(|t| t.is_finished());
+        state.threads = running;
+        for thread in ended {
+            let _ = thread.join();
+        }
         match thread {
             Ok(thread) => {
                 state.threads.push(thread);

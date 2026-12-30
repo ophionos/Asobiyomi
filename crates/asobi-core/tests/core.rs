@@ -51,6 +51,20 @@ fn ping_and_bad_requests() {
 }
 
 #[test]
+fn little_memory_is_told() {
+    for (total, little) in [(0, false), (260 << 20, true), (3200 << 20, false)] {
+        let memory_total: fn() -> usize = match total >> 20 {
+            0 => || 0,
+            260 => || 260 << 20,
+            _ => || 3200 << 20,
+        };
+        let core = Core::start(&folder("memory"), Platform { memory_total, ..Platform::default() }).unwrap();
+        core.request(r#"{"request":"ping"}"#);
+        assert_eq!(next(&core)["little_memory"], little, "{total}");
+    }
+}
+
+#[test]
 fn a_long_test_blocks_nothing_and_can_be_cancelled() {
     let dir = folder("cancel");
     add_extension(&dir, "ja.shonenjumpplus-v1.6.3");

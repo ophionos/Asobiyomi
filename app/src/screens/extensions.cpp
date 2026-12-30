@@ -100,13 +100,10 @@ void ExtensionsTab::rebuild(bool stay)
     part("extensions/untrusted"_i18n, { "untrusted" });
     part("extensions/installed"_i18n, { "installed" });
     part("extensions/available"_i18n, { "available", "too_old" });
-    core::log("screen extensions: " + std::to_string(items.size()) + " of " + std::to_string(all.size()));
+    core::log("screen extensions: " + std::to_string(items.size()) + " rows, " + std::to_string(all.size()) + " extensions");
     if (!items.empty())
     {
-        if (items.size() == list->size())
-            list->change(std::move(items));
-        else
-            list->set(std::move(items), stay);
+        stay ? list->change(std::move(items)) : list->set(std::move(items));
         return place->showContent();
     }
     list->set({});

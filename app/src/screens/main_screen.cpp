@@ -40,11 +40,19 @@ void MainScreen::onContentAvailable()
     const bool sent = coreRuns && 0 != requests.send({ { "request", "ping" } }, [this](const Json& event) {
         core::log("interface ready, core version " + event.value("version", ""));
         const std::string library = event.value("library", "ok");
-        settings::load([this, library] {
+        const std::string last    = event.value("last_run", "ok");
+        const bool little         = event.value("little_memory", false);
+        settings::load([this, library, last, little] {
             addTabs();
             // Its database could not be used (docs/specs/library.md).
             if (library != "ok")
                 popups::inform(brls::getStr("app/library_" + library));
+            else if (last == "crashed")
+                popups::inform("app/crashed"_i18n);
+            else if (last == "early")
+                popups::ask("app/crashed_often"_i18n, "app/reset"_i18n, [] { settings::reset(); });
+            else if (little)
+                popups::inform("app/little_memory"_i18n);
             if (ready)
                 ready();
         });

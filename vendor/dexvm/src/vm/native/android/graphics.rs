@@ -16,6 +16,13 @@ fn bitmap_parts(vm: &mut Vm, v: JValue) -> Result<(i32, i32, Vec<u32>), NatErr> 
     }
 }
 
+fn bitmap_size(vm: &mut Vm, v: JValue) -> Result<(i32, i32), NatErr> {
+    match payload(vm, v) {
+        Some(Native::Bitmap { width, height, .. }) => Ok((*width, *height)),
+        _ => Err(npe(vm)),
+    }
+}
+
 fn bitmap_mut(vm: &mut Vm, v: JValue) -> Result<&mut Native, NatErr> {
     if !matches!(payload(vm, v), Some(Native::Bitmap { .. })) {
         return Err(npe(vm));
@@ -53,20 +60,23 @@ fn bitmap_rect_ok(
 }
 
 pub(crate) fn bitmap_get_width(vm: &mut Vm, args: &[JValue]) -> R {
-    Ok(JValue::Int(bitmap_parts(vm, args[0])?.0))
+    Ok(JValue::Int(bitmap_size(vm, args[0])?.0))
 }
 
 pub(crate) fn bitmap_get_height(vm: &mut Vm, args: &[JValue]) -> R {
-    Ok(JValue::Int(bitmap_parts(vm, args[0])?.1))
+    Ok(JValue::Int(bitmap_size(vm, args[0])?.1))
 }
 
 pub(crate) fn bitmap_get_pixel(vm: &mut Vm, args: &[JValue]) -> R {
-    let (width, height, pixels) = bitmap_parts(vm, args[0])?;
+    let (width, height) = bitmap_size(vm, args[0])?;
     let x = int_of(vm, args[1]);
     let y = int_of(vm, args[2]);
     if x < 0 || y < 0 || x >= width || y >= height {
         return Err(aioobe(vm, x.max(y), width.max(height).max(1)));
     }
+    let Native::Bitmap { pixels, .. } = bitmap_mut(vm, args[0])? else {
+        unreachable!("payload checked")
+    };
     Ok(JValue::Int(pixels[(y * width + x) as usize] as i32))
 }
 
@@ -96,7 +106,7 @@ pub(crate) fn bitmap_get_pixels(vm: &mut Vm, args: &[JValue]) -> R {
 }
 
 pub(crate) fn bitmap_set_pixels(vm: &mut Vm, args: &[JValue]) -> R {
-    let (width, height, _) = bitmap_parts(vm, args[0])?;
+    let (width, height) = bitmap_size(vm, args[0])?;
     let offset = int_of(vm, args[2]);
     let stride = int_of(vm, args[3]);
     let x = int_of(vm, args[4]);
@@ -558,7 +568,7 @@ fn paint_color(vm: &Vm, v: JValue) -> u32 {
 }
 
 pub(crate) fn canvas_draw_bitmap_rect(vm: &mut Vm, args: &[JValue]) -> R {
-    let (src_w, src_h, src_px) = bitmap_parts(vm, args[1])?;
+    let (src_w, src_h) = bitmap_size(vm, args[1])?;
     let src = match payload(vm, args[2]) {
         Some(Native::Rect {
             left,
@@ -580,7 +590,7 @@ pub(crate) fn canvas_draw_bitmap_rect(vm: &mut Vm, args: &[JValue]) -> R {
         _ => return Err(npe(vm)),
     };
     let canvas_id = canvas_bitmap_id(vm, args[0])?;
-    let (canvas_w, canvas_h, _) = bitmap_parts(vm, JValue::Obj(canvas_id))?;
+    let (canvas_w, canvas_h) = bitmap_size(vm, JValue::Obj(canvas_id))?;
     let (dst_off_x, dst_off_y, dst_w, dst_h) = match dst {
         Some((l, t, r, b)) => (l, t, r - l, b - t),
         None => (0, 0, canvas_w, canvas_h),
@@ -592,72 +602,86 @@ pub(crate) fn canvas_draw_bitmap_rect(vm: &mut Vm, args: &[JValue]) -> R {
     if sw <= 0 || sh <= 0 || dst_w <= 0 || dst_h <= 0 {
         return Ok(JValue::Null);
     }
-    let transform = canvas_transform(vm, args[0])?;
-    let Native::Bitmap { pixels, .. } = bitmap_mut(vm, JValue::Obj(canvas_id))? else {
-        unreachable!("payload checked")
-    };
-    for dy in 0..canvas_h {
-        for dx in 0..canvas_w {
-            let Some((u, v)) = inverse_transform(transform, dx as f32 + 0.5, dy as f32 + 0.5)
-            else {
-                continue;
-            };
-            if u < dst_off_x as f32
-                || v < dst_off_y as f32
-                || u >= (dst_off_x + dst_w) as f32
-                || v >= (dst_off_y + dst_h) as f32
-            {
-                continue;
-            }
-            let fx = (u - dst_off_x as f32) * sw as f32 / dst_w as f32;
-            let fy = (v - dst_off_y as f32) * sh as f32 / dst_h as f32;
-            let sx_px = sx + fx.floor() as i32;
-            let sy_px = sy + fy.floor() as i32;
-            if sx_px < sx || sy_px < sy || sx_px >= sx + sw || sy_px >= sy + sh {
-                continue;
-            }
-            let Some(px) = src_px.get((sy_px * src_w + sx_px) as usize) else {
-                continue;
-            };
-            let idx = (dy * canvas_w + dx) as usize;
-            if let Some(slot) = pixels.get_mut(idx) {
-                *slot = blend_pixel(*slot, *px);
-            }
-        }
-    }
-    Ok(JValue::Null)
+    let to = (dst_off_x as f32, dst_off_y as f32, dst_w as f32, dst_h as f32);
+    canvas_draw_part(vm, args[0], args[1], (sx, sy, sw, sh), to)
 }
 
 pub(crate) fn canvas_draw_bitmap_xy(vm: &mut Vm, args: &[JValue]) -> R {
-    let (src_w, src_h, src_px) = bitmap_parts(vm, args[1])?;
-    let x = float_of(vm, args[2]);
-    let y = float_of(vm, args[3]);
-    let canvas_id = canvas_bitmap_id(vm, args[0])?;
-    let (canvas_w, canvas_h, _) = bitmap_parts(vm, JValue::Obj(canvas_id))?;
-    let transform = canvas_transform(vm, args[0])?;
-    let Native::Bitmap { pixels, .. } = bitmap_mut(vm, JValue::Obj(canvas_id))? else {
+    let (w, h) = bitmap_size(vm, args[1])?;
+    let to = (float_of(vm, args[2]), float_of(vm, args[3]), w as f32, h as f32);
+    canvas_draw_part(vm, args[0], args[1], (0, 0, w, h), to)
+}
+
+/// Draws the part `from` (x, y, width, height) of a bitmap into the place `to` of a canvas.
+fn canvas_draw_part(
+    vm: &mut Vm,
+    canvas: JValue,
+    bitmap: JValue,
+    from: (i32, i32, i32, i32),
+    to: (f32, f32, f32, f32),
+) -> R {
+    let canvas_id = JValue::Obj(canvas_bitmap_id(vm, canvas)?);
+    let transform = canvas_transform(vm, canvas)?;
+    let (canvas_w, canvas_h) = bitmap_size(vm, canvas_id)?;
+    // Taken out while drawing instead of copied: a scrambled page is drawn in hundreds of parts.
+    let onto_itself = bitmap == canvas_id;
+    let Native::Bitmap { width: src_w, height: src_h, pixels } = bitmap_mut(vm, bitmap)? else {
         unreachable!("payload checked")
     };
-    for dy in 0..canvas_h {
-        for dx in 0..canvas_w {
-            let Some((u, v)) = inverse_transform(transform, dx as f32 + 0.5, dy as f32 + 0.5)
-            else {
-                continue;
-            };
-            let fx = u - x;
-            let fy = v - y;
-            if fx < 0.0 || fy < 0.0 || fx >= src_w as f32 || fy >= src_h as f32 {
-                continue;
+    let (src_w, src_h) = (*src_w, *src_h);
+    let src = if onto_itself { pixels.clone() } else { std::mem::take(pixels) };
+    if let Native::Bitmap { pixels, .. } = bitmap_mut(vm, canvas_id)? {
+        // Which column (or row) of the bitmap lies at this place, if any.
+        let source = |at: f32, start: f32, length: f32, first: i32, count: i32, end: i32| {
+            let inside = at >= start && at < start + length;
+            let offset = ((at - start) * count as f32 / length).floor() as i32;
+            let found = first + offset;
+            (inside && offset < count && found >= 0 && found < end).then_some(found as usize)
+        };
+        let column = |u| source(u, to.0, to.2, from.0, from.2, src_w);
+        let row = |v| source(v, to.1, to.3, from.1, from.3, src_h);
+        let [_, b, c, ..] = transform;
+        if b == 0.0 && c == 0.0 {
+            // Neither turned nor slanted: every row takes the same columns.
+            let columns: Vec<(usize, usize)> = (0..canvas_w)
+                .filter_map(|dx| {
+                    let (u, _) = inverse_transform(transform, dx as f32 + 0.5, 0.0)?;
+                    Some((dx as usize, column(u)?))
+                })
+                .collect();
+            let whole = columns.windows(2).all(|w| w[1].0 == w[0].0 + 1 && w[1].1 == w[0].1 + 1);
+            for dy in 0..canvas_h {
+                let Some(&(dx, sx)) = columns.first() else { break };
+                let at = inverse_transform(transform, 0.0, dy as f32 + 0.5);
+                let Some(sy) = at.and_then(|(_, v)| row(v)) else { continue };
+                let into = &mut pixels[(dy * canvas_w) as usize..][..canvas_w as usize];
+                let line = &src[sy * src_w as usize..][..src_w as usize];
+                if whole {
+                    let (into, line) = (&mut into[dx..][..columns.len()], &line[sx..][..columns.len()]);
+                    if line.iter().fold(u32::MAX, |all, px| all & px) >> 24 == 255 {
+                        into.copy_from_slice(line);
+                        continue;
+                    }
+                }
+                for &(dx, sx) in &columns {
+                    into[dx] = blend_pixel(into[dx], line[sx]);
+                }
             }
-            let sx = fx.floor() as i32;
-            let sy = fy.floor() as i32;
-            let Some(px) = src_px.get((sy * src_w + sx) as usize) else {
-                continue;
-            };
-            let idx = (dy * canvas_w + dx) as usize;
-            if let Some(slot) = pixels.get_mut(idx) {
-                *slot = blend_pixel(*slot, *px);
+        } else {
+            for dy in 0..canvas_h {
+                for dx in 0..canvas_w {
+                    let at = inverse_transform(transform, dx as f32 + 0.5, dy as f32 + 0.5);
+                    if let Some((sx, sy)) = at.and_then(|(u, v)| Some((column(u)?, row(v)?))) {
+                        let slot = &mut pixels[(dy * canvas_w + dx) as usize];
+                        *slot = blend_pixel(*slot, src[sy * src_w as usize + sx]);
+                    }
+                }
             }
+        }
+    }
+    if !onto_itself {
+        if let Native::Bitmap { pixels, .. } = bitmap_mut(vm, bitmap)? {
+            *pixels = src;
         }
     }
     Ok(JValue::Null)
@@ -685,7 +709,7 @@ fn canvas_draw_rect_impl(
     color: u32,
 ) -> R {
     let canvas_id = canvas_bitmap_id(vm, canvas)?;
-    let (canvas_w, canvas_h, _) = bitmap_parts(vm, JValue::Obj(canvas_id))?;
+    let (canvas_w, canvas_h) = bitmap_size(vm, JValue::Obj(canvas_id))?;
     let transform = canvas_transform(vm, canvas)?;
     let Native::Bitmap { pixels, .. } = bitmap_mut(vm, JValue::Obj(canvas_id))? else {
         unreachable!("payload checked")
@@ -1610,5 +1634,70 @@ mod webp_tests {
             assert_eq!(rgba, [10, 20, 30, alpha].repeat(6));
         }
         assert!(decode_image_rgba(b"RIFF\0\0\0\0WEBPjunk").is_err());
+    }
+}
+
+#[cfg(test)]
+mod draw_tests {
+    use super::*;
+
+    /// Every pixel on its own, the way it was before parts were copied row by row.
+    fn slowly(
+        canvas: &mut [u32], (cw, ch): (i32, i32), transform: [f32; 6],
+        src: &[u32], sw: i32, from: (i32, i32, i32, i32), to: (i32, i32, i32, i32),
+    ) {
+        for dy in 0..ch {
+            for dx in 0..cw {
+                let Some((u, v)) = inverse_transform(transform, dx as f32 + 0.5, dy as f32 + 0.5) else { continue };
+                let (u, v) = (u - to.0 as f32, v - to.1 as f32);
+                if u < 0.0 || v < 0.0 || u >= to.2 as f32 || v >= to.3 as f32 {
+                    continue;
+                }
+                let x = (u * from.2 as f32 / to.2 as f32).floor() as i32;
+                let y = (v * from.3 as f32 / to.3 as f32).floor() as i32;
+                if x < from.2 && y < from.3 {
+                    let slot = &mut canvas[(dy * cw + dx) as usize];
+                    *slot = blend_pixel(*slot, src[((from.1 + y) * sw + from.0 + x) as usize]);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn parts_land_where_they_did() {
+        let mut vm = Vm::new(Vec::new(), Box::new(std::io::sink())).unwrap();
+        let mut seed = 7u32;
+        let mut next = |below: i32| {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (seed >> 8) as i32 % below
+        };
+        for round in 0..300 {
+            let (sw, sh, cw, ch) = (20 + next(20), 20 + next(20), 20 + next(20), 20 + next(20));
+            let opaque = round % 3 != 0;
+            let src: Vec<u32> = (0..sw * sh)
+                .map(|_| next(1 << 24) as u32 | if opaque { 255 } else { next(256) as u32 } << 24)
+                .collect();
+            let mut expected: Vec<u32> = (0..cw * ch).map(|_| next(1 << 24) as u32 | 0x8000_0000).collect();
+            let transform = match round % 4 {
+                0 => [0.0, 1.0, -1.0, 0.0, cw as f32, 0.0],
+                1 => [1.0, 0.0, 0.0, 1.0, next(9) as f32 - 4.0, next(9) as f32 - 4.0],
+                _ => [1.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+            };
+            let from = (next(10), next(10), 1 + next(10), 1 + next(10));
+            let mut to = (next(30) - 5, next(30) - 5, from.2, from.3);
+            if round % 5 == 0 {
+                (to.2, to.3) = (1 + next(30), 1 + next(30));
+            }
+            let bitmap = bitmap_alloc(&mut vm, sw, sh, src.clone()).ok().unwrap();
+            let target = bitmap_alloc(&mut vm, cw, ch, expected.clone()).ok().unwrap();
+            let JValue::Obj(id) = target else { unreachable!() };
+            let native = Native::Canvas { bitmap: id, transform, stack: Vec::new() };
+            let canvas = alloc(&mut vm, "Landroid/graphics/Canvas;", native).ok().unwrap();
+            let place = (to.0 as f32, to.1 as f32, to.2 as f32, to.3 as f32);
+            canvas_draw_part(&mut vm, canvas, bitmap, from, place).ok().unwrap();
+            slowly(&mut expected, (cw, ch), transform, &src, sw, from, to);
+            assert_eq!(bitmap_parts(&mut vm, target).ok().unwrap().2, expected, "round {round}");
+            assert_eq!(bitmap_parts(&mut vm, bitmap).ok().unwrap().2, src, "the bitmap itself");
+        }
     }
 }

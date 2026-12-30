@@ -2,32 +2,33 @@
 
 The handoff note. Every session reads it first and updates it last. Keep it under 50 lines: overwrite, don't append.
 
-**Stage:** 2, first usable version. **Now:** W210, images. **Next:** W208, then stores and installing (W206, W207).
+**Stage:** 2, first usable version. **Now:** nothing open that needs no console. **Next:** W218, the first run on a real Switch (the
+owner), then W216, the release.
 
-**No console until 0.1** (D15). Don't ask the owner to test on one before W218. The owner asked for work towards 0.1 without stopping
-for questions: take the recommended decision and write it down.
+**No console until 0.1** (D15): that moment is now. Everything planned for 0.1 is built.
 
 ## Last session (2026-12-30)
 
-- W201: the real app starts, in the emulator and on a Linux desktop.
-- W202, W203: the library is there, in SQLite. 200 kills in the emulator and 3,000 simulated power cuts didn't damage it.
-- W204: each open extension has its own thread, so a slow site holds up nobody.
-- W205: our own network client, with HTTPS that also works in the emulator.
-- None of this shows on the screen yet: the app still has one screen, and the hidden diagnostics (−).
+- W208 to W215: every screen, the reader as pages and as a strip, library, history, settings of a source.
+- W217: unscrambling takes less than a third of the time. A survey tool tells which extensions of a store don't work.
+- W219: crash reports, a way out of crashes at every start, a warning from the Album, a user guide.
+- Scripts walk through every screen, on a PC and in the emulator (docs/TESTING.md, "Walking through the screens").
 
 ## Not proven yet
 
 - Anything on a real console: speed, memory limits, the network, sleep, closing the app, drawing with deko3d, the system's own font,
-  a real power cut, and whether threads on the other two cores help.
-- Live sites. Claude's machine can't reach them. `EMULATOR_RUN=live` tries them (W209).
+  a real power cut, a real touch screen, the crash report, and whether threads on the other two cores help.
+- Live sites, and any extension except the four in the tests. Claude's machine can't reach sites or a store.
 - The full list is in PLAN.md, "Needs a console".
 
 ## Known problems
 
-- Without a console's firmware the pictures of the buttons are missing or wrong (W208).
-- Unscrambling a page takes about 0.6 s in the emulator (W217).
-- dexvm doesn't check who signed an extension. Until W207, install only files you trust.
+- With 1,000 manga in the library one frame took 0.2 to 1 s in the emulator, less the second time. Not seen on a PC (W218 looks at it).
+- After a pause, the strip goes on at the top of the page, not at the exact spot.
+- No AVIF or JPEG XL images. The survey counts who names them.
 
 ## Questions for the owner
 
-1. When should the repository go public? Planned: with 0.1, after a check of the name and the credits.
+1. Do the screens look right? Pictures are in `build/screens` after `tools/test-screens.sh`.
+2. When can W218 happen? Its file says what to do.
+3. When should the repository go public? Planned: with 0.1, after a check of the name and the credits.

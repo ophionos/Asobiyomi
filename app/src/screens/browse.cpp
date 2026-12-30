@@ -127,7 +127,7 @@ void SearchAllScreen::onContentAvailable()
                 item.picture = images::cover(part.ids.back());
                 part.items.push_back(item);
             }
-            core::log("search in " + part.source["name"].get<std::string>() + ": " + std::to_string(found.size()));
+            core::log("screen search: " + part.source["name"].get<std::string>() + ": " + std::to_string(found.size()));
             rebuild();
         });
     }

@@ -63,7 +63,8 @@ void SourceSettingsScreen::show(const Json& preferences)
     std::vector<brls::View*> added;
     for (const Json& p : preferences)
     {
-        const std::string kind = p["kind"], key = p["key"], title = p["title"], summary = p["summary"];
+        const std::string kind = p["kind"], key = p["key"], title = p["title"];
+        std::string summary = p["summary"];
         const Json value       = p["value"];
         std::vector<std::string> entries, values;
         for (const Json& entry : p["entries"])
@@ -114,6 +115,14 @@ void SourceSettingsScreen::show(const Json& preferences)
         else
             view = cell(title, "", nullptr);
         added.push_back(view);
+        // Android puts the chosen value here, which the row shows already.
+        if (summary == "%s")
+            summary.clear();
+        else if (const size_t at = summary.find("%s"); at != std::string::npos)
+        {
+            const auto chosen = std::find(values.begin(), values.end(), value.is_string() ? value.get<std::string>() : "");
+            summary.replace(at, 2, chosen == values.end() ? "…" : entries[chosen - values.begin()]);
+        }
         if (!summary.empty() && kind != "header")
         {
             auto* label = new brls::Label();

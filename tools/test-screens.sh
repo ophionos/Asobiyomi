@@ -13,26 +13,22 @@ if [ -z "${ASOBI_XVFB:-}" ]; then
 fi
 export ASOBIYOMI_DIR="$OUT/data"
 [ -z "${DARK:-}" ] || export BOREALIS_THEME=DARK
+source tools/script-wishes.sh
 LOG="$ASOBIYOMI_DIR/log.txt"
 for script in "$@"; do
     name="$(basename "$script" .txt)"
-    # A script whose first line is "# after X" goes on where X stopped.
+    # A script with "# after X" goes on where X stopped.
     grep -q '^# after ' "$script" || { rm -rf "$ASOBIYOMI_DIR"; mkdir -p "$ASOBIYOMI_DIR"; cp -r "$OUT/store" "$ASOBIYOMI_DIR/test-sites"; }
-    cp "$script" "$ASOBIYOMI_DIR/script"
+    tools/prepare-script.sh "$script" "$ASOBIYOMI_DIR"
     rm -f "$LOG" "$OUT/$name"-*.png
     (cd build/desktop && exec timeout 300 ./asobiyomi) > "$OUT/$name.out" 2>&1 &
     app=$!
-    taken=0
+    taken=0 pictures=0
     while kill -0 $app 2>/dev/null; do
-        wanted="$(grep '^picture ' "$LOG" 2>/dev/null | sed -n "$((taken + 1))p" | cut -d' ' -f2 || true)"
-        if [ -n "$wanted" ]; then
-            sleep 0.7
-            taken=$((taken + 1))
-            import -window root "$OUT/$name-$(printf %02d $taken)-$wanted.png" || true
-        fi
+        if grant_wish "$LOG" $((taken + 1)) "$OUT/$name-"; then taken=$((taken + 1)); fi
         sleep 0.1
     done
     wait $app || { echo "WRONG $name: the app ended with an error"; tail -30 "$LOG"; exit 1; }
     grep -q '^script finished' "$LOG" && ! grep -E 'PANIC|FAILED|borealis: ' "$LOG" | grep -v 'nhibitor\|gamepad db' || { echo "WRONG $name"; tail -40 "$LOG"; exit 1; }
-    echo "ok    $name: $taken pictures"
+    echo "ok    $name: $pictures pictures"
 done

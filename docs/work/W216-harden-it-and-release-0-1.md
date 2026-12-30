@@ -9,9 +9,8 @@ A version that others can use.
 ## Do
 
 - Fix what W218 finds.
-- Crash handling: a readable report, and a safe start after a crash.
-- The Album: work with less memory, or say clearly how to start the app.
-- User guide, licences of everything included, a check of the name.
+- Pack the release: the `.nro`, and the `.elf` that turns crash addresses into function names.
+- Licences of everything included, a check of the name. (Crash handling, the Album and the guide are done: W219.)
 - A first review of the Rust and C++ by an experienced developer.
 - A separate review of `crates/asobi-core/src/signature.rs` by someone who didn't write it (from W207).
 

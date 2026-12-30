@@ -40,6 +40,8 @@ in `switch/` set up threads and system services.
 | Pool (4) | Covers, stores, files on the card |
 | Image workers (2) | Decode and scale pages |
 
+A thread that has ended must be joined: the Switch frees its stack only then.
+
 **Why a thread for each extension (D23):** dexvm keeps its state per thread, and an extension waits while its request is on the
 network. So a slow site holds up only itself. An application may use three of the console's cores: the interface has the first, all
 other threads share the second and third.
@@ -66,6 +68,11 @@ Over a game an app has about 3.2 GB; from the Album about 260 MB. First budgets,
 
 ## What comes from elsewhere
 
-The reader, image loading and page-turn maths are adapted from suwayomi-nx (Apache-2.0). Its `ReaderView`, `StripCanvas`,
-`ReaderMath` and `StripMath` don't know about its server. `ReaderModel`, `StripModel` and `ProgressSaver` do: their calls to
-the server become calls to our core.
+The reader, image loading and page-turn maths in `app/suwayomi` are adapted from suwayomi-nx (Apache-2.0). They reach the rest of the
+app only through `ui/reader/Backend.hpp`, which `app/src/screens/reader.cpp` fills with calls to our core.
+
+## The screens
+
+`app/src/screens` has one file for each screen, `app/src/ui` what they share: `Screen` and `Tab` (frame, buttons, the four states),
+`List` (rows or covers, only as many views as fit), `popups` and `picture`. Screens are built in C++, not in XML. Each writes `screen
+name: ...` to the log, which the test scripts wait for. An exception on one screen is logged and the app goes on.

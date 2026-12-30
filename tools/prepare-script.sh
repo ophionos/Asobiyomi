@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Puts a script of tests/screens into the app's folder, with what its comments ask for: "# offline" cuts the invented network, "# slow" makes each answer take 5 seconds, "#
+# library 1000" fills the library, "# crashed" and
+# "# crashed often" pretend that the last run or runs did. Used by test-screens.sh and run-emulator.sh. Usage: tools/prepare-script.sh script folder
+set -euo pipefail
+cd "$(dirname "$0")/.."
+cp "$1" "$2/script"
+for how in offline slow; do
+    if grep -q "^# $how" "$1"; then touch "$2/test-sites/$how"; else rm -f "$2/test-sites/$how"; fi
+done
+if grep -q '^# crashed$' "$1"; then echo "an invented report" > "$2/crash.txt"; fi
+if grep -q '^# crashed often' "$1"; then echo 2 > "$2/running"; fi
+count="$(sed -n 's/^# library //p' "$1")"
+[ -z "$count" ] || cargo run -q --release --locked -p asobi-core --example fill-library -- "$2/library.db" "$count" 2>/dev/null

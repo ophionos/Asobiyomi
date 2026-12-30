@@ -71,7 +71,7 @@ brls::View* MangaScreen::content()
     right->setGrow(1);
     count = new brls::Label();
     count->setFontSize(20);
-    count->setMargins(20, 24, 0, 44);
+    count->setMargins(20, 24, 10, 44);
     right->addView(count);
     list = new List(List::Rows);
     list->onSelect = [this](size_t index) { openReader(manga["chapters"][index]["id"]); };

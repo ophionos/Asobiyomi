@@ -53,6 +53,7 @@ class ManyScreen : public brls::Activity
             box->addView(cell);
         }
         auto* scroll = new brls::ScrollingFrame();
+        scroll->setScrollingBehavior(brls::ScrollingBehavior::CENTERED);
         scroll->setContentView(box);
         scroll->setGrow(1);
         auto* frame = new brls::AppletFrame(scroll);

@@ -20,6 +20,8 @@ jobs:
       - uses: actions/checkout@v7
       - name: The documents agree
         run: python3 tools/check-docs.py
+      - name: No label is missing or unused
+        run: python3 tools/check-labels.py
       - name: Libraries
         run: |
           sudo apt-get update
@@ -60,9 +62,13 @@ jobs:
         run: tools/build-desktop.sh
       - name: Look at the first screen
         run: tools/test-desktop.sh
+      - name: Walk through every screen
+        run: tools/fetch-fixtures.sh && tools/test-screens.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: desktop-pictures
-          path: build/desktop/screen*.png
+          path: |
+            build/desktop/screen*.png
+            build/screens/*.png
           retention-days: 14

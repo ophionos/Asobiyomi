@@ -1,7 +1,8 @@
 //! The core's thread. It owns the library, and hands slow work to other threads, so that it can always answer.
 
 use crate::cache::Cache;
-use crate::limits::{COVERS_ON_CARD, PAGES_ON_CARD};
+use crate::last_run::{LastRun, HEALTHY};
+use crate::limits::{COVERS_ON_CARD, LITTLE_MEMORY, PAGES_ON_CARD};
 use crate::network::{MakeHost, Real, Stop, TestSites};
 use crate::pool::Pool;
 use crate::stores::Offer;
@@ -12,9 +13,10 @@ use asobi_engine::Page;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{Receiver, Sender};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
+use std::time::Instant;
 
 /// Work for the core's thread, such as writing down what another thread found out.
 pub(crate) type Then = Box<dyn FnOnce(&mut App) + Send>;
@@ -41,6 +43,7 @@ pub(crate) struct App {
     library: Option<Library>,
     /// How opening the library went, for the interface: `ok`, `put_aside`, `newer` or `failed`.
     library_state: &'static str,
+    last_run: LastRun,
     pub(crate) covers: Cache,
     pub(crate) pages_on_card: Cache,
     pub(crate) settings: Value,
@@ -67,7 +70,24 @@ impl Back {
 
 pub(crate) fn run(inbox: Receiver<Message>, to_self: Sender<Message>, dir: &Path, platform: Platform) {
     let mut app = App::new(dir, platform, Back(to_self));
-    for message in &inbox {
+    // Once: after a while without a crash.
+    let mut healthy = Some(Instant::now() + HEALTHY);
+    loop {
+        let message = match healthy {
+            Some(at) => match inbox.recv_timeout(at.saturating_duration_since(Instant::now())) {
+                Ok(message) => message,
+                Err(RecvTimeoutError::Timeout) => {
+                    app.last_run.healthy();
+                    healthy = None;
+                    continue;
+                }
+                Err(RecvTimeoutError::Disconnected) => break,
+            },
+            None => match inbox.recv() {
+                Ok(message) => message,
+                Err(_) => break,
+            },
+        };
         match message {
             Message::Request(reply, text) => app.request(reply, &text),
             Message::Then(then) => then(&mut app),
@@ -86,6 +106,7 @@ pub(crate) fn run(inbox: Receiver<Message>, to_self: Sender<Message>, dir: &Path
         let _ = test.join();
     }
     app.save_cookies();
+    app.last_run.ended();
 }
 
 /// `network.json`, which the user may write: `{"proxy": "http://...", "certificates": "a PEM file beside it"}`.
@@ -102,6 +123,8 @@ fn set_up_network(dir: &Path, online: Option<fn() -> bool>) {
 
 impl App {
     fn new(dir: &Path, platform: Platform, back: Back) -> App {
+        // First: it may clear what is stored.
+        let last_run = LastRun::read(dir);
         set_up_network(dir, platform.online);
         let cookies = std::fs::read_to_string(dir.join("cookies.json")).unwrap_or_default();
         asobi_engine::load_cookies(&cookies);
@@ -125,6 +148,7 @@ impl App {
             cookies,
             library,
             library_state,
+            last_run,
             covers: Cache::new(&cache.join("covers"), COVERS_ON_CARD),
             pages_on_card: Cache::new(&cache.join("pages"), PAGES_ON_CARD),
             settings: read_json(&dir.join("settings.json")),
@@ -172,7 +196,8 @@ impl App {
         match request["request"].as_str() {
             Some("ping") => {
                 log::line("ping answered");
-                reply.send("pong", json!({ "version": VERSION, "library": self.library_state }));
+                reply.send("pong", json!({ "version": VERSION, "library": self.library_state, "last_run": self.last_run.state,
+                    "little_memory": (1..LITTLE_MEMORY).contains(&(self.platform.memory_total)()) }));
             }
             Some("diagnostics") => self.diagnostics(reply, &request),
             // The app goes to the background, where the console may end it without asking.
@@ -181,6 +206,10 @@ impl App {
                 reply.send("done", json!({}));
             }
             Some("settings") => reply.send("settings", json!({ "settings": self.settings["values"] })),
+            Some("reset_settings") => {
+                self.settings = Value::Null;
+                self.set(reply, &json!({}));
+            }
             Some("set") => self.set(reply, &request["values"]),
             Some("space") => {
                 let (covers, pages) = (self.covers.clone(), self.pages_on_card.clone());

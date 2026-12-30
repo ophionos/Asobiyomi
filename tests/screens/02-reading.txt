@@ -1,4 +1,4 @@
-# after first-steps
+# after 01-first-steps
 wait screen library: 1
 sleep 500
 press right

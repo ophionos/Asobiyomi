@@ -104,11 +104,12 @@ list(APPEND SOURCES suwayomi/ui/CoverGrid.cpp suwayomi/ui/GridLayout.cpp suwayom
     suwayomi/ui/reader/ReaderView.cpp suwayomi/ui/reader/StripModel.cpp suwayomi/ui/reader/StripCanvas.cpp)
 if(NINTENDO_SWITCH)
     # tls_first.c must be the first file the linker sees (D10).
-    list(PREPEND SOURCES ../switch/tls_first.c ../switch/nx.c ../switch/startup.c ../switch/sqlite_locks.c)
+    list(PREPEND SOURCES ../switch/tls_first.c ../switch/nx.c ../switch/startup.c ../switch/crash.c ../switch/sqlite_locks.c)
 endif()
 add_executable(asobiyomi ${SOURCES})
 add_dependencies(asobiyomi resources)
 target_compile_options(asobiyomi PRIVATE -Wall -Wextra)
+target_compile_definitions(asobiyomi PRIVATE APP_VERSION="${APP_VERSION}")
 # Not our code, so not our warnings.
 target_include_directories(asobiyomi SYSTEM PRIVATE $<TARGET_PROPERTY:borealis,INTERFACE_INCLUDE_DIRECTORIES>)
 target_link_libraries(asobiyomi PRIVATE borealis images ${ASOBI_CORE})
@@ -118,7 +119,7 @@ if(NINTENDO_SWITCH)
     # switch/curl.sh built it.
     target_link_libraries(asobiyomi PRIVATE ${ASOBI_CURL} mbedtls mbedx509 mbedcrypto z nx)
     # Every thread gets the thread pointer that Rust reads (nx.c).
-    target_link_options(asobiyomi PRIVATE -Wl,--wrap=pthread_create)
+    target_link_options(asobiyomi PRIVATE -Wl,--wrap=pthread_create,--wrap=threadClose)
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
     add_custom_command(TARGET asobiyomi POST_BUILD COMMAND ${Python3_EXECUTABLE}
         ${CMAKE_CURRENT_SOURCE_DIR}/../switch/patch-unwinder.py $<TARGET_FILE:asobiyomi> ${CMAKE_NM} VERBATIM)

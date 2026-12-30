@@ -12,6 +12,8 @@ namespace settings
 // Asks the core for them; `ready` runs when they are here.
 void load(std::function<void()> ready);
 void stop();
+// Back to how the app came.
+void reset();
 
 core::Json get(const std::string& key, const core::Json& otherwise);
 void set(const std::string& key, const core::Json& value);

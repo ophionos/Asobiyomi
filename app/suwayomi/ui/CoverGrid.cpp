@@ -71,6 +71,10 @@ void CoverGrid::reload(std::size_t focus) {
     }
 }
 
+std::size_t CoverGrid::cells() const {
+    return pool_.size() + content_->getChildren().size();
+}
+
 void CoverGrid::appended() {
     if (source_ == nullptr || layoutWidth_ <= 0) {
         return;

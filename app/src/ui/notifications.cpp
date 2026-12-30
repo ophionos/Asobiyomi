@@ -5,6 +5,7 @@ namespace brls
 {
 
 static constexpr float SECONDS = 4;
+static constexpr float HURRIED = 1.5f; // when another one waits
 static constexpr float WIDTH   = 800;
 
 void NotificationManager::frame(FrameContext* ctx)
@@ -15,13 +16,14 @@ void NotificationManager::frame(FrameContext* ctx)
     if (since == 0)
         since = now;
     const float age = static_cast<float>(now - since) / 1000000.0f;
-    if (age > SECONDS)
+    const float limit = waiting.size() > 1 ? HURRIED : SECONDS;
+    if (age > limit)
     {
         waiting.pop_front();
         since = 0;
         return;
     }
-    const float fade = std::min({ 1.0f, age / 0.15f, (SECONDS - age) / 0.3f });
+    const float fade = std::min({ 1.0f, age / 0.15f, (limit - age) / 0.3f });
 
     NVGcontext* vg = ctx->vg;
     float bounds[4];

@@ -43,6 +43,12 @@ void set(const std::string& key, const core::Json& value)
     });
 }
 
+void reset()
+{
+    values = core::Json::object();
+    requests->send({ { "request", "reset_settings" } }, [](const core::Json&) {});
+}
+
 std::vector<std::string> languages()
 {
     const core::Json saved = get("languages", core::Json::array());

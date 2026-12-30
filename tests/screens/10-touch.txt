@@ -1,0 +1,43 @@
+# after 02-reading: only fingers.
+# only on a PC: the emulator without its own window menu passes no mouse on.
+wait screen library: 1
+tap 130 213
+wait screen history
+tap 130 140
+wait screen library
+tap 405 190
+wait screen manga: 500 chapters
+picture manga
+swipe 900 560 900 160
+picture chapters
+tap 900 400
+sleep 1500
+picture reader
+swipe 640 600 640 150
+tap 640 680
+picture strip
+tap 640 360
+picture menu
+tap 132 669
+sleep 1000
+tap 1030 690
+wait screen library
+tap 130 286
+wait screen browse
+tap 700 240
+wait screen source
+sleep 1500
+tap 600 300
+wait screen manga: 500 chapters
+sleep 800
+tap 200 500
+wait reader: page 1
+sleep 1500
+tap 180 360
+wait reader: page 2
+swipe 400 360 900 360
+wait reader: page 3
+tap 1100 360
+wait reader: page 2
+picture pages
+quit

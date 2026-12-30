@@ -87,7 +87,15 @@ void poll()
             found->second.owner->ids.erase(id);
             waiting.erase(found);
         }
-        handler(event);
+        // What goes wrong on one screen must not end the app.
+        try
+        {
+            handler(event);
+        }
+        catch (const std::exception& e)
+        {
+            log(fmt::format("FAILED an answer could not be shown: {}: {}", e.what(), dump(event).substr(0, 300)));
+        }
     }
     eventData = std::string();
 }
@@ -112,6 +120,8 @@ void Requests::cancel(uint64_t id)
 
 void Requests::cancelAll()
 {
+    if (!ids.empty())
+        log(fmt::format("requests stopped: {}", ids.size()));
     for (uint64_t id : ids)
     {
         waiting.erase(id);

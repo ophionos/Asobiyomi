@@ -80,6 +80,17 @@ impl Host for TestSites {
         if stopped() {
             return Err("cancelled: ".into());
         }
+        if self.store.join("slow").exists() {
+            for _ in 0..100 {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                if stopped() {
+                    return Err("cancelled: ".into());
+                }
+            }
+        }
+        if self.store.join("offline").exists() {
+            return Err("offline: ".into());
+        }
         if let Some(name) = r.url.strip_prefix(TEST_STORE).filter(|n| !n.contains("..")) {
             let body = std::fs::read(self.store.join(name)).ok();
             return Ok(HttpResponse {
