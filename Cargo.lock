@@ -76,6 +76,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "47a64a0fd06e123e9e3cf3ad01432af17dcab8185e8023edcf184fe696f9675d"
 
 [[package]]
+name = "asobi-core"
+version = "0.0.2"
+dependencies = [
+ "asobi-engine",
+ "asobi-testsites",
+ "serde_json",
+]
+
+[[package]]
 name = "asobi-engine"
 version = "0.0.1"
 dependencies = [

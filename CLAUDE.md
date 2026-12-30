@@ -16,10 +16,11 @@ in plain words, and say what was not tested.
 
 ## Rules
 
-- Commands: `tools/fetch-fixtures.sh`, then `cargo test --release -- --nocapture --test-threads=1`. The Switch app builds only
-  on GitHub, with `[nro]` in the commit message. `[emulator]` runs the newest build in an emulator (docs/TESTING.md).
+- Commands: `tools/fetch-fixtures.sh`, then `cargo test --release -- --nocapture --test-threads=1`. The Switch app
+  builds with `switch/build-in-docker.sh`, or on GitHub with `[nro]` in the commit message. `tools/run-emulator.sh`, or
+  `[emulator]` on GitHub, runs it in an emulator (docs/TESTING.md).
 - Only `crates/asobi-engine` may use dexvm (D3). Changes in `vendor/` go in CREDITS.md.
 - Never commit extension files, manga pages or a source repository's address.
 - No text for the user in code: labels live in JSON files (docs/specs/languages.md).
 - No code under the GPL. Copied code needs a line in CREDITS.md.
-- Rust in `switch/app` must build with the nightly pinned in `switch/env.sh`.
+- Rust in `switch/core` and what it uses must build with the nightly pinned in `switch/env.sh`.

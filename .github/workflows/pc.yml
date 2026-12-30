@@ -30,3 +30,33 @@ jobs:
           key: pc-${{ hashFiles('Cargo.lock') }}
       - name: Test
         run: cargo test --release --locked -- --nocapture --test-threads=1
+
+  desktop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build dbus xvfb xdotool imagemagick tesseract-ocr \
+            tesseract-ocr-eng libgl1-mesa-dri libgl1-mesa-dev libdbus-1-dev libx11-dev libxrandr-dev libxinerama-dev \
+            libxcursor-dev libxi-dev
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: desktop-${{ hashFiles('Cargo.lock') }}
+      - name: Build
+        run: tools/build-desktop.sh
+      - name: Look at the first screen
+        run: tools/test-desktop.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desktop-pictures
+          path: build/desktop/screen*.png
+          retention-days: 14

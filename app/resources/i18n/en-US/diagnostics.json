@@ -1,0 +1,10 @@
+{
+  "title": "Diagnostics",
+  "intro": "Tests for the developers. Results also go to log.txt.",
+  "live": "Real sites",
+  "offline": "Offline test",
+  "endurance": "Endurance",
+  "running": "Running…",
+  "passed": "Passed",
+  "failed": "Failed"
+}

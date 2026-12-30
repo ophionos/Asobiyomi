@@ -1,19 +1,19 @@
 [package]
-name = "asobiyomi-test"
+name = "asobi-switch"
 version = "0.0.1"
 edition = "2021"
 license = "Apache-2.0"
 publish = false
-description = "Stage 1: runs Mihon extensions on a Switch, from opening the APK to a page image"
+description = "The core as one static library for the Switch, with what the console does differently"
+
+[lib]
+crate-type = ["staticlib"]
 
 [dependencies]
+asobi-core = { path = "../../crates/asobi-core" }
 asobi-engine = { path = "../../crates/asobi-engine" }
-asobi-testsites = { path = "../../crates/asobi-testsites" }
-# Only for the error type of the random source in src/nx.rs.
+# Only for the error type of the random source.
 getrandom = "0.4"
-
-[build-dependencies]
-cc = "1"
 
 # Its own workspace: another target, another toolchain.
 [workspace]

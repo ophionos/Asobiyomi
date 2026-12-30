@@ -1,0 +1,14 @@
+{
+  "ok": "OK",
+  "cancel": "Cancel",
+  "back": "Back",
+  "exit": "Exit",
+  "exit_hint": "This closes the app",
+  "open": "Open",
+  "on": "On",
+  "off": "Off",
+  "delete": "Delete",
+  "save": "Save",
+  "input": "Enter text",
+  "submit": "Done"
+}

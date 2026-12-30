@@ -1,6 +1,6 @@
 # W201 The app's skeleton: C++ screens on a Rust core
 
-Status: todo · Size: L · Needs: W101 · Who: AI
+Status: doing · Size: L · Needs: W101 · Who: AI
 
 ## Goal
 

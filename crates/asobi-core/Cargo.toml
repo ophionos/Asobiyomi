@@ -1,0 +1,18 @@
+[package]
+name = "asobi-core"
+# The app's version: app/CMakeLists.txt reads it from here.
+version = "0.0.2"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "Everything behind Asobiyomi's screens: takes requests, sends events"
+
+[lib]
+# rlib for the tests and switch/core, staticlib for the desktop app.
+crate-type = ["rlib", "staticlib"]
+
+[dependencies]
+asobi-engine = { path = "../asobi-engine" }
+# The diagnostics screen's offline tests.
+asobi-testsites = { path = "../asobi-testsites" }
+serde_json = { version = "1", features = ["preserve_order"] }

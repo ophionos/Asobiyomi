@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Starts the desktop app (tools/build-desktop.sh) on a virtual screen, looks at its first screen and at the hidden
+# diagnostics, closes it with +, and then starts and quits it 20 times. Needs dbus, xvfb, xdotool, imagemagick and
+# tesseract-ocr. The pictures stay in build/desktop/screen*.png.
+set -euo pipefail
+cd "$(dirname "$0")/../build/desktop"
+if [ -z "${ASOBI_XVFB:-}" ]; then
+    ASOBI_XVFB=1 exec dbus-run-session -- xvfb-run -a -s "-screen 0 1280x720x24" "$OLDPWD/tools/test-desktop.sh"
+fi
+export ASOBIYOMI_DIR="$PWD/test-data"
+LOG="$ASOBIYOMI_DIR/log.txt"
+rm -rf "$ASOBIYOMI_DIR" && mkdir "$ASOBIYOMI_DIR"
+fail() { echo "WRONG $1"; echo "===== log"; cat "$LOG" || true; exit 1; }
+has() { [ "$(grep -c "$1" "$LOG" 2>/dev/null)" = "$2" ] || fail "'$1' should be in the log $2 times"; }
+
+./asobiyomi > app.txt 2>&1 &
+APP=$!
+trap 'kill $APP 2>/dev/null || true' EXIT
+for _ in $(seq 100); do grep -qs '^home shows' "$LOG" && break; sleep 0.1; done
+has '^ping answered' 1
+has '^home shows' 1
+sleep 1
+VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' ../../crates/asobi-core/Cargo.toml)"
+# Takes a picture and looks for a text in it.
+shows() {
+    import -window root "$1.png"
+    # Twice as large and without colour reads best.
+    local text="$(convert "$1.png" -colorspace Gray -resize 200% png:- | tesseract - - --psm 11 2>/dev/null | tr -s '\n' ' ')"
+    echo "$1.png says: $text"
+    case "$text" in *"$2"*) echo "ok    $3" ;; *) fail "'$2' is not on the screen" ;; esac
+}
+shows screen "Ready. Core version $VERSION" "the first screen shows the core's answer"
+# Nothing on the screen names this button. There are no extensions here, so the test it starts must say so.
+xdotool key minus; sleep 1.5; xdotool key x; sleep 1.5
+shows screen-diagnostics "no .apk files" "the hidden diagnostics screen shows the core's lines"
+
+xdotool key equal
+for _ in $(seq 100); do kill -0 $APP 2>/dev/null || break; sleep 0.1; done
+kill -0 $APP 2>/dev/null && fail "+ did not close the app"
+wait $APP || fail "closing ended with an error"
+has '^core stopped' 1
+echo "ok    + closes the app cleanly"
+
+echo start > "$ASOBIYOMI_DIR/autorun"
+rm "$LOG"
+for i in $(seq 20); do timeout 20 ./asobiyomi > app.txt 2>&1 || fail "start $i ended with an error"; done
+has '^home shows' 20
+has '^core stopped' 20
+echo "ok    20 starts in a row"
+! grep -E 'PANIC|FAILED' "$LOG" || fail "a failure in the log"

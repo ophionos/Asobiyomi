@@ -1,5 +1,5 @@
-// The C layer between the test app and the system: thread pointers for Rust, HTTP through the console's curl, the
-// text console, buttons and memory numbers.
+// The C layer between the core and the system: thread pointers for Rust, HTTP through the console's curl, and memory
+// numbers. borealis opens the network (its userAppInit) and does the screen and the buttons.
 #include <curl/curl.h>
 #include <malloc.h>
 #include <pthread.h>
@@ -54,45 +54,7 @@ int __wrap_pthread_create(pthread_t* thread, const pthread_attr_t* attr, void* (
     return r;
 }
 
-// ---- Screen, buttons, memory ----------------------------------------------------------------------------------
-
-static PadState pad;
-static bool network;
-
-// Returns 1 if the network could be opened.
-int asobi_init(void) {
-    consoleInit(NULL);
-    padConfigureInput(1, HidNpadStyleSet_NpadStandard);
-    padInitializeDefault(&pad);
-    network = R_SUCCEEDED(socketInitializeDefault());
-    curl_global_init(CURL_GLOBAL_DEFAULT);
-    return network;
-}
-
-void asobi_exit(void) {
-    curl_global_cleanup();
-    if (network) socketExit();
-    consoleExit(NULL);
-}
-
-void asobi_draw(void) {
-    fflush(stdout);
-    consoleUpdate(NULL);
-}
-
-// Waits for a button: 'a', 'x', 'y' or '+'. 0 when the system asks the app to close.
-int asobi_wait_button(void) {
-    while (appletMainLoop()) {
-        padUpdate(&pad);
-        u64 down = padGetButtonsDown(&pad);
-        if (down & HidNpadButton_A) return 'a';
-        if (down & HidNpadButton_X) return 'x';
-        if (down & HidNpadButton_Y) return 'y';
-        if (down & HidNpadButton_Plus) return '+';
-        consoleUpdate(NULL);
-    }
-    return 0;
-}
+// ---- Memory ---------------------------------------------------------------------------------------------------
 
 // 1 when started over a game (full memory), 0 from the Album.
 int asobi_full_memory(void) {

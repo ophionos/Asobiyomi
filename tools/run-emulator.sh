@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
-# Runs the test app in the Ryubing emulator without a screen, keys or firmware, and checks what it did.
-# Usage: tools/run-emulator.sh app.nro [app.elf]    (Linux x64. Needs xvfb, a software Vulkan driver and python3-pil.)
+# Runs the app in the Ryubing emulator on a virtual screen, without firmware or keys, and checks what it did.
+# Usage: tools/run-emulator.sh app.nro [app.elf]    (Linux x64. Needs xvfb, xdotool, imagemagick, tesseract-ocr,
+#                                                   python3-pil and a software Vulkan driver.)
 #
-# It proves that the app starts, that the extensions run on the Switch's processor code and that files work. It says
-# nothing about the console's speed or memory limits.
+# EMULATOR_RUN=tests   (the default) opens the diagnostics, runs the offline tests, and the app closes itself
+# EMULATOR_RUN=starts  presses + on the first screen, 20 times in a row (EMULATOR_STARTS)
+#
+# It proves that the app starts and draws, that the extensions run on the Switch's processor code, that files work and that
+# the app closes. It says nothing about the console's speed or memory limits. Pictures: .emulator/screen-*.png
 set -euo pipefail
 NRO="$(realpath "$1")"
 ELF="${2:+$(realpath "$2")}"
@@ -11,6 +15,7 @@ cd "$(dirname "$0")/.."
 VERSION=1.4.0
 SHA256=a1fba9f2036af5bb8550b92b8aeaf3e5aba3ff5cdab9438bc64236a19307eeb9
 LIMIT="${EMULATOR_LIMIT:-600}"
+MODE="${EMULATOR_RUN:-tests}"
 WORK="${EMULATOR_DIR:-$PWD/.emulator}"
 mkdir -p "$WORK"
 
@@ -26,22 +31,78 @@ chmod +x "$EMULATOR"
 # A fresh virtual SD card.
 export XDG_CONFIG_HOME="$WORK/config"
 CARD="$XDG_CONFIG_HOME/Ryujinx/sdcard/switch/asobiyomi"
-rm -rf "$XDG_CONFIG_HOME" && mkdir -p "$CARD/extensions"
-cp fixtures/*.apk "$CARD/extensions/"
-touch "$CARD/autorun"
+rm -rf "$XDG_CONFIG_HOME" "$WORK"/screen-*.png && mkdir -p "$CARD/extensions"
+if [ "$MODE" = tests ]; then
+    cp fixtures/*.apk "$CARD/extensions/"
+    echo tests > "$CARD/autorun"
+fi
 
-xvfb-run -a -s "-screen 0 1280x720x24" timeout --kill-after=10 "$LIMIT" "$EMULATOR" --no-gui \
-    --memory-manager-mode SoftwarePageTable --enable-keyboard "$NRO" > "$WORK/emulator.log" 2>&1 &
-RUN=$!
-# The emulator stays open after the app has closed, so stop it once the app says it is done.
-while kill -0 $RUN 2>/dev/null; do
-    if grep -qsE '^(autorun finished|PANIC)' "$CARD/log.txt"; then sleep 5; pkill -x Ryujinx || true; break; fi
-    if grep -qE 'Unhandled exception|InvalidAccessHandler|GuestBrokeExecution' "$WORK/emulator.log"; then
-        sleep 5; pkill -x Ryujinx || true; break
-    fi
-    sleep 2
-done
-wait $RUN || true
+# Ryubing refuses to run as root, which is what cloud machines and containers often are: then an ordinary user runs it.
+AS_USER=()
+if [ "$(id -u)" = 0 ]; then
+    id asobi-emulator >/dev/null 2>&1 || useradd --system --create-home asobi-emulator
+    # Its own copy: the user may not be able to read the repository.
+    cp "$NRO" "$WORK/app.nro" && NRO="$WORK/app.nro"
+    chown -R asobi-emulator "$WORK"
+    AS_USER=(setpriv --reuid=asobi-emulator --regid=asobi-emulator --clear-groups env HOME=/home/asobi-emulator)
+fi
+
+# The virtual screen. It picks its own free number.
+Xvfb -displayfd 3 -screen 0 1280x720x24 -nolisten tcp 3> "$WORK/display" 2> "$WORK/xvfb.log" &
+SCREEN=$!
+RUN=
+stop_all() {
+    [ -z "$RUN" ] || kill "$RUN" 2>/dev/null || true
+    kill $SCREEN 2>/dev/null || true
+}
+trap stop_all EXIT
+for _ in $(seq 100); do [ -s "$WORK/display" ] && break; sleep 0.1; done
+export DISPLAY=":$(cat "$WORK/display")"
+
+# How many lines of the app's log match.
+said() { cat "$CARD/log.txt" 2>/dev/null | grep -cE "$1" || true; }
+broken() { grep -qaE 'Unhandled exception|InvalidAccessHandler|GuestBrokeExecution' "$WORK/emulator.log"; }
+
+# One run of the app: start the emulator, press + if asked to, and stop the emulator once the app has ended.
+run_once() {
+    local name=$1 press=$2 before shown=
+    before=$(said '^core stopped')
+    # When to take the picture: with tests the first screen is gone at once, so once they are under way.
+    local moment='^home shows' ; [ "$MODE" = starts ] || moment='^ 20 pages'
+    local moments=$(said "$moment")
+    # Without a wrapper around it, so that RUN is the emulator itself.
+    "${AS_USER[@]}" "$EMULATOR" --no-gui --memory-manager-mode SoftwarePageTable --enable-keyboard \
+        "$NRO" > "$WORK/emulator.log" 2>&1 &
+    RUN=$!
+    local end=$((SECONDS + LIMIT))
+    while kill -0 $RUN 2>/dev/null && [ $SECONDS -lt $end ]; do
+        [ "$(said '^core stopped')" -gt "$before" ] && break
+        [ "$(said '^PANIC')" -gt 0 ] && break
+        broken && break
+        if [ -z "$shown" ] && [ "$(said "$moment")" -gt "$moments" ]; then
+            shown=1
+            sleep 1
+            import -window root "$WORK/screen-$name.png" || true
+        fi
+        [ -z "$shown" ] || [ "$press" = no ] || xdotool key --delay 150 equal
+        sleep 0.5
+    done
+    # The emulator stays open after the app has closed.
+    sleep 1
+    kill $RUN 2>/dev/null || true
+    wait $RUN 2>/dev/null || true
+    RUN=
+}
+
+if [ "$MODE" = starts ]; then
+    for i in $(seq "${EMULATOR_STARTS:-20}"); do
+        run_once start-$i yes
+        [ "$(said '^core stopped')" = "$i" ] || break
+        echo "start $i: closed after ${SECONDS} s in total"
+    done
+else
+    run_once tests no
+fi
 
 echo "===== the app's log"
 cat "$CARD/log.txt" 2>/dev/null || echo "(none: the app did not get as far as opening it)"
@@ -55,10 +116,10 @@ if grep -qa InvalidAccessHandler "$WORK/emulator.log"; then
     grep -aE -A46 'Guest (stack trace|registers)|PrintGuest|^ *(X[0-9]+|FP|LR|SP|PC)[ :]|0x[0-9a-f]+ .*:0x' "$WORK/emulator.log" \
         | grep -vE ' at (Ryujinx|System|ARMeilleure|DynamicClass)' | cut -c1-200 | head -90 || true
     if [ -n "$ELF" ]; then
-        # Lines like "asobiyomi-test:0x1234 (...)" are offsets into the .elf.
+        # Lines like "asobiyomi:0x1234 (...)" are offsets into the .elf.
         grep -aoE '[A-Za-z0-9_-]+:0x[0-9a-f]+' "$WORK/emulator.log" | sed 's/.*://' | awk '!seen[$0]++' | head -24 \
             | while read -r at; do echo "$at $(llvm-addr2line-18 -f -C -e "$ELF" "$at" | tr '\n' ' ')"; done
     fi
 fi
 echo "===== result"
-python3 tools/check-emulator-run.py "$CARD"
+python3 tools/check-emulator-run.py "$MODE" "$CARD" "$WORK" "${EMULATOR_STARTS:-20}"

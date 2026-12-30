@@ -14,8 +14,12 @@
    +---------------------> asobi-engine   the only user of dexvm (D3)
 ```
 
-Today only `asobi-engine`, `asobi-testsites` and the test app in `switch/app` exist. The rest is planned: see
-[ROADMAP.md](ROADMAP.md).
+Today `app/`, `asobi-core`, `asobi-engine` and `asobi-testsites` exist, with one screen and the hidden diagnostics. The rest is
+planned: see [ROADMAP.md](ROADMAP.md).
+
+`app/` holds the program's `main` and links the core as a static library: `libasobi_core.a` on a PC, and `libasobi_switch.a` from
+`switch/core` on the Switch. That one adds what only the console has: its network, memory numbers and random numbers. The C files
+in `switch/` set up threads and system services.
 
 ## Rules
 
@@ -55,6 +59,8 @@ Over a game an app has about 3.2 GB; from the Album about 260 MB. First budgets,
 - Rust exports plain C functions; strings and answers cross as UTF-8 JSON. Image bytes cross as pointer and length, never as
   JSON or base64.
 - `asobi_request(json) -> id`, `asobi_cancel(id)`, and `asobi_next_event()`, which the interface calls once a frame.
+- `crates/asobi-core/src/lib.rs` lists the requests and their events. A request can send several events; the last one is never a
+  `line`. In C++, a screen owns a `core::Requests`: when the screen goes, its requests are cancelled.
 - A panic in Rust ends the app. So the core returns errors, and only a bug panics.
 
 ## What comes from elsewhere

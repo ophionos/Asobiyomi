@@ -1,5 +1,10 @@
-//! Safe wrappers around nx.c, and the two C functions Rust's std needs that newlib lacks.
+//! The core for the Switch: its network and memory numbers from ../nx.c, and the two C functions Rust's std needs that
+//! newlib lacks. The interface (app/) links this library, and nx.c with it.
 
+#[cfg(not(target_os = "horizon"))]
+compile_error!("this library is for the Switch: run switch/build.sh");
+
+use asobi_core::{ffi::set_platform, Platform};
 use asobi_engine::{Host, HttpRequest, HttpResponse};
 use core::ffi::{c_char, c_int, c_long, c_uint, c_void};
 use std::ffi::{CStr, CString};
@@ -23,10 +28,6 @@ struct Response {
 }
 
 extern "C" {
-    fn asobi_init() -> c_int;
-    fn asobi_exit();
-    fn asobi_draw();
-    fn asobi_wait_button() -> c_int;
     fn asobi_full_memory() -> c_int;
     fn asobi_heap_total() -> usize;
     fn asobi_heap_used() -> usize;
@@ -43,42 +44,19 @@ extern "C" {
     fn asobi_http_free(r: *mut Response);
 }
 
-/// The screen, buttons and network, closed when dropped. Make one, at the start of main.
-pub struct System {
-    pub network: bool,
-}
-
-impl System {
-    pub fn start() -> System {
-        System { network: unsafe { asobi_init() } != 0 }
-    }
-    /// The next button: `a`, `x`, `y` or `+`. `None` when the system wants the app to close.
-    pub fn wait_button(&self) -> Option<char> {
-        u8::try_from(unsafe { asobi_wait_button() }).ok().filter(|&c| c != 0).map(char::from)
-    }
-}
-
-impl Drop for System {
-    fn drop(&mut self) {
-        unsafe { asobi_exit() }
-    }
-}
-
-pub fn draw() {
-    unsafe { asobi_draw() }
-}
-pub fn full_memory() -> bool {
-    unsafe { asobi_full_memory() != 0 }
-}
-pub fn heap_total() -> usize {
-    unsafe { asobi_heap_total() }
-}
-pub fn heap_used() -> usize {
-    unsafe { asobi_heap_used() }
+/// Called by the interface before `asobi_start` (app/src/core.cpp).
+#[no_mangle]
+pub extern "C" fn asobi_switch_prepare() {
+    set_platform(Platform {
+        name: if unsafe { asobi_full_memory() } != 0 { "Switch, full memory" } else { "Switch, from the Album" },
+        memory_used: || unsafe { asobi_heap_used() },
+        memory_total: || unsafe { asobi_heap_total() },
+        network: Some(|| Box::new(Network)),
+    });
 }
 
 /// The real network, through the console's curl.
-pub struct Network;
+struct Network;
 
 impl Host for Network {
     fn http(&mut self, request: &HttpRequest) -> Result<HttpResponse, String> {

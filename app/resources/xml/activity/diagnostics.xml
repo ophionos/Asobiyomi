@@ -1,0 +1,6 @@
+<brls:AppletFrame>
+    <brls:Box title="@i18n/diagnostics/title" axis="column" grow="1.0" paddingLeft="60" paddingRight="60" paddingTop="20" focusable="true" hideHighlight="true" id="diagnostics">
+        <brls:Label id="status" fontSize="22" text="@i18n/diagnostics/intro" marginBottom="16" />
+        <brls:Label id="lines" fontSize="16" text="" />
+    </brls:Box>
+</brls:AppletFrame>

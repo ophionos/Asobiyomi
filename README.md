@@ -5,8 +5,8 @@ Android needed.
 
 *Asobiyomi* is "play-reading": *asobi* (play) + *yomi* (reading).
 
-**Status:** stage 1, proving the idea. There is a test app, not a reader yet. It works in an emulator and hasn't
-run on a real Switch. [Plan](docs/PLAN.md) · [Status](docs/STATUS.md) · [Roadmap](docs/ROADMAP.md) ·
+**Status:** stage 2, towards a first usable version. The app starts and has a first screen, but it isn't a reader yet. It works
+in an emulator and hasn't run on a real Switch. [Plan](docs/PLAN.md) · [Status](docs/STATUS.md) · [Roadmap](docs/ROADMAP.md) ·
 [Architecture](docs/ARCHITECTURE.md)
 
 ## How it works
@@ -14,8 +14,8 @@ run on a real Switch. [Plan](docs/PLAN.md) · [Status](docs/STATUS.md) · [Roadm
 | Part | What it is |
 |---|---|
 | Extensions | Mihon's own extension files, run by [dexvm](vendor/dexvm), a small interpreter written in Rust |
-| Core | Library, downloads, updates, tracking and backups, in Rust (stage 2) |
-| Interface | C++ with borealis (stage 2) |
+| Core | Library, downloads, updates, tracking and backups, in Rust (in progress) |
+| Interface | C++ with borealis (in progress) |
 
 ## Run the tests on a PC
 
@@ -26,12 +26,12 @@ tools/fetch-fixtures.sh
 cargo test --release -- --nocapture --test-threads=1
 ```
 
-## Try the test app on a Switch
+## Try the app on a Switch
 
-1. On GitHub, open **Actions > Switch app**, run it, and download `asobiyomi-test`.
-2. Copy `asobiyomi-test.nro` to `/switch/` on the SD card.
+1. On GitHub, open **Actions > Switch app**, run it, and download `asobiyomi`.
+2. Copy `asobiyomi.nro` to `/switch/` on the SD card.
 3. Copy extension `.apk` files to `/switch/asobiyomi/extensions/`.
-4. Hold **R** while starting a game to open the Homebrew Menu with full memory, then start the app.
+4. Hold **R** while starting a game to open the Homebrew Menu with full memory, then start the app. **−** opens its tests.
 5. Send back `/switch/asobiyomi/log.txt`.
 
 [docs/TESTING.md](docs/TESTING.md) explains what to check, and how to use an emulator.

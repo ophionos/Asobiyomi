@@ -23,6 +23,14 @@ The frame that every screen uses.
 - [ ] Every item can be reached with a controller, and by touch.
 - [ ] The owner has seen pictures from the emulator and agreed.
 
+## Good to know
+
+- Without a console's firmware there are no pictures for the buttons, on a PC and in the emulator. The bottom bar shows wrong
+  icons there (D19). An open icon font would fix it.
+- borealis's own pop-up messages are under the GPL and left out (D20). Write ours, without looking at theirs, and put them in
+  place of `app/replacements/borealis/core/notification_manager.hpp`.
+- borealis has no plus or minus key on a PC: `app/src/main.cpp` adds them.
+
 ## Result
 
 (Fill in at the end: what was done, how it was tested, what was not.)

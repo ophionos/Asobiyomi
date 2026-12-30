@@ -27,7 +27,7 @@ One HTTP client for extensions, stores and images.
 
 ## Good to know
 
-- The test app opens a new connection for every request. That is slow.
+- `switch/nx.c` opens a new connection for every request. That is slow.
 - A wrong clock on the console breaks HTTPS. Say so in the error.
 
 ## Result

@@ -4,7 +4,11 @@
 |---|---|---|---|
 | [dexvm](https://github.com/tachibana-shin/dexvm) 0.2.0 by tachibana-shin | `vendor/dexvm` | Apache-2.0 | Running Mihon extensions |
 | [dexvm-wasm](https://github.com/Yswag/dexvm-wasm) at `c355b3d` | `vendor/dexvm` (its changes), `vendor/dexvm-bridge` | Apache-2.0 | Many compatibility fixes, and the JSON bridge |
-| [wotlk-nx](https://github.com/nx-mod/wotlk-nx) at `fa0e20b` | `switch/aarch64-nintendo-switch-newlib.json`, `switch/libc-0.2.186-switch.patch`, `switch/env.sh`, the thread-pointer part of `switch/app/src/nx.c` | MIT or Apache-2.0 | Rust's standard library on the Switch |
+| [wotlk-nx](https://github.com/nx-mod/wotlk-nx) at `fa0e20b` | `switch/aarch64-nintendo-switch-newlib.json`, `switch/libc-0.2.186-switch.patch`, `switch/env.sh`, the thread-pointer part of `switch/nx.c` | MIT or Apache-2.0 | Rust's standard library on the Switch |
+| [borealis](https://github.com/xfangfang/borealis) by natinusala, xfangfang and others, at `8eb473b` | downloaded by `app/CMakeLists.txt`; `switch/startup.c` is adapted from its `switch_wrapper.c` | Apache-2.0 | The interface. It contains nanovg, yoga, fmt, tweeny, tinyxml2, nlohmann/json, glfw and libpulsar, under MIT, zlib, ISC and similar licences. Its two GPL files are left out (D20) |
+| [Material Icons](https://github.com/google/material-design-icons) | from borealis | Apache-2.0 | Icons |
+| [Noto Sans](https://github.com/googlei18n/noto-fonts) | `app/resources/font` | OFL-1.1 | Text where the console's font is missing |
+| [glm](https://github.com/g-truc/glm) 1.0.3 | downloaded by `app/CMakeLists.txt` | MIT | borealis's deko3d part |
 | [libc](https://github.com/rust-lang/libc) 0.2.186 | downloaded by `switch/env.sh` | MIT or Apache-2.0 | C types |
 | [libnx](https://github.com/switchbrew/libnx) and [devkitPro](https://devkitpro.org) | build tools and libraries | ISC and others | Building and running on the Switch |
 

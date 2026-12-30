@@ -1,0 +1,132 @@
+use asobi_core::{ffi::*, Core, Platform};
+use serde_json::Value;
+use std::ffi::{CStr, CString};
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+/// An empty folder of its own for each test.
+fn folder(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("asobi-core-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("extensions")).unwrap();
+    dir
+}
+
+fn next(core: &Core) -> Value {
+    let started = Instant::now();
+    loop {
+        if let Some(e) = core.next_event() {
+            return serde_json::from_str(&e).unwrap();
+        }
+        assert!(started.elapsed() < Duration::from_secs(60), "no event came");
+        std::thread::sleep(Duration::from_millis(1));
+    }
+}
+
+fn add_extension(dir: &std::path::Path, name: &str) {
+    let file = format!("tachiyomi-{name}.apk");
+    let from = format!("{}/../../fixtures/{file}", env!("CARGO_MANIFEST_DIR"));
+    std::fs::copy(&from, dir.join("extensions").join(&file))
+        .unwrap_or_else(|e| panic!("{from}: {e}. Run tools/fetch-fixtures.sh first"));
+}
+
+#[test]
+fn ping_and_bad_requests() {
+    let core = Core::start(&folder("ping"), Platform::default()).unwrap();
+    let id = core.request(r#"{"request":"ping"}"#);
+    let e = next(&core);
+    assert_eq!((e["id"].as_u64(), e["event"].as_str()), (Some(id), Some("pong")));
+    assert_eq!(e["version"], asobi_core::VERSION);
+    for (text, code) in [
+        ("not json", "bad_request"),
+        ("{}", "bad_request"),
+        (r#"{"request":"dance"}"#, "unknown_request"),
+        (r#"{"request":"diagnostics","test":"?"}"#, "bad_request"),
+    ] {
+        let id = core.request(text);
+        let e = next(&core);
+        assert_eq!((e["id"].as_u64(), e["error"].as_str()), (Some(id), Some(code)), "{text}");
+    }
+    assert!(core.next_event().is_none());
+}
+
+#[test]
+fn a_long_test_blocks_nothing_and_can_be_cancelled() {
+    let dir = folder("cancel");
+    add_extension(&dir, "ja.shonenjumpplus-v1.6.3");
+    let core = Core::start(&dir, Platform::default()).unwrap();
+    let long = core.request(r#"{"request":"diagnostics","test":"endurance"}"#);
+    assert_eq!(next(&core)["event"], "line");
+    let ping = core.request(r#"{"request":"ping"}"#);
+    let second = core.request(r#"{"request":"diagnostics","test":"offline"}"#);
+    core.cancel(long);
+    let mut ends = std::collections::HashMap::new();
+    while ends.len() < 3 {
+        let e = next(&core);
+        if e["event"] != "line" {
+            let how = e["error"].as_str().or(e["event"].as_str()).unwrap().to_string();
+            ends.insert(e["id"].as_u64().unwrap(), how);
+        }
+    }
+    assert_eq!([&ends[&long], &ends[&ping], &ends[&second]], ["cancelled", "pong", "busy"]);
+}
+
+#[test]
+fn closing_stops_a_running_test() {
+    let dir = folder("close");
+    add_extension(&dir, "ja.shonenjumpplus-v1.6.3");
+    let core = Core::start(&dir, Platform::default()).unwrap();
+    core.request(r#"{"request":"diagnostics","test":"endurance"}"#);
+    assert_eq!(next(&core)["event"], "line");
+    let started = Instant::now();
+    drop(core);
+    assert!(started.elapsed() < Duration::from_secs(5), "closing took {:?}", started.elapsed());
+}
+
+#[test]
+fn the_offline_test_passes_for_a_real_extension() {
+    let dir = folder("offline");
+    add_extension(&dir, "en.mangasushi-v1.6.72");
+    std::fs::write(dir.join("autorun"), "").unwrap();
+    let core = Core::start(&dir, Platform::default()).unwrap();
+    let e = next(&core);
+    assert_eq!((e["id"].as_u64(), e["event"].as_str(), e["run"].as_str()), (Some(0), Some("autorun"), Some("tests")));
+    core.request(r#"{"request":"diagnostics","test":"offline"}"#);
+    loop {
+        let e = next(&core);
+        if e["event"] != "line" {
+            assert_eq!((e["event"].as_str(), e["ok"].as_bool()), (Some("done"), Some(true)));
+            break;
+        }
+    }
+    assert_eq!(std::fs::read_dir(dir.join("out")).unwrap().count(), 1);
+}
+
+#[test]
+fn twenty_starts_through_the_c_interface() {
+    let dir = folder("ffi");
+    let path = CString::new(dir.to_str().unwrap()).unwrap();
+    let ping = CString::new(r#"{"request":"ping"}"#).unwrap();
+    for _ in 0..20 {
+        unsafe {
+            assert_eq!(asobi_request(ping.as_ptr()), 0, "not started yet");
+            assert_eq!(asobi_start(path.as_ptr()), 1);
+            assert_eq!(asobi_request(ping.as_ptr()), 1);
+            let started = Instant::now();
+            let event = loop {
+                let e = asobi_next_event();
+                if !e.is_null() {
+                    break e;
+                }
+                assert!(started.elapsed() < Duration::from_secs(10));
+            };
+            assert!(CStr::from_ptr(event).to_str().unwrap().contains("pong"));
+            asobi_free_event(event);
+            asobi_stop();
+            asobi_stop();
+        }
+    }
+    let log = std::fs::read_to_string(dir.join("log.txt")).unwrap();
+    assert_eq!(log.matches("ping answered").count(), 20, "{log}");
+    assert_eq!(log.matches("core stopped").count(), 20, "{log}");
+}

@@ -27,7 +27,7 @@ Everything the emulator can't prove, checked in one go on a complete app (D15).
 ## Good to know
 
 - Expect a second and a third round. This is the first time that any of it meets real hardware.
-- A test on a borrowed or second console earlier would lower the risk. The test app from stage 1 is enough for that.
+- A test on a borrowed or second console earlier would lower the risk. Today's app is enough for that: − opens the tests.
 
 ## Result
 

@@ -52,3 +52,20 @@ listed in PLAN.md with a stand-in, work items keep within fixed budgets, and W21
 
 **D16. Labels in JSON files, one folder for each language.** (2026-12-30, owner) English first. borealis reads this format itself, so
 no other library is needed. The core sends codes, never sentences. See docs/specs/languages.md.
+
+**D17. C++ has the `main`, and borealis draws with deko3d.** (2026-12-30) borealis expects to own the program, and linking the
+core into it worked at the first try. borealis is xfangfang's version at a fixed commit, downloaded by CMake. deko3d and OpenGL
+both work in the emulator. deko3d is the Switch's own way, and its file is 12 MB instead of 18 MB. OpenGL stays as a build option
+(`ASOBI_OPENGL=ON`) until W218 has shown deko3d on a console.
+
+**D18. The exception code is changed after linking.** (2026-12-30) GCC 15 puts instructions for newer processors into C++'s
+exception code. The console skips them; Ryubing 1.4.0 stops with an error. `switch/patch-unwinder.py` replaces them with
+instructions that do nothing. Remove it when the emulator knows them.
+
+**D19. None of Nintendo's fonts in our files.** (2026-12-30) borealis's demo carries two. We copy only named files from it. On the
+console the app uses the system's own font; on a PC, and in an emulator without firmware, Noto Sans. `check-nro.py` looks for
+Nintendo's.
+
+**D20. borealis without its two GPL files.** (2026-12-30) borealis is under Apache-2.0, but its pop-up messages
+(`notification_manager`) are under the GPL. The build deletes both files after the download, uses an empty stand-in from
+`app/replacements`, and stops if another file in borealis's own code names the GPL. Our messages come with W208.

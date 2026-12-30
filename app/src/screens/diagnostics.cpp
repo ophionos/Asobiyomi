@@ -1,0 +1,75 @@
+#include "diagnostics.hpp"
+
+using namespace brls::literals;
+
+// As many lines as fit under each other at 720p.
+static constexpr size_t LINES = 20;
+static constexpr size_t WIDTH = 130;
+
+// The first `count` characters, not cut inside one.
+static std::string shorten(const std::string& text, size_t count)
+{
+    size_t end = 0;
+    for (size_t i = 0; i < text.size(); i++)
+    {
+        const bool starts = (static_cast<unsigned char>(text[i]) & 0xC0) != 0x80;
+        if (starts && count-- == 0)
+            return text.substr(0, end);
+        end = i + 1;
+    }
+    return text;
+}
+
+DiagnosticsScreen::DiagnosticsScreen(bool automatic)
+    : automatic(automatic)
+{
+}
+
+void DiagnosticsScreen::onContentAvailable()
+{
+    if (automatic)
+    {
+        run("offline", [this] {
+            run("endurance", [] {
+                core::log("autorun finished");
+                brls::Application::quit();
+            });
+        });
+        return;
+    }
+    const auto button = [this](const std::string& label, brls::ControllerButton which, const std::string& test) {
+        this->registerAction(label, which, [this, test](brls::View*) {
+            this->run(test);
+            return true;
+        });
+    };
+    button("diagnostics/live"_i18n, brls::BUTTON_A, "live");
+    button("diagnostics/offline"_i18n, brls::BUTTON_X, "offline");
+    button("diagnostics/endurance"_i18n, brls::BUTTON_Y, "endurance");
+}
+
+void DiagnosticsScreen::run(const std::string& test, std::function<void()> then)
+{
+    if (running)
+        return;
+    shown.clear();
+    lines->setText("");
+    running = requests.send({ { "request", "diagnostics" }, { "test", test } }, [this, then](const core::Json& event) {
+        if (event.value("event", "") == "line")
+        {
+            shown.push_back(shorten(event.value("text", ""), WIDTH));
+            if (shown.size() > LINES)
+                shown.pop_front();
+            std::string all;
+            for (const std::string& line : shown)
+                all += line + "\n";
+            lines->setText(all);
+            return;
+        }
+        running = false;
+        status->setText(event.value("ok", false) ? "diagnostics/passed"_i18n : "diagnostics/failed"_i18n);
+        if (then)
+            then();
+    });
+    status->setText(running ? "diagnostics/running"_i18n : "diagnostics/failed"_i18n);
+}

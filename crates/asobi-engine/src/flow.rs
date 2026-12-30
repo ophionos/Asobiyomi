@@ -1,4 +1,4 @@
-//! The stage 1 check, shared by the PC tests and the Switch test app: from opening an extension to one page image.
+//! The stage 1 check, shared by the PC tests and the diagnostics screen: from opening an extension to one page image.
 
 use crate::{Error, Extension, Image, Result};
 use std::time::Instant;

@@ -1,21 +1,22 @@
 #!/usr/bin/env bash
-# Builds asobiyomi-test.nro. Needs devkitPro (devkitA64, libnx, switch-tools, switch-curl) and rustup with the nightly
-# named in env.sh plus rust-src. GitHub does this for you: .github/workflows/switch.yml.
+# Builds asobiyomi.nro in build/switch. Needs devkitPro (devkitA64, libnx, deko3d, uam, switch-tools, switch-curl), cmake,
+# ninja, git, and rustup with the nightly named in env.sh plus rust-src. devkitPro's Docker image has everything except Rust:
+# switch/build-in-docker.sh. GitHub does this too: .github/workflows/switch.yml.
+#
+# ASOBI_OPENGL=ON draws with OpenGL instead of deko3d, into build/switch-opengl.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT/switch/env.sh"
-export ASOBI_CURL_LIBS="$("$DEVKITPRO/portlibs/switch/bin/aarch64-none-elf-pkg-config" --libs --static libcurl)"
-echo "curl needs: $ASOBI_CURL_LIBS"
-cd "$ROOT/switch/app"
-"$A64-gcc" $FLAGS -O2 -c src/tls_first.c -o "$WORK/tls_first.o"
-cargo rustc --release --locked $BUILD_STD -- -Zpre-link-args="$WORK/tls_first.o"
-OUT="$ROOT/switch/app/target"
-VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
-# hbmenu and loaders refuse an .nro without this name-and-version block.
-"$DEVKITPRO/tools/bin/nacptool" --create "Asobiyomi test" "ophionos" "$VERSION" "$OUT/asobiyomi-test.nacp"
-"$DEVKITPRO/tools/bin/elf2nro" "$OUT/aarch64-nintendo-switch-newlib/release/asobiyomi-test.elf" \
-    "$OUT/asobiyomi-test.nro" --nacp="$OUT/asobiyomi-test.nacp" --icon="$DEVKITPRO/libnx/default_icon.jpg"
-ls -l "$OUT/asobiyomi-test.nro"
-python3 "$ROOT/switch/check-nro.py" "$OUT/asobiyomi-test.nro" \
-    "$OUT/aarch64-nintendo-switch-newlib/release/asobiyomi-test.elf" "$DEVKITPRO/devkitA64/bin/aarch64-none-elf-nm"
-sha256sum "$OUT/asobiyomi-test.nro"
+OPENGL="${ASOBI_OPENGL:-OFF}"
+OUT="$ROOT/build/switch"
+[ "$OPENGL" = OFF ] || OUT="$OUT-opengl"
+
+(cd "$ROOT/switch/core" && cargo build --release --locked $BUILD_STD)
+cmake -S "$ROOT/app" -B "$OUT" -G Ninja -DCMAKE_BUILD_TYPE=Release -DASOBI_OPENGL="$OPENGL" \
+    -DCMAKE_TOOLCHAIN_FILE="$DEVKITPRO/cmake/Switch.cmake" \
+    -DASOBI_CORE="$ROOT/switch/core/target/aarch64-nintendo-switch-newlib/release/libasobi_switch.a"
+cmake --build "$OUT"
+
+ls -l "$OUT/asobiyomi.nro"
+python3 "$ROOT/switch/check-nro.py" "$OUT/asobiyomi.nro" "$OUT/asobiyomi.elf" "$DEVKITPRO/devkitA64/bin/aarch64-none-elf-nm"
+sha256sum "$OUT/asobiyomi.nro"
