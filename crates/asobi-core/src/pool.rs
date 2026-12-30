@@ -3,7 +3,7 @@
 use crate::limits::{POOL_STACK, POOL_THREADS};
 use crate::network::{stop_with, MakeHost, Stop};
 use crate::{lock, log};
-use asobi_engine::Host;
+use asobi_engine::{give_back, Host};
 use std::collections::VecDeque;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Condvar, Mutex};
@@ -37,6 +37,7 @@ impl Pool {
                         stop_with(None);
                     }
                 }
+                give_back();
             })
         };
         let threads: Vec<_> = (0..POOL_THREADS).filter_map(|n| start(n).ok()).collect();

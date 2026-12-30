@@ -40,7 +40,7 @@ in `switch/` set up threads and system services.
 | Pool (4) | Covers, stores, files on the card |
 | Image workers (2) | Decode and scale pages |
 
-A thread that has ended must be joined: the Switch frees its stack only then.
+Memory is asked for through `crates/asobi-engine/src/memory.rs` (D30). A thread calls `give_back` before it ends. A thread that has ended must be joined: the Switch frees its stack only then.
 
 **Why a thread for each extension (D23):** dexvm keeps its state per thread, and an extension waits while its request is on the
 network. So a slow site holds up only itself. An application may use three of the console's cores: the interface has the first, all

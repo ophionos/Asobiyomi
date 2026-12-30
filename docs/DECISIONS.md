@@ -101,3 +101,8 @@ space on the card.
 
 **D29. A moment before a thread's memory is freed.** (2026-12-30) In Ryubing an ended thread sometimes runs a little longer, and the
 emulator crashed when its stack was already gone. `nx.c` waits 10 ms before. On a console it isn't needed and does no harm.
+
+**D30. Each thread keeps a few free blocks of memory.** (2026-12-30) The Switch's C library has one lock for all memory. Four
+extensions at work together, as in a search in all sources, waited for it most of the time: 50 seconds in the emulator, and 6 when they
+took turns. With small blocks taken 32 at a time (`crates/asobi-engine/src/memory.rs`) they need 9 together. A thread keeps 1 MB at
+most and gives it back when it ends. Taking turns was the other choice, but the interface needs that lock as well.

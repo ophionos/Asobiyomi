@@ -13,6 +13,7 @@ owner), then W216, the release.
 - W217: unscrambling takes less than a third of the time. A survey tool tells which extensions of a store don't work.
 - W219: crash reports, a way out of crashes at every start, a warning from the Album, a user guide, the notices of all libraries, and
   `tools/release.sh`, which packs a release.
+- Four extensions used at once got in each other's way: 50 seconds in the emulator, now 9 (D30). A console should gain too.
 - Scripts walk through every screen, on a PC and in the emulator (docs/TESTING.md, "Walking through the screens").
 
 ## Not proven yet
@@ -26,9 +27,6 @@ owner), then W216, the release.
 
 - Scrolling through covers stutters in the emulator: borealis waits for the graphics chip at each new picture, and the emulator draws
   without one. Not seen on a PC. If W218 sees it on a console, the upload in borealis's deko3d part must change.
-- In the emulator an extension's first use after a start takes 10 to 25 seconds: it translates the code while it runs. Once a search in
-  all sources had no answer after 60. 32 more starts and 240 searches didn't show it again. `log.txt` now names what works for more
-  than 5 seconds: look for `slow:` after W218.
 - After a pause, the strip goes on at the top of the page, not at the exact spot.
 - On a PC and in the emulator, Japanese, Chinese and Korean titles are boxes: our own font has none of them. A console has its own
   fonts for them (W218 checks it).

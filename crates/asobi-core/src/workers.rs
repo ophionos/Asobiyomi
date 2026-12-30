@@ -7,7 +7,7 @@ use crate::limits::{EXTENSION_GROWTH, EXTENSION_STACK, OPEN_EXTENSIONS};
 use crate::network::{stop_with, MakeHost, Stop, USER_AGENT};
 use crate::signature::signer;
 use crate::{lock, log};
-use asobi_engine::{set_host, set_memory_guard, thread_memory, Error, Extension};
+use asobi_engine::{give_back, set_host, set_memory_guard, thread_memory, Error, Extension};
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
@@ -170,6 +170,7 @@ impl Workers {
             }
             drop(extension);
             log::line(&format!("closed {name}"));
+            give_back();
         });
         // Joined, not only forgotten: the Switch gives a thread's memory back only then.
         let (ended, running): (Vec<_>, Vec<_>) = std::mem::take(&mut state.threads).into_iter().partition(|t| t.is_finished());

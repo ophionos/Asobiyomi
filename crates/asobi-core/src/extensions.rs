@@ -24,7 +24,7 @@ use crate::network::{get, MakeHost, USER_AGENT};
 use crate::signature::{signer, Refused};
 use crate::stores::{self, is_package, Offer};
 use crate::{log, Fail, Reply};
-use asobi_engine::{set_host, Extension, Manifest};
+use asobi_engine::{give_back, set_host, Extension, Manifest};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
@@ -81,7 +81,11 @@ fn check(apk: Vec<u8>, expected_key: Option<&str>, host: MakeHost) -> Result<Che
         Ok((extension.manifest.clone(), sources.collect()))
     };
     // dexvm needs a large stack, and leaves nothing behind when its thread ends.
-    let thread = std::thread::Builder::new().name("check".into()).stack_size(EXTENSION_STACK).spawn(open);
+    let thread = std::thread::Builder::new().name("check".into()).stack_size(EXTENSION_STACK).spawn(move || {
+        let opened = open();
+        give_back();
+        opened
+    });
     let opened = thread.map_err(|_| Fail::new("no_thread"))?.join().map_err(|_| Fail::new("extension_broken"))?;
     let (manifest, sources) = opened.map_err(|f| Fail { code: "extension_broken".into(), detail: f.detail })?;
     if !is_package(&manifest.package) {

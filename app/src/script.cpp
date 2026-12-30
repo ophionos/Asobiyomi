@@ -12,8 +12,7 @@ namespace script
 
 using Clock = std::chrono::steady_clock;
 
-// In the emulator an extension's first use takes 10 to 25 seconds, and once took more than 60.
-static constexpr auto PATIENCE = std::chrono::seconds(120);
+static constexpr auto PATIENCE = std::chrono::seconds(60);
 
 static std::deque<std::string> steps;
 static std::vector<std::string> lines;

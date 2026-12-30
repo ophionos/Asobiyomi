@@ -8,7 +8,7 @@
 mod flow;
 mod memory;
 pub use flow::{run_flow, Flow, Step};
-pub use memory::{thread_memory, Counting};
+pub use memory::{give_back, thread_memory, Counting};
 
 use base64::Engine as _;
 use serde_json::{json, Value};
