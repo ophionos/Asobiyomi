@@ -24,7 +24,8 @@ owner), then W216, the release.
 
 ## Known problems
 
-- With 1,000 manga in the library one frame took 0.2 to 1 s in the emulator, less the second time. Not seen on a PC (W218 looks at it).
+- Scrolling through covers stutters in the emulator: borealis waits for the graphics chip at each new picture, and the emulator draws
+  without one. Not seen on a PC. If W218 sees it on a console, the upload in borealis's deko3d part must change.
 - After a pause, the strip goes on at the top of the page, not at the exact spot.
 - On a PC and in the emulator, Japanese, Chinese and Korean titles are boxes: our own font has none of them. A console has its own
   fonts for them (W218 checks it).

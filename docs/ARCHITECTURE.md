@@ -76,3 +76,5 @@ app only through `ui/reader/Backend.hpp`, which `app/src/screens/reader.cpp` fil
 `app/src/screens` has one file for each screen, `app/src/ui` what they share: `Screen` and `Tab` (frame, buttons, the four states),
 `List` (rows or covers, only as many views as fit), `popups` and `picture`. Screens are built in C++, not in XML. Each writes `screen
 name: ...` to the log, which the test scripts wait for. An exception on one screen is logged and the app goes on.
+
+At most one picture is handed to the graphics chip in a frame, covers and strip tiles alike: borealis waits for the chip each time.

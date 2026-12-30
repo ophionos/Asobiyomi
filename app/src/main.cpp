@@ -12,6 +12,8 @@
 #include "screens/diagnostics.hpp"
 #include "screens/main_screen.hpp"
 #include "script.hpp"
+#include "ui/button_bar.hpp"
+#include "ui/picture.hpp"
 #include "settings.hpp"
 
 using namespace brls::literals;
@@ -131,6 +133,7 @@ static bool frame()
     {
         const bool more = brls::Application::mainLoop();
         images::poll();
+        Picture::poll();
         script::poll();
         core::poll();
         failures = 0;
@@ -167,6 +170,7 @@ int main(int, char**)
     chooseLook();
     images::start();
     brls::Application::createWindow("app/title"_i18n);
+    ButtonBar::use();
     chooseButtons();
     brls::Application::setGlobalQuit(true);
 #ifndef __SWITCH__

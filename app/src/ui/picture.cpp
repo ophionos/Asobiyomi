@@ -1,6 +1,27 @@
 // Adapted from suwayomi-nx's CoverImage (Apache-2.0).
 #include "picture.hpp"
 
+#include <algorithm>
+#include <deque>
+
+// Decoded, but not handed to the graphics chip yet. borealis waits for the chip each time, so a new row of covers at once would be a
+// frame that everyone sees.
+static std::deque<std::pair<Picture*, snx::image::ImagePtr>> waiting;
+
+static void forget(Picture* picture)
+{
+    waiting.erase(std::remove_if(waiting.begin(), waiting.end(), [picture](const auto& w) { return w.first == picture; }), waiting.end());
+}
+
+void Picture::poll()
+{
+    if (waiting.empty())
+        return;
+    const auto [picture, decoded] = waiting.front();
+    waiting.pop_front();
+    picture->put(decoded);
+}
+
 Picture::Picture(float width, float height)
     : width(width)
     , height(height)
@@ -21,6 +42,7 @@ Picture::Picture(float width, float height)
 Picture::~Picture()
 {
     cancel.cancel();
+    forget(this);
 }
 
 void Picture::show(const std::string& name)
@@ -29,6 +51,7 @@ void Picture::show(const std::string& name)
         return;
     this->name = name;
     cancel.cancel();
+    forget(this);
     image->clear();
     lease.reset();
     if (name.empty())
@@ -37,11 +60,14 @@ void Picture::show(const std::string& name)
     const snx::core::ImageSize box { static_cast<int>(width * scale), static_cast<int>(height * scale) };
     constexpr auto KIND = snx::image::ImageKind::Cover;
     if (auto ready = images::loader().cached(name, box, KIND))
-        return put(ready);
+    {
+        waiting.emplace_back(this, ready);
+        return;
+    }
     cancel = snx::net::CancelToken();
     images::loader().load({ name, box, snx::net::Priority::Interactive, KIND, false }, cancel, [this](const auto& result) {
         if (result.ok())
-            put(result.value());
+            waiting.emplace_back(this, result.value());
     });
 }
 

@@ -13,6 +13,8 @@ class Picture : public brls::Box
     ~Picture() override;
     // A name from images.hpp. Empty: nothing.
     void show(const std::string& name);
+    // Once a frame: draws one of the pictures that are ready.
+    static void poll();
 
   private:
     void put(const snx::image::ImagePtr& decoded);

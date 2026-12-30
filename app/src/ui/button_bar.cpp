@@ -1,0 +1,116 @@
+#include "button_bar.hpp"
+
+#include <algorithm>
+#include <set>
+
+using namespace brls::literals;
+
+class ButtonBar::Button : public brls::Box
+{
+  public:
+    Button()
+        : Box(brls::Axis::ROW)
+    {
+        setAlignItems(brls::AlignItems::CENTER);
+        setPadding(4, 16, 4, 16);
+        setCornerRadius(6);
+        setFocusable(false);
+        for (auto* label : { icon = new brls::Label(), text = new brls::Label() })
+            addView(label);
+        icon->setFontSize(25.5f);
+        text->setFontSize(21.5f);
+        text->setMarginLeft(8);
+        addGestureRecognizer(new brls::TapGestureRecognizer(this, [this] {
+            // The action may close the screen, and this with it.
+            const auto now = action;
+            if (enabled && now->getButton() != brls::BUTTON_A)
+                now->getActionListener()(this);
+        }));
+    }
+
+    void show(std::shared_ptr<brls::Action> action)
+    {
+        this->action = std::move(action);
+        put(icon, brls::Hint::getKeyIcon(static_cast<brls::ControllerButton>(this->action->getButton())));
+        put(text, this->action->getHintText());
+        enabled          = this->action->isAvailable() && !brls::Application::isInputBlocks();
+        const auto color = brls::Application::getTheme()[enabled ? "brls/text" : "brls/text_disabled"];
+        icon->setTextColor(color);
+        text->setTextColor(color);
+    }
+
+  private:
+    // Setting a text lays out the whole screen, also when it is the same one.
+    static void put(brls::Label* label, const std::string& text)
+    {
+        if (label->getFullText() != text)
+            label->setText(text);
+    }
+
+    std::shared_ptr<brls::Action> action;
+    bool enabled = false;
+    brls::Label *icon, *text;
+};
+
+ButtonBar::ButtonBar()
+    : Box(brls::Axis::ROW)
+{
+    // The bar around it runs from right to left.
+    setDirection(brls::Direction::LEFT_TO_RIGHT);
+    subscription = brls::Application::getGlobalHintsUpdateEvent()->subscribe([this] { update(); });
+}
+
+ButtonBar::~ButtonBar()
+{
+    brls::Application::getGlobalHintsUpdateEvent()->unsubscribe(subscription);
+}
+
+void ButtonBar::use()
+{
+    brls::Application::registerXMLView("brls:Hints", [] { return new ButtonBar(); });
+}
+
+// + first, B and A last.
+static int place(const std::shared_ptr<brls::Action>& action)
+{
+    switch (action->getButton())
+    {
+        case brls::BUTTON_START:
+            return 0;
+        case brls::BUTTON_B:
+            return 2;
+        case brls::BUTTON_A:
+            return 3;
+        default:
+            return 1;
+    }
+}
+
+void ButtonBar::update()
+{
+    if (!brls::Application::getCurrentFocus())
+        return;
+    // The view with the focus decides first, then those around it.
+    std::set<int> seen;
+    std::vector<std::shared_ptr<brls::Action>> actions;
+    for (brls::View* view = brls::Application::getCurrentFocus(); view; view = view->getParent())
+        for (const auto& action : view->getActions())
+            if (action->getType() == brls::ACTION_GAMEPAD && !action->isHidden() && seen.insert(action->getButton()).second)
+                actions.push_back(action);
+    if (!seen.count(brls::BUTTON_A))
+        actions.push_back(std::make_shared<brls::GamepadAction>(brls::BUTTON_A, 0, "hints/ok"_i18n, false, false, false, brls::SOUND_NONE, nullptr));
+    std::stable_sort(actions.begin(), actions.end(), [](const auto& a, const auto& b) { return place(a) < place(b); });
+
+    while (buttons.size() > actions.size())
+    {
+        removeView(buttons.back());
+        buttons.pop_back();
+    }
+    while (buttons.size() < actions.size())
+    {
+        buttons.push_back(new Button());
+        addView(buttons.back());
+    }
+    for (size_t i = 0; i < actions.size(); ++i)
+        buttons[i]->show(actions[i]);
+}

@@ -87,6 +87,9 @@ void poll()
         const double ms = std::chrono::duration<double, std::milli>(now - frame).count();
         frames++;
         slow += ms > 20;
+        // With its number, to find what it was: always the same frame, or any?
+        if (ms > 100)
+            core::log(fmt::format("slow frame: {}, {:.0f} ms", frames, ms));
         longest = std::max(longest, ms);
     }
     frame = now;
