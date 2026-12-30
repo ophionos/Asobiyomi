@@ -1,0 +1,48 @@
+name: Switch app
+
+# Builds asobiyomi-test.nro. It takes a while and private repositories have limited free minutes, so it only runs by
+# hand (Actions > Switch app > Run workflow) or for a commit with [nro] in its message.
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: switch-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  nro:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[nro]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    # devkitPro's own image: its package server refuses GitHub's machines. It includes libnx and curl.
+    container: devkitpro/devkita64:20260219
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential ca-certificates curl patch python3
+      - name: Rust
+        shell: bash
+        run: |
+          curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          toolchain=$(sed -n 's/^export RUSTUP_TOOLCHAIN=//p' switch/env.sh)
+          "$HOME/.cargo/bin/rustup" toolchain install "$toolchain" --profile minimal --component rust-src
+      - name: Build
+        run: switch/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asobiyomi-test
+          path: switch/app/target/asobiyomi-test.nro
+          if-no-files-found: error
+      # Needed to read a crash report's addresses.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asobiyomi-test-elf
+          path: switch/app/target/aarch64-nintendo-switch-newlib/release/asobiyomi-test.elf
+          retention-days: 30

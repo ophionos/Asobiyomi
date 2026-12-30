@@ -1,0 +1,77 @@
+
+--- a/dexvm-bridge/Cargo.toml	2026-12-30 01:43:12.614426676 +0000
++++ b/dexvm-bridge/Cargo.toml	2026-12-30 01:55:34.218638509 +0000
+@@ -5,7 +5,7 @@
+ publish = false
+ 
+ [lib]
+-crate-type = ["cdylib", "rlib"]
++crate-type = ["rlib"]
+ 
+ [dependencies]
+ dexvm = { path = "../vendor/dexvm", default-features = false, features = [
+
+--- a/dexvm-bridge/src/engine.rs	2026-12-30 01:43:12.614567642 +0000
++++ b/dexvm-bridge/src/engine.rs	2026-12-30 02:03:10.741180471 +0000
+@@ -12,6 +12,9 @@
+ use std::collections::HashMap;
+ 
+ type R<T> = Result<T, Value>;
++pub static HEAP_BYTES: std::sync::OnceLock<fn() -> usize> = std::sync::OnceLock::new();
++pub static GC_BYTES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(64 << 20);
++pub static GC_NS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+ 
+ fn err(kind: &str, msg: impl Into<String>) -> Value {
+     json!({"kind": kind, "message": msg.into()})
+@@ -226,7 +229,10 @@
+                 eng.k.ctx().vm().finish_main_loop();
+                 let sources = eng.sources.iter().flatten().map(Source::inst);
+                 let held: Vec<u32> = sources.chain(eng.pref_screens.values().copied()).collect();
++                if let Some(heap) = HEAP_BYTES.get() { eng.k.ctx().vm().gc_requested = heap() > GC_BYTES.load(std::sync::atomic::Ordering::Relaxed); }
++                let t0 = std::time::Instant::now();
+                 eng.k.gc_if_large(&held);
++                GC_NS.fetch_add(t0.elapsed().as_nanos() as u64, std::sync::atomic::Ordering::Relaxed);
+                 result
+             }
+             None => Err(err("not_found", format!("no engine for handle {h}"))),
+
+--- a/dexvm-bridge/src/host.rs	2026-12-30 01:43:12.614567642 +0000
++++ b/dexvm-bridge/src/host.rs	2026-12-30 01:58:30.393468196 +0000
+@@ -25,7 +25,9 @@
+     pub unsafe fn http(_p: *const u8, _l: usize) -> u64 {
+         0
+     }
+-    pub unsafe fn log(_l: u32, _p: *const u8, _n: usize) {}
++    pub unsafe fn log(l: u32, p: *const u8, n: usize) {
++        if l >= 3 && std::env::var_os("VMLOG").is_some() { eprintln!("  [vm] {}", String::from_utf8_lossy(std::slice::from_raw_parts(p, n))); }
++    }
+     pub unsafe fn eval_js(_p: *const u8, _l: usize) -> u64 {
+         0
+     }
+@@ -58,8 +60,12 @@
+     unsafe { log(level, msg.as_ptr(), msg.len()) }
+ }
+ 
++pub type Hook = fn(&HttpData) -> Result<HttpResp, String>;
++pub static HOOK: std::sync::OnceLock<Hook> = std::sync::OnceLock::new();
++
+ /// Calls the host `http` import for one request.
+ pub fn http_call(req: &HttpData) -> Result<HttpResp, String> {
++    if let Some(h) = HOOK.get() { return h(req); }
+     let mut body = json!({
+         "url": req.url,
+         "method": req.method,
+
+--- a/dexvm-bridge/src/lib.rs	2026-12-30 01:43:12.614567642 +0000
++++ b/dexvm-bridge/src/lib.rs	2026-12-30 01:58:30.393996529 +0000
+@@ -9,8 +9,8 @@
+ //! host layer is forwarded to the imported `host.http` function.
+ 
+ mod cookies;
+-mod engine;
+-mod host;
++pub mod engine;
++pub mod host;
+ mod shims;
+ 
+ use serde_json::{json, Value};
