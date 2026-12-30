@@ -1,0 +1,7 @@
+/target
+/fixtures
+/switch/.build
+/switch/app/target
+*.nro
+*.nacp
+*.elf
