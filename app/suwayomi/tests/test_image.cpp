@@ -184,6 +184,21 @@ TEST_SUITE("image") {
         CHECK(std::abs(int(pixelAt(grey.value(), 0, 0)[3]) - 191) < 3);
     }
 
+    // Asobiyomi: browsers show these.
+    TEST_CASE("a JPEG with oddities but every pixel is shown") {
+        const std::string bytes = fixtureImage("alpha-p1.jpg");
+        const auto whole = decode(bytes);
+        REQUIRE(whole.ok());
+        const std::size_t second = 4 + (std::uint8_t(bytes[4]) << 8 | std::uint8_t(bytes[5]));
+        const auto stray = decode(bytes.substr(0, second) + "stray" + bytes.substr(second));
+        REQUIRE(stray.ok());
+        CHECK(stray.value().pixels == whole.value().pixels);
+        const auto endless = decode(bytes.substr(0, bytes.size() - 2));
+        REQUIRE(endless.ok());
+        CHECK(endless.value().pixels == whole.value().pixels);
+        CHECK_FALSE(decode(bytes.substr(0, bytes.size() * 9 / 10)).ok());
+    }
+
     TEST_CASE("broken files are errors, never crashes") {
         const auto corrupt = decode(fixtureImage("broken-corrupt.jpg"));
         REQUIRE_FALSE(corrupt.ok());

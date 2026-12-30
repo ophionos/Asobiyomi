@@ -130,6 +130,13 @@ void Requests::cancelAll()
     ids.clear();
 }
 
+Requests& lasting()
+{
+    // Never destroyed: the core stops first.
+    static auto* requests = new Requests();
+    return *requests;
+}
+
 Requests::~Requests()
 {
     cancelAll();

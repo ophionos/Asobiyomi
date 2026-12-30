@@ -64,13 +64,6 @@ size_t megabytesUsed()
 #endif
 }
 
-// Outlives the reader: it saves while closing.
-core::Requests& saves()
-{
-    static auto* requests = new core::Requests();
-    return *requests;
-}
-
 // How one manga is read, if not as the settings say: the core keeps it as a number.
 struct Own
 {
@@ -111,7 +104,8 @@ class FromCore : public Backend
     void save(const Progress& p) override
     {
         core::log(fmt::format("progress: chapter {} page {}{}", p.chapter, p.page, p.finished ? ", finished" : ""));
-        saves().send({ { "request", "progress" }, { "chapter", p.chapter }, { "page", p.page }, { "finished", p.finished },
+        // It saves while closing.
+        core::lasting().send({ { "request", "progress" }, { "chapter", p.chapter }, { "page", p.page }, { "finished", p.finished },
                          { "seconds", p.milliseconds / 1000 } },
             complain);
     }
@@ -754,7 +748,7 @@ void ReaderScreen::rotate()
 
 void ReaderScreen::keep()
 {
-    saves().send({ { "request", "flags" }, { "manga", backend.manga["id"] }, { "reader", own.flags } }, complain);
+    core::lasting().send({ { "request", "flags" }, { "manga", backend.manga["id"] }, { "reader", own.flags } }, complain);
 }
 
 template <typename T>
@@ -775,7 +769,9 @@ void ReaderScreen::goToPage()
     std::vector<std::string> pages;
     for (int i = 1; i <= count; i++)
         pages.push_back(std::to_string(i));
-    popups::choose("reader/go_to_page"_i18n, pages, strip ? strip->page() : model->position(), [this](int page) {
+    // Before the first page and behind the last one there are screens too.
+    const int now = std::clamp(strip ? strip->page() : model->position(), 0, count - 1);
+    popups::choose("reader/go_to_page"_i18n, pages, now, [this](int page) {
         strip ? strip->goTo(page) : void(model->step(page - model->position()));
     });
 }

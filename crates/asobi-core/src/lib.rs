@@ -78,14 +78,20 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 
 /// Why a request failed: a code for the interface, and words from outside if there are any.
 #[derive(Clone, Debug, PartialEq)]
-struct Fail {
-    code: String,
-    detail: String,
+pub struct Fail {
+    pub code: String,
+    pub detail: String,
 }
 
 impl Fail {
     fn new(code: &str) -> Fail {
         Fail { code: code.into(), detail: String::new() }
+    }
+}
+
+impl From<&str> for Fail {
+    fn from(code: &str) -> Fail {
+        Fail::new(code)
     }
 }
 
@@ -98,6 +104,7 @@ impl From<&asobi_engine::Error> for Fail {
         }
         let code = match e.kind.as_str() {
             "not_installed" => "not_installed",
+            "no_thread" => "no_thread",
             "file" | "load" | "signature" => "extension_broken",
             _ => "source",
         };

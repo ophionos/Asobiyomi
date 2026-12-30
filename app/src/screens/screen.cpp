@@ -1,5 +1,11 @@
 #include "screen.hpp"
 
+bool isInFront(const brls::Activity* activity)
+{
+    brls::View* focus = brls::Application::getCurrentFocus();
+    return focus && focus->getParentActivity() == activity;
+}
+
 brls::ScrollingFrame* column(brls::Box*& inside)
 {
     inside = new brls::Box(brls::Axis::COLUMN);

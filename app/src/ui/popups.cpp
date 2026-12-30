@@ -80,6 +80,7 @@ class ManyScreen : public brls::Activity
 void chooseMany(const std::string& title, const std::vector<std::string>& values, std::vector<bool> on,
     std::function<void(std::vector<bool>)> chosen)
 {
+    core::log("choices: " + title);
     brls::Application::pushActivity(new ManyScreen(title, values, std::move(on), std::move(chosen)));
 }
 

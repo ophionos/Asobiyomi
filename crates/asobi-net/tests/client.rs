@@ -111,7 +111,7 @@ fn requests_arrive_as_they_were_made() {
                     ("X-Trick".into(), "a\r\nX-Injected: b".into()),
                 ],
                 body: Some(b"a\0b".to_vec()),
-                limit: 0,
+                ..Request::default()
             },
             &|| false,
         )
@@ -132,6 +132,8 @@ fn redirects() {
     assert_eq!((r.status, r.final_url), (200, format!("{}/echo", s.address)));
     assert!(!r.headers.iter().any(|(k, _)| k == "X-First"), "only the last answer's headers");
     assert!(go(&mut c, format!("{}/circle", s.address)).is_err());
+    let r = c.fetch(&Request { stay: true, ..Request::get(&format!("{}/moved", s.address)) }, &|| false).unwrap();
+    assert_eq!((r.status, r.header("Location"), r.header("X-First")), (302, Some("/echo"), Some("yes")), "the step itself");
 }
 
 #[test]

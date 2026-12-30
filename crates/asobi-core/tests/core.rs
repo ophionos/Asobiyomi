@@ -117,6 +117,24 @@ fn the_offline_test_passes_for_a_real_extension() {
 }
 
 #[test]
+fn the_live_test_leaves_out_what_the_user_has_not_allowed() {
+    let dir = folder("live");
+    add_extension(&dir, "en.mangasushi-v1.6.72");
+    let core = Core::start(&dir, Platform::default()).unwrap();
+    core.request(r#"{"request":"diagnostics","test":"live"}"#);
+    let mut lines = Vec::new();
+    loop {
+        let e = next(&core);
+        if e["event"] != "line" {
+            assert_eq!((e["event"].as_str(), e["ok"].as_bool()), (Some("done"), Some(false)));
+            break;
+        }
+        lines.push(e["text"].as_str().unwrap().to_string());
+    }
+    assert!(lines[0].starts_with("not allowed yet: ") && !lines.iter().any(|l| l.starts_with("==")), "{lines:?}");
+}
+
+#[test]
 fn twenty_starts_through_the_c_interface() {
     let dir = folder("ffi");
     let path = CString::new(dir.to_str().unwrap()).unwrap();

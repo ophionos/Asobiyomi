@@ -17,6 +17,8 @@ pub struct Request {
     pub body: Option<Vec<u8>>,
     /// The largest answer to accept, unpacked. 0 means 64 MB.
     pub limit: usize,
+    /// Give back an answer that names another address, instead of going there.
+    pub stay: bool,
 }
 
 impl Request {
@@ -173,6 +175,7 @@ extern "C" {
         body_length: usize,
         limit: usize,
         fresh: c_int,
+        stay: c_int,
         stop: Stop,
         stop_data: *mut c_void,
         out: *mut Raw,
@@ -281,6 +284,7 @@ impl Client {
                 body.len(),
                 limit,
                 fresh.into(),
+                request.stay.into(),
                 ask,
                 (&raw mut stop).cast(),
                 raw.as_mut_ptr(),

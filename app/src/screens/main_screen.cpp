@@ -89,6 +89,12 @@ void MainScreen::onResume()
         tab->refresh();
 }
 
+void MainScreen::refreshTab()
+{
+    if (shown && shown->tab)
+        shown->tab->refresh();
+}
+
 void MainScreen::go(Name tab)
 {
     if (shown && shown->tabs)

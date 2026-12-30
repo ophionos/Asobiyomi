@@ -68,7 +68,7 @@ SD card layout:
 
 | Button | Does |
 |---|---|
-| A | Every extension on its real site |
+| A | Every extension that is installed, on its real site. Files that were only copied are left out until the user allows them |
 | X | The four test extensions on built-in answers, no network. Others fail here |
 | Y | 200 scrambled pages, to check speed and memory. Needs the Shonen Jump+ extension |
 | L | 1,000 small changes to a database, timed |

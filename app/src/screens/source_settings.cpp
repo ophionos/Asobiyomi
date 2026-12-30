@@ -37,8 +37,11 @@ void SourceSettingsScreen::load()
 // The extension may refuse a value or change others with it, so the screen then shows what it says.
 void SourceSettingsScreen::set(const std::string& key, const Json& value)
 {
+    // Saved even when the user leaves at once.
     const Json request = { { "request", "set_preference" }, { "source", source["id"] }, { "key", key }, { "value", value } };
-    requests.send(request, [this](const Json& event) {
+    core::lasting().send(request, [this, alive = std::weak_ptr<bool>(alive)](const Json& event) {
+        if (alive.expired())
+            return complain(event);
         if (failed(event))
         {
             popups::inform(words::problem(event).title);
@@ -49,8 +52,22 @@ void SourceSettingsScreen::set(const std::string& key, const Json& value)
     });
 }
 
+void SourceSettingsScreen::onResume()
+{
+    // Later: the focus comes back to its old row first.
+    brls::sync([this, alive = std::weak_ptr<bool>(alive)] {
+        if (!alive.expired() && !waiting.is_null())
+            show(std::exchange(waiting, nullptr));
+    });
+}
+
 void SourceSettingsScreen::show(const Json& preferences)
 {
+    if (!box->getChildren().empty() && !inFront())
+    {
+        waiting = preferences;
+        return;
+    }
     // Which row has the focus, to give it back.
     size_t focus             = 0;
     const auto& rows         = box->getChildren();
@@ -133,8 +150,9 @@ void SourceSettingsScreen::show(const Json& preferences)
             added.push_back(label);
         }
     }
-    for (brls::View* view : added)
-        box->addView(view);
+    // Above the old ones, where they stay, or the list would jump when those go.
+    for (size_t i = 0; i < added.size(); i++)
+        box->addView(added[i], i);
     // The focus moves before its old row goes.
     if (had && !added.empty())
         brls::Application::giveFocus(added[std::min(focus, added.size() - 1)]);

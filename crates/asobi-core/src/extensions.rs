@@ -4,11 +4,12 @@
 //! |---|---|
 //! | `stores` | `stores`: a list of `url`, `name`, `website` |
 //! | `add_store` with `url`; `remove_store` with `url` | `store` with `name`; `done` |
-//! | `extensions`, `refresh`: ask the stores again | `extensions`: a list (below), and `failed`: stores that didn't answer |
+//! | `extensions`, `refresh`: ask the stores again | `extensions`: a list (below), and `failed`: a list of `name`, `error`, `detail` |
 //! | `install` with `package` and `store` | `done` |
 //! | `trust` with `file`: use a file that the user put on the card | `done` |
 //! | `remove_extension` with `package` | `done` |
 //! | `sources` | `sources`: a list of `id`, `name`, `language`, `latest`, `configurable`, `adult`, `package` |
+//! | `languages` | `languages`: of all installed sources and all offers |
 //! | `preferences` with `source`; `set_preference` with `source`, `key`, `value` | `preferences`: a list; the same |
 //!
 //! An extension in that list has `package`, `name`, `language`, `adult`, `version`, `sources` (how many), and a `state`:
@@ -23,9 +24,10 @@ use crate::limits::{EXTENSION_FILE, EXTENSION_STACK};
 use crate::network::{get, MakeHost, USER_AGENT};
 use crate::signature::{signer, Refused};
 use crate::stores::{self, is_package, Offer};
-use crate::{log, Fail, Reply};
+use crate::{lock, log, Fail, Reply};
 use asobi_engine::{give_back, set_host, Extension, Manifest};
 use serde_json::{json, Value};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 /// The version of the interface between Mihon and its extensions that we support.
@@ -105,6 +107,7 @@ impl App {
     pub(crate) fn load_extensions(&mut self) {
         let _ = std::fs::create_dir_all(self.dir.join("extensions"));
         for e in self.library(|l| l.extensions()).unwrap_or_default() {
+            crate::app::finish_replacing(&self.extension_file(&e.package));
             self.know(&e);
         }
         let file = crate::app::read_json(&self.dir.join("stores.json"));
@@ -117,6 +120,7 @@ impl App {
     /// Makes an extension's sources usable.
     fn know(&mut self, e: &asobi_db::Extension) {
         self.sources.retain(|_, s| s.package != e.package);
+        self.forget_answers();
         let list: Value = serde_json::from_str(&e.sources).unwrap_or_default();
         for s in list.as_array().into_iter().flatten() {
             let text = |key: &str| s[key].as_str().unwrap_or_default().to_string();
@@ -131,6 +135,12 @@ impl App {
             self.sources.insert(s["id"].as_i64().unwrap_or_default(), source);
         }
         self.workers.install(&e.package, self.extension_file(&e.package), e.signing_key.clone(), e.preferences.clone());
+    }
+
+    /// What extensions said about pages and covers, which other settings or another version may change.
+    fn forget_answers(&mut self) {
+        self.pages.clear();
+        lock(&self.headers).clear();
     }
 
     /// Gives the request back when it isn't one of these.
@@ -163,6 +173,7 @@ impl App {
                 if result.is_ok() {
                     self.workers.remove(&package);
                     self.sources.retain(|_, s| s.package != package);
+                    self.forget_answers();
                     if is_package(&package) {
                         let _ = std::fs::remove_file(self.extension_file(&package));
                     }
@@ -181,6 +192,11 @@ impl App {
                     .collect();
                 reply.send("sources", json!({ "sources": list }));
             }
+            "languages" => {
+                let offered = self.offers.iter().flat_map(|(_, offers)| offers).map(|o| &o.language);
+                let all: BTreeSet<&String> = self.sources.values().map(|s| &s.language).chain(offered).filter(|l| !l.is_empty()).collect();
+                reply.send("languages", json!({ "languages": all }));
+            }
             "preferences" => self.preferences(reply, r["source"].as_i64().unwrap_or_default(), None),
             "set_preference" => {
                 self.preferences(reply, r["source"].as_i64().unwrap_or_default(), Some((text("key"), r["value"].clone())));
@@ -193,13 +209,13 @@ impl App {
     fn add_store(&mut self, reply: Reply, url: String) {
         let back = self.back.clone();
         self.fetch_with(reply.stop.clone(), move |fetch| match stores::find(&url, fetch) {
-            Err(code) => reply.error(&code),
+            Err(fail) => reply.fail(&fail),
             Ok(store) => {
                 let offers = stores::offers(&store, fetch);
                 back.run(move |app| {
                     let offers = match offers {
                         Ok(offers) => offers,
-                        Err(code) => return reply.error(&code),
+                        Err(fail) => return reply.fail(&fail),
                     };
                     let known = app.library(|l| l.stores()).unwrap_or_default();
                     // The same key under another address would be the same store twice.
@@ -230,11 +246,13 @@ impl App {
             for store in known {
                 match stores::offers(&store, fetch) {
                     Ok(offers) => new.push((store.index_url, offers)),
-                    Err(code) => failed.push(json!({ "name": store.name, "error": code })),
+                    Err(fail) => failed.push(json!({ "name": store.name, "error": fail.code, "detail": fail.detail })),
                 }
             }
             back.run(move |app| {
-                for (url, offers) in new {
+                // The user may have removed one in the meantime.
+                let known = app.library(|l| l.stores()).unwrap_or_default();
+                for (url, offers) in new.into_iter().filter(|(url, _)| known.iter().any(|s| s.index_url == *url)) {
                     app.offers.retain(|(store, _)| *store != url);
                     app.offers.push((url, offers));
                 }
@@ -379,7 +397,7 @@ impl App {
     fn keep(&mut self, apk: &[u8], c: Checked, name: &str, store: &str) -> Result<(), Fail> {
         let package = &c.manifest.package;
         let path = self.extension_file(package);
-        self.workers.remove(package);
+        // The version before stays in use until this one is written down (`know`), also when that fails.
         replace_file(&path, apk).map_err(|e| {
             log::line(&format!("FAILED to write an extension: {e}"));
             Fail::new("storage")
@@ -436,6 +454,8 @@ impl App {
                     if let Some(kept) = kept {
                         app.library(|l| l.save_preferences(&package, &kept))?;
                         app.workers.keep_preferences(&package, kept);
+                        log::line(&format!("settings kept: {package}"));
+                        app.forget_answers();
                     }
                     let list: Value = (list.iter())
                         .map(|p| {

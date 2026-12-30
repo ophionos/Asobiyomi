@@ -22,6 +22,8 @@ pub struct HttpRequest {
     pub url: String,
     pub headers: Vec<(String, String)>,
     pub body: Option<Vec<u8>>,
+    /// Follow redirects. Not for extensions: dexvm does it itself, because each step may bring cookies and may need them.
+    pub follow: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -62,6 +64,7 @@ fn on_http(req: &dexvm::keiyoushi::HttpData) -> Result<dexvm::keiyoushi::HttpRes
         url: req.url.clone(),
         headers: req.headers.clone(),
         body: req.body.clone(),
+        follow: false,
     };
     let response = HOST.with(|h| match h.borrow_mut().as_mut() {
         Some(host) => host.http(&request),

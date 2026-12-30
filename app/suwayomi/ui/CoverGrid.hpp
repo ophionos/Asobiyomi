@@ -106,6 +106,7 @@ class CoverGrid : public brls::ScrollingFrame {
     GridSource* source_ = nullptr;
     std::vector<GridCell*> pool_;
     std::size_t focus_ = 0;
+    GridCell* focused_ = nullptr;  // Asobiyomi: the cell that had the focus last
     GridLayout::Range shown_;
 };
 

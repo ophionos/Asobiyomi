@@ -33,7 +33,7 @@ sleep 1500
 picture source
 press A
 wait screen manga
-wait screen manga
+wait screen manga: 500 chapters
 sleep 1000
 picture manga
 press X

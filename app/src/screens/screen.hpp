@@ -14,6 +14,9 @@
 
 using core::Json;
 
+// The one with the focus. borealis keeps the focus of the others to give it back, so their views must stay as they are.
+bool isInFront(const brls::Activity* activity);
+
 // A screen with a title, over the one before.
 class Screen : public brls::Activity
 {
@@ -44,6 +47,11 @@ class Screen : public brls::Activity
         });
     }
 
+    // Nothing lies over this screen.
+    bool inFront() const { return isInFront(this); }
+
+    // For handlers that may run after the screen has gone.
+    std::shared_ptr<bool> alive = std::make_shared<bool>(true);
     std::string title;
     brls::AppletFrame* frame = nullptr;
     core::Requests requests;

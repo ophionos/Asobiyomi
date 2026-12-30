@@ -106,3 +106,7 @@ emulator crashed when its stack was already gone. `nx.c` waits 10 ms before. On 
 extensions at work together, as in a search in all sources, waited for it most of the time: 50 seconds in the emulator, and 6 when they
 took turns. With small blocks taken 32 at a time (`crates/asobi-engine/src/memory.rs`) they need 9 together. A thread keeps 1 MB at
 most and gives it back when it ends. Taking turns was the other choice, but the interface needs that lock as well.
+
+**D31. dexvm follows an extension's redirects, not curl.** (2026-12-30) A login often sets its cookie on the step that leads elsewhere,
+and the next address wants it. curl showed us only the last step, so that cookie was lost. dexvm goes step by step like OkHttp. Pictures
+and stores, which we fetch ourselves, still leave it to curl.

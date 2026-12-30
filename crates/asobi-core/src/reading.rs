@@ -440,9 +440,12 @@ impl App {
                 (Some(known), _) => fetch(reply, known),
                 (None, None) => fetch(reply, Vec::new()),
                 (None, Some(package)) => workers.run(&package, reply.stop.clone(), move |extension| {
-                    let found = extension.ok().and_then(|e| e.headers(source).ok()).unwrap_or_default();
-                    lock(&headers).insert(source, found.clone());
-                    fetch(reply, found);
+                    let found = extension.ok().and_then(|e| e.headers(source).ok());
+                    // Only what the extension said: a failure may not last.
+                    if let Some(found) = &found {
+                        lock(&headers).insert(source, found.clone());
+                    }
+                    fetch(reply, found.unwrap_or_default());
                 }),
             }
         });
@@ -450,7 +453,9 @@ impl App {
 
     fn page(&mut self, reply: Reply, c: Chapter, m: Manga, index: usize, fresh: bool) {
         let source = m.source;
-        let name = key(&["page", &source.to_string(), &c.info.url, &index.to_string()]);
+        // Other settings may mean other pictures. An update rarely does, and what was read offline should stay readable.
+        let settings = self.package_of(source).map(|p| self.workers.preferences(&p)).unwrap_or_default();
+        let name = key(&["page", &source.to_string(), &settings, &c.info.url, &index.to_string()]);
         let pages = self.pages.iter().find(|(id, _)| *id == c.id).map(|(_, p)| p.clone());
         let package = self.package_of(source);
         let (workers, back) = (self.workers.clone(), self.back.clone());

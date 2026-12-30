@@ -8,6 +8,7 @@ class ExtensionsTab : public Tab
 {
   public:
     ExtensionsTab();
+    ~ExtensionsTab() override;
     void refresh() override;
 
   private:
@@ -23,7 +24,6 @@ class ExtensionsTab : public Tab
 
     Json all = Json::array();
     std::vector<int> shown; // for each item of the list, its place in `all`; -1 for a heading
-    std::set<std::string> working;
     std::string query;
     List* list;
     Switcher* place;

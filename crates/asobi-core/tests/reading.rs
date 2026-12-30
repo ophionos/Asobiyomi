@@ -323,3 +323,77 @@ fn leaving_a_screen_stops_its_image() {
     println!("a page after ten cancelled ones: {:?}", started.elapsed());
     assert!(asked.iter().all(|id| app.core.take_bytes(*id).is_none()));
 }
+
+#[test]
+fn an_update_that_fails_leaves_the_old_version_in_use() {
+    let app = App::new("failed-update");
+    app.ok("add_store", json!({ "url": ADDRESS }));
+    assert_eq!(app.install(PILL)["event"], "done");
+    let source = app.ok("sources", json!({}))["sources"][0]["id"].clone();
+    // Nothing can be written under a folder's name.
+    let in_the_way = app.dir.join(format!("extensions/{PILL}.apk.new"));
+    std::fs::create_dir(&in_the_way).unwrap();
+    assert_eq!(app.install(PILL)["error"], "storage");
+    app.ok("browse", json!({ "source": source, "list": "popular" }));
+    std::fs::remove_dir(&in_the_way).unwrap();
+}
+
+#[test]
+fn a_file_that_was_being_replaced_is_found_again() {
+    let app = App::new("replaced");
+    app.ok("add_store", json!({ "url": ADDRESS }));
+    assert_eq!(app.install(PILL)["event"], "done");
+    let source = app.ok("sources", json!({}))["sources"][0]["id"].clone();
+    app.ok("set", json!({ "values": { "theme": 2 } }));
+    // As the power goes on a console, between removing the old file and renaming the new one.
+    let App { core, dir } = app;
+    drop(core);
+    for name in ["settings.json", "stores.json", &format!("extensions/{PILL}.apk")] {
+        std::fs::rename(dir.join(name), dir.join(format!("{name}.new"))).unwrap();
+    }
+    let app = App { core: Core::start(&dir, Platform::default()).unwrap(), dir };
+    assert_eq!(app.ok("settings", json!({}))["settings"]["theme"], 2);
+    assert_eq!(app.state(DEX), "available");
+    app.ok("browse", json!({ "source": source, "list": "popular" }));
+}
+
+#[test]
+fn a_store_removed_while_it_is_asked_stays_away() {
+    let app = App::new("removed-store");
+    app.ok("add_store", json!({ "url": ADDRESS }));
+    assert!(app.ok("languages", json!({}))["languages"].as_array().unwrap().contains(&json!("ja")));
+    std::fs::write(app.dir.join("test-sites/slow"), "").unwrap();
+    let asked = app.core.request(r#"{"request":"extensions","refresh":true}"#);
+    app.ok("remove_store", json!({ "url": "https://store.example/repo.json" }));
+    assert_eq!(app.wait(asked)["extensions"], json!([]));
+    assert_eq!(app.ok("languages", json!({}))["languages"], json!([]));
+}
+
+#[test]
+fn a_store_that_does_not_answer_is_named_with_the_reason() {
+    let app = App::new("failed-store");
+    app.ok("add_store", json!({ "url": ADDRESS }));
+    std::fs::remove_file(app.dir.join("test-sites/index.min.json")).unwrap();
+    let failed = app.ok("extensions", json!({ "refresh": true }))["failed"].clone();
+    assert_eq!(failed, json!([{ "name": "Test store", "error": "http", "detail": "404" }]));
+}
+
+#[test]
+fn other_settings_ask_for_a_page_again() {
+    let app = App::new("page-settings");
+    app.ok("add_store", json!({ "url": ADDRESS }));
+    assert_eq!(app.install(DEX)["event"], "done");
+    let sources = app.ok("sources", json!({}))["sources"].clone();
+    let source = sources.as_array().unwrap().iter().find(|s| s["language"] == "en").unwrap()["id"].clone();
+    let manga = app.ok("browse", json!({ "source": source, "list": "popular" }))["manga"][0]["id"].clone();
+    let chapter = app.ok("manga", json!({ "id": manga, "refresh": true }))["next"]["id"].clone();
+    app.ok("pages", json!({ "chapter": chapter }));
+    let page = json!({ "kind": "page", "chapter": chapter, "index": 0 });
+    app.image(page.clone());
+    // It is stored after it was sent.
+    std::thread::sleep(Duration::from_millis(500));
+    std::fs::write(app.dir.join("test-sites/offline"), "").unwrap();
+    app.image(page.clone());
+    app.ok("set_preference", json!({ "source": source, "key": "dataSaverV5_en", "value": true }));
+    assert_eq!(app.error("image", page), "offline");
+}

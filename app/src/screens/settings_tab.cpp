@@ -108,7 +108,7 @@ SettingsTab::SettingsTab()
 
     box->addView(heading("settings/sources"_i18n));
     box->addView(cell("stores/title"_i18n, "", [] { Screen::open(new StoresScreen()); }));
-    box->addView(cell("browse/languages"_i18n, "", [] { chooseLanguages([] {}); }));
+    box->addView(cell("browse/languages"_i18n, "", [this] { chooseLanguages(requests, [] {}); }));
     box->addView(toggle("adult", true));
 
     box->addView(heading("settings/reader"_i18n));

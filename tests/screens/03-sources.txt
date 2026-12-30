@@ -19,7 +19,9 @@ sleep 800
 press -
 press down
 press A
-repeat 18 press down
+wait choices
+sleep 500
+repeat 19 press down
 press A
 press B
 wait screen extensions
@@ -33,6 +35,7 @@ press up
 wait screen browse
 press right
 press -
+wait choices
 picture languages
 press B
 type dex

@@ -3,7 +3,7 @@
   "remove": "Remove",
   "more": "More",
   "asking": "Asking your stores…",
-  "store_failed": "This store did not answer: {}",
+  "store_failed": "The store {} did not answer: {}",
   "file": "A file you put on the SD card",
   "facts": "{} · {}",
   "facts_adult": "{} · {} · 18+",

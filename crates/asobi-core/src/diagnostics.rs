@@ -7,7 +7,7 @@ use crate::{log, Platform, Reply};
 use asobi_engine::{run_flow, set_host, Extension};
 use serde_json::json;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::thread::JoinHandle;
 use std::time::Instant;
 
@@ -20,7 +20,7 @@ const PAGES: usize = 200;
 pub enum Test {
     /// Every extension, on built-in answers.
     Offline,
-    /// Every extension, on its real site.
+    /// Every extension that the user has allowed, on its real site.
     Live,
     /// Many scrambled pages, the hardest case for memory, on built-in answers.
     Endurance,
@@ -45,10 +45,11 @@ impl Test {
 }
 
 /// Runs a test on its own thread. `None` when there is no memory for one, which the reply then says.
-pub fn start(test: Test, reply: Reply, dir: PathBuf, platform: Platform, host: MakeHost) -> Option<JoinHandle<()>> {
+pub fn start(test: Test, reply: Reply, dir: PathBuf, platform: Platform, host: MakeHost, allowed: Option<Vec<String>>)
+    -> Option<JoinHandle<()>> {
     // Shared, because a thread that doesn't start takes its reply with it.
     let reply = std::sync::Arc::new(reply);
-    let run = Run { reply: reply.clone(), dir, platform, host };
+    let run = Run { reply: reply.clone(), dir, platform, host, allowed };
     match std::thread::Builder::new().name("diagnostics".into()).stack_size(EXTENSION_STACK).spawn(move || run.run(test)) {
         Ok(thread) => Some(thread),
         Err(e) => {
@@ -64,6 +65,8 @@ struct Run {
     dir: PathBuf,
     platform: Platform,
     host: MakeHost,
+    /// Files that may use the real network. `None`: all.
+    allowed: Option<Vec<String>>,
 }
 
 impl Run {
@@ -73,8 +76,14 @@ impl Run {
             let _ = fs::create_dir_all(self.dir.join(folder));
         }
         let result = match test {
-            Test::Offline => self.every_extension(&|| Box::<TestSites>::default()),
-            Test::Live => self.every_extension(&*self.host),
+            Test::Offline => self.every_extension(self.extensions(), &|| Box::<TestSites>::default()),
+            Test::Live => {
+                let (allowed, others): (Vec<_>, Vec<_>) = self.extensions().into_iter().partition(|p| self.allows(p));
+                for path in others {
+                    self.line(&format!("not allowed yet: {}", path.display()));
+                }
+                self.every_extension(allowed, &*self.host)
+            },
             Test::Endurance => self.endurance(),
             Test::Database => self.database().map_err(|e| e.to_string()),
             Test::Writes => self.writes().map_err(|e| e.to_string()),
@@ -106,10 +115,14 @@ impl Run {
         found
     }
 
-    fn every_extension(&self, host: &dyn Fn() -> Box<dyn asobi_engine::Host>) -> Result<(), String> {
-        let list = self.extensions();
+    fn allows(&self, path: &Path) -> bool {
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        self.allowed.as_ref().is_none_or(|a| a.iter().any(|file| *file == name))
+    }
+
+    fn every_extension(&self, list: Vec<PathBuf>, host: &dyn Fn() -> Box<dyn asobi_engine::Host>) -> Result<(), String> {
         if list.is_empty() {
-            return Err("no .apk files in the extensions folder".into());
+            return Err("no extension to test".into());
         }
         let mut passed = 0;
         for path in &list {

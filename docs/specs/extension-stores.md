@@ -32,7 +32,7 @@ New format, protobuf field numbers:
 5. Move it to `extensions/<package>.apk`, then write the database.
 
 An update must have the same signing key as the installed version. An extension copied to the SD card by hand is listed as
-**not trusted** and stays closed until the user allows it.
+**not trusted** and stays closed until the user allows it. Only the offline tests in the diagnostics open it before, without the real network.
 
 ## What an extension can do
 

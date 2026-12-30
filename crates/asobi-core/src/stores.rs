@@ -1,12 +1,13 @@
 //! Extension stores: reading the lists they publish (docs/specs/extension-stores.md). Everything here is from the internet, so
 //! nothing is taken for granted.
 
+use crate::Fail;
 use asobi_db::Store;
 use serde_json::{json, Value};
 use std::io::Read;
 
-/// Fetches an address. Fails with a code for the interface.
-pub type Fetch<'a> = &'a mut dyn FnMut(&str) -> Result<Vec<u8>, String>;
+/// Fetches an address.
+pub type Fetch<'a> = &'a mut dyn FnMut(&str) -> Result<Vec<u8>, Fail>;
 
 /// What we make of a list when it isn't one.
 const NOT_A_STORE: &str = "not_a_store";
@@ -55,7 +56,7 @@ impl Offer {
 }
 
 /// Reads what is behind an address that the user typed.
-pub fn find(address: &str, fetch: Fetch) -> Result<Store, String> {
+pub fn find(address: &str, fetch: Fetch) -> Result<Store, Fail> {
     let mut address = address.trim().to_string();
     // An old store may name its successor, which may do so again.
     for _ in 0..3 {
@@ -100,7 +101,7 @@ pub fn find(address: &str, fetch: Fetch) -> Result<Store, String> {
     Err(NOT_A_STORE.into())
 }
 
-fn check(mut store: Store) -> Result<Store, String> {
+fn check(mut store: Store) -> Result<Store, Fail> {
     store.signing_key = store.signing_key.trim().to_ascii_lowercase();
     // Without a key nothing from it could be installed.
     let key = store.signing_key.len() == 64 && store.signing_key.bytes().all(|b| b.is_ascii_hexdigit());
@@ -111,7 +112,7 @@ fn check(mut store: Store) -> Result<Store, String> {
 }
 
 /// What a store offers now.
-pub fn offers(store: &Store, fetch: Fetch) -> Result<Vec<Offer>, String> {
+pub fn offers(store: &Store, fetch: Fetch) -> Result<Vec<Offer>, Fail> {
     if store.legacy {
         let base = store.index_url.strip_suffix("/repo.json").ok_or(NOT_A_STORE)?;
         let list = parse(&unpack(fetch(&format!("{base}/index.min.json"))?)?)?;
@@ -231,11 +232,11 @@ fn number(v: &Value) -> i64 {
     v.as_i64().or_else(|| v.as_str()?.parse().ok()).unwrap_or_default()
 }
 
-fn parse(bytes: &[u8]) -> Result<Value, String> {
+fn parse(bytes: &[u8]) -> Result<Value, Fail> {
     serde_json::from_slice(bytes).map_err(|_| NOT_A_STORE.into())
 }
 
-fn unpack(bytes: Vec<u8>) -> Result<Vec<u8>, String> {
+fn unpack(bytes: Vec<u8>) -> Result<Vec<u8>, Fail> {
     if !bytes.starts_with(&[0x1f, 0x8b]) {
         return Ok(bytes);
     }
@@ -323,10 +324,10 @@ mod tests {
         fn new(files: &[(&str, &[u8])]) -> Site {
             Site(files.iter().map(|(n, b)| (format!("https://store.example/{n}"), b.to_vec())).collect())
         }
-        fn find(&self, name: &str) -> Result<Store, String> {
+        fn find(&self, name: &str) -> Result<Store, Fail> {
             find(&format!(" https://store.example/{name} "), &mut |a| self.0.get(a).cloned().ok_or_else(|| "missing".into()))
         }
-        fn offers(&self, store: &Store) -> Result<Vec<Offer>, String> {
+        fn offers(&self, store: &Store) -> Result<Vec<Offer>, Fail> {
             offers(store, &mut |a| self.0.get(a).cloned().ok_or_else(|| "missing".into()))
         }
     }
@@ -421,8 +422,8 @@ mod tests {
             assert_eq!(site.offers(&store).unwrap(), [expected()]);
         }
         let elsewhere = Site::new(&[("other.json", &list)]);
-        assert_eq!(elsewhere.find("other.json").unwrap_err(), NOT_A_STORE);
-        assert_eq!(elsewhere.find("nothing").unwrap_err(), "missing");
+        assert_eq!(elsewhere.find("other.json").unwrap_err().code, NOT_A_STORE);
+        assert_eq!(elsewhere.find("nothing").unwrap_err().code, "missing");
     }
 
     #[test]
@@ -464,7 +465,7 @@ mod tests {
             assert_eq!(site.offers(&store).unwrap(), [expected()]);
         }
         let round = json!({ "index_v2": "https://store.example/repo.json", "meta": {} }).to_string();
-        assert_eq!(Site::new(&[("repo.json", round.as_bytes())]).find("repo.json").unwrap_err(), NOT_A_STORE);
+        assert_eq!(Site::new(&[("repo.json", round.as_bytes())]).find("repo.json").unwrap_err().code, NOT_A_STORE);
     }
 
     #[test]
@@ -483,11 +484,11 @@ mod tests {
             }
         }
         for file in ["", "<html>", "{}", "[]", "{\"meta\":{\"name\":\"x\",\"signingKeyFingerprint\":\"short\"}}"] {
-            assert_eq!(Site::new(&[("s", file.as_bytes())]).find("s").unwrap_err(), NOT_A_STORE, "{file}");
+            assert_eq!(Site::new(&[("s", file.as_bytes())]).find("s").unwrap_err().code, NOT_A_STORE, "{file}");
         }
         // 1 GB of zeros in 1 MB.
         let bomb = gzip(&vec![0; UNPACKED as usize + 1]);
-        assert_eq!(Site::new(&[("s", &bomb)]).find("s").unwrap_err(), NOT_A_STORE);
+        assert_eq!(Site::new(&[("s", &bomb)]).find("s").unwrap_err().code, NOT_A_STORE);
     }
 
     #[test]

@@ -1,0 +1,84 @@
+# after 04-every-source: a user who doesn't wait, on a slow network.
+# slow
+wait screen library
+sleep 500
+press down
+press down
+wait screen browse
+press right
+# Leaving the results while other sources still search: back at the same row.
+type dex
+press X
+sleep 1000
+press down
+press down
+press A
+sleep 9000
+press B
+sleep 1000
+picture same-row
+press B
+sleep 800
+# The list arrives while a menu lies over it: the focus must find it afterwards.
+press A
+sleep 600
+press -
+wait screen source
+sleep 500
+press B
+sleep 800
+press down
+sleep 300
+picture behind-the-menu
+press B
+sleep 800
+# Three presses open one screen.
+press A
+press Y
+press Y
+press Y
+wait screen filters
+sleep 1000
+press B
+sleep 1000
+picture no-second-filters
+# A setting from a list, and back.
+press -
+sleep 500
+press A
+wait screen source settings
+sleep 500
+press A
+sleep 500
+press down
+press A
+sleep 1500
+picture setting-changed
+press B
+sleep 800
+press B
+sleep 800
+# Another tab while an extension is installed.
+press left
+press down
+wait screen extensions
+press right
+press X
+sleep 600
+picture remove
+press right
+press A
+sleep 1000
+wait screen extensions
+repeat 8 press down
+press up
+sleep 300
+picture to-install
+press A
+sleep 300
+press left
+press up
+wait screen browse
+wait is ready
+picture installed-elsewhere
+quit

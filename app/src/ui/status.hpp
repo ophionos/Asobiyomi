@@ -18,6 +18,9 @@ class StatusView : public brls::Box
     void message(const std::string& title, const std::string& text, const std::string& action = "", std::function<void()> run = nullptr);
     brls::View* getDefaultFocus() override;
 
+    // What gets the focus while this is hidden.
+    brls::View* instead = nullptr;
+
   private:
     void show(const std::string& title, const std::string& text, const std::string& action, std::function<void()> run);
 
@@ -34,6 +37,7 @@ class Switcher : public brls::Box
     // Owns `content`.
     explicit Switcher(brls::View* content);
     void showContent();
+    void draw(NVGcontext* vg, float x, float y, float width, float height, brls::Style style, brls::FrameContext* ctx) override;
     StatusView* status();
 
   private:

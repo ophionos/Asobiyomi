@@ -14,6 +14,7 @@ owner), then W216, the release.
 - W219: crash reports, a way out of crashes at every start, a warning from the Album, a user guide, the notices of all libraries, and
   `tools/release.sh`, which packs a release.
 - Four extensions used at once got in each other's way: 50 seconds in the emulator, now 9 (D30). A console should gain too.
+- W220: a review of all the code. 18 mistakes repaired, two of them crashes.
 - Scripts walk through every screen, on a PC and in the emulator (docs/TESTING.md, "Walking through the screens").
 
 ## Not proven yet

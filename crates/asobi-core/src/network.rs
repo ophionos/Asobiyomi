@@ -41,6 +41,7 @@ impl Host for Real {
             headers: r.headers.clone(),
             body: r.body.clone(),
             limit: 0,
+            stay: !r.follow,
         };
         let answer = self.0.fetch(&request, &stopped).map_err(|e| e.to_string())?;
         if answer.asks_for_a_browser() {
@@ -56,7 +57,7 @@ pub fn get(host: &mut dyn Host, address: &str, headers: Vec<(String, String)>) -
     if !headers.iter().any(|(name, _)| name.eq_ignore_ascii_case("user-agent")) {
         headers.push(("User-Agent".into(), USER_AGENT.into()));
     }
-    let request = HttpRequest { method: "GET".into(), url: address.into(), headers, body: None };
+    let request = HttpRequest { method: "GET".into(), url: address.into(), headers, body: None, follow: true };
     let answer = host.http(&request).map_err(|e| {
         let (code, detail) = e.split_once(": ").unwrap_or(("connection", &e));
         Fail { code: code.into(), detail: detail.into() }

@@ -4,6 +4,7 @@
 //! No site is asked for anything: requests of extensions are answered with an empty page. Each extension runs in its own process,
 //! because one that runs away or crashes must not end the survey.
 
+use asobi_core::Fail;
 use asobi_core::stores;
 use asobi_engine::{set_host, Extension, Host, HttpRequest, HttpResponse};
 use asobi_net::{Client, Request};
@@ -173,8 +174,8 @@ fn download(address: &str) -> Vec<PathBuf> {
     std::fs::create_dir_all(folder).unwrap();
     let mut client = Client::default();
     let mut fetch = |url: &str| {
-        let answer = client.fetch(&Request::get(url), &|| false).map_err(|e| format!("{e:?}"))?;
-        if answer.status == 200 { Ok(answer.body) } else { Err(format!("status {}", answer.status)) }
+        let answer = client.fetch(&Request::get(url), &|| false).map_err(|e| Fail::from(format!("{e:?}").as_str()))?;
+        if answer.status == 200 { Ok(answer.body) } else { Err(format!("status {}", answer.status).as_str().into()) }
     };
     let store = stores::find(address, &mut fetch).expect("this is not a store");
     let offers = stores::offers(&store, &mut fetch).expect("its list can't be read");
@@ -185,7 +186,7 @@ fn download(address: &str) -> Vec<PathBuf> {
             match fetch(&offer.apk) {
                 Ok(bytes) => std::fs::write(&file, bytes).unwrap(),
                 Err(e) => {
-                    println!("{} not downloaded: {e}", offer.package);
+                    println!("{} not downloaded: {}", offer.package, e.code);
                     continue;
                 }
             }

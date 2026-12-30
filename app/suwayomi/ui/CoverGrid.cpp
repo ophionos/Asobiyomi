@@ -65,6 +65,12 @@ void CoverGrid::reload(std::size_t focus) {
     }
     content_->setHeight(layout_.contentHeight(count));
     scrollTo(focus_);
+    // Asobiyomi: while another screen lies over this one, borealis keeps the focused cell to give it the focus back. So that
+    // cell must show the focused item again.
+    if (const auto it = std::find(pool_.begin(), pool_.end(), focused_); it != pool_.end()) {
+        std::iter_swap(it, pool_.end() - 1);
+        focusCell();
+    }
     recycle();
     if (hadFocus && count > 0) {
         brls::Application::giveFocus(focusCell());
@@ -241,7 +247,8 @@ brls::View* CoverGrid::getDefaultFocus() {
 void CoverGrid::onChildFocusGained(brls::View* directChild, brls::View* focusedView) {
     for (brls::View* child : content_->getChildren()) {
         if (child == focusedView) {
-            focus_ = static_cast<GridCell*>(child)->index_;
+            focused_ = static_cast<GridCell*>(child);
+            focus_ = focused_->index_;
             if (source_ != nullptr) {
                 source_->focused(focus_);
             }

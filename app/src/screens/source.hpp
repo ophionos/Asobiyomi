@@ -38,6 +38,7 @@ class SourceScreen : public Screen
     int page     = 0;
     bool more    = false;
     bool loading = false;
+    bool asked   = false; // for the filters
     std::vector<int64_t> ids;
     std::vector<std::string> titles;
     std::set<int64_t> favorites;
@@ -48,4 +49,4 @@ class SourceScreen : public Screen
 };
 
 // Lets the user choose which languages are shown. In Browse and Extensions.
-void chooseLanguages(std::function<void()> done);
+void chooseLanguages(core::Requests& requests, std::function<void()> done);

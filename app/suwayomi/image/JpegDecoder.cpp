@@ -14,6 +14,7 @@
 #include <string>
 
 #include <jpeglib.h>
+#include <jerror.h>
 
 #include "image/Decoders.hpp"
 
@@ -25,7 +26,10 @@ struct JpegErrors {
     jpeg_error_mgr base;  // first, so libjpeg's pointer to it is a pointer to all of this
     std::jmp_buf jump;
     char message[JMSG_LENGTH_MAX];
-    int warnings;  // "corrupt JPEG data", "premature end of data": libjpeg carries on with grey, we call it broken
+    // Asobiyomi: libjpeg carries on with grey when data is missing, and we call that broken. Other oddities, such as bytes
+    // too many or no end mark behind a whole picture, are shown as browsers do.
+    bool ended;    // the file was over before its end mark
+    bool missing;  // while pixels were still to come
 };
 
 void onJpegError(j_common_ptr cinfo) {
@@ -39,9 +43,9 @@ void onJpegMessage(j_common_ptr cinfo, int level) {
         return;  // trace output, not a problem
     }
     auto* errors = reinterpret_cast<JpegErrors*>(cinfo->err);
-    if (errors->warnings++ == 0) {
-        (*cinfo->err->format_message)(cinfo, errors->message);
-    }
+    const int code = errors->base.msg_code;
+    errors->ended = errors->ended || code == JWRN_JPEG_EOF;
+    errors->missing = errors->missing || code == JWRN_HIT_MARKER;
 }
 
 void prepare(jpeg_decompress_struct& cinfo, JpegErrors& errors) {
@@ -165,10 +169,10 @@ ImageResultOf<RgbaImage> decodeJpeg(std::string_view bytes, int denominator, std
     jpeg_finish_decompress(&cinfo);
     image->size = {static_cast<int>(cinfo.output_width), static_cast<int>(cinfo.output_height)};
     const bool adobe = cinfo.saw_Adobe_marker != 0;
-    const int warnings = errors.warnings;
+    const bool broken = errors.ended && errors.missing;
     jpeg_destroy_decompress(&cinfo);
-    if (warnings > 0) {
-        return imageError(ImageErrorKind::Corrupt, std::string("broken JPEG: ") + errors.message);
+    if (broken) {
+        return imageError(ImageErrorKind::Corrupt, "broken JPEG: it ends too early");
     }
     if (cmyk) {
         cmykToRgba(image->pixels.data(), image->pixels.size() / 4, adobe);

@@ -89,8 +89,10 @@ void StatusView::message(const std::string& title, const std::string& text, cons
 
 brls::View* StatusView::getDefaultFocus()
 {
+    // Hidden while another screen had the focus: this one gets it back when that screen closes, and must pass it on. Otherwise
+    // the focus would stay on a view that is about to be deleted.
     if (getVisibility() != brls::Visibility::VISIBLE)
-        return nullptr;
+        return instead ? instead->getDefaultFocus() : nullptr;
     return button->getVisibility() == brls::Visibility::VISIBLE ? static_cast<brls::View*>(button) : this;
 }
 
@@ -101,9 +103,18 @@ Switcher::Switcher(brls::View* content)
     setAxis(brls::Axis::COLUMN);
     setGrow(1);
     addView(statusView);
+    statusView->instead = content;
     content->setGrow(1);
     content->setVisibility(brls::Visibility::GONE);
     addView(content);
+}
+
+void Switcher::draw(NVGcontext* vg, float x, float y, float width, float height, brls::Style style, brls::FrameContext* ctx)
+{
+    // The other way round: a row of the hidden list got the focus back.
+    if (content->getVisibility() != brls::Visibility::VISIBLE && isInside(brls::Application::getCurrentFocus(), content))
+        brls::Application::giveFocus(statusView);
+    brls::Box::draw(vg, x, y, width, height, style, ctx);
 }
 
 void Switcher::swap(brls::View* from, brls::View* to)

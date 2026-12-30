@@ -4,14 +4,20 @@
 
 #include "../images.hpp"
 #include "../settings.hpp"
+#include "main_screen.hpp"
 #include "source.hpp"
 #include "source_settings.hpp"
 #include "stores.hpp"
 
 using namespace brls::literals;
 
+// Installing goes on when the user opens another tab, which deletes this one.
+static std::set<std::string> working;
+static ExtensionsTab* tab = nullptr;
+
 ExtensionsTab::ExtensionsTab()
 {
+    tab  = this;
     list = new List(List::RowsWithIcons);
     list->onSelect = [this](size_t index) { select(index); };
     place = new Switcher(list);
@@ -20,6 +26,12 @@ ExtensionsTab::ExtensionsTab()
     button("extensions/remove"_i18n, brls::BUTTON_X, [this] { remove(); });
     button("extensions/more"_i18n, brls::BUTTON_BACK, [this] { menu(); });
     load(false);
+}
+
+ExtensionsTab::~ExtensionsTab()
+{
+    if (tab == this)
+        tab = nullptr;
 }
 
 void ExtensionsTab::refresh()
@@ -39,7 +51,7 @@ void ExtensionsTab::show(const Json& event)
     if (failed(event))
         return place->status()->error("extensions", event, [this] { load(false); });
     for (const Json& store : event["failed"])
-        popups::message(brls::getStr("extensions/store_failed", store.is_string() ? store.get<std::string>() : store.dump()));
+        popups::message(brls::getStr("extensions/store_failed", store["name"].get<std::string>(), words::problem(store).title));
     all = event["extensions"];
     rebuild(true);
 }
@@ -114,7 +126,7 @@ void ExtensionsTab::rebuild(bool stay)
         });
     else if (!all.empty())
         place->status()->message("extensions/other_languages"_i18n, "", "browse/languages"_i18n,
-            [this] { chooseLanguages([this] { rebuild(false); }); });
+            [this] { chooseLanguages(requests, [this] { rebuild(false); }); });
     else
         place->status()->message("extensions/empty"_i18n, "extensions/empty_hint"_i18n, "extensions/stores"_i18n,
             [] { Screen::open(new StoresScreen()); });
@@ -162,17 +174,19 @@ void ExtensionsTab::install(const Json& e)
     const std::string package = e["package"], name = e["name"];
     working.insert(package);
     rebuild(true);
-    requests.send({ { "request", "install" }, { "package", package }, { "store", e["store"] } }, [this, package, name](const Json& event) {
+    core::lasting().send({ { "request", "install" }, { "package", package }, { "store", e["store"] } }, [package, name](const Json& event) {
         working.erase(package);
         if (failed(event))
         {
             const words::Problem problem = words::problem(event);
             core::log("not installed: " + package + " " + event.value("error", "") + " " + problem.detail);
-            popups::inform(brls::getStr("extensions/not_installed", name, problem.title));
+            const std::string text = brls::getStr("extensions/not_installed", name, problem.title);
+            // Not in the middle of reading.
+            tab && isInFront(tab->getParentActivity()) ? popups::inform(text) : popups::message(text);
         }
         else
             popups::message(brls::getStr("extensions/is_installed", name));
-        load(false);
+        MainScreen::refreshTab();
     });
 }
 
@@ -215,7 +229,7 @@ void ExtensionsTab::menu()
     if (std::any_of(all.begin(), all.end(), [](const Json& e) { return e["state"] == "update"; }))
         choices.push_back({ "extensions/update_all"_i18n, [this] { updateAll(); } });
     choices.push_back({ "extensions/refresh"_i18n, [this] { load(true); } });
-    choices.push_back({ "browse/languages"_i18n, [this] { chooseLanguages([this] { rebuild(false); }); } });
+    choices.push_back({ "browse/languages"_i18n, [this] { chooseLanguages(requests, [this] { rebuild(false); }); } });
     choices.push_back({ "extensions/stores"_i18n, [] { Screen::open(new StoresScreen()); } });
     popups::menu("extensions/more"_i18n, choices);
 }

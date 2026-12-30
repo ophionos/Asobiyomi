@@ -183,7 +183,13 @@ void SourceScreen::filter()
     };
     if (!filters.empty())
         return open(filters);
-    requests.send({ { "request", "filters" }, { "source", source["id"] } }, [open](const Json& event) {
+    if (std::exchange(asked, true))
+        return;
+    requests.send({ { "request", "filters" }, { "source", source["id"] } }, [this, open](const Json& event) {
+        asked = false;
+        // The user went on to something else.
+        if (!inFront())
+            return;
         if (failed(event))
             return complain(event);
         if (event["filters"].empty())
@@ -218,23 +224,42 @@ void SourceScreen::onResume()
     });
 }
 
-void chooseLanguages(std::function<void()> done)
+static void chooseLanguages(const std::vector<std::string>& codes, std::function<void()> done)
 {
-    static const std::vector<std::string> CODES = { "all", "en", "ar", "bg", "bn", "ca", "cs", "de", "el", "es", "fa", "fi", "fr", "he",
-        "hi", "hu", "id", "it", "ja", "ko", "ms", "nl", "no", "pl", "pt", "ro", "ru", "sv", "th", "tl", "tr", "uk", "vi", "zh" };
     std::vector<std::string> names;
     std::vector<bool> on;
-    for (const std::string& code : CODES)
+    for (const std::string& code : codes)
     {
         names.push_back(words::language(code));
         on.push_back(settings::showsLanguage(code));
     }
-    popups::chooseMany("browse/languages"_i18n, names, on, [done](const std::vector<bool>& on) {
-        Json codes = Json::array();
+    popups::chooseMany("browse/languages"_i18n, names, on, [done, codes](const std::vector<bool>& on) {
+        Json chosen = Json::array();
         for (size_t i = 0; i < on.size(); i++)
             if (on[i])
-                codes.push_back(CODES[i]);
-        settings::set("languages", codes);
+                chosen.push_back(codes[i]);
+        settings::set("languages", chosen);
         done();
+    });
+}
+
+void chooseLanguages(core::Requests& requests, std::function<void()> done)
+{
+    requests.send({ { "request", "languages" } }, [done](const Json& event) {
+        // The common ones, then whatever else is chosen, installed or offered. "pt" stands for "pt-BR" too.
+        std::vector<std::string> codes = { "all", "en", "ar", "bg", "bn", "ca", "cs", "da", "de", "el", "es", "fa", "fi", "fr",
+            "he", "hi", "hu", "id", "it", "ja", "ko", "ms", "nl", "no", "pl", "pt", "ro", "ru",
+            "sv", "th", "tl", "tr", "uk", "vi", "zh" };
+        const auto add = [&codes](const std::string& code) {
+            const std::string base = code.substr(0, code.find_first_of("-_"));
+            if (std::none_of(codes.begin(), codes.end(), [&](const std::string& known) { return known == code || known == base; }))
+                codes.push_back(code);
+        };
+        for (const std::string& code : settings::languages())
+            add(code);
+        if (!failed(event))
+            for (const Json& code : event["languages"])
+                add(code);
+        chooseLanguages(codes, done);
     });
 }

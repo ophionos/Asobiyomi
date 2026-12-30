@@ -9,6 +9,7 @@ class SourceSettingsScreen : public Screen
     explicit SourceSettingsScreen(const Json& source);
     brls::View* content() override;
     void onContentAvailable() override;
+    void onResume() override;
 
   private:
     void load();
@@ -16,6 +17,7 @@ class SourceSettingsScreen : public Screen
     void set(const std::string& key, const Json& value);
 
     Json source;
+    Json waiting; // preferences to show when nothing lies over the screen any more
     brls::Box* box  = nullptr;
     Switcher* place = nullptr;
 };

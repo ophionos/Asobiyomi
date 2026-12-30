@@ -19,7 +19,7 @@ BrowseTab::BrowseTab()
     place = new Switcher(list);
     addView(place);
     button("browse/search_all"_i18n, brls::BUTTON_X, [this] { searchAll(); });
-    button("browse/languages"_i18n, brls::BUTTON_BACK, [this] { chooseLanguages([this] { refresh(); }); });
+    button("browse/languages"_i18n, brls::BUTTON_BACK, [this] { chooseLanguages(requests, [this] { refresh(); }); });
     refresh();
 }
 
@@ -64,7 +64,7 @@ void BrowseTab::show(const Json& event)
             [] { MainScreen::go(MainScreen::Extensions); });
     else
         place->status()->message("browse/other_languages"_i18n, "", "browse/languages"_i18n,
-            [this] { chooseLanguages([this] { refresh(); }); });
+            [this] { chooseLanguages(requests, [this] { refresh(); }); });
 }
 
 void BrowseTab::searchAll()
@@ -136,8 +136,9 @@ void SearchAllScreen::onContentAvailable()
 // A source's own row leads to all its results.
 void SearchAllScreen::rebuild()
 {
-    const auto before = list->current();
-    Place focus       = before ? places[*before] : Place { 0, 0 };
+    // Also when another screen lies over this one.
+    const size_t before = list->focusIndex();
+    const Place focus   = before < places.size() ? places[before] : Place { 0, 0 };
     places.clear();
     std::vector<Item> items;
     size_t at = 0;

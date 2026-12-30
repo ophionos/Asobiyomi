@@ -81,6 +81,10 @@ impl Workers {
         }
     }
 
+    pub fn preferences(&self, package: &str) -> String {
+        lock(&self.0.state).installed.get(package).map(|i| i.preferences.clone()).unwrap_or_default()
+    }
+
     pub fn remove(&self, package: &str) {
         let mut state = lock(&self.0.state);
         state.open.remove(package);
@@ -100,11 +104,16 @@ impl Workers {
             return;
         }
         state.waiting.push_back((package.into(), job));
-        self.hand_out(&mut state);
+        let refused = self.hand_out(&mut state);
+        drop(state);
+        answer(refused);
     }
 
-    /// Gives waiting jobs to their extensions, as far as there is room.
-    fn hand_out(&self, state: &mut State) {
+    /// Gives waiting jobs to their extensions, as far as there is room. Returns those whose extension could not start: they
+    /// must hear it, but only after the lock is free, because they may give new jobs.
+    #[must_use]
+    fn hand_out(&self, state: &mut State) -> Vec<(Job, Error)> {
+        let mut refused = Vec::new();
         let mut still_waiting = VecDeque::new();
         while let Some((package, job)) = state.waiting.pop_front() {
             if job.stop.load(Ordering::Relaxed) {
@@ -120,7 +129,8 @@ impl Workers {
                     // Its thread ends when nobody can give it jobs.
                     state.open.remove(&name);
                 }
-                if !self.open(state, &package) {
+                if let Err(e) = self.open(state, &package) {
+                    refused.push((job, e));
                     continue;
                 }
             }
@@ -133,10 +143,11 @@ impl Workers {
             }
         }
         state.waiting = still_waiting;
+        refused
     }
 
-    fn open(&self, state: &mut State, package: &str) -> bool {
-        let Some(installed) = state.installed.get(package).cloned() else { return false };
+    fn open(&self, state: &mut State, package: &str) -> Result<(), Error> {
+        let installed = state.installed.get(package).cloned().ok_or_else(|| Error::new("not_installed", package))?;
         let (jobs, inbox) = channel::<Job>();
         state.count += 1;
         let number = state.count;
@@ -182,11 +193,11 @@ impl Workers {
             Ok(thread) => {
                 state.threads.push(thread);
                 state.open.insert(package.into(), Open { jobs, busy: 0, used: number, number });
-                true
+                Ok(())
             }
             Err(e) => {
                 log::line(&format!("could not start a thread: {e}"));
-                false
+                Err(Error::new("no_thread", e.to_string()))
             }
         }
     }
@@ -201,7 +212,9 @@ impl Workers {
                 state.open.remove(package);
             }
         }
-        self.hand_out(&mut state);
+        let refused = self.hand_out(&mut state);
+        drop(state);
+        answer(refused);
     }
 
     /// Waits until every thread has ended. The jobs must have been stopped before.
@@ -216,6 +229,12 @@ impl Workers {
         for thread in threads {
             let _ = thread.join();
         }
+    }
+}
+
+fn answer(refused: Vec<(Job, Error)>) {
+    for (job, error) in refused {
+        (job.work)(Err(&error));
     }
 }
 
@@ -312,6 +331,35 @@ mod tests {
         assert_eq!(gone.kind, "not_installed");
         w.close();
         assert!(popular(&w, FOUR[0], &stop).recv().is_err(), "closed");
+    }
+
+    /// Answers only when it may.
+    struct Held(Stop);
+    impl Host for Held {
+        fn http(&mut self, r: &HttpRequest) -> Result<HttpResponse, String> {
+            while !self.0.load(Ordering::Relaxed) {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            TestSites::default().http(r)
+        }
+    }
+
+    #[test]
+    fn a_job_that_waited_for_a_removed_extension_hears_it() {
+        let go = Stop::default();
+        let held = go.clone();
+        let w = workers(move || Box::new(Held(held.clone())));
+        install(&w, "fifth", FOUR[0], "{}".into());
+        let stop = Stop::default();
+        let busy: Vec<_> = FOUR.iter().map(|n| popular(&w, n, &stop)).collect();
+        let waiting = popular(&w, "fifth", &stop);
+        w.remove("fifth");
+        go.store(true, Ordering::Relaxed);
+        assert_eq!(waiting.recv_timeout(Duration::from_secs(60)).unwrap().unwrap_err().kind, "not_installed");
+        for told in busy {
+            assert!(told.recv_timeout(Duration::from_secs(60)).unwrap().unwrap() > 0);
+        }
+        w.close();
     }
 
     #[test]

@@ -96,8 +96,9 @@ Client *asobi_net_open(const char *certificates, size_t certificates_length, con
 
 // Performs one request and waits. Returns 0 for any answer, STOPPED, NO_CURL, or curl's error code with a text in out->error.
 // Call asobi_net_free afterwards either way. `fresh`: don't use a connection that is already open.
+// `stay`: don't follow redirects.
 int asobi_net_fetch(Client *c, const char *method, const char *url, const char *const *headers, size_t header_count,
-                    const char *body, size_t body_length, size_t limit, int fresh, int (*stop)(void *), void *stop_data,
+                    const char *body, size_t body_length, size_t limit, int fresh, int stay, int (*stop)(void *), void *stop_data,
                     Response *out) {
     memset(out, 0, sizeof *out);
     out->body.limit = limit;
@@ -123,7 +124,7 @@ int asobi_net_fetch(Client *c, const char *method, const char *url, const char *
     curl_easy_setopt(easy, CURLOPT_SUPPRESS_CONNECT_HEADERS, 1L);
     curl_easy_setopt(easy, CURLOPT_ACCEPT_ENCODING, "");
     curl_easy_setopt(easy, CURLOPT_CAINFO_BLOB, &certificates);
-    curl_easy_setopt(easy, CURLOPT_FOLLOWLOCATION, 1L);
+    curl_easy_setopt(easy, CURLOPT_FOLLOWLOCATION, stay ? 0L : 1L);
     curl_easy_setopt(easy, CURLOPT_MAXREDIRS, 10L);
     curl_easy_setopt(easy, CURLOPT_PROTOCOLS_STR, "http,https");
     curl_easy_setopt(easy, CURLOPT_REDIR_PROTOCOLS_STR, "http,https");

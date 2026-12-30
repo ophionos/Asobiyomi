@@ -47,4 +47,7 @@ class Requests
     std::unordered_set<uint64_t> ids;
 };
 
+// For what must be finished even when its screen goes: saving, installing. A handler can't rely on its screen (Screen::alive).
+Requests& lasting();
+
 } // namespace core

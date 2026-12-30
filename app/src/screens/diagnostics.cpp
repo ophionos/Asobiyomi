@@ -98,7 +98,7 @@ void DiagnosticsScreen::run(const std::string& test, std::function<void()> then)
         return;
     shown.clear();
     lines->setText("");
-    running = 0 != requests.send({ { "request", "diagnostics" }, { "test", test } }, [this, then](const core::Json& event) {
+    running = 0 != requests.send({ { "request", "diagnostics" }, { "test", test }, { "every", !autorun.empty() } }, [this, then](const core::Json& event) {
         if (event.value("event", "") == "line")
         {
             show(event.value("text", ""));

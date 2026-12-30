@@ -24,6 +24,8 @@ class MainScreen : public brls::Activity
 
     // Goes to a tab from anywhere on this screen.
     static void go(Name tab);
+    // What the open tab shows has changed.
+    static void refreshTab();
 
   private:
     void addTabs();

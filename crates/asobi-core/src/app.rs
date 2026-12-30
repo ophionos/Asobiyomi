@@ -125,6 +125,9 @@ impl App {
     fn new(dir: &Path, platform: Platform, back: Back) -> App {
         // First: it may clear what is stored.
         let last_run = LastRun::read(dir);
+        for file in ["cookies.json", "settings.json", "stores.json"] {
+            finish_replacing(&dir.join(file));
+        }
         set_up_network(dir, platform.online);
         let cookies = std::fs::read_to_string(dir.join("cookies.json")).unwrap_or_default();
         asobi_engine::load_cookies(&cookies);
@@ -174,10 +177,10 @@ impl App {
     pub(crate) fn fetch_with(
         &self,
         stop: Stop,
-        work: impl FnOnce(&mut dyn FnMut(&str) -> Result<Vec<u8>, String>) + Send + 'static,
+        work: impl FnOnce(&mut dyn FnMut(&str) -> Result<Vec<u8>, Fail>) + Send + 'static,
     ) {
         self.pool.run(stop, move |host| {
-            work(&mut |address| crate::network::get(host, address, Vec::new()).map_err(|f| f.code));
+            work(&mut |address| crate::network::get(host, address, Vec::new()));
         });
     }
 
@@ -265,7 +268,10 @@ impl App {
         if let Some(ended) = self.test.take() {
             let _ = ended.join();
         }
-        self.test = diagnostics::start(which, reply, self.dir.clone(), self.platform, self.host.clone());
+        // `every`: also the files that the user hasn't allowed. For tests that are started by a file on the card.
+        let allowed = (request["every"] != true)
+            .then(|| self.library(|l| l.extensions()).unwrap_or_default().into_iter().map(|e| e.file).collect());
+        self.test = diagnostics::start(which, reply, self.dir.clone(), self.platform, self.host.clone(), allowed);
     }
 }
 
@@ -287,11 +293,24 @@ pub(crate) fn read_json(path: &Path) -> Value {
     std::fs::read(path).ok().and_then(|t| serde_json::from_slice(&t).ok()).unwrap_or_default()
 }
 
-/// Writes a file so that a crash leaves either the old one or the new one.
-pub(crate) fn replace_file(path: &Path, content: &[u8]) -> std::io::Result<()> {
+fn beside(path: &Path) -> PathBuf {
     let mut new = path.as_os_str().to_owned();
     new.push(".new");
-    let new = PathBuf::from(new);
+    new.into()
+}
+
+/// Puts a new file in its place if the app ended after the old one was gone. The new one was complete then. Without an old one
+/// before it may not be, so ask only for files whose content is checked when they are read.
+pub(crate) fn finish_replacing(path: &Path) {
+    let new = beside(path);
+    if !path.exists() && new.exists() {
+        log::line(&format!("{} was being replaced when the app ended: {:?}", path.display(), std::fs::rename(&new, path)));
+    }
+}
+
+/// Writes a file so that a crash leaves either the old one or the new one, the new one perhaps for [`finish_replacing`].
+pub(crate) fn replace_file(path: &Path, content: &[u8]) -> std::io::Result<()> {
+    let new = beside(path);
     let mut file = std::fs::File::create(&new)?;
     std::io::Write::write_all(&mut file, content)?;
     file.sync_all()?;

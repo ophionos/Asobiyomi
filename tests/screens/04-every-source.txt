@@ -6,8 +6,10 @@ wait screen browse
 press right
 picture sources
 press -
-sleep 300
+wait choices
+sleep 500
 press B
+sleep 500
 press A
 wait screen source
 press -
@@ -24,7 +26,7 @@ sleep 1500
 picture mangapill
 press A
 wait screen manga
-wait screen manga
+wait screen manga: 300 chapters
 sleep 800
 press A
 wait reader: 
@@ -43,7 +45,7 @@ sleep 1500
 picture mangasushi
 press A
 wait screen manga
-wait screen manga
+wait screen manga: 300 chapters
 sleep 1500
 press A
 wait reader: 
@@ -62,7 +64,7 @@ sleep 1500
 picture shonen
 press A
 wait screen manga
-wait screen manga
+wait screen manga: 500 chapters
 sleep 1500
 press A
 wait reader: 
