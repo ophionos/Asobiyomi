@@ -48,6 +48,8 @@ cat "$CARD/log.txt" 2>/dev/null || echo "(none: the app did not get as far as op
 echo "===== the emulator's warnings and errors"
 # Without the emulator's own call stacks, which hide everything else.
 grep -aE '\|[EWG]\|' "$WORK/emulator.log" | grep -vE ' at (Ryujinx|System|ARMeilleure|DynamicClass)' | cut -c1-240 | head -60 || true
+echo "===== the last lines of the emulator's log"
+tail -n 45 "$WORK/emulator.log" | cut -c1-210
 if grep -qa InvalidAccessHandler "$WORK/emulator.log"; then
     echo "===== where the app crashed"
     grep -aE -A46 'Guest (stack trace|registers)|PrintGuest|^ *(X[0-9]+|FP|LR|SP|PC)[ :]|0x[0-9a-f]+ .*:0x' "$WORK/emulator.log" \
