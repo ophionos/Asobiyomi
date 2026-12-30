@@ -20,7 +20,7 @@ Covers and pages load quickly within a fixed amount of memory.
 ## Done when
 
 - [ ] Damaged and huge images give an error, not a crash (reuse its fuzz tests).
-- [ ] On the console: a 1000 x 1500 JPEG decodes in under 30 ms.
+- [ ] The decode time of a 1000 x 1500 JPEG is shown on the diagnostics screen, for W218.
 
 ## Good to know
 

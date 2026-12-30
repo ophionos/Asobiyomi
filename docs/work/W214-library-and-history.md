@@ -18,7 +18,7 @@ The two screens the app opens with.
 
 ## Done when
 
-- [ ] 1,000 manga scroll smoothly on the console.
+- [ ] 1,000 manga scroll with a fixed number of views and covers in memory.
 - [ ] Both work without a network.
 
 ## Result

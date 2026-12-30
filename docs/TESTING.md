@@ -3,8 +3,8 @@
 | Layer | Finds | When |
 |---|---|---|
 | PC tests | Wrong results, memory growth | every push |
-| Emulator | Start-up, crashes, files | before trying it on the console |
-| Your Switch | Real speed, memory, network, sleep | before a stage is called done |
+| Emulator | Start-up, crashes, files | for every work item that touches the app |
+| A real Switch | Real speed, memory, network, sleep | at 0.1 (W218, D15) |
 
 An emulator's speed and memory say nothing about the console's.
 

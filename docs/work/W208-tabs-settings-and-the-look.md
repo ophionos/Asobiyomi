@@ -10,7 +10,8 @@ The frame that every screen uses.
 
 - Tabs, bottom bar, menus, messages, the four states of a screen.
 - Light and dark, following the console.
-- All text in translation files, English first.
+- All text from JSON files, as docs/specs/languages.md says, English first. A check in the PC tests finds missing and
+  unused labels.
 - Settings file with a version number.
 
 ## Not here
@@ -20,7 +21,7 @@ The frame that every screen uses.
 ## Done when
 
 - [ ] Every item can be reached with a controller, and by touch.
-- [ ] The owner has seen it in the emulator or on the console and agreed.
+- [ ] The owner has seen pictures from the emulator and agreed.
 
 ## Result
 

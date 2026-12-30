@@ -1,6 +1,6 @@
 # W205 The network client
 
-Status: todo · Size: M · Needs: W201 · Who: AI, one console check
+Status: todo · Size: M · Needs: W201 · Who: AI
 
 ## Goal
 
@@ -11,6 +11,8 @@ One HTTP client for extensions, stores and images.
 - `crates/asobi-net`: keep connections open, limit how many at once, retry a lost connection once for reads.
 - Cookies per site, kept between starts.
 - After sleep: drop old connections and go on.
+- HTTPS that works in the emulator too, so that live sites can be tried there. It has no certificates without a
+  firmware, so bring our own list and compare it with the console's curl.
 - Clear errors: no network, site not found, certificate, timeout, HTTP status.
 
 ## Not here
@@ -20,7 +22,8 @@ One HTTP client for extensions, stores and images.
 ## Done when
 
 - [ ] Tests against a local server for redirects, compression, timeouts, large answers and cookies.
-- [ ] On the console: HTTPS works, and works again after sleep.
+- [ ] In the emulator: the four test extensions reach a page image on their live sites. Started by hand, not on every
+      push.
 
 ## Good to know
 

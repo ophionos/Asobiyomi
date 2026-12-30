@@ -5,18 +5,17 @@ need each other can be done in any order.
 
 Status: `todo`, `doing`, `done`, `blocked`. `tools/check-docs.py` compares this table with the files.
 
-## Stage 1: proof
+## Stage 1: proof (done)
 
 | Item | Title | Needs | Size | Status |
 |---|---|---|---|---|
-| [W101](work/W101-run-the-test-app-on-a-real-switch.md) | Run the test app on a real Switch | - | S | todo |
-| [W102](work/W102-judge-the-proof.md) | Judge the proof | W101 | S | todo |
+| [W101](work/W101-judge-the-proof.md) | Judge the proof | - | S | done |
 
 ## Stage 2: first usable version (0.1)
 
 | Item | Title | Needs | Size | Status |
 |---|---|---|---|---|
-| [W201](work/W201-the-apps-skeleton-c-screens-on-a-rust-core.md) | The app's skeleton: C++ screens on a Rust core | W102 | L | todo |
+| [W201](work/W201-the-apps-skeleton-c-screens-on-a-rust-core.md) | The app's skeleton: C++ screens on a Rust core | W101 | L | todo |
 | [W202](work/W202-sqlite-on-the-switch.md) | SQLite on the Switch | W201 | M | todo |
 | [W203](work/W203-the-librarys-tables.md) | The library's tables | W202 | M | todo |
 | [W204](work/W204-source-workers.md) | Source workers | W201 | M | todo |
@@ -31,10 +30,11 @@ Status: `todo`, `doing`, `done`, `blocked`. `tools/check-docs.py` compares this 
 | [W213](work/W213-the-long-strip.md) | The long strip | W212 | M | todo |
 | [W214](work/W214-library-and-history.md) | Library and history | W211, W212 | M | todo |
 | [W215](work/W215-settings-of-a-source.md) | Settings of a source | W207, W208 | M | todo |
-| [W216](work/W216-harden-it-and-release-0-1.md) | Harden it, and release 0.1 | W209, W213, W214, W215, W217 | L | todo |
+| [W216](work/W216-harden-it-and-release-0-1.md) | Harden it, and release 0.1 | W218 | L | todo |
 | [W217](work/W217-how-many-extensions-work-and-faster-unscrambling.md) | How many extensions work, and faster unscrambling | W204 | M | todo |
+| [W218](work/W218-the-first-run-on-a-real-switch.md) | The first run on a real Switch | W209, W213, W214, W215, W217 | M | todo |
 
-A good order: W201, W202, W204, W205, W203, W208, W210, W206, W207, W217, W209, W211, W212, W214, W213, W215, W216.
+A good order: W201, W202, W204, W205, W203, W208, W210, W206, W207, W217, W209, W211, W212, W214, W213, W215, W218, W216.
 
 ## Later stages
 

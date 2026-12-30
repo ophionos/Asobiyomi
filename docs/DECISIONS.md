@@ -35,8 +35,7 @@ games keep one. Homebrew keeps other data there, and our app sent the emulator i
 in that place. The console doesn't need it; `check-nro.py` keeps it in order.
 
 **D11. Test in an emulator on GitHub.** (2026-12-30) Ryubing runs our app without a screen, keys or firmware. It is downloaded
-from its own server at a fixed version and checksum. It can't judge speed or memory limits, so a stage is only done after the
-console.
+from its own server at a fixed version and checksum. It can't judge speed or memory limits: see D15.
 
 **D12. The library follows Mihon's columns.** (2026-12-30) See docs/specs/library.md. It makes backups a translation of names
 instead of a guess.
@@ -46,3 +45,10 @@ on the Switch would. See docs/specs/extension-stores.md and W207.
 
 **D14. Documents that a new session can start from.** (2026-12-30) STATUS.md says where we are, ROADMAP.md what there is to do,
 one file for each item what done means. The idea comes from suwayomi-nx, whose code held up well in our review.
+
+**D15. The console waits until 0.1.** (2026-12-30, owner) A real Switch isn't easy for the owner to set up now, so stage 2 is built
+on the PC tests and the emulator. The price: a problem with speed, memory or sleep may show up late. So everything unproven is
+listed in PLAN.md with a stand-in, work items keep within fixed budgets, and W218 checks all of it before 0.1 is released.
+
+**D16. Labels in JSON files, one folder for each language.** (2026-12-30, owner) English first. borealis reads this format itself, so
+no other library is needed. The core sends codes, never sentences. See docs/specs/languages.md.

@@ -3,31 +3,42 @@
 Goal: a manga reader that runs entirely on the Switch, uses Mihon's extensions unchanged, and covers what most people do
 in Mihon.
 
-## Stage 1: proof (now)
+## Stage 1: proof (done, 2026-12-30)
 
-Run Mihon extensions on a real Switch, from opening the file to a page image. No building for stage 2 until this passes.
-
-The emulator run passed on 2026-12-30: all four test extensions, and flat memory over 200 pages. What is left needs the
-console and live sites ([W101](work/W101-run-the-test-app-on-a-real-switch.md)).
-
-| Check | Passes when |
-|---|---|
-| A plain HTML site, a Madara site and MangaDex | each reaches a page image on the live site |
-| Scrambled images | the saved picture is in the right order |
-| Speed | dexvm adds less than 1 s to each step (compare with the offline test) |
-| Memory | flat over 200 pages, and over 30 minutes of use |
-| Closing the app, and starting it again | no crash |
-
-If it fails: try embedded Java (OpenJDK runs on the Switch in mc-nx-jvm). If that fails too, a server-based app is what
-is left, and suwayomi-nx already does that well.
+Mihon extensions run on the Switch's system, from opening the file to a page image, in an emulator. See
+[W101](work/W101-judge-the-proof.md).
 
 ## Stage 2: first usable version (0.1)
 
-Work items: [ROADMAP.md](ROADMAP.md).
+Work items: [ROADMAP.md](ROADMAP.md). All of it is built and tested on a PC and in the emulator. 0.1 is also the first run on a
+real Switch (D15).
 
-- Add an extension repository; install, update and remove extensions
-- Browse, search, and a reader adapted from suwayomi-nx (Apache-2.0)
+**0.1 means:** someone can use it to read manga every day, with a network, without help from us. In detail:
+
+- Add an extension store; install, update and remove extensions, with their signatures checked
+- Browse, filter and search one source or all of them
+- Read page by page or as a long strip, with zoom, and with the console held sideways
 - Library, history and reading progress on the SD card
+- The settings that each source offers
+- English, ready for more languages
+
+**Not in 0.1:** downloads and reading without a network, automatic library updates, categories, Mihon backups, tracking.
+
+### Needs a console
+
+Nothing before 0.1 proves these. Until then each has a stand-in, so that surprises stay small.
+
+| Unproven until W218 | Stand-in until then |
+|---|---|
+| Speed of extensions: under 1 s added to each step | Times on a PC, compared between versions |
+| Smooth page turns and scrolling | The log shows that no frame waits for slow work |
+| The real memory limit | Fixed budgets well below it (ARCHITECTURE.md) |
+| The SD card: speed, and power loss while writing | Killing the app at random in the emulator |
+| Network, HTTPS and sleep | Live sites in the emulator (W205); sleep has none |
+| Touch, docking, starting from the Album | None |
+
+If the console shows that dexvm is too slow or runs out of memory: first make the slow parts native, then try embedded Java. Only
+the engine would change (D3).
 
 ## Stage 3: daily use (0.2 to 0.5)
 

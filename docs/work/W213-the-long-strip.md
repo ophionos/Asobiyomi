@@ -1,6 +1,6 @@
 # W213 The long strip
 
-Status: todo · Size: M · Needs: W212 · Who: AI, the owner tries it
+Status: todo · Size: M · Needs: W212 · Who: AI, the owner looks at it
 
 ## Goal
 
@@ -13,7 +13,7 @@ Webtoons scroll as one strip.
 
 ## Done when
 
-- [ ] Scrolling a 30-page chapter: no frame over 34 ms on the console.
+- [ ] Scrolling a 30-page chapter uploads at most one tile a frame (checked in the log).
 
 ## Result
 

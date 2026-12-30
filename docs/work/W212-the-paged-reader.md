@@ -1,6 +1,6 @@
 # W212 The paged reader
 
-Status: todo · Size: L · Needs: W210, W211 · Who: AI, the owner tries it
+Status: todo · Size: L · Needs: W210, W211 · Who: AI, the owner looks at it
 
 ## Goal
 
@@ -19,8 +19,8 @@ Read a chapter comfortably.
 ## Done when
 
 - [ ] Its unit tests for page order, zoom and touch run in our build.
-- [ ] On the console: a turn to a loaded page takes one frame (17 to 19 ms there).
-- [ ] 500 page turns without memory growth.
+- [ ] A turn to a loaded page never waits for the network, the card or a decoder (checked in the log).
+- [ ] 500 page turns in the emulator without memory growth.
 
 ## Good to know
 

@@ -20,5 +20,6 @@ in plain words, and say what was not tested.
   on GitHub, with `[nro]` in the commit message. `[emulator]` runs the newest build in an emulator (docs/TESTING.md).
 - Only `crates/asobi-engine` may use dexvm (D3). Changes in `vendor/` go in CREDITS.md.
 - Never commit extension files, manga pages or a source repository's address.
+- No text for the user in code: labels live in JSON files (docs/specs/languages.md).
 - No code under the GPL. Copied code needs a line in CREDITS.md.
 - Rust in `switch/app` must build with the nightly pinned in `switch/env.sh`.

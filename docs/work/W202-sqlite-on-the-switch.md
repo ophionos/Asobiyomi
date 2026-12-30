@@ -1,6 +1,6 @@
 # W202 SQLite on the Switch
 
-Status: todo · Size: M · Needs: W201 · Who: AI, one console check
+Status: todo · Size: M · Needs: W201 · Who: AI
 
 ## Goal
 
@@ -19,7 +19,7 @@ Know that a database on the SD card survives a crash.
 ## Done when
 
 - [ ] No damaged database after 200 kills in the emulator.
-- [ ] On the console: 1,000 small writes are timed, and pulling the plug during a write leaves a database that opens.
+- [ ] A build that times 1,000 small writes and survives a pulled plug is ready for W218.
 
 ## Good to know
 

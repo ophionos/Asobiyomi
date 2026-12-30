@@ -1,6 +1,6 @@
 # W216 Harden it, and release 0.1
 
-Status: todo · Size: L · Needs: W209, W213, W214, W215, W217 · Who: AI and the owner
+Status: todo · Size: L · Needs: W218 · Who: AI and the owner
 
 ## Goal
 
@@ -8,7 +8,7 @@ A version that others can use.
 
 ## Do
 
-- An hour of mixed use on the console, with memory and frame times logged.
+- Fix what W218 finds.
 - Crash handling: a readable report, and a safe start after a crash.
 - The Album: work with less memory, or say clearly how to start the app.
 - User guide, licences of everything included, a check of the name.
