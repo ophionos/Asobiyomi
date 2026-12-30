@@ -75,7 +75,7 @@ Checked on 2026-12-30. Everything above works there, without waiting for GitHub:
 |---|---|
 | devkitPro's Docker image | Works: downloads in 22 s. Start Docker first: `dockerd > /tmp/dockerd.log 2>&1 &` |
 | Building the Switch app | Works: `switch/build-in-docker.sh`. About 2 minutes the first time, under 1 minute after that |
-| The emulator | Works: @TESTS@ for the tests, @STARTS@ for 20 starts. It draws in software: there is no graphics chip |
+| The emulator | Works: 2.5 minutes for the tests, 4 to 6 minutes for 20 starts. It draws in software: there is no graphics chip |
 | The desktop app | Works: 1 minute to build, 16 s to test |
 
 A new machine needs this first:

@@ -15,7 +15,7 @@ Status: `todo`, `doing`, `done`, `blocked`. `tools/check-docs.py` compares this 
 
 | Item | Title | Needs | Size | Status |
 |---|---|---|---|---|
-| [W201](work/W201-the-apps-skeleton-c-screens-on-a-rust-core.md) | The app's skeleton: C++ screens on a Rust core | W101 | L | doing |
+| [W201](work/W201-the-apps-skeleton-c-screens-on-a-rust-core.md) | The app's skeleton: C++ screens on a Rust core | W101 | L | done |
 | [W202](work/W202-sqlite-on-the-switch.md) | SQLite on the Switch | W201 | M | todo |
 | [W203](work/W203-the-librarys-tables.md) | The library's tables | W202 | M | todo |
 | [W204](work/W204-source-workers.md) | Source workers | W201 | M | todo |
