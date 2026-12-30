@@ -15,3 +15,6 @@ VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
 "$DEVKITPRO/tools/bin/elf2nro" "$OUT/aarch64-nintendo-switch-newlib/release/asobiyomi-test.elf" \
     "$OUT/asobiyomi-test.nro" --nacp="$OUT/asobiyomi-test.nacp" --icon="$DEVKITPRO/libnx/default_icon.jpg"
 ls -l "$OUT/asobiyomi-test.nro"
+python3 "$ROOT/switch/check-nro.py" "$OUT/asobiyomi-test.nro" \
+    "$OUT/aarch64-nintendo-switch-newlib/release/asobiyomi-test.elf" "$DEVKITPRO/devkitA64/bin/aarch64-none-elf-nm"
+sha256sum "$OUT/asobiyomi-test.nro"
