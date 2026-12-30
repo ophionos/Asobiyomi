@@ -29,3 +29,20 @@ unchanged. Backups depend on them.
 
 **D9. No extension files in this repository.** (2026-12-30) Tests download four at a fixed commit and check them. The site
 answers in `asobi-testsites` are invented.
+
+**D10. Zeroes at the start of each thread's memory.** (2026-12-30) Ryubing 1.4.0 looks for a thread's name where official
+games keep one. Homebrew keeps other data there, and our app sent the emulator into an endless loop. `tls_first.c` puts zeroes
+in that place. The console doesn't need it; `check-nro.py` keeps it in order.
+
+**D11. Test in an emulator on GitHub.** (2026-12-30) Ryubing runs our app without a screen, keys or firmware. It is downloaded
+from its own server at a fixed version and checksum. It can't judge speed or memory limits, so a stage is only done after the
+console.
+
+**D12. The library follows Mihon's columns.** (2026-12-30) See docs/specs/library.md. It makes backups a translation of names
+instead of a guess.
+
+**D13. We check an extension's signature ourselves.** (2026-12-30) Android does this for Mihon. dexvm doesn't, and nothing else
+on the Switch would. See docs/specs/extension-stores.md and W207.
+
+**D14. Documents that a new session can start from.** (2026-12-30) STATUS.md says where we are, ROADMAP.md what there is to do,
+one file for each item what done means. The idea comes from suwayomi-nx, whose code held up well in our review.

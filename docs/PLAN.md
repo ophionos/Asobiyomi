@@ -5,7 +5,10 @@ in Mihon.
 
 ## Stage 1: proof (now)
 
-Run Mihon extensions on a real Switch, from opening the file to a page image. No design work until this passes.
+Run Mihon extensions on a real Switch, from opening the file to a page image. No building for stage 2 until this passes.
+
+The emulator run passed on 2026-12-30: all four test extensions, and flat memory over 200 pages. What is left needs the
+console and live sites ([W101](work/W101-run-the-test-app-on-a-real-switch.md)).
 
 | Check | Passes when |
 |---|---|
@@ -19,6 +22,8 @@ If it fails: try embedded Java (OpenJDK runs on the Switch in mc-nx-jvm). If tha
 is left, and suwayomi-nx already does that well.
 
 ## Stage 2: first usable version (0.1)
+
+Work items: [ROADMAP.md](ROADMAP.md).
 
 - Add an extension repository; install, update and remove extensions
 - Browse, search, and a reader adapted from suwayomi-nx (Apache-2.0)

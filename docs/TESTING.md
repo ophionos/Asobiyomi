@@ -40,8 +40,14 @@ then send `log.txt`. If the app closes with an error, also send the newest file 
 
 ## Emulator
 
-[Ryubing](https://ryujinx.app) opens `.nro` files directly. Other homebrew projects run it without keys or firmware. Put the
-files in its virtual SD card (File > Open Ryujinx Folder, then `sdcard`), and add an empty file named `autorun` for a run
-without a controller. HTTPS may not work there, because the certificates come with the firmware: use X, not A.
+`tools/run-emulator.sh` runs the app in [Ryubing](https://ryujinx.app) 1.4.0 without a screen, keys or firmware. It uses the
+offline tests, so no site is contacted, and checks the log and the unscrambled picture.
 
-This has not been tried with this app yet.
+- On GitHub: put `[emulator]` in a commit message. It takes the newest `asobiyomi-test.nro` of the branch, so build that first
+  (`[nro]`). Once the workflow is on `main`, it also runs after every Switch build and from the Actions page.
+- On a Linux PC: `tools/run-emulator.sh asobiyomi-test.nro asobiyomi-test.elf`. The second file is optional and turns crash
+  addresses into function names.
+- By hand on any PC: open the `.nro` in Ryubing. Its SD card is the `sdcard` folder in the emulator's own folder.
+
+Its times are not the console's: the emulator translates the program while it runs. HTTPS needs the certificates from a
+console's firmware, so button A won't work there without it.

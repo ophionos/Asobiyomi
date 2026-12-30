@@ -1,0 +1,40 @@
+# Library database
+
+SQLite, one file: `sdmc:/switch/asobiyomi/library.db`. The columns follow Mihon's own database (its `.sq` files, read on
+2026-12-30), so that a backup fits without guessing.
+
+## Rules
+
+- A manga is identified by `(source_id, remote_url)`, a chapter by `(manga_id, remote_url)`. Both come from the extension and
+  are stored exactly as given. Never build, trim or decode them.
+- `remote_memo` is the extension's private data (JSON). Newer extensions fail without it: store it, and hand it back on every
+  call.
+- `remote_` columns come from the source and are overwritten by a refresh. `user_` columns belong to the reader and never are.
+  `state_` columns are bookkeeping.
+- Times are milliseconds since 1970. A manga is in the library when `user_favorite_at` is set.
+
+## Tables for 0.1
+
+| Table | Columns |
+|---|---|
+| `manga` | `id`, `source_id`, `remote_url`, `remote_title`, `remote_author`, `remote_artist`, `remote_description`, `remote_genre`, `remote_status`, `remote_cover`, `remote_update_strategy`, `remote_memo`, `user_favorite_at`, `user_reader_flags`, `user_chapter_flags`, `state_initialized` |
+| `chapter` | `id`, `manga_id`, `remote_url`, `remote_name`, `remote_scanlators`, `remote_number`, `remote_date_upload`, `remote_order`, `remote_memo`, `user_read`, `user_bookmark`, `user_last_page_read`, `state_date_fetch` |
+| `history` | `id`, `manga_id`, `chapter_id` (unique), `read_at`, `read_duration` |
+| `source` | `id`, `name`, `language`: names for sources whose extension is gone |
+| `extension_store` | `index_url`, `name`, `badge_label`, `signing_key`, `contact_website`, `contact_discord`, `is_legacy`, `extension_list_url`, `icon_url` |
+| `extension` | ours: `package`, `name`, `version_code`, `version_name`, `lib_version`, `store_url`, `signing_key`, `file` |
+
+Stage 3 adds `category` and `manga_category`; stage 4 adds `manga_track`. Mihon has more `remote_` columns (rating, banner,
+links and others). Add them when a screen shows them; until then a backup import keeps what we can't store in
+`backup_leftovers`, so an export gives it back.
+
+## When a source's chapter list changes
+
+Match by `remote_url`. A known chapter keeps every `user_` column. A new one gets `state_date_fetch` = now. A missing one is
+deleted unless it is downloaded. If a deleted chapter comes back under another address with the same number, copy `user_read`
+and `user_bookmark` (Mihon does this too).
+
+## Safety
+
+Migrations are numbered, run in one transaction, and are tested from every earlier version. Before one runs, the file is
+copied to `library.db.bak`. A database that can't be opened is renamed, never deleted, and the app says so.

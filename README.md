@@ -5,7 +5,9 @@ Android needed.
 
 *Asobiyomi* is "play-reading": *asobi* (play) + *yomi* (reading).
 
-**Status:** stage 1, proving the idea. There is a test app, not a reader yet. See [docs/PLAN.md](docs/PLAN.md).
+**Status:** stage 1, proving the idea. There is a test app, not a reader yet. It works in an emulator and hasn't
+run on a real Switch. [Plan](docs/PLAN.md) · [Status](docs/STATUS.md) · [Roadmap](docs/ROADMAP.md) ·
+[Architecture](docs/ARCHITECTURE.md)
 
 ## How it works
 
