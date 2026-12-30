@@ -18,6 +18,7 @@ static std::deque<std::string> steps;
 static std::vector<std::string> lines;
 static std::optional<std::string> text;
 static Clock::time_point next, deadline;
+static brls::ControllerButton pressed = brls::_BUTTON_MAX;
 
 void start(const std::string& path)
 {
@@ -49,6 +50,23 @@ static brls::ControllerButton button(const std::string& name)
     };
     const auto found = all.find(name);
     return found == all.end() ? brls::_BUTTON_MAX : found->second;
+}
+
+bool holds(brls::ControllerButton button)
+{
+    switch (pressed)
+    {
+        case brls::BUTTON_NAV_UP:
+            return button == brls::BUTTON_UP;
+        case brls::BUTTON_NAV_DOWN:
+            return button == brls::BUTTON_DOWN;
+        case brls::BUTTON_NAV_LEFT:
+            return button == brls::BUTTON_LEFT;
+        case brls::BUTTON_NAV_RIGHT:
+            return button == brls::BUTTON_RIGHT;
+        default:
+            return button == pressed;
+    }
 }
 
 static void stop(const std::string& why)
@@ -84,8 +102,28 @@ void poll()
         if (brls::Application::isInputBlocks())
             return;
         lines.clear();
-        brls::Application::onControllerButtonPressed(button(rest), false);
-        pause = std::chrono::milliseconds(120);
+        pressed = button(rest);
+        brls::Application::onControllerButtonPressed(pressed, false);
+        // Let go of it for a frame or two before the next step.
+        steps.front() = "release";
+        next          = now + std::chrono::milliseconds(80);
+        return;
+    }
+    else if (verb == "repeat")
+    {
+        // "repeat 5 press right"
+        const size_t space = rest.find(' ');
+        const int count    = std::stoi(rest);
+        steps.pop_front();
+        if (count > 1)
+            steps.push_front("repeat " + std::to_string(count - 1) + rest.substr(space));
+        steps.push_front(rest.substr(space + 1));
+        return;
+    }
+    else if (verb == "release")
+    {
+        pressed = brls::_BUTTON_MAX;
+        pause   = std::chrono::milliseconds(40);
     }
     else if (verb == "type")
         text = rest;

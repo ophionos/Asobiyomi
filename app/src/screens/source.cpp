@@ -60,8 +60,12 @@ brls::View* SourceScreen::content()
 
 void SourceScreen::onContentAvailable()
 {
-    button("source/previous"_i18n, brls::BUTTON_LB, [this] { step(-1); });
-    button("source/next"_i18n, brls::BUTTON_RB, [this] { step(1); });
+    // Not in the bar: it is full, and the lists have buttons of their own.
+    for (const auto& [which, by] : { std::pair { brls::BUTTON_LB, -1 }, std::pair { brls::BUTTON_RB, 1 } })
+        registerAction("", which, [this, by = by](brls::View*) {
+            step(by);
+            return true;
+        }, true);
     button("source/search"_i18n, brls::BUTTON_X, [this] { search(); });
     button("source/filter"_i18n, brls::BUTTON_Y, [this] { filter(); });
     button("source/more"_i18n, brls::BUTTON_BACK, [this] { menu(); });

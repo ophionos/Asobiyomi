@@ -8,6 +8,7 @@
 //   quit
 #pragma once
 
+#include <borealis.hpp>
 #include <optional>
 #include <string>
 
@@ -20,5 +21,8 @@ void poll();
 // Every line that goes to the log.
 void heard(const std::string& line);
 std::optional<std::string> typed();
+
+// Whether a "press" holds this button right now, for screens that read the controller themselves.
+bool holds(brls::ControllerButton button);
 
 } // namespace script

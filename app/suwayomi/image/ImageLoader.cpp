@@ -1,6 +1,7 @@
 #include "image/ImageLoader.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cmath>
 
 namespace snx::image {
@@ -178,7 +179,7 @@ void ImageLoader::fetched(const JobPtr& job, Fetcher::Answer got) {
     jobs_.erase(job->url);
     if (!got.error.empty()) {
         for (const Waiter& waiter : job->waiters) {
-            answer(waiter, imageError(ImageErrorKind::Network, got.error));
+            answer(waiter, imageError(ImageErrorKind::Network, got.error, std::atoi(got.detail.c_str())));
         }
         return;
     }

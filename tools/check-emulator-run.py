@@ -49,7 +49,8 @@ for line, what in [
     ("core stopped", "the core stopped"),
 ]:
     count = len(re.findall(f"^{re.escape(line)}", log, re.M))
-    check(count == runs, f"{what}: {count} of {runs} times")
+    # The diagnostics and the settings ask the core again.
+    check(count == runs or line == "ping answered" and count > runs, f"{what}: {count} of {runs} times")
 if mode not in ("network", "live"):
     check("PANIC" not in log and "FAILED" not in log, "no failure in the log")
 

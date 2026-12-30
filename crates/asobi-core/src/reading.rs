@@ -11,7 +11,7 @@
 //! | `library` with `sort`: `title`, `added`, `read` or `unread`, `down`, `query` | `library`: a list of `id`, `title`, `unread` |
 //! | `history` with `before` | `history`: a list, newest first; `more` |
 //! | `forget` with `manga`, or none for all | `done` |
-//! | `pages` with `chapter` | `pages` with `count`, and `chapter`, `previous`, `next` |
+//! | `pages` with `chapter` | `pages` with `count`, and `chapter`, `previous`, `next`, `manga` |
 //! | `progress` with `chapter`, `page`, `finished`, `seconds` | `done` |
 //! | `image` with `kind`: `cover` and `manga`; `page`, `chapter` and `index`; or `icon` and `package`. `fresh`: not from the card | `image` with data |
 //!
@@ -117,6 +117,10 @@ fn next_chapter(chapters: &[Chapter]) -> Option<&Chapter> {
     let last = chapters.iter().rposition(|c| c.read || c.last_page > 0);
     let from = last.unwrap_or(0);
     chapters[from..].iter().chain(&chapters[..from]).find(|c| !c.read)
+}
+
+fn genres(m: &Manga) -> Vec<&str> {
+    m.info.genre.split(',').map(str::trim).filter(|g| !g.is_empty()).collect()
 }
 
 fn chapter_json(c: &Chapter) -> Value {
@@ -285,10 +289,9 @@ impl App {
         if flags & ASCENDING == 0 {
             list.reverse();
         }
-        let genres: Vec<&str> = m.info.genre.split(',').map(str::trim).filter(|g| !g.is_empty()).collect();
         Ok(json!({ "id": id, "source": m.source, "source_name": source, "language": language,
             "installed": self.sources.contains_key(&m.source), "title": m.info.title, "author": m.info.author,
-            "artist": m.info.artist, "description": m.info.description, "genres": genres, "status": m.info.status,
+            "artist": m.info.artist, "description": m.info.description, "genres": genres(&m), "status": m.info.status,
             "favorite": m.favorite_at.is_some(), "complete": m.initialized, "total": m.chapters, "unread": m.unread,
             "chapter_flags": flags, "reader_flags": m.reader_flags, "chapters": list, "next": next }))
     }
@@ -349,7 +352,8 @@ impl App {
             let all = in_reading_order(self.library(|l| l.chapters(m.id))?, m.chapter_flags);
             let at = all.iter().position(|c| c.id == id).unwrap_or_default();
             let previous = at.checked_sub(1).and_then(|i| all.get(i)).map(chapter_json);
-            let facts = json!({ "chapter": chapter_json(&c), "previous": previous, "next": all.get(at + 1).map(chapter_json) });
+            let facts = json!({ "chapter": chapter_json(&c), "previous": previous, "next": all.get(at + 1).map(chapter_json),
+                "manga": { "id": m.id, "title": m.info.title, "genres": genres(&m), "reader_flags": m.reader_flags } });
             Ok((self.package_of(m.source)?, c, m, facts))
         });
         let (package, chapter, manga, mut facts) = match found {

@@ -117,7 +117,7 @@ std::pair<int, int> StripLayout::overlapping(double y0, double y1) const {
     return {first, std::max(first, last)};
 }
 
-int StripLayout::find(int chapterId, int page) const {
+int StripLayout::find(std::int64_t chapterId, int page) const {
     for (int i = 0; i < size(); ++i) {
         const StripItem& it = items_[static_cast<std::size_t>(i)];
         if (it.kind == StripItemKind::Page && it.chapterId == chapterId && it.page == page) {

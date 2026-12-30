@@ -1,0 +1,23 @@
+{
+  "close": "Close",
+  "rotate": "Rotate",
+  "settings": "Reading settings",
+  "go_to_page": "Go to page…",
+  "show_number": "Show the page number",
+  "hide_number": "Hide the page number",
+  "page_of": "{} / {}",
+  "page_failed": "Page {} could not be shown",
+  "chapter_failed": "“{}” could not be opened",
+  "touch_to_retry": "Touch or press X to try again",
+  "loading": "Loading “{}”…",
+  "start_of": "Start of “{}”",
+  "finished": "Finished “{}”",
+  "previous": "Before it: {}",
+  "next": "Next: {}",
+  "no_previous": "This is the first chapter.",
+  "no_next": "There is no next chapter yet.",
+  "page_too_large": "The picture is too large.",
+  "page_unknown": "The picture has a format that the app doesn't know.",
+  "page_damaged": "The picture is damaged.",
+  "no_memory": "There is not enough memory for this page."
+}

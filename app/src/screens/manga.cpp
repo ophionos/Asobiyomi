@@ -162,7 +162,7 @@ void MangaScreen::show(const Json& event)
         next->setText(begun ? "manga/continue"_i18n : "manga/start"_i18n);
     }
     else
-        next->setText("manga/again"_i18n);
+        next->setText(manga["total"] == 0 ? "manga/start"_i18n : "manga/again"_i18n);
     next->setState(manga["total"] == 0 ? brls::ButtonState::DISABLED : brls::ButtonState::ENABLED);
     showChapters();
 }
@@ -185,7 +185,7 @@ void MangaScreen::showChapters()
     std::string words   = words::amount("manga/chapters", total);
     if (static_cast<size_t>(total) > items.size())
         words = brls::getStr("manga/filtered", items.size(), total);
-    count->setText(words);
+    count->setText(total > 0 ? words : "");
     core::log("screen manga: " + std::to_string(items.size()) + " chapters" + (asking ? ", asking the source" : ""));
     if (items.empty())
     {

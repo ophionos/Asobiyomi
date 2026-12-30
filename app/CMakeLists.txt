@@ -99,7 +99,9 @@ add_custom_target(resources DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/resources.stamp)
 # ---- The app ----
 include(suwayomi/images.cmake)
 file(GLOB SOURCES CONFIGURE_DEPENDS src/*.cpp src/ui/*.cpp src/screens/*.cpp)
-list(APPEND SOURCES suwayomi/ui/CoverGrid.cpp suwayomi/ui/GridLayout.cpp suwayomi/ui/TextFit.cpp)
+list(APPEND SOURCES suwayomi/ui/CoverGrid.cpp suwayomi/ui/GridLayout.cpp suwayomi/ui/TextFit.cpp
+    suwayomi/core/ReaderMath.cpp suwayomi/core/StripMath.cpp suwayomi/ui/reader/ReaderModel.cpp
+    suwayomi/ui/reader/ReaderView.cpp suwayomi/ui/reader/StripModel.cpp suwayomi/ui/reader/StripCanvas.cpp)
 if(NINTENDO_SWITCH)
     # tls_first.c must be the first file the linker sees (D10).
     list(PREPEND SOURCES ../switch/tls_first.c ../switch/nx.c ../switch/startup.c ../switch/sqlite_locks.c)

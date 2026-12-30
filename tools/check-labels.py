@@ -43,7 +43,7 @@ for name in re.findall(r'"(?:@i18n/)?([a-z_]+/[A-Za-z0-9_/]+)"', code):
 for name in re.findall(r'"([a-z_]+)/"', code):
     used |= {l for l in english if l.startswith(name + "/")}
 # "settings/" + key: the keys are in the same file. borealis itself uses the hints.
-settings = set(re.findall(r'(?:choice|toggle)\("([a-z_]+)"', code))
+settings = set(re.findall(r'(?:choice|toggle|choose<[\w:]+>)\("([a-z_]+)"', code))
 for name in sorted(settings):
     if not any(l == f"settings/{name}" or l.startswith(f"settings/{name}/") for l in english):
         problems.append(f"missing in English: settings/{name}")

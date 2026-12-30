@@ -49,7 +49,7 @@ enum class StripItemKind { Band, Page };
 
 struct StripItem {
     StripItemKind kind = StripItemKind::Page;
-    int chapterId = 0;  // Page: its chapter. Band: 0 (the model knows its neighbours from the items above and below)
+    std::int64_t chapterId = 0;  // Page: its chapter. Band: 0 (the model knows its neighbours from the items above and below)
     int page = -1;      // Page: its index in the chapter
     double height = 0;  // strip units
 };
@@ -82,7 +82,7 @@ class StripLayout {
     // The items that overlap [y0, y1): {first, last} with last one past the end (first == last: none).
     std::pair<int, int> overlapping(double y0, double y1) const;
     // The item of page `page` of chapter `chapterId`; -1 if it isn't in the strip.
-    int find(int chapterId, int page) const;
+    int find(std::int64_t chapterId, int page) const;
 
     // Scrolling: top = the strip's y at the screen's top edge.
     double top() const { return top_; }

@@ -1,0 +1,307 @@
+// The reader's two models on a made-up core: three chapters of 10, 10 and 4 pages.
+#include <chrono>
+#include <map>
+#include <set>
+#include <thread>
+
+#include "Fixtures.hpp"
+#include "image/ImageLoader.hpp"
+#include "ui/reader/ReaderModel.hpp"
+#include "ui/reader/StripModel.hpp"
+
+using namespace snx;
+using core::Side;
+using Shown = ui::ReaderPage::State;
+
+namespace {
+
+struct World : ui::Backend, image::Fetcher {
+    std::map<std::int64_t, int> chapters{{1, 10}, {2, 10}, {3, 4}};
+    std::map<std::int64_t, ui::Chapter> facts;
+    std::vector<ui::Progress> saved;
+    std::vector<std::string> fetched;
+    std::set<std::string> wide, broken, fresh;
+    std::string error;
+    std::int64_t now = 1000;
+    std::map<std::uint64_t, std::function<void()>> waiting;
+    std::uint64_t last = 0;
+    std::string page = readFixture("images/alpha-p1.jpg"), spread = readFixture("images/beta-spread.png");
+    image::ImageLoader loader{*this, core::RuntimeProfile{}};
+
+    ui::Chapter chapter(std::int64_t id) {
+        ui::Chapter c = facts.count(id) ? facts[id] : ui::Chapter{};
+        c.id = id;
+        c.name = "Chapter " + std::to_string(id);
+        return c;
+    }
+    void pages(std::int64_t id, net::CancelToken cancel,
+               std::function<void(const ui::ChapterPages&, const ui::ReaderError&)> done) override {
+        waiting[++last] = [=] {
+            if (cancel.cancelled()) return;
+            if (!error.empty()) return done({}, {error, ""});
+            ui::ChapterPages list{chapter(id), {}, {}, chapters[id]};
+            if (chapters.count(id - 1)) list.previous = chapter(id - 1);
+            if (chapters.count(id + 1)) list.next = chapter(id + 1);
+            done(list, {});
+        };
+    }
+    std::string pageName(std::int64_t id, int index) override { return std::to_string(id) + "/" + std::to_string(index); }
+    void save(const ui::Progress& p) override {
+        saved.push_back(p);
+        facts[p.chapter].lastPage = p.finished ? 0 : p.page;
+        facts[p.chapter].read |= p.finished;
+    }
+    std::uint64_t fetch(const std::string& url, bool isFresh, std::function<void(Answer)> done) override {
+        fetched.push_back(url);
+        if (isFresh) fresh.insert(url);
+        waiting[++last] = [=] {
+            done(broken.count(url) ? Answer{"", "timeout", ""} : Answer{wide.count(url) ? spread : page, "", ""});
+        };
+        return last;
+    }
+    void cancel(std::uint64_t id) override { waiting.erase(id); }
+
+    void settle() {
+        for (int quiet = 0; quiet < 3;) {
+            quiet = waiting.empty() && loader.idle() ? quiet + 1 : 0;
+            while (!waiting.empty()) {
+                const auto run = waiting.begin()->second;
+                waiting.erase(waiting.begin());
+                run();
+            }
+            loader.poll();
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+    }
+};
+
+struct Paged : World {
+    ui::ReaderModel model;
+    explicit Paged(core::ReadingDirection direction = core::ReadingDirection::RightToLeft)
+        : model(*this, loader, direction, core::PageFit::Screen, options(*this)) {}
+    static ui::ReaderOptions options(World& w) {
+        ui::ReaderOptions o;
+        o.clock = [&w] { return w.now; };
+        return o;
+    }
+    void open(std::int64_t chapter, int page) {
+        model.open(chapter, page);
+        settle();
+    }
+};
+
+struct Strip : World {
+    ui::StripModel model;
+    Strip() : model(*this, loader, options(*this)) {}
+    static ui::StripOptions options(World& w) {
+        ui::StripOptions o;
+        o.clock = [&w] { return w.now; };
+        return o;
+    }
+};
+
+}  // namespace
+
+TEST_SUITE("reader") {
+    TEST_CASE("it loads the pages around, and lets go of the others") {
+        Paged r;
+        r.open(1, 4);
+        CHECK(r.model.position() == 4);
+        CHECK(r.fetched[0] == "1/4");  // the page on screen before all others
+        for (int i = 0; i < 10; ++i) {
+            CHECK((r.model.page(i).state == Shown::Ready) == (i >= 3 && i <= 7));
+        }
+        r.model.step(1);
+        CHECK(r.model.current().state == Shown::Ready);  // no wait
+        r.settle();
+        CHECK(r.model.page(3).state == Shown::Waiting);
+        CHECK(r.model.page(8).state == Shown::Ready);
+    }
+
+    TEST_CASE("right to left, the left side goes on") {
+        Paged r;
+        r.open(1, 4);
+        r.model.turn(Side::Left);
+        CHECK(r.model.position() == 5);
+        r.model.setDirection(core::ReadingDirection::LeftToRight);
+        r.model.turn(Side::Left);
+        CHECK(r.model.position() == 4);
+    }
+
+    TEST_CASE("over the end into the next chapter, which is there already, and back to the last page") {
+        Paged r;
+        r.open(1, 9);
+        CHECK(r.model.nextChapterReady());
+        CHECK(r.model.step(1));
+        CHECK_FALSE(r.model.onPage());
+        CHECK(r.model.nextChapter()->name == "Chapter 2");
+        CHECK(r.model.step(1));
+        CHECK(r.model.state() == ui::ReaderModel::State::Ready);  // at once
+        CHECK(r.model.chapter().id == 2);
+        CHECK(r.model.current().state == Shown::Ready);
+        r.settle();
+        r.model.step(-1);
+        CHECK(r.model.position() == -1);
+        r.model.step(-1);
+        r.settle();
+        CHECK(r.model.chapter().id == 1);
+        CHECK(r.model.position() == 9);
+    }
+
+    TEST_CASE("the first and the last chapter end there") {
+        Paged r;
+        r.open(3, 3);
+        r.model.step(1);
+        CHECK(r.model.nextChapter() == nullptr);
+        CHECK_FALSE(r.model.step(1));
+        Paged first;
+        first.open(1, 0);
+        first.model.step(-1);
+        CHECK_FALSE(first.model.step(-1));
+    }
+
+    TEST_CASE("progress: the start, every five seconds, and the last page at once") {
+        Paged r;
+        r.open(1, 6);
+        r.model.onFrame();
+        CHECK(r.saved.empty());
+        r.now += 5000;
+        r.model.onFrame();
+        REQUIRE(r.saved.size() == 1);
+        CHECK(r.saved[0].page == 6);
+        CHECK(r.saved[0].milliseconds == 5000);
+        r.now += 1000;
+        r.model.step(1);
+        r.model.onFrame();
+        CHECK(r.saved.size() == 1);
+        r.model.step(1);
+        r.model.step(1);
+        REQUIRE(r.saved.size() == 2);
+        CHECK(r.saved[1].finished);
+        CHECK(r.saved[1].milliseconds == 1000);
+        // Leafing back doesn't make it unread.
+        r.now += 9000;
+        r.model.step(-1);
+        r.model.saveNow();
+        CHECK(r.saved.back().finished);
+    }
+
+    TEST_CASE("closing saves, and a break isn't counted as reading") {
+        std::vector<ui::Progress> saved;
+        {
+            Paged r;
+            r.open(2, 1);
+            r.now += 3600 * 1000;
+            r.model.saveNow();
+            r.model.step(1);
+            r.model.saveNow();
+            saved = r.saved;
+        }
+        REQUIRE(saved.size() == 2);
+        CHECK(saved[0].milliseconds == 5 * 60 * 1000);
+        CHECK(saved[1].page == 2);
+    }
+
+    TEST_CASE("a page that failed is asked for again, not from the card") {
+        Paged r;
+        r.broken = {"1/0", "1/1", "1/2", "1/3"};
+        r.open(1, 0);
+        CHECK(r.model.current().state == Shown::Failed);
+        CHECK(r.model.current().error.message == "timeout");
+        r.broken.clear();
+        r.model.retryPage();
+        r.settle();
+        CHECK(r.model.current().state == Shown::Ready);
+        CHECK(r.fresh == std::set<std::string>{"1/0"});
+        CHECK(r.model.page(1).state == Shown::Ready);  // the network is back: the others came along
+    }
+
+    TEST_CASE("a chapter that failed can be tried again") {
+        Paged r;
+        r.error = "offline";
+        r.open(1, 3);
+        CHECK(r.model.state() == ui::ReaderModel::State::Failed);
+        CHECK(r.model.error().code == "offline");
+        r.error.clear();
+        r.model.retry();
+        r.settle();
+        CHECK(r.model.position() == 3);
+    }
+
+    TEST_CASE("held sideways, a double page is two halves, the right one first") {
+        Paged r;
+        r.wide = {"1/1"};
+        r.model.setScreen({720, 1280}, core::ReaderOrientation::PortraitLeft);
+        r.open(1, 0);
+        r.model.step(1);
+        CHECK(r.model.split());
+        CHECK(r.model.halfSide() == Side::Right);
+        r.model.step(1);
+        CHECK(r.model.position() == 1);
+        CHECK(r.model.halfSide() == Side::Left);
+        r.model.step(1);
+        CHECK(r.model.position() == 2);
+        r.model.step(-1);
+        CHECK(r.model.halfSide() == Side::Left);
+        r.model.setScreen({1280, 720}, core::ReaderOrientation::Landscape);
+        CHECK_FALSE(r.model.split());
+    }
+
+    TEST_CASE("nothing happens after it is gone") {
+        World w;
+        {
+            ui::ReaderModel model(w, w.loader, core::ReadingDirection::LeftToRight, core::PageFit::Width, Paged::options(w));
+            model.open(1, 0);
+        }
+        w.settle();
+        CHECK(w.fetched.empty());
+    }
+}
+
+TEST_SUITE("strip") {
+    TEST_CASE("it opens at its page, scrolls into the next chapter and saves both") {
+        Strip s;
+        s.model.open(1, 8);
+        s.settle();
+        CHECK(s.model.page() == 8);
+        CHECK(s.model.chaptersHeld() == std::vector<std::int64_t>{1, 2});
+        for (int i = 0; i < 40 && s.model.chapter().id == 1; ++i) {
+            s.model.scrollBy(300);
+            s.settle();
+        }
+        CHECK(s.model.chapter().id == 2);
+        CHECK(s.facts[1].read);
+        CHECK(s.model.page() == 0);
+        // At most three chapters: the one read and its neighbours.
+        for (int i = 0; i < 200 && s.model.chapter().id == 2; ++i) {
+            s.model.scrollBy(300);
+            s.settle();
+        }
+        CHECK(s.model.chapter().id == 3);
+        CHECK(s.model.chaptersHeld() == std::vector<std::int64_t>{1, 2, 3});
+        CHECK(s.model.pagesHeld() < 12);
+    }
+
+    TEST_CASE("what comes above the screen doesn't move what is on it") {
+        Strip s;
+        s.model.open(2, 0);
+        s.settle();
+        CHECK(s.model.chaptersHeld() == std::vector<std::int64_t>{1, 2});
+        CHECK(s.model.chapter().id == 2);
+        CHECK(s.model.page() == 0);
+        s.model.goTo(7);
+        s.settle();
+        CHECK(s.model.page() == 7);
+    }
+
+    TEST_CASE("a page that failed is tried again") {
+        Strip s;
+        s.broken = {"1/0"};
+        s.model.open(1, 0);
+        s.settle();
+        s.broken.clear();
+        s.model.retryNearest();
+        s.settle();
+        CHECK(s.model.pageAt(1).state == Shown::Ready);
+    }
+}

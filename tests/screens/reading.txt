@@ -1,0 +1,60 @@
+# after first-steps
+wait screen library: 1
+sleep 500
+press right
+press A
+wait screen manga: 500 chapters
+press right
+repeat 14 press down
+press A
+wait reader: page 1 /
+sleep 1500
+picture page
+press left
+wait reader: page 2 /
+press R
+wait reader: page 1 /
+press A
+picture menu
+press A
+press ZR
+press ZR
+sleep 800
+picture zoomed
+press ZL
+press ZL
+press Y
+sleep 800
+picture sideways
+press Y
+sleep 300
+press -
+picture settings
+press B
+repeat 500 press L
+sleep 1000
+picture after-500-turns
+press -
+press down
+press A
+sleep 500
+press down
+press A
+wait reader: strip
+sleep 2500
+picture strip
+repeat 100 press down
+sleep 1500
+picture strip-later
+press B
+wait screen manga
+sleep 800
+picture manga-read
+press B
+wait screen library
+press left
+press down
+wait screen history
+sleep 800
+picture history
+quit

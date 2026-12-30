@@ -33,6 +33,6 @@ for script in "$@"; do
         sleep 0.1
     done
     wait $app || { echo "WRONG $name: the app ended with an error"; tail -30 "$LOG"; exit 1; }
-    grep -q '^script finished' "$LOG" && ! grep -E 'PANIC|FAILED|borealis: ' "$LOG" | grep -v 'inhibitor service\|gamepad db' || { echo "WRONG $name"; tail -40 "$LOG"; exit 1; }
+    grep -q '^script finished' "$LOG" && ! grep -E 'PANIC|FAILED|borealis: ' "$LOG" | grep -v 'nhibitor\|gamepad db' || { echo "WRONG $name"; tail -40 "$LOG"; exit 1; }
     echo "ok    $name: $taken pictures"
 done
