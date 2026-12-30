@@ -10,6 +10,7 @@ Know what dexvm can't do, and fix the slowest part.
 
 - A tool that opens every extension of a store given by the user, asks for its sources, and lists what fails and why.
 - Copy whole rows when an image block isn't scaled or see-through: today each pixel is handled on its own.
+- Count the extensions that mention AVIF or JPEG XL, to decide about a decoder (W210 has none).
 - Hand over pixels instead of packing them as PNG.
 
 ## Not here

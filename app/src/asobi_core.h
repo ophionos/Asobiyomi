@@ -2,6 +2,7 @@
 // lists them. Every text is UTF-8 and ends with a zero byte.
 #pragma once
 
+#include <stddef.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -25,6 +26,10 @@ void asobi_cancel(uint64_t id);
 // The next event, or NULL. Never waits. Give the text back with asobi_free_event.
 char* asobi_next_event(void);
 void asobi_free_event(char* event);
+
+// The data of an event with "bytes": that many bytes, or NULL. Give it back with asobi_free_bytes.
+uint8_t* asobi_take_bytes(uint64_t id);
+void asobi_free_bytes(uint8_t* bytes, size_t size);
 
 // A line for log.txt.
 void asobi_log(const char* text);

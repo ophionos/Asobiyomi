@@ -1,0 +1,44 @@
+#pragma once
+
+#include <optional>
+
+// The reader's settings, cut down from suwayomi-nx's AppConfig.hpp: we store them elsewhere.
+namespace snx::core {
+
+enum class ReadingDirection { LeftToRight, RightToLeft, Vertical };
+enum class PageFit { Screen, Width, Height, Original };
+enum class ReaderBackground { Black, Gray, White };
+
+// How the console is held while reading. PortraitLeft: a quarter turn to the left (the left Joy-Con at the bottom).
+// PortraitRight: a quarter turn to the right.
+enum class ReaderOrientation { Landscape, PortraitLeft, PortraitRight };
+
+// What a page turn does to a zoomed page. Reset: the next page shows whole. Keep: it opens at the same zoom, at the corner where
+// reading starts.
+enum class ZoomOnTurn { Reset, Keep };
+
+// When a double page shows as two halves, one after the other. Portrait: only with the console held sideways.
+enum class SpreadSplit { Portrait, Always, Never };
+
+// How wide the strip is in landscape. In portrait it always fills the width.
+enum class StripWidth { Half, ThreeQuarters, Full };
+
+struct ReaderSettings {
+    ReadingDirection direction = ReadingDirection::RightToLeft;
+    PageFit fit = PageFit::Screen;
+    ReaderBackground background = ReaderBackground::Black;
+    bool showPageNumber = true;
+    ReaderOrientation orientation = ReaderOrientation::Landscape;
+    ReaderOrientation lastPortrait = ReaderOrientation::PortraitLeft;
+    ZoomOnTurn zoomOnTurn = ZoomOnTurn::Reset;
+    SpreadSplit splitSpreads = SpreadSplit::Portrait;
+    StripWidth stripWidth = StripWidth::Half;
+    std::optional<ReaderOrientation> stripOrientation;
+};
+
+// How the strip is held: its own orientation, else the portrait way used last.
+inline ReaderOrientation stripOrientationFor(const ReaderSettings& reader) {
+    return reader.stripOrientation.value_or(reader.lastPortrait);
+}
+
+}  // namespace snx::core

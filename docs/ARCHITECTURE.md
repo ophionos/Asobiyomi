@@ -26,7 +26,8 @@ in `switch/` set up threads and system services.
 2. Everything except `app/` and `switch/` builds and is tested on a PC.
 3. The interface thread never waits for the network, the SD card or an extension. It asks the core and gets an event.
 4. Every request can be cancelled. Leaving a screen cancels its work.
-5. Limits (memory, threads, downloads at once) live in one table, `crates/asobi-core/src/limits.rs`, not in the code that uses them.
+5. Limits (memory, threads, downloads at once) live in one table, `crates/asobi-core/src/limits.rs`, and for decoded images in
+   `app/suwayomi/core/RuntimeProfile.hpp`, not in the code that uses them.
 6. The app writes only inside `sdmc:/switch/asobiyomi/`, and replaces a file only when the new one is complete.
 
 ## Threads

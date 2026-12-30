@@ -6,6 +6,7 @@
   "endurance": "Endurance",
   "database": "Database",
   "writes": "Power cut",
+  "decode": "Decode a page",
   "running": "Running…",
   "passed": "Passed",
   "failed": "Failed"

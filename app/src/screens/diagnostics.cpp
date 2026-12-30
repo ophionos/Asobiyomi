@@ -1,5 +1,7 @@
 #include "diagnostics.hpp"
 
+#include "../images.hpp"
+
 using namespace brls::literals;
 
 // As many lines as fit under each other at 720p.
@@ -44,6 +46,7 @@ void DiagnosticsScreen::onContentAvailable()
     }
     if (!autorun.empty())
     {
+        decode();
         run("offline", [this, quit] {
             run("endurance", [this, quit] {
                 run("database", quit);
@@ -62,6 +65,31 @@ void DiagnosticsScreen::onContentAvailable()
     button("diagnostics/endurance"_i18n, brls::BUTTON_Y, "endurance");
     button("diagnostics/database"_i18n, brls::BUTTON_LB, "database");
     button("diagnostics/writes"_i18n, brls::BUTTON_RB, "writes");
+    this->registerAction("diagnostics/decode"_i18n, brls::BUTTON_LT, [this](brls::View*) {
+        this->decode();
+        return true;
+    });
+}
+
+void DiagnosticsScreen::show(const std::string& line)
+{
+    shown.push_back(shorten(line, WIDTH));
+    if (shown.size() > LINES)
+        shown.pop_front();
+    std::string all;
+    for (const std::string& text : shown)
+        all += text + "\n";
+    lines->setText(all);
+}
+
+void DiagnosticsScreen::decode()
+{
+    if (running)
+        return;
+    shown.clear();
+    const std::string result = images::timeDecoding();
+    core::log(result);
+    show(result);
 }
 
 void DiagnosticsScreen::run(const std::string& test, std::function<void()> then)
@@ -70,16 +98,10 @@ void DiagnosticsScreen::run(const std::string& test, std::function<void()> then)
         return;
     shown.clear();
     lines->setText("");
-    running = requests.send({ { "request", "diagnostics" }, { "test", test } }, [this, then](const core::Json& event) {
+    running = 0 != requests.send({ { "request", "diagnostics" }, { "test", test } }, [this, then](const core::Json& event) {
         if (event.value("event", "") == "line")
         {
-            shown.push_back(shorten(event.value("text", ""), WIDTH));
-            if (shown.size() > LINES)
-                shown.pop_front();
-            std::string all;
-            for (const std::string& line : shown)
-                all += line + "\n";
-            lines->setText(all);
+            show(event.value("text", ""));
             return;
         }
         running = false;

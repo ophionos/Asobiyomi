@@ -75,6 +75,7 @@ set(PREPARE_RESOURCES
     COMMAND ${CMAKE_COMMAND} -E rm -rf ${RESOURCES}
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/resources ${RESOURCES}
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${borealis_SOURCE_DIR}/resources/material ${RESOURCES}/material
+    COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_SOURCE_DIR}/suwayomi/tests/images/alpha-p1.jpg ${RESOURCES}/test-page.jpg
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${borealis_SOURCE_DIR}/resources/img/sys ${RESOURCES}/img/sys)
 if(USE_DEKO3D)
     set(SHADERS ${borealis_SOURCE_DIR}/library/lib/extern/nanovg/deko3d/shaders)
@@ -91,7 +92,8 @@ add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/resources.stamp
 add_custom_target(resources DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/resources.stamp)
 
 # ---- The app ----
-set(SOURCES src/main.cpp src/core.cpp src/screens/home.cpp src/screens/diagnostics.cpp)
+include(suwayomi/images.cmake)
+set(SOURCES src/main.cpp src/core.cpp src/images.cpp src/screens/home.cpp src/screens/diagnostics.cpp)
 if(NINTENDO_SWITCH)
     # tls_first.c must be the first file the linker sees (D10).
     list(PREPEND SOURCES ../switch/tls_first.c ../switch/nx.c ../switch/startup.c ../switch/sqlite_locks.c)
@@ -101,7 +103,7 @@ add_dependencies(asobiyomi resources)
 target_compile_options(asobiyomi PRIVATE -Wall -Wextra)
 # Not our code, so not our warnings.
 target_include_directories(asobiyomi SYSTEM PRIVATE $<TARGET_PROPERTY:borealis,INTERFACE_INCLUDE_DIRECTORIES>)
-target_link_libraries(asobiyomi PRIVATE borealis ${ASOBI_CORE})
+target_link_libraries(asobiyomi PRIVATE borealis images ${ASOBI_CORE})
 set_property(TARGET asobiyomi APPEND PROPERTY LINK_DEPENDS ${ASOBI_CORE})
 
 if(NINTENDO_SWITCH)

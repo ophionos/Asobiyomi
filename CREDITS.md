@@ -14,6 +14,10 @@
 | [mbedTLS](https://github.com/Mbed-TLS/mbedtls) 2.28 | from devkitPro | Apache-2.0 | HTTPS on the Switch |
 | Mozilla's certificates, as [webpki-root-certs](https://github.com/rustls/webpki-roots) | downloaded by cargo | CDLA-Permissive-2.0 | Whom HTTPS trusts |
 | [rsa](https://github.com/RustCrypto/RSA) 0.10 and [p256](https://github.com/RustCrypto/elliptic-curves) 0.14 | downloaded by cargo | MIT or Apache-2.0 | Checking who signed an extension |
+| [suwayomi-nx](https://github.com/RaymarMonte/suwayomi-nx) at `e8e99aa` | `app/suwayomi`: image decoding, page fits, zoom, the strip and the grid, with tests and test pictures. `core/RuntimeProfile.hpp`, `core/AppConfig.hpp`, `net/Priority.hpp`, `image/ImageLoader`, `images.cmake` and `tests/test_image_loader.cpp` are ours or cut down | Apache-2.0 | Images and the reader |
+| [libwebp](https://chromium.googlesource.com/webm/libwebp) 1.6.0 | downloaded by `app/suwayomi/images.cmake` | BSD-3-Clause | WebP images |
+| [libjpeg-turbo](https://libjpeg-turbo.org) and [libpng](http://www.libpng.org) | from devkitPro | IJG, BSD-3-Clause, libpng | JPEG and PNG images |
+| [doctest](https://github.com/doctest/doctest) 2.4.12 | downloaded by the tests | MIT | C++ tests |
 | [libc](https://github.com/rust-lang/libc) 0.2.186 | downloaded by `switch/env.sh` | MIT or Apache-2.0 | C types |
 | [libnx](https://github.com/switchbrew/libnx) and [devkitPro](https://devkitpro.org) | build tools and libraries | ISC and others | Building and running on the Switch |
 

@@ -5,7 +5,13 @@
 namespace core
 {
 
-static std::unordered_map<uint64_t, Handler> handlers;
+struct Waiting
+{
+    Requests* owner;
+    Handler handler;
+};
+static std::unordered_map<uint64_t, Waiting> waiting;
+static std::string eventData;
 static Handler coreHandler;
 
 // No screen may crash on text that isn't UTF-8.
@@ -25,7 +31,7 @@ bool start(const std::string& dir)
 void stop()
 {
     asobi_stop();
-    handlers.clear();
+    waiting.clear();
     coreHandler = nullptr;
 }
 
@@ -37,6 +43,11 @@ void log(const std::string& line)
 void onCoreEvent(Handler handler)
 {
     coreHandler = std::move(handler);
+}
+
+std::string& data()
+{
+    return eventData;
 }
 
 void poll()
@@ -55,33 +66,61 @@ void poll()
                 coreHandler(event);
             continue;
         }
-        auto found = handlers.find(id);
-        if (found == handlers.end())
+        // Taken even when nobody waits for it, so that it is freed.
+        eventData.clear();
+        const size_t size = event.value("bytes", size_t(0));
+        if (uint8_t* bytes = size > 0 ? asobi_take_bytes(id) : nullptr)
+        {
+            eventData.assign(reinterpret_cast<const char*>(bytes), size);
+            asobi_free_bytes(bytes, size);
+        }
+        auto found = waiting.find(id);
+        if (found == waiting.end())
             continue;
         // A copy: the handler may close its screen, which removes it from the map.
-        Handler handler = found->second;
+        Handler handler = found->second.handler;
         // Every request ends with one event that isn't "line".
         if (event.value("event", "") != "line")
-            handlers.erase(found);
+        {
+            found->second.owner->ids.erase(id);
+            waiting.erase(found);
+        }
         handler(event);
     }
+    eventData = std::string();
 }
 
-bool Requests::send(const Json& request, Handler handler)
+uint64_t Requests::send(const Json& request, Handler handler)
 {
     const uint64_t id = asobi_request(dump(request).c_str());
     if (id == 0)
-        return false;
-    handlers[id] = std::move(handler);
-    ids.push_back(id);
-    return true;
+        return 0;
+    waiting[id] = { this, std::move(handler) };
+    ids.insert(id);
+    return id;
+}
+
+void Requests::cancel(uint64_t id)
+{
+    if (ids.erase(id) == 0)
+        return;
+    waiting.erase(id);
+    asobi_cancel(id);
+}
+
+void Requests::cancelAll()
+{
+    for (uint64_t id : ids)
+    {
+        waiting.erase(id);
+        asobi_cancel(id);
+    }
+    ids.clear();
 }
 
 Requests::~Requests()
 {
-    for (uint64_t id : ids)
-        if (handlers.erase(id))
-            asobi_cancel(id);
+    cancelAll();
 }
 
 } // namespace core

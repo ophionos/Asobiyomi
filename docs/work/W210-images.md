@@ -1,6 +1,6 @@
 # W210 Images
 
-Status: todo · Size: L · Needs: W205 · Who: AI
+Status: done · Size: L · Needs: W205 · Who: AI
 
 ## Goal
 
@@ -19,8 +19,8 @@ Covers and pages load quickly within a fixed amount of memory.
 
 ## Done when
 
-- [ ] Damaged and huge images give an error, not a crash (reuse its fuzz tests).
-- [ ] The decode time of a 1000 x 1500 JPEG is shown on the diagnostics screen, for W218.
+- [x] Damaged and huge images give an error, not a crash (reuse its fuzz tests).
+- [x] The decode time of a 1000 x 1500 JPEG is shown on the diagnostics screen, for W218.
 
 ## Good to know
 
@@ -29,4 +29,17 @@ Covers and pages load quickly within a fixed amount of memory.
 
 ## Result
 
-(Fill in at the end: what was done, how it was tested, what was not.)
+Done on 2026-12-30.
+
+- suwayomi-nx's image code is in `app/suwayomi`, nearly unchanged: JPEG, PNG, WebP and GIF, decoded to the size needed, cut into
+  tiles, with a memory cache for pages and another for covers. Our loader (`image/ImageLoader`) is new and shorter, because
+  our core fetches files and keeps them on the card.
+- The page on screen goes before pages for later, one fetch serves everyone who waits for it, and a screen that closes stops its
+  fetches.
+- The format comes from the file's first bytes. What can't be decoded gives an error code.
+- libwebp comes from its authors: devkitPro's is from before the fix of a serious hole (CVE-2023-4863).
+- `tools/test-cpp.sh` runs 79 tests with a checker for wrong memory use, on GitHub too: files that are cut, damaged, huge or not
+  images, and 2,400 files with random damage.
+- The diagnostics screen shows the time for a 1000 x 1500 JPEG (ZL), and so does the emulator's `tests` run.
+
+Not tested: a console's speed. No AVIF: W217 counts who needs it.

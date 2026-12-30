@@ -17,6 +17,8 @@ class DiagnosticsScreen : public brls::Activity
 
   private:
     void run(const std::string& test, std::function<void()> then = nullptr);
+    void decode();
+    void show(const std::string& line);
 
     std::string autorun;
     bool running = false;

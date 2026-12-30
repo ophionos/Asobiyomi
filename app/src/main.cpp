@@ -6,6 +6,7 @@
 #endif
 
 #include "core.hpp"
+#include "images.hpp"
 #include "screens/diagnostics.hpp"
 #include "screens/home.hpp"
 
@@ -69,6 +70,7 @@ int main(int, char**)
         return EXIT_FAILURE;
     }
     chooseFont();
+    images::start();
     brls::Application::createWindow("home/title"_i18n);
     brls::Application::setGlobalQuit(true);
 #ifndef __SWITCH__
@@ -97,8 +99,12 @@ int main(int, char**)
 
     // borealis frees its screens and the window when the loop ends.
     while (brls::Application::mainLoop())
+    {
         core::poll();
+        images::poll();
+    }
     core::log("interface closed");
+    images::stop();
     core::stop();
     return EXIT_SUCCESS;
 }

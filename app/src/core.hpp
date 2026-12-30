@@ -6,7 +6,7 @@
 #include <nlohmann/json.hpp>
 #include <string>
 #include <unordered_map>
-#include <vector>
+#include <unordered_set>
 
 namespace core
 {
@@ -24,6 +24,9 @@ void poll();
 // For the events that the core sends by itself.
 void onCoreEvent(Handler handler);
 
+// The data that came with the event being handled, such as an image's file. The handler may take it.
+std::string& data();
+
 // What one screen asks for. When the screen goes, its requests are cancelled and its handlers forgotten.
 class Requests
 {
@@ -33,11 +36,15 @@ class Requests
     Requests(const Requests&)            = delete;
     Requests& operator=(const Requests&) = delete;
 
-    // False when the core doesn't run.
-    bool send(const Json& request, Handler handler);
+    // Returns the request's number, or 0 when the core doesn't run.
+    uint64_t send(const Json& request, Handler handler);
+    // Harmless when it has ended.
+    void cancel(uint64_t id);
+    void cancelAll();
 
   private:
-    std::vector<uint64_t> ids;
+    friend void poll();
+    std::unordered_set<uint64_t> ids;
 };
 
 } // namespace core

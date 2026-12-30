@@ -1,5 +1,5 @@
 //! Every limit in one table (docs/ARCHITECTURE.md, Memory). W218 measures them on a console. The images' own limits are in
-//! app/src/images/limits.hpp.
+//! app/suwayomi/core/RuntimeProfile.hpp.
 
 pub const MB: usize = 1 << 20;
 
