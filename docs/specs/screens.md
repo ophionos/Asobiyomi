@@ -13,7 +13,7 @@ B always goes back, + asks whether to close the app, - opens the screen's menu. 
 | Search in all sources | A few results of each source | A open, − add to the library, only pinned sources, only those with results |
 | Manga | Cover, details, chapters | A read, X library, Y one or several chapters, L or R turn their order, A on the author or the genres searches the source, − download, sort, filter |
 | Downloads | What waits, and what is on the card | A what to do with it, X stop and go on, − all of them |
-| Reader | One page, two pages, or a long strip | L and R turn, ZL and ZR zoom, Y rotate |
+| Reader | One page, two pages, or a long strip | L and R turn, ZL and ZR zoom, Y rotate. A opens the menu: L and R another chapter, left and right the page slider, X bookmark |
 | Extensions | Installed, updates, available | A install or update, X search, Y remove |
 | Source settings | What the extension offers | as the extension defines |
 | Settings | Stores, reader, storage, about | A change |
@@ -30,6 +30,9 @@ In the library, the list also names the chapter that was read last. Titles are s
 
 Where a source left chapters out, the manga's list has a line that says how many, and so has the reader between two chapters. The
 list has none when it is sorted by date, or with the setting that hides them.
+
+Reading mode and page size are "as in the settings" until the user chooses for a manga (`reader_flags`, D26; 0x100: its pages were tall, so
+it opens as a strip). The order and filter of a manga's chapters can be used for all: new manga start with them.
 
 Every screen has four states, and each needs a design: loading, empty (with what to do next), error (with Retry), and filled.
 
