@@ -24,6 +24,8 @@ TEST_SUITE("core") {
             CHECK(splitsSpread(SpreadSplit::Portrait, orientation, true) == portrait);
             CHECK(splitsSpread(SpreadSplit::Always, orientation, true));
             CHECK_FALSE(splitsSpread(SpreadSplit::Never, orientation, true));
+            CHECK_FALSE(splitsSpread(SpreadSplit::TurnLeft, orientation, true));
+            CHECK_FALSE(splitsSpread(SpreadSplit::Enlarge, orientation, true));
             // A regular page is never split.
             CHECK_FALSE(splitsSpread(SpreadSplit::Portrait, orientation, false));
             CHECK_FALSE(splitsSpread(SpreadSplit::Always, orientation, false));
