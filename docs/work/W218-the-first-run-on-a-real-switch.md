@@ -59,4 +59,10 @@ Under way. Seen so far, with 0.0.4 or 0.0.5:
 - BookWalker: `encodeSerializableValue` was missing. It writes a format of its own, and the library's base class for that
   (`AbstractEncoder`) was empty. Now complete, tested without the extension.
 - Animated pages: a GIF showed its first picture, a WebP an error. Now both show the first; playing them is W307.
+- Coomer ended the app, or loaded without end: its site sends the whole list at once, and the extension's memory was only cleaned up
+  afterwards. With 200,000 invented entries on a PC it now needs 220 MB instead of 986, and 0.4 seconds instead of 3.3. If memory
+  still runs short there is an error, and the app goes on (D37). Tested without the extension.
+- That crash left no report of ours, only Atmosphère's: running out of memory went past our handler. Now it leaves one, with the memory
+  in use. Tried in the emulator (`EMULATOR_RUN=gives-up`). The log also names the memory in use while browsing, and when the space on
+  the card is cleared.
 - Asked for and done in 0.0.7: tabs in the title bar and the chapter in the button (W225), a limit for the space on the card (W226).

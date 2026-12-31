@@ -51,11 +51,13 @@ pub fn set_host(host: Box<dyn Host>) {
     HOST.with(|h| *h.borrow_mut() = Some(host));
 }
 
-/// Tells the engine how to measure this thread's memory, so that it cleans up after `limit` more bytes. Without this, dexvm
-/// only counts objects and large images pile up (docs/DECISIONS.md, D5).
-pub fn set_memory_guard(used_bytes: fn() -> usize, limit: usize) {
+/// Tells the engine how to measure this thread's memory, so that it cleans up after `limit` more bytes, also in the middle of a
+/// request. A request that needs more than `most` ends with an error. Without this, dexvm only counts objects and large images pile
+/// up (docs/DECISIONS.md, D5 and D37).
+pub fn set_memory_guard(used_bytes: fn() -> usize, limit: usize, most: usize) {
     let _ = dexvm_bridge::engine::HEAP_BYTES.set(used_bytes);
     dexvm_bridge::engine::GC_BYTES.store(limit, std::sync::atomic::Ordering::Relaxed);
+    dexvm_bridge::engine::MOST_BYTES.store(most, std::sync::atomic::Ordering::Relaxed);
 }
 
 fn on_http(req: &dexvm::keiyoushi::HttpData) -> Result<dexvm::keiyoushi::HttpResp, String> {

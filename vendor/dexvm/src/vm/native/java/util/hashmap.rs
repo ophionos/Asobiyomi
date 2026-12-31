@@ -83,7 +83,7 @@ pub(crate) fn map_entries_of(vm: &mut Vm, map: JValue) -> Result<Vec<(JValue, JV
         Some(Native::Json(crate::vm::object::JsonVal::Object(entries))) => {
             let entries = entries.clone();
             let mut out = Vec::with_capacity(entries.len());
-            for (key, value) in &entries {
+            for (key, value) in entries.iter() {
                 let key = new_str(vm, key);
                 out.push((key, crate::vm::native::serialization::alloc_json_node(vm, value)?));
             }

@@ -886,7 +886,7 @@ pub(crate) fn smanga_get_memo(vm: &mut Vm, args: &[JValue]) -> R {
         let empty = alloc(
             vm,
             "Lkotlinx/serialization/json/JsonObject;",
-            Native::Json(crate::vm::object::JsonVal::Object(Vec::new())),
+            Native::Json(crate::vm::object::JsonVal::Object(Vec::new().into())),
         )?;
         if let Some(Native::SManga { memo, .. }) = payload_mut(vm, args[0]) {
             *memo = empty;
@@ -1009,7 +1009,7 @@ pub(crate) fn schapter_get_memo(vm: &mut Vm, args: &[JValue]) -> R {
         let empty = alloc(
             vm,
             "Lkotlinx/serialization/json/JsonObject;",
-            Native::Json(crate::vm::object::JsonVal::Object(Vec::new())),
+            Native::Json(crate::vm::object::JsonVal::Object(Vec::new().into())),
         )?;
         if let Some(Native::SChapter { memo, .. }) = payload_mut(vm, args[0]) {
             *memo = empty;
@@ -2398,7 +2398,7 @@ mod tests {
         let memo = alloc(
             vm,
             "Lkotlinx/serialization/json/JsonObject;",
-            Native::Json(crate::vm::object::JsonVal::Object(Vec::new())),
+            Native::Json(crate::vm::object::JsonVal::Object(Vec::new().into())),
         )
         .unwrap();
         smanga_set_memo(vm, &[manga, memo]).unwrap();

@@ -55,7 +55,7 @@ Over a game an app has about 3.2 GB; from the Album about 260 MB. First budgets,
 |---|---|
 | Decoded pages | 256 MB |
 | Covers | 32 MB |
-| Each opened extension | cleans up after 48 MB more |
+| Each opened extension | cleans up after 48 MB more, also in the middle of a request (D37). Half of all memory at most |
 | Opened extensions kept at once | 4, the least used is closed |
 
 ## Between C++ and Rust

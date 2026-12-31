@@ -5,6 +5,7 @@
 #include <exception>
 #ifdef __SWITCH__
 #include <switch.h>
+extern "C" void asobi_give_up(const char* why); // switch/crash.c
 #endif
 
 #include "core.hpp"
@@ -90,13 +91,16 @@ static void leaveReport()
     catch (...)
     {
     }
-    what = "Asobiyomi " APP_VERSION " ended by an exception: " + what + "\n";
-    core::log("FAILED " + what);
+    core::log("FAILED an exception: " + what);
+#ifdef __SWITCH__
+    asobi_give_up(("an exception: " + what).c_str());
+#else
     if (FILE* file = std::fopen((dataFolder() + "/crash.txt").c_str(), "w"))
     {
-        std::fputs(what.c_str(), file);
+        std::fputs(("Asobiyomi " APP_VERSION " gave up: an exception: " + what + "\n").c_str(), file);
         std::fclose(file);
     }
+#endif
     std::abort();
 }
 
@@ -153,7 +157,8 @@ int main(int, char**)
 #endif
 
     // docs/TESTING.md: "tests" runs the diagnostics and quits, "writes" changes a database until it is killed, "network"
-    // tries the sites through network.json's proxy, "start" quits as soon as the core has answered.
+    // tries the sites through network.json's proxy, "start" quits as soon as the core has answered,
+    // "abort" and "fill" must leave a crash.txt.
     std::string autorun;
     core::onCoreEvent([&autorun](const core::Json& event) {
         if (event.value("event", "") == "autorun")
@@ -162,6 +167,12 @@ int main(int, char**)
     brls::Application::pushActivity(new MainScreen(coreRuns, [&autorun] {
         if (autorun == "start")
             brls::Application::quit();
+        else if (autorun == "abort")
+            std::abort();
+        else if (autorun == "fill")
+            // Past our own budget for pictures, until the graphics chip's part gives up.
+            for (const std::vector<uint8_t> pixels(2048 * 2048 * 4);;)
+                nvgCreateImageRGBA(brls::Application::getNVGContext(), 2048, 2048, 0, pixels.data());
         else if (!autorun.empty())
             brls::Application::pushActivity(new DiagnosticsScreen(autorun));
         script::start(dataFolder() + "/script");

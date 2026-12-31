@@ -6,6 +6,7 @@
 # EMULATOR_RUN=tests   (the default) opens the diagnostics, runs the offline tests, and the app closes itself
 # EMULATOR_RUN=starts  presses + on the first screen, 20 times in a row (EMULATOR_STARTS)
 # EMULATOR_RUN=kills   kills the app at a random moment while it changes a database, 200 times in a row (EMULATOR_KILLS)
+# EMULATOR_RUN=gives-up makes the app give up in two ways, and expects a crash report of both
 # EMULATOR_RUN=network runs the extensions over real HTTPS, against a server on this machine with made-up answers
 # EMULATOR_RUN=screens walks through the screens as tests/screens/*.txt say, with an invented store and invented sites
 # EMULATOR_RUN=live    the same on the four real sites. By hand only: they are other people's servers
@@ -150,6 +151,18 @@ if [ "$MODE" = kills ]; then
         RUN=
         [ "$(said '^found')" = "$i" ] || break
         [ $((i % 20)) != 0 ] || echo "kill $i after ${SECONDS} s in total"
+    done
+elif [ "$MODE" = gives-up ]; then
+    for how in abort fill; do
+        echo $how > "$CARD/autorun"
+        "${AS_USER[@]}" "$EMULATOR" --no-gui --memory-manager-mode SoftwarePageTable "$NRO" > "$WORK/emulator.log" 2>&1 &
+        RUN=$!
+        end=$((SECONDS + 120))
+        while kill -0 $RUN 2>/dev/null && [ $SECONDS -lt $end ] && ! grep -qs '^memory' "$CARD/crash.txt"; do sleep 0.2; done
+        kill $RUN 2>/dev/null || true
+        wait $RUN 2>/dev/null || true
+        RUN=
+        [ ! -f "$CARD/crash.txt" ] || mv "$CARD/crash.txt" "$CARD/crash-$how.txt"
     done
 elif [ "$MODE" = starts ]; then
     for i in $(seq "${EMULATOR_STARTS:-20}"); do

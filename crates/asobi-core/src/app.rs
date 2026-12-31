@@ -150,7 +150,7 @@ impl App {
         let mut app = App {
             dir: dir.into(),
             platform,
-            workers: Workers::new(host.clone()),
+            workers: Workers::new(host.clone(), (platform.memory_total)()),
             pool: Pool::new(&host),
             back,
             host,

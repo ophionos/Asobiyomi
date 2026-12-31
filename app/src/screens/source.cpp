@@ -191,7 +191,7 @@ void SourceScreen::show(const Json& event)
     }
     // A page with nothing new ends the list, or it would never stop.
     more = event.value("more", false) && ids.size() > first;
-    core::log("screen source: " + std::to_string(ids.size()) + " after page " + std::to_string(page));
+    core::log("screen source: " + std::to_string(ids.size()) + " after page " + std::to_string(page) + core::memory());
     if (ids.empty())
         return place->status()->message("source/empty"_i18n, mode == Search ? "source/empty_hint"_i18n : "");
     if (first == 0)

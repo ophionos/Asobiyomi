@@ -16,7 +16,7 @@
 //! Any request can end in `error` with a code in `error`, and sometimes `detail`: words from an extension or a site. Codes:
 //! `bad_request`, `unknown_request`, `busy`, `cancelled`, `no_thread`, `storage`, `no_library`, `not_found`; from the network
 //! `offline`, `no_such_site`, `certificate`, `clock`, `timeout`, `connection`, `too_large`, `bad_address`, `http` (`detail` is
-//! the status) and `browser`; from extensions `source`, `not_installed`, `extension_broken`; and those in extensions.rs.
+//! the status) and `browser`; from extensions `source`, `memory`, `not_installed`, `extension_broken`; and those in extensions.rs.
 //!
 //! An event with `bytes` comes with that many bytes of data, which [`Core::take_bytes`] hands over. Events with id 0 come from the
 //! core itself: `autorun` with `run` (docs/TESTING.md).
@@ -132,6 +132,10 @@ impl From<&asobi_engine::Error> for Fail {
                 return Fail { code: code.into(), detail: text.into() };
             }
         }
+        // Vm::clean_up_in_call in dexvm.
+        if e.message.contains("needs more memory than there is") {
+            return Fail { code: "memory".into(), detail: String::new() };
+        }
         if let Some(status) = http_status(&e.message) {
             return Fail { code: "http".into(), detail: status.into() };
         }
@@ -233,7 +237,7 @@ impl Core {
         let (messages, inbox) = channel();
         let (event_sender, events) = channel();
         if let Ok(text) = std::fs::read_to_string(dir.join("autorun")) {
-            let run = Some(text.trim()).filter(|r| matches!(*r, "start" | "writes" | "network")).unwrap_or("tests");
+            let run = Some(text.trim()).filter(|r| matches!(*r, "start" | "writes" | "network" | "abort" | "fill")).unwrap_or("tests");
             let _ = event_sender.send(json!({ "id": 0, "event": "autorun", "run": run }).to_string());
         }
         let (dir, to_self) = (dir.to_path_buf(), messages.clone());

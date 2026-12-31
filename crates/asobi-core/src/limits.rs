@@ -9,6 +9,10 @@ pub const LITTLE_MEMORY: usize = 1024 * MB;
 pub const OPEN_EXTENSIONS: usize = 4;
 /// An extension cleans up after this much new memory.
 pub const EXTENSION_GROWTH: usize = 48 * MB;
+/// The most one extension may use of `all` the app's memory. A request that needs more ends with an error instead of the app.
+pub fn extension_most(all: usize) -> usize {
+    if all == 0 { usize::MAX } else { all / 2 }
+}
 /// dexvm calls itself deeply.
 pub const EXTENSION_STACK: usize = 16 * MB;
 /// Decoded pages, and covers.

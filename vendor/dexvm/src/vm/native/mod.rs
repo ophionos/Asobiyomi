@@ -1058,6 +1058,37 @@ fn fmt_float(v: f64, scientific: String) -> String {
 }
 
 /// Virtual call helper for natives (extra args appended after the receiver).
+/// For natives that may run the extension's code for long: with this, what was made before them can be cleaned up while they run.
+/// Such a native keeps in `vm.pins` every object that it uses after a call; its arguments are there already. Only for the tables of
+/// natives: Rust code that calls the native itself may hold objects of its own.
+pub(crate) fn run_open(vm: &mut Vm, args: &[JValue], native: crate::vm::NativeFn) -> R {
+    vm.keep_until = vm.callers_keep_until;
+    pinned(vm, args, |vm| native(vm, args))
+}
+
+/// Keeps `held`, and what `run` adds to `vm.pins`, until `run` has ended.
+pub(crate) fn pinned<T>(vm: &mut Vm, held: &[JValue], run: impl FnOnce(&mut Vm) -> T) -> T {
+    let before = vm.pins.len();
+    held.iter().for_each(|v| pin(vm, *v));
+    let result = run(vm);
+    vm.pins.truncate(before);
+    result
+}
+
+pub(crate) fn pin(vm: &mut Vm, value: JValue) {
+    if let JValue::Obj(id) = value {
+        vm.pins.push(id);
+    }
+}
+
+/// A native that lets others be cleaned up ([`run_open`]), for a table.
+macro_rules! open {
+    ($native:path) => {
+        |vm, args| $crate::vm::native::run_open(vm, args, $native)
+    };
+}
+pub(crate) use open;
+
 pub(crate) fn inv_virt(
     vm: &mut Vm,
     recv: JValue,

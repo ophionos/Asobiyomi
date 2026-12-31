@@ -4,6 +4,10 @@
 #include "letters.hpp"
 #include "script.hpp"
 
+#ifdef __SWITCH__
+extern "C" size_t asobi_heap_used(void); // switch/nx.c
+#endif
+
 namespace core
 {
 
@@ -41,6 +45,15 @@ void log(const std::string& line)
 {
     asobi_log(line.c_str());
     script::heard(line);
+}
+
+std::string memory()
+{
+#ifdef __SWITCH__
+    return ", " + std::to_string(asobi_heap_used() >> 20) + " MB in use";
+#else
+    return "";
+#endif
 }
 
 void onCoreEvent(Handler handler)

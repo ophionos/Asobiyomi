@@ -26,7 +26,7 @@ static ALLOCATOR: Counting = Counting;
 fn memory_stays_flat_over_many_pages() {
     const MB: usize = 1 << 20;
     set_host(Box::new(common::TestSites));
-    set_memory_guard(|| USED.load(Relaxed), 48 * MB);
+    set_memory_guard(|| USED.load(Relaxed), 48 * MB, usize::MAX);
     let ext = Extension::open(&common::fixture("ja.shonenjumpplus-v1.6.3"), "Mozilla/5.0").unwrap();
     let source = ext.sources().unwrap().remove(0);
     let manga = ext.popular(source.id, 1).unwrap().manga.remove(0);

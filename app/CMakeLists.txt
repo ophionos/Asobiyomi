@@ -120,8 +120,8 @@ if(NINTENDO_SWITCH)
     # switch/curl.sh and switch/mbedtls.sh built them.
     target_link_libraries(asobiyomi PRIVATE ${ASOBI_CURL} ${ASOBI_MBEDTLS}/libmbedtls.a ${ASOBI_MBEDTLS}/libmbedx509.a
         ${ASOBI_MBEDTLS}/libmbedcrypto.a z nx)
-    # Every thread gets the thread pointer that Rust reads (nx.c).
-    target_link_options(asobiyomi PRIVATE -Wl,--wrap=pthread_create,--wrap=threadClose)
+    # Every thread gets the thread pointer that Rust reads (nx.c). Giving up leaves a report (crash.c).
+    target_link_options(asobiyomi PRIVATE -Wl,--wrap=pthread_create,--wrap=threadClose,--wrap=abort)
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
     add_custom_command(TARGET asobiyomi POST_BUILD COMMAND ${Python3_EXECUTABLE}
         ${CMAKE_CURRENT_SOURCE_DIR}/../switch/patch-unwinder.py $<TARGET_FILE:asobiyomi> ${CMAKE_NM} VERBATIM)

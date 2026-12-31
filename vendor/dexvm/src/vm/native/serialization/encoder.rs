@@ -312,8 +312,8 @@ pub(crate) mod tests {
             inv_virt(vm, encoder, "encodeSerializableValue", WITH, &[map, entries]).unwrap();
             if class == JSON {
                 let Some(Native::JsonEncoder { value: Some(value), .. }) = payload(vm, encoder) else { panic!("no value") };
-                let inside = JsonVal::Array(vec![JsonVal::Int(4), JsonVal::Null]);
-                assert_eq!(*value, JsonVal::Object(vec![("key".into(), inside)]));
+                let inside = JsonVal::Array(vec![JsonVal::Int(4), JsonVal::Null].into());
+                assert_eq!(*value, JsonVal::Object(vec![("key".into(), inside)].into()));
             } else {
                 inv_virt(vm, boolean, "serialize", "(Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V", &[encoder, yes]).unwrap();
             }

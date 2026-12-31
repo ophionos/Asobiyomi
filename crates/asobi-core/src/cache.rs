@@ -1,11 +1,11 @@
 //! Images on the SD card, so that a cover or page is fetched once. Files may vanish at any time: they can be fetched again.
 
-use crate::lock;
+use crate::{limits::MB, lock, log};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
-use std::time::SystemTime;
+use std::time::{Instant, SystemTime};
 
 #[derive(Clone)]
 pub struct Cache(Arc<Inner>);
@@ -89,8 +89,12 @@ impl Cache {
 
     /// Removes the oldest until a fifth is free.
     fn make_room(&self) -> u64 {
+        let name = self.0.folder.file_name().unwrap_or_default().to_string_lossy();
+        log::line(&format!("cache {name}: full, making room"));
+        let start = Instant::now();
         let mut files = self.files();
         files.sort();
+        let count = files.len();
         let mut used: u64 = files.iter().map(|f| f.2).sum();
         for (_, path, size) in files {
             if used <= self.0.limit.load(Relaxed) / 5 * 4 {
@@ -100,6 +104,7 @@ impl Cache {
                 used -= size;
             }
         }
+        log::line(&format!("cache {name}: {} MB left of {count} files, {} ms", used / MB as u64, start.elapsed().as_millis()));
         used
     }
 

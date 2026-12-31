@@ -271,6 +271,17 @@ pub struct Vm {
     gc_threshold: usize,
     /// Set by the host when much memory (not many objects) was allocated.
     pub gc_requested: bool,
+    /// For cleaning up during a call, see [`Vm::clean_up_in_call`].
+    pub heap: Option<HeapGuard>,
+    /// Objects made up to this moment may be in the hands of native code, so they stay.
+    pub(crate) keep_until: u32,
+    /// `keep_until` of whoever called the native that runs now.
+    pub(crate) callers_keep_until: u32,
+    /// Objects in the hands of natives that let others be cleaned up, see [`native::run_open`].
+    pub(crate) pins: Vec<u32>,
+    /// Registers of the frames that wait for a native.
+    pub(crate) waiting_regs: Vec<Vec<JValue>>,
+    pub(crate) waiting_frames: Vec<Vec<interpret::Frame>>,
     pub depth_limit: usize,
     /// Nested VM-entry depth (each entry = one Rust stack level via [`interpret::run`]).
     pub recursion_depth: usize,
@@ -357,6 +368,19 @@ pub struct Vm {
     loading: Vec<(u32, usize)>,
 }
 
+/// Memory limits for one call.
+#[derive(Clone, Copy)]
+pub struct HeapGuard {
+    /// Bytes in use.
+    pub used: fn() -> usize,
+    /// Clean up when there are this many more.
+    pub step: usize,
+    /// End the call when it needs more than this.
+    pub most: usize,
+    /// Clean up when `used` is above this.
+    pub next: usize,
+}
+
 impl Vm {
     pub fn new(dexes: Vec<DexFile>, out: Box<dyn Write>) -> Result<Vm, JvmError> {
         let mut vm = Vm {
@@ -380,6 +404,12 @@ impl Vm {
             budget: OP_BUDGET,
             gc_threshold: GC_THRESHOLD,
             gc_requested: false,
+            heap: None,
+            keep_until: u32::MAX,
+            callers_keep_until: u32::MAX,
+            pins: Vec::new(),
+            waiting_regs: Vec::new(),
+            waiting_frames: Vec::new(),
             depth_limit: 700,
             recursion_depth: 0,
             trace_ring: VecDeque::with_capacity(24),
@@ -1301,7 +1331,11 @@ impl Vm {
         match clinit {
             Some(slot) => {
                 self.classes[class_id as usize].clinit_state = 1;
-                match interpret::run(self, class_id, slot, Vec::new()) {
+                // Whoever needs the class may hold anything.
+                let keep_until = std::mem::replace(&mut self.keep_until, self.arena.clock);
+                let result = interpret::run(self, class_id, slot, Vec::new());
+                self.keep_until = keep_until;
+                match result {
                     Ok(_) => {
                         self.classes[class_id as usize].clinit_state = 2;
                         Ok(())
@@ -1327,7 +1361,18 @@ impl Vm {
         if !self.frames.is_empty() || (self.arena.live_count() < self.gc_threshold && !std::mem::take(&mut self.gc_requested)) {
             return;
         }
-        let mut roots = held.to_vec();
+        let mut roots = self.waiting_roots();
+        roots.extend(held);
+        self.gc(&roots);
+        self.gc_threshold = GC_THRESHOLD.max(self.arena.live_count() * 2);
+        // Everything left is equally old now, so that the clock never ends.
+        self.arena.clock = 1;
+        self.arena.born.iter_mut().filter(|born| **born != 0).for_each(|born| *born = 1);
+    }
+
+    /// What the coroutines and the last error still need.
+    fn waiting_roots(&self) -> Vec<u32> {
+        let mut roots = Vec::new();
         roots.extend(self.classes.iter().filter_map(|class| class.class_obj));
         roots.extend(self.last_uncaught_exc);
         let mut keep = |value: JValue| {
@@ -1346,8 +1391,32 @@ impl Vm {
             keep(job.block);
             job.continuation.into_iter().for_each(&mut keep);
         }
-        self.gc(&roots);
-        self.gc_threshold = GC_THRESHOLD.max(self.arena.live_count() * 2);
+        roots
+    }
+
+    /// Collects garbage while a call is running: one call that reads a site's whole catalog may make millions of objects. Only
+    /// between two instructions and with every frame in `frames`, `waiting_frames` or `waiting_regs`.
+    ///
+    /// Native code holds objects where nobody sees them. So everything from before it was called stays (`keep_until`), except for
+    /// natives that say what they hold ([`native::run_open`]).
+    pub(crate) fn clean_up_in_call(&mut self) -> Result<(), JvmError> {
+        let Some(mut guard) = self.heap else { return Ok(()) };
+        if (guard.used)() <= guard.next {
+            return Ok(());
+        }
+        let mut roots = self.waiting_roots();
+        roots.extend(&self.pins);
+        let frames = self.waiting_frames.iter().flatten().chain(&self.frames);
+        let regs = frames.flat_map(interpret::Frame::values).chain(self.waiting_regs.iter().flatten().copied());
+        roots.extend(regs.filter_map(|v| if let JValue::Obj(id) = v { Some(id) } else { None }));
+        self.collect(&roots, self.keep_until);
+        let used = (guard.used)();
+        if used > guard.most {
+            return Err(JvmError::Fatal(format!("the extension needs more memory than there is: {} MB", used >> 20)));
+        }
+        guard.next = (used + guard.step.max(used / 2)).min(guard.most.max(used));
+        self.heap = Some(guard);
+        Ok(())
     }
 
     /// Mark-sweep heap reclamation. Called between top-level calls (see
@@ -1363,6 +1432,11 @@ impl Vm {
     /// Returns the number of objects reclaimed.
     pub fn gc(&mut self, extra: &[u32]) -> usize {
         debug_assert!(self.frames.is_empty(), "gc while executing");
+        self.collect(extra, 0)
+    }
+
+    /// `keep_until`: objects made up to then are kept too.
+    fn collect(&mut self, extra: &[u32], keep_until: u32) -> usize {
         let n = self.arena.objects.len();
         if n == 0 {
             return 0;
@@ -1375,6 +1449,11 @@ impl Vm {
                 stack.push(id);
             }
         };
+        for (id, &born) in self.arena.born.iter().enumerate() {
+            if born != 0 && born <= keep_until {
+                seed(id as u32, &mut marks, &mut stack);
+            }
+        }
         for &s in self.string_objs.values() {
             seed(s, &mut marks, &mut stack);
         }
@@ -1668,7 +1747,7 @@ impl Vm {
                         self.str_of(key.2)
                     )));
                 }
-                match f(self, &args) {
+                match self.call_native(f, &args) {
                     Ok(v) => {
                         if trace {
                             set_current_native(None);

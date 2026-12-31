@@ -1411,7 +1411,7 @@ pub(super) fn mapskt_get_value(vm: &mut Vm, args: &[JValue]) -> R {
     if let Some(Native::Json(crate::vm::object::JsonVal::Object(entries))) = payload(vm, args[0]) {
         let entries = entries.clone();
         let needle = jstr(vm, args[1])?;
-        for (k, v) in entries {
+        for (k, v) in std::sync::Arc::unwrap_or_clone(entries) {
             if k == needle {
                 return crate::vm::native::serialization::alloc_json_node(vm, &v);
             }

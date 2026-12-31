@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks a run of the app in the emulator. Usage: check-emulator-run.py tests|starts|kills|network|live|screens card-folder picture-folder count"""
+"""Checks a run of the app in the emulator. Usage: check-emulator-run.py tests|starts|kills|gives-up|network|live|screens card-folder picture-folder count"""
 import pathlib
 import re
 import sqlite3
@@ -39,6 +39,16 @@ if mode == "kills":
     check("PANIC" not in log and "FAILED" not in log, "no failure in the log")
     database = sqlite3.connect(card / "out/writes.db")
     check(database.execute("PRAGMA integrity_check").fetchone()[0] == "ok", "a PC reads the database too")
+    sys.exit(1 if problems else 0)
+
+if mode == "gives-up":
+    for how, who in [("abort", "abort"), ("fill", "libnx or deko3d")]:
+        report = card / f"crash-{how}.txt"
+        text = report.read_text() if report.exists() else ""
+        print(text)
+        check(f"Asobiyomi {version} gave up: {who}" in text, f"{how}: there is a report, and it says who gave up")
+        check(text.count("\nfrom 0x") >= 3, f"{how}: it names the places in the program")
+        check(re.search(r"^memory: \d+ of \d+ MB$", text, re.M), f"{how}: it says how much memory was in use")
     sys.exit(1 if problems else 0)
 
 runs = starts if mode in ("starts", "screens") else 1

@@ -3,7 +3,7 @@
 //!
 //! At most [`OPEN_EXTENSIONS`] are open. A job for another one closes the one that was idle longest, or waits.
 
-use crate::limits::{EXTENSION_GROWTH, EXTENSION_STACK, OPEN_EXTENSIONS};
+use crate::limits::{extension_most, EXTENSION_GROWTH, EXTENSION_STACK, OPEN_EXTENSIONS};
 use crate::network::{stop_with, MakeHost, Stop, USER_AGENT};
 use crate::signature::signer;
 use crate::{lock, log};
@@ -62,8 +62,9 @@ struct Shared {
 pub struct Workers(Arc<Shared>);
 
 impl Workers {
-    pub fn new(host: MakeHost) -> Workers {
-        set_memory_guard(thread_memory, EXTENSION_GROWTH);
+    /// `memory`: what the app has in all, 0 if there is no limit.
+    pub fn new(host: MakeHost, memory: usize) -> Workers {
+        set_memory_guard(thread_memory, EXTENSION_GROWTH, extension_most(memory));
         Workers(Arc::new(Shared { state: Mutex::default(), host }))
     }
 
@@ -265,7 +266,7 @@ mod tests {
     }
 
     fn workers(host: impl Fn() -> Box<dyn Host> + Send + Sync + 'static) -> Workers {
-        let w = Workers::new(Arc::new(host));
+        let w = Workers::new(Arc::new(host), 0);
         for name in FOUR {
             install(&w, name, name, "{}".into());
         }
@@ -364,7 +365,7 @@ mod tests {
 
     #[test]
     fn a_broken_file_is_an_error_each_time() {
-        let w = Workers::new(Arc::new(|| Box::<TestSites>::default()));
+        let w = Workers::new(Arc::new(|| Box::<TestSites>::default()), 0);
         w.install("x", "/nowhere".into(), String::new(), "{}".into());
         w.install("y", file(FOUR[0]), "someone else's".into(), "{}".into());
         for _ in 0..2 {

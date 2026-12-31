@@ -42,6 +42,11 @@ enum StepOutcome {
 }
 
 impl Frame {
+    /// Everything it holds.
+    pub(crate) fn values(&self) -> impl Iterator<Item = JValue> + '_ {
+        self.regs.iter().copied().chain([self.result]).chain(self.pending_exc)
+    }
+
     /// Dalvik lays out the incoming arguments as the *last* `ins_size`
     /// registers of the frame (vN-ins+1 .. vN), not the first.
     fn make_regs(args: &[JValue], ins_size: u16, registers: u16) -> Vec<JValue> {
@@ -99,7 +104,7 @@ pub fn run(vm: &mut Vm, class: u32, slot: u32, args: Vec<JValue>) -> Result<JVal
             .get(&key)
             .ok_or_else(|| JvmError::Fatal(format!("no native for {key:?}")))?;
         let name = m.name;
-        let r = match f(vm, &args) {
+        let r = match vm.call_native(f, &args) {
             Ok(v) => Ok(v),
             Err(NatErr::Throw(ex)) => {
                 let native_name = format!("{}.{}", vm.class_desc_str(class), vm.str_of(name));
@@ -112,11 +117,19 @@ pub fn run(vm: &mut Vm, class: u32, slot: u32, args: Vec<JValue>) -> Result<JVal
         return r;
     }
     let saved = std::mem::take(&mut vm.frames);
+    vm.waiting_frames.push(saved);
+    // The host may hold anything.
+    let from_host = vm.recursion_depth == 1;
+    let keep_until = vm.keep_until;
+    if from_host {
+        vm.keep_until = vm.arena.clock;
+    }
     let r = (|| {
         push_frame(vm, class, slot, args)?;
         vm.run_loop()
     })();
-    vm.frames = saved;
+    vm.keep_until = keep_until;
+    vm.frames = vm.waiting_frames.pop().unwrap_or_default();
     vm.recursion_depth -= 1;
     r
 }
@@ -227,7 +240,18 @@ impl Vm {
         "?".into()
     }
 
+    /// Calls a native. What was there before stays while it runs, unless it is [`crate::vm::native::run_open`].
+    pub(crate) fn call_native(&mut self, native: crate::vm::NativeFn, args: &[JValue]) -> Result<JValue, NatErr> {
+        let before = (self.keep_until, self.callers_keep_until);
+        self.callers_keep_until = self.keep_until;
+        self.keep_until = self.arena.clock;
+        let result = native(self, args);
+        (self.keep_until, self.callers_keep_until) = before;
+        result
+    }
+
     pub fn run_loop(&mut self) -> Result<JValue, JvmError> {
+        self.clean_up_in_call()?;
         let mut f = match self.frames.pop() {
             Some(f) => f,
             None => return Err(JvmError::Fatal("run_loop with no frames".into())),
@@ -281,6 +305,13 @@ impl Vm {
                             f = self.frames.pop().ok_or_else(|| {
                                 JvmError::Fatal("empty frame stack on return".into())
                             })?;
+                            if self.budget & 63 == 0 && self.heap.is_some_and(|h| (h.used)() > h.next) {
+                                self.frames.push(f);
+                                self.clean_up_in_call()?;
+                                f = self.frames.pop().ok_or_else(|| {
+                                    JvmError::Fatal("empty frame stack after cleaning up".into())
+                                })?;
+                            }
                         }
                         None => return Ok(v),
                     },
@@ -384,7 +415,10 @@ impl Vm {
                                         self.str_of(key.2)
                                     )));
                                 }
-                                let native_result = match nf(self, &call_args) {
+                                self.waiting_regs.push(std::mem::take(&mut f.regs));
+                                let native_result = self.call_native(nf, &call_args);
+                                f.regs = self.waiting_regs.pop().unwrap_or_default();
+                                let native_result = match native_result {
                                     Err(NatErr::Fatal(JvmError::Resolution(message))) => {
                                         Err(match self.linkage_error(&message) {
                                             Some(error) => NatErr::Throw(error),

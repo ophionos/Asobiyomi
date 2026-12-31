@@ -129,3 +129,9 @@ emoji and Thai showed as boxes. Fonts of the Noto family fill that in, for 1.5 M
 
 **D36. Only defects before 0.1.** (2026-12-31, the owner) Refinements of the screens wait for 0.2, or this version never ends. The owner
 goes on using it and reports what fails; the planned week of daily use is dropped.
+
+**D37. Extensions are cleaned up in the middle of a request too.** (2026-12-31) dexvm threw away unused objects only between requests.
+Coomer's site sends its whole catalogue at once, and four million objects piled up until the console had no memory left. Now it also
+cleans up while a request runs. Native code in dexvm holds objects that nobody else sees, so whatever was there before such code was
+called stays, except for the parts that say what they hold (JSON and coroutines, `run_open`). An extension that still needs more than
+half of all memory gets an error, and the app goes on.

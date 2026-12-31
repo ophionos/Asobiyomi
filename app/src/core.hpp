@@ -17,6 +17,8 @@ using Handler = std::function<void(const Json& event)>;
 bool start(const std::string& dir);
 void stop();
 void log(const std::string& line);
+// ", 120 MB in use", for the log. Empty on a PC.
+std::string memory();
 
 // Hands waiting events to their handlers. Call once a frame, on the interface's thread.
 void poll();

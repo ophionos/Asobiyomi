@@ -44,4 +44,5 @@ The behaviour to match is [Mihon](https://github.com/mihonapp/mihon)'s (Apache-2
 - `vendor/dexvm/src/vm/native/java/util/arraydeque.rs`: `ArrayDeque` (Java and Kotlin) and `LinkedList` are full lists.
 - `vendor/dexvm/src/vm/native/serialization/encoder.rs`: `AbstractEncoder`, for extensions that write a format of their own.
 - `vendor/dexvm/src/vm/native/serialization.rs`: a sealed class falls back on the default that the module gives for unknown kinds.
+- `vendor/dexvm/src/vm`: a clean-up also in the middle of a call (`clean_up_in_call`), and JSON data that is shared instead of copied.
 - `vendor/dexvm-bridge/Cargo.toml`: paths, and no release profile.

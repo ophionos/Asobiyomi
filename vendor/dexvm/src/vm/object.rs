@@ -151,8 +151,9 @@ impl JsoupDocRef {
 /// A parsed JSON value tree (kotlinx.serialization JsonElement model).
 #[derive(Debug, Clone, PartialEq)]
 pub enum JsonVal {
-    Object(Vec<(String, JsonVal)>),
-    Array(Vec<JsonVal>),
+    // Shared, not copied: every node of a large answer is an object with its part of the tree.
+    Object(std::sync::Arc<Vec<(String, JsonVal)>>),
+    Array(std::sync::Arc<Vec<JsonVal>>),
     Str(String),
     Int(i64),
     Double(f64),
@@ -1750,11 +1751,16 @@ pub struct Arena {
     free: Vec<u32>,
     /// Set by every write to an existing object, see [`Arena::drop_boxes`].
     pub(crate) touched: bool,
+    /// When each object was made, by `clock`. 0: the slot is free.
+    pub(crate) born: Vec<u32>,
+    pub(crate) clock: u32,
 }
 
 impl Arena {
     pub fn alloc(&mut self, class: u32, fields: Vec<JValue>, native: Option<Native>) -> u32 {
+        self.clock = self.clock.saturating_add(1);
         if let Some(f) = self.free.pop() {
+            self.born[f as usize] = self.clock;
             self.objects[f as usize] = JObject {
                 class,
                 fields,
@@ -1763,6 +1769,11 @@ impl Arena {
             return f;
         }
         let id = self.objects.len() as u32;
+        // Doubling a long list would need three times its memory for a moment.
+        if self.objects.len() == self.objects.capacity() && self.objects.len() > 1 << 16 {
+            self.objects.reserve_exact(self.objects.len() / 4);
+        }
+        self.born.push(self.clock);
         self.objects.push(JObject {
             class,
             fields,
@@ -1795,6 +1806,7 @@ impl Arena {
         };
         if !self.touched && self.free.is_empty() && self.objects[start..].iter().all(is_box) {
             self.objects.truncate(start);
+            self.born.truncate(start);
         }
     }
 
@@ -1812,6 +1824,7 @@ impl Arena {
         let object = &mut self.objects[id as usize];
         object.fields = Vec::new();
         object.native = None;
+        self.born[id as usize] = 0;
         self.free.push(id);
     }
 
