@@ -103,12 +103,14 @@ pub struct HistoryEntry {
 }
 
 /// What [`Library::merge_chapters`] did.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Merged {
     pub added: usize,
     pub removed: usize,
     /// Of the added ones, how many took over from a removed one.
     pub moved: usize,
+    /// The added ones that took over from nobody.
+    pub new: Vec<i64>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -395,6 +397,7 @@ impl Library {
                 // Several groups may have made the same chapter: any of them being read counts, as in Mihon.
                 let same: Vec<&Chapter> = gone.values().filter(|o| number >= 0.0 && o.info.number == number).collect();
                 if same.is_empty() {
+                    merged.new.push(id);
                     continue;
                 }
                 merged.moved += 1;
