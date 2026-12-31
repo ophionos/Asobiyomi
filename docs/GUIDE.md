@@ -118,8 +118,8 @@ Without a connection the library, the history and downloaded chapters work as al
 **Restart now** starts it. If you go back and read on instead, the update happens when you close the app. The app never looks by itself.
 Your library and settings stay as they are.
 
-If the new version doesn't start, open the one named `asobiyomi-before-update.nro` in the Homebrew Menu: it is the version you had. It
-disappears once the new one has run for 20 seconds. A version from before may not open a library that a newer one has already changed.
+If the new version doesn't start, open the one named `asobiyomi-before-update.nro` in the Homebrew Menu: it is the version you had. The
+menu calls both Asobiyomi and shows the version number beside the name. It disappears once the new one has run for 20 seconds. A version from before may not open a library that a newer one has already changed.
 
 You can also copy a new `asobiyomi.nro` over the old one yourself.
 
