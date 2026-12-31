@@ -22,5 +22,12 @@
   "none_here_hint": "To put manga here, open another category and choose Select several under −.",
   "not_found": "No results for “{}” in this category",
   "none_fit": "No manga in this category match your filter",
+  "for_new": "Category for new manga",
+  "always_ask": "Always ask",
+  "checked": "Categories checked for new chapters",
+  "fetched": "Categories to download new chapters of",
+  "all": "All",
+  "all_but": "All except {}",
+  "these_but": "{}, except {}",
   "update": "Check this category for new chapters"
 }

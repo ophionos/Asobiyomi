@@ -92,13 +92,13 @@ void LibraryTab::sayAbove()
 
 void LibraryTab::sayTabs()
 {
-    // Numbers only when they say where something was found.
-    const bool narrowed = !query.empty() || filters != std::vector<int>(filters.size());
+    // Numbers always if the user wants them, else only when they say where something was found.
+    const bool numbers = settings::get("category_numbers", false) || !query.empty() || filters != std::vector<int>(filters.size());
     std::vector<std::string> names;
     for (const Json& one : tabs)
     {
         const std::string name = one["id"] == 0 ? "categories/default"_i18n : one["name"].get<std::string>();
-        names.push_back(narrowed ? brls::getStr("categories/tab_count", name, one["count"].get<int64_t>()) : name);
+        names.push_back(numbers ? brls::getStr("categories/tab_count", name, one["count"].get<int64_t>()) : name);
     }
     row->show(std::move(names), tab);
 }
