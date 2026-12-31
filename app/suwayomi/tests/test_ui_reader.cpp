@@ -155,6 +155,29 @@ TEST_SUITE("reader") {
         CHECK(r.model.position() == 9);
     }
 
+    TEST_CASE("the menu goes to the chapter beside, which is where it was left, and this one isn't read by it") {
+        Paged r;
+        r.facts[1].lastPage = 3;
+        r.facts[3].read = true;
+        r.facts[3].lastPage = 2;
+        r.open(2, 5);
+        CHECK(r.model.openBeside(1));
+        CHECK_FALSE(r.model.openBeside(1));  // it is still loading
+        r.settle();
+        CHECK(r.model.chapter().id == 3);
+        CHECK(r.model.position() == 0);
+        CHECK_FALSE(r.model.openBeside(1));
+        CHECK_FALSE(r.facts[2].read);
+        CHECK(r.facts[2].lastPage == 5);
+        r.model.openBeside(-1);
+        r.settle();
+        CHECK(r.model.position() == 5);
+        r.model.openBeside(-1);
+        r.settle();
+        CHECK(r.model.chapter().id == 1);
+        CHECK(r.model.position() == 3);
+    }
+
     TEST_CASE("the first and the last chapter end there") {
         Paged r;
         r.open(3, 3);
@@ -348,6 +371,38 @@ TEST_SUITE("strip") {
         CHECK(s.model.chapter().id == 3);
         CHECK(s.model.chaptersHeld() == std::vector<std::int64_t>{1, 2, 3});
         CHECK(s.model.pagesHeld() < 12);
+    }
+
+    TEST_CASE("the menu goes to the chapter beside, which is where it was left, and this one isn't read by it") {
+        Strip s;
+        s.facts[1].lastPage = 3;
+        s.model.open(2, 5);
+        CHECK_FALSE(s.model.openBeside(1));  // not known yet
+        s.settle();
+        CHECK(s.model.openBeside(-1));
+        CHECK(s.model.chapter().name == "Chapter 1");  // while it loads
+        CHECK(s.model.page() == -1);
+        s.settle();
+        CHECK(s.model.page() == 3);
+        CHECK(s.model.previousChapter() == nullptr);
+        CHECK_FALSE(s.facts[2].read);
+        CHECK(s.model.openBeside(1));
+        s.settle();
+        CHECK(s.model.chapter().id == 2);
+        CHECK(s.model.page() == 5);
+        CHECK_FALSE(s.facts[1].read);
+    }
+
+    TEST_CASE("a page that was asked for is the one that is read, also when it is short") {
+        Strip s;
+        for (int i = 0; i < 10; ++i) s.wide.insert("1/" + std::to_string(i));
+        s.model.open(1, 0);
+        s.settle();
+        for (const int page : {4, 5, 4, 7, 9, 0}) {
+            s.model.goTo(page);
+            s.settle();
+            CHECK(s.model.page() == page);
+        }
     }
 
     TEST_CASE("what comes above the screen doesn't move what is on it") {

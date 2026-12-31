@@ -28,10 +28,9 @@ sleep 500
 picture between-pages
 press -
 wait menu: Reading settings
-press down
 press A
 sleep 500
-repeat 2 press down
+repeat 3 press down
 press A
 wait reader: a long strip
 sleep 2000
