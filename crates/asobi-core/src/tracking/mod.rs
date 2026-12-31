@@ -63,6 +63,7 @@ struct Entry {
     score: i64,
     started_at: i64,
     finished_at: i64,
+    private: bool,
 }
 
 struct User {
@@ -223,13 +224,14 @@ impl Tracking {
 pub(crate) const ACCOUNTS: &str = "accounts.json";
 
 fn entry_of(t: &Track) -> Entry {
-    Entry { id: t.entry, status: t.status, read: t.read, score: t.score, started_at: t.started_at, finished_at: t.finished_at }
+    Entry { id: t.entry, status: t.status, read: t.read, score: t.score, started_at: t.started_at, finished_at: t.finished_at, private: t.private }
 }
 
 /// Takes over what the service says.
 fn adopt(t: &mut Track, found: &Found, entry: Option<&Entry>) {
     (t.title, t.url, t.total) = (found.title.clone(), found.url.clone(), found.chapters);
     if let Some(e) = entry {
+        t.private = e.private;
         (t.entry, t.status, t.read, t.score, t.started_at, t.finished_at) = (e.id, e.status, e.read, e.score, e.started_at, e.finished_at);
     }
 }

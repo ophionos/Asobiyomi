@@ -61,7 +61,7 @@ pub(super) fn find(http: &mut Ask, words: &str) -> Result<Vec<Found>, Fail> {
 
 pub(super) fn entry(http: &mut Ask, id: i64) -> Result<(Found, Option<Entry>), Fail> {
     let query = format!(
-        "query ($id: Int) {{ Media(id: $id, type: MANGA) {{ {MEDIA} mediaListEntry {{ id status progress score(format: POINT_100) \
+        "query ($id: Int) {{ Media(id: $id, type: MANGA) {{ {MEDIA} mediaListEntry {{ id status progress private score(format: POINT_100) \
          startedAt {{ year month day }} completedAt {{ year month day }} }} }} }}"
     );
     let data = ask(http, &query, json!({ "id": id }))?;
@@ -76,6 +76,7 @@ pub(super) fn entry(http: &mut Ask, id: i64) -> Result<(Found, Option<Entry>), F
         score: whole(&e["score"]),
         started_at: date(&e["startedAt"]),
         finished_at: date(&e["completedAt"]),
+        private: e["private"] == true,
     });
     Ok((found(media), entry))
 }

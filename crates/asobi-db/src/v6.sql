@@ -11,6 +11,8 @@ CREATE TABLE manga_track (
     remote_url TEXT NOT NULL DEFAULT '',
     -- 0: nobody knows yet.
     remote_total INTEGER NOT NULL DEFAULT 0,
+    -- Others don't see it in the user's list. We only keep it: a backup needs it.
+    remote_private INTEGER NOT NULL DEFAULT 0,
     -- 1 reading, 2 completed, 3 on hold, 4 dropped, 5 planned, 6 reading again.
     user_status INTEGER NOT NULL DEFAULT 1,
     user_read REAL NOT NULL DEFAULT 0,

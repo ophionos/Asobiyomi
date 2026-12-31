@@ -27,11 +27,12 @@ pub struct Track {
     pub score: i64,
     pub started_at: i64,
     pub finished_at: i64,
+    pub private: bool,
     pub pending: Pending,
 }
 
 const TRACK: &str = "SELECT manga_id, service, remote_id, remote_entry, remote_title, remote_url, remote_total, user_status, user_read, user_score,
-    user_started_at, user_finished_at, state_pending FROM manga_track";
+    user_started_at, user_finished_at, state_pending, remote_private FROM manga_track";
 
 fn track(r: &Row) -> Result<Track> {
     Ok(Track {
@@ -52,6 +53,7 @@ fn track(r: &Row) -> Result<Track> {
             1 => Pending::Read,
             _ => Pending::Chosen,
         },
+        private: r.get(13)?,
     })
 }
 
@@ -74,17 +76,17 @@ impl Library {
         self.db
             .prepare_cached(
                 "INSERT INTO manga_track (manga_id, service, remote_id, remote_entry, remote_title, remote_url, remote_total, user_status,
-                    user_read, user_score, user_started_at, user_finished_at, state_pending)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
+                    user_read, user_score, user_started_at, user_finished_at, state_pending, remote_private)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
                  ON CONFLICT (manga_id, service) DO UPDATE SET remote_id = excluded.remote_id, remote_entry = excluded.remote_entry,
                     remote_title = excluded.remote_title, remote_url = excluded.remote_url, remote_total = excluded.remote_total,
                     user_status = excluded.user_status, user_read = excluded.user_read, user_score = excluded.user_score,
                     user_started_at = excluded.user_started_at, user_finished_at = excluded.user_finished_at,
-                    state_pending = excluded.state_pending",
+                    state_pending = excluded.state_pending, remote_private = excluded.remote_private",
             )?
             .execute(params![
                 t.manga, t.service, t.remote, t.entry, t.title, t.url, t.total, t.status, t.read, t.score, t.started_at, t.finished_at,
-                t.pending as i64
+                t.pending as i64, t.private
             ])
             .map(drop)
     }
