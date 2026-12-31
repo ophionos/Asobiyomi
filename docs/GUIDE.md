@@ -115,6 +115,19 @@ of them have an update. In the history, **X** searches and **−** removes one c
 
 Without a connection the library, the history and downloaded chapters work as always. **Library > − > Filter** finds the manga with downloads.
 
+## Your own files
+
+Manga that you have as files can be read too, without an extension or a connection:
+
+1. On the SD card, open the folder `switch/asobiyomi/local`. The app makes it when it starts.
+2. Make a folder for each manga. Its name is the title.
+3. Put the chapters into it: a `.cbz` or `.zip` file, or a folder with pictures, for each one. A picture named `cover.jpg` becomes the cover.
+
+They are in **Browse > Local files**. The app looks for new chapters each time you open the manga, and when it updates the library. It reads
+title, author and more from a `ComicInfo.xml`, if there is one. RAR, 7z and EPUB files don't open: **− > Files that can't be opened** names them.
+
+The app never changes these files. But they are in the app's folder: **if you delete `switch/asobiyomi`, they are gone too.**
+
 ## A new version of the app
 
 **Settings > Look for a new version** asks GitHub whether there is one, and shows what is new in it. **Update** fetches and checks it, and
@@ -122,14 +135,15 @@ Without a connection the library, the history and downloaded chapters work as al
 Your library and settings stay as they are.
 
 If the new version doesn't start, open the one named `asobiyomi-before-update.nro` in the Homebrew Menu: it is the version you had. The
-menu calls both Asobiyomi and shows the version number beside the name. It disappears once the new one has run for 20 seconds. A version from before may not open a library that a newer one has already changed.
+menu calls both Asobiyomi and shows the version number beside the name. It disappears once the new one has run for 20 seconds. A
+version from before may not open a library that a newer one has already changed.
 
 You can also copy a new `asobiyomi.nro` over the old one yourself.
 
 ## Your data
 
 Everything is in `switch/asobiyomi` on the SD card. The library is `library.db`: copy it while the app is closed to keep a backup.
-Deleting the folder removes everything.
+Deleting the folder removes everything, also your own files in `local`.
 
 The app also backs up the library by itself while it is open, every 12 hours unless you choose otherwise in **Settings > Backups**. The last 4 are
 in `switch/asobiyomi/backups`, as `asobiyomi_auto_` and the date. They are in the format of Mihon. Older ones are deleted, but never a file that you put there.

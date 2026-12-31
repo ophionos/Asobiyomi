@@ -2,7 +2,7 @@
 //! Only reads. Addresses are Mihon's, `Manga` and `Manga/Chapter.cbz`, so that a backup fits.
 
 use crate::limits::{LOCAL_ABOUT, LOCAL_PAGE};
-use crate::{chapter_names, Fail};
+use crate::{chapter_names, network, Fail};
 use asobi_db::{ChapterInfo, MangaInfo};
 use std::cmp::Ordering;
 use std::fs::File;
@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use zip::ZipArchive;
 
 /// Mihon's number for this source.
-pub const SOURCE: i64 = 0;
+pub const SOURCE: i64 = asobi_db::LOCAL;
 
 const ABOUT: &str = "ComicInfo.xml";
 /// Also some that no decoder of ours knows: a page that shows an error is better than one that is missing without a word.
@@ -162,6 +162,12 @@ impl Pages {
     }
 }
 
+/// Whether there is a manga at all.
+pub fn any(base: &Path) -> bool {
+    let visible = |f: std::fs::DirEntry| !f.file_name().to_string_lossy().starts_with('.') && f.path().is_dir();
+    std::fs::read_dir(base).into_iter().flatten().flatten().any(visible)
+}
+
 /// The names of the folders with manga, which are their addresses.
 pub fn manga(base: &Path) -> Result<Vec<String>, Fail> {
     match entries(base) {
@@ -218,6 +224,10 @@ pub fn chapters(base: &Path, address: &str, title: &str) -> Result<Chapters, Fai
     let folder = inside(base, address, 1)?;
     let mut found = Chapters::default();
     for entry in entries(&folder).map_err(missing)?.into_iter().filter(is_chapter).rev() {
+        // There may be hundreds, and nobody may be waiting any more.
+        if network::stopped() {
+            return Err("cancelled".into());
+        }
         let Ok(mut pages) = Pages::open(&folder.join(&entry.name)) else {
             found.unreadable.push(entry.name);
             continue;
@@ -242,13 +252,26 @@ pub fn chapters(base: &Path, address: &str, title: &str) -> Result<Chapters, Fai
     Ok(found)
 }
 
-/// The names of a chapter's pages, for [`page`].
-pub fn pages(base: &Path, chapter: &str) -> Result<Vec<String>, Fail> {
-    Pages::open(&inside(base, chapter, 2)?)?.names()
+/// A chapter being read. A zip stays open, so that its list of files is read only once.
+pub struct Opened {
+    pages: Pages,
+    names: Vec<String>,
 }
 
-pub fn page(base: &Path, chapter: &str, name: &str) -> Result<Vec<u8>, Fail> {
-    Pages::open(&inside(base, chapter, 2)?)?.read(name, LOCAL_PAGE)
+impl Opened {
+    pub fn new(base: &Path, chapter: &str) -> Result<Opened, Fail> {
+        let pages = Pages::open(&inside(base, chapter, 2)?)?;
+        Ok(Opened { names: pages.names()?, pages })
+    }
+
+    /// Of its pages, in reading order.
+    pub fn names(&self) -> &[String] {
+        &self.names
+    }
+
+    pub fn page(&mut self, index: usize) -> Result<Vec<u8>, Fail> {
+        self.pages.read(self.names.get(index).ok_or("not_found")?, LOCAL_PAGE)
+    }
 }
 
 /// The picture called "cover", or the first page of the first chapter that has one.

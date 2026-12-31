@@ -42,4 +42,13 @@ extern const char* const BOOKMARK;
 // "English" for "en", and the code itself when we have no name for it.
 std::string language(const std::string& code);
 
+// A source's name. The core has none for the reader's own files.
+std::string source(const std::string& name);
+// With its language, if it has one.
+std::string source(const std::string& name, const std::string& language);
+// The sources of a "sources" event, each with a name.
+core::Json sources(const core::Json& event);
+// The reader's own files, and there are none: as good as no source.
+bool isEmpty(const core::Json& source);
+
 } // namespace words
