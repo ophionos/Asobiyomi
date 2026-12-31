@@ -460,8 +460,8 @@ impl Library {
 
     // ---- History ----
 
-    /// The last chapter read of each manga, newest first. `before` continues an earlier list.
-    pub fn history(&self, before: i64, count: usize) -> Result<Vec<HistoryEntry>> {
+    /// The last chapter read of each manga that `fits`, newest first. `before` continues an earlier list.
+    pub fn history(&self, before: i64, count: usize, fits: impl Fn(&HistoryEntry) -> bool) -> Result<Vec<HistoryEntry>> {
         self.db
             .prepare_cached(
                 "SELECT h.manga_id, h.chapter_id, m.source_id, m.remote_title, m.remote_cover, c.remote_name, c.remote_number,
@@ -469,9 +469,9 @@ impl Library {
                  FROM history h JOIN manga m ON m.id = h.manga_id JOIN chapter c ON c.id = h.chapter_id
                  WHERE h.read_at < ?1 AND NOT EXISTS (SELECT 1 FROM history later WHERE later.manga_id = h.manga_id
                     AND (later.read_at, later.id) > (h.read_at, h.id))
-                 ORDER BY h.read_at DESC LIMIT ?2",
+                 ORDER BY h.read_at DESC",
             )?
-            .query_map(params![before, count as i64], |r| {
+            .query_map([before], |r| {
                 Ok(HistoryEntry {
                     manga: r.get(0)?,
                     chapter: r.get(1)?,
@@ -485,12 +485,19 @@ impl Library {
                     read_at: r.get(9)?,
                 })
             })?
+            .filter(|h| h.as_ref().map_or(true, &fits))
+            .take(count)
             .collect()
     }
 
     /// Forgets when a manga was read, not what was read. `None` means all manga.
     pub fn forget_history(&self, manga: Option<i64>) -> Result<()> {
         self.db.execute("DELETE FROM history WHERE ?1 IS NULL OR manga_id = ?1", [manga]).map(drop)
+    }
+
+    /// Forgets when one chapter was read. The one read before it is then its manga's last.
+    pub fn forget_reading(&self, chapter: i64) -> Result<()> {
+        self.db.execute("DELETE FROM history WHERE chapter_id = ?1", [chapter]).map(drop)
     }
 
     // ---- Sources, stores and extensions ----
@@ -616,7 +623,7 @@ mod tests {
         let m = library.manga(1).unwrap().unwrap();
         assert_eq!((m.favorite_at, m.initialized, m.chapters, m.unread, m.asked_at), (Some(5), true, 2, 1, 0));
         assert!(library.chapters(1).unwrap()[0].read);
-        assert!(library.download_queue().unwrap().is_empty() && library.new_chapters((i64::MAX, 0), 9).unwrap().is_empty());
+        assert!(library.download_queue().unwrap().is_empty() && library.new_chapters((i64::MAX, 0), 9, |_| true).unwrap().is_empty());
         assert_eq!(titles(&dir.join("library.db.bak")), 1);
         drop(library);
         std::fs::remove_dir_all(&dir).unwrap();

@@ -60,8 +60,9 @@ ButtonBar::ButtonBar()
 {
     // The bar around it runs from right to left.
     setDirection(brls::Direction::LEFT_TO_RIGHT);
-    // borealis's keyboard on a PC asks for this one, and ends the app without it.
-    registerBoolXMLAttribute("allowAButtonTouch", [](bool) {});
+    // borealis's keyboard on a PC writes these into its layout. Unknown, they would end the app.
+    for (const char* name : { "allowAButtonTouch", "forceShown", "addBaseAction" })
+        registerBoolXMLAttribute(name, [](bool) {});
     subscription = brls::Application::getGlobalHintsUpdateEvent()->subscribe([this] { update(); });
 }
 

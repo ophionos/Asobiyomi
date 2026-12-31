@@ -73,6 +73,8 @@ pub struct NewChapter {
     pub name: String,
     pub scanlators: String,
     pub read: bool,
+    pub bookmark: bool,
+    pub last_page: i64,
     pub at: i64,
     pub download: Option<DownloadState>,
 }
@@ -178,17 +180,18 @@ impl Library {
         change.commit()
     }
 
-    /// New chapters of manga in the library, newest first. `before` continues an earlier list: the time and the chapter of its last.
-    pub fn new_chapters(&self, before: (i64, i64), count: usize) -> Result<Vec<NewChapter>> {
+    /// New chapters of manga in the library that `fits` takes, newest first. `before` continues an earlier list: the time and the
+    /// chapter of its last.
+    pub fn new_chapters(&self, before: (i64, i64), count: usize, fits: impl Fn(&NewChapter) -> bool) -> Result<Vec<NewChapter>> {
         self.db
             .prepare_cached(
                 "SELECT c.id, m.id, m.remote_title, c.remote_name, c.remote_scanlators, c.user_read, c.state_new_at,
-                    (SELECT d.state FROM download d WHERE d.chapter_id = c.id)
+                    (SELECT d.state FROM download d WHERE d.chapter_id = c.id), c.user_bookmark, c.user_last_page_read
                  FROM chapter c JOIN manga m ON m.id = c.manga_id
                  WHERE c.state_new_at > 0 AND m.user_favorite_at IS NOT NULL AND (c.state_new_at, -c.id) < (?1, -?2)
-                 ORDER BY c.state_new_at DESC, c.id LIMIT ?3",
+                 ORDER BY c.state_new_at DESC, c.id",
             )?
-            .query_map(params![before.0, before.1, count as i64], |r| {
+            .query_map([before.0, before.1], |r| {
                 Ok(NewChapter {
                     chapter: r.get(0)?,
                     manga: r.get(1)?,
@@ -198,9 +201,28 @@ impl Library {
                     read: r.get(5)?,
                     at: r.get(6)?,
                     download: r.get::<_, Option<i64>>(7)?.map(DownloadState::from),
+                    bookmark: r.get(8)?,
+                    last_page: r.get(9)?,
                 })
             })?
+            .filter(|c| c.as_ref().map_or(true, &fits))
+            .take(count)
             .collect()
+    }
+
+    /// How many of them were found after `seen` and aren't read.
+    pub fn count_new(&self, seen: i64) -> Result<i64> {
+        self.db
+            .prepare_cached(
+                "SELECT count(*) FROM chapter c JOIN manga m ON m.id = c.manga_id
+                 WHERE c.state_new_at > max(?1, 0) AND c.user_read = 0 AND m.user_favorite_at IS NOT NULL",
+            )?
+            .query_row([seen], |r| r.get(0))
+    }
+
+    /// When the newest of them was found, or 0.
+    pub fn newest_new(&self) -> Result<i64> {
+        self.db.prepare_cached("SELECT coalesce(max(state_new_at), 0) FROM chapter WHERE state_new_at > 0")?.query_row([], |r| r.get(0))
     }
 
     /// The list of new chapters starts anew. The chapters stay.

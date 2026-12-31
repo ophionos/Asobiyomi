@@ -91,7 +91,7 @@ fn a_new_chapter_list_keeps_what_the_user_did() {
     assert!(!c[4].read && !c[0].read);
     let m = l.manga(id).unwrap().unwrap();
     assert_eq!((m.chapters, m.unread), (5, 4));
-    assert_eq!(l.history(i64::MAX, 10).unwrap()[0].chapter, c[3].id, "history follows the moved chapter");
+    assert_eq!(l.history(i64::MAX, 10, |_| true).unwrap()[0].chapter, c[3].id, "history follows the moved chapter");
 
     // A broken site.
     assert_eq!(l.merge_chapters(id, &[]).unwrap(), Merged::default());
@@ -114,19 +114,24 @@ fn progress_and_history() {
     read(b[1].id, 1, false);
     read(a[1].id, 9, true);
     read(a[0].id, 2, false);
-    let h = l.history(i64::MAX, 10).unwrap();
+    let h = l.history(i64::MAX, 10, |_| true).unwrap();
     // One row for each manga: its last chapter.
     assert_eq!(h.iter().map(|h| (h.manga, h.chapter)).collect::<Vec<_>>(), [(ids[0], a[0].id), (ids[1], b[1].id)]);
-    assert_eq!(l.history(h[0].read_at, 10).unwrap().len(), 1, "the next part of the list");
+    assert_eq!(l.history(h[0].read_at, 10, |_| true).unwrap().len(), 1, "the next part of the list");
     l.set_favorite(ids[0], true).unwrap();
     assert_eq!(l.library().unwrap()[0].last_read, Some(a[0].info.name.clone()));
     let done = l.chapter(a[1].id).unwrap().unwrap();
     assert!(done.read && done.last_page == 0);
     l.save_progress(a[1].id, 4, false, 10).unwrap();
     assert!(l.chapter(a[1].id).unwrap().unwrap().read, "reading again doesn't make it unread");
+    // What fits comes from behind what doesn't.
+    assert_eq!(l.history(i64::MAX, 1, |h| h.title == "B").unwrap()[0].manga, ids[1]);
+    // One entry less: the chapter read before it is the last one again.
+    l.forget_reading(a[1].id).unwrap();
+    assert_eq!(l.history(i64::MAX, 1, |_| true).unwrap()[0].chapter, a[0].id);
     l.forget_history(Some(ids[0])).unwrap();
     assert_eq!(l.library().unwrap()[0].last_read, None);
-    assert_eq!(l.history(i64::MAX, 10).unwrap().len(), 1);
+    assert_eq!(l.history(i64::MAX, 10, |_| true).unwrap().len(), 1);
     assert!(l.chapter(a[1].id).unwrap().unwrap().read);
 }
 
@@ -331,7 +336,7 @@ fn new_chapters_are_listed_once() {
     let mut l = new("new-chapters");
     let manga = l.remember(1, &[info("/a", "A")]).unwrap()[0].id;
     l.set_favorite(manga, true).unwrap();
-    let new = |l: &Library| l.new_chapters((i64::MAX, 0), 50).unwrap().iter().map(|c| c.name.clone()).collect::<Vec<_>>();
+    let new = |l: &Library| l.new_chapters((i64::MAX, 0), 50, |_| true).unwrap().iter().map(|c| c.name.clone()).collect::<Vec<_>>();
     let mut list = vec![ch("/2", 2.0), ch("/1", 1.0)];
     l.merge_chapters(manga, &list).unwrap();
     assert!(new(&l).is_empty(), "the first time all of them are new");
@@ -345,9 +350,13 @@ fn new_chapters_are_listed_once() {
     list[2] = ch("/2b", 2.0);
     l.merge_chapters(manga, &list).unwrap();
     assert_eq!(new(&l).len(), 2);
-    let first = &l.new_chapters((i64::MAX, 0), 1).unwrap()[0];
-    let rest = l.new_chapters((first.at, first.chapter), 50).unwrap();
+    let first = &l.new_chapters((i64::MAX, 0), 1, |_| true).unwrap()[0];
+    let rest = l.new_chapters((first.at, first.chapter), 50, |_| true).unwrap();
     assert_eq!((rest.len(), rest[0].name.as_str()), (1, "Chapter 3"));
+    assert_eq!((l.count_new(0).unwrap(), l.count_new(l.newest_new().unwrap()).unwrap()), (2, 0));
+    l.set_read(&[first.chapter], true).unwrap();
+    assert_eq!(l.count_new(0).unwrap(), 1, "one was read");
+    assert_eq!(l.new_chapters((i64::MAX, 0), 1, |c| !c.read).unwrap()[0].name, "Chapter 3");
     l.set_favorite(manga, false).unwrap();
-    assert!(new(&l).is_empty(), "not in the library");
+    assert!(new(&l).is_empty() && l.count_new(0).unwrap() == 0, "not in the library");
 }
