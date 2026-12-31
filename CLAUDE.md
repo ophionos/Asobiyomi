@@ -21,6 +21,8 @@ in plain words, and say what was not tested.
 - Commands: `tools/fetch-fixtures.sh`, then `cargo test --release -- --nocapture --test-threads=1`. The Switch app
   builds with `switch/build-in-docker.sh`, or on GitHub with `[nro]` in the commit message. `tools/run-emulator.sh`, or
   `[emulator]` on GitHub, runs it in an emulator (docs/TESTING.md).
+- GitHub runs the PC tests only for a pull request, and only those its files need. A new folder or tool gets a line in
+  `tools/tests-needed.sh`. When in doubt, let it run too much.
 - Only `crates/asobi-engine` may use dexvm (D3). Changes in `vendor/` go in CREDITS.md.
 - Never commit extension files, manga pages or a source repository's address.
 - This repository is, or will be, public. Don't write down which sites or manga the owner reads, not in files, commit messages, issues or
