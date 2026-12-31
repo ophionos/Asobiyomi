@@ -314,7 +314,7 @@ impl App {
     }
 
     /// The interface's settings. The core keeps them; it reads only some of them.
-    fn set(&mut self, reply: Reply, values: &Value) {
+    pub(crate) fn set(&mut self, reply: Reply, values: &Value) {
         let Some(values) = values.as_object() else { return reply.error("bad_request") };
         let room = room_on_card(&self.settings);
         if !self.settings["values"].is_object() {

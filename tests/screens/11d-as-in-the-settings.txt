@@ -1,0 +1,120 @@
+# after 01-first-steps: a manga as a strip and back to the general settings, and its filter and order for all manga.
+wait screen library: 1
+sleep 500
+press right
+press A
+wait screen manga: 500 chapters, newest first
+sleep 500
+press right
+press A
+wait reader: page 1 / 40
+sleep 1000
+press -
+wait menu: Reading settings
+press down
+press A
+sleep 500
+repeat 3 press down
+press A
+wait reader: a long strip (chosen)
+sleep 1500
+press B
+wait screen manga
+sleep 500
+press A
+wait reader: a long strip (chosen)
+sleep 1000
+press -
+wait menu: Reading settings
+sleep 500
+picture a-strip
+press down
+press A
+sleep 500
+repeat 3 press up
+sleep 300
+picture reading-modes
+press A
+wait reader: page 1 / 40
+sleep 500
+press -
+wait menu: Reading settings
+sleep 500
+picture as-in-the-settings
+press B
+press B
+wait screen manga
+sleep 500
+# The first is read, the second gets a bookmark. Only unread ones without a bookmark are left.
+press Y
+sleep 500
+press A
+wait screen manga
+sleep 500
+press down
+press Y
+sleep 500
+repeat 2 press down
+press A
+wait screen manga
+sleep 500
+press -
+wait menu: More
+repeat 3 press down
+press A
+wait choices: Filter chapters
+sleep 500
+press A
+press down
+press A
+press A
+sleep 500
+picture filters
+press B
+wait screen manga: 498 chapters
+press L
+wait screen manga: 498 chapters, oldest first
+sleep 500
+press -
+wait menu: More
+sleep 500
+picture menu
+repeat 4 press down
+press A
+wait menu: Use this order and filter for
+sleep 500
+picture for-all
+press down
+press A
+wait message: Order and filter saved
+sleep 500
+press B
+wait screen library
+press left
+repeat 3 press down
+wait screen browse
+press right
+press A
+wait screen source
+sleep 1500
+# Another manga that was never opened.
+press right
+press A
+wait oldest first
+sleep 500
+picture a-new-one
+press B
+press B
+press left
+repeat 2 press down
+wait screen settings
+press right
+repeat 14 press down
+sleep 500
+picture reset
+press A
+wait question
+press right
+press A
+wait message: All manga now use these settings
+quit

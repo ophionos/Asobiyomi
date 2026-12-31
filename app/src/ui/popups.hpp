@@ -21,6 +21,9 @@ void choose(const std::string& title, const std::vector<std::string>& values, in
 // Any number of them. `chosen` runs when it closes.
 void chooseMany(const std::string& title, const std::vector<std::string>& values, std::vector<bool> on,
     std::function<void(std::vector<bool>)> chosen);
+// The same, but each may be left open, wanted or unwanted: 0, 1 or 2. A goes from one to the next.
+void chooseStates(const std::string& title, const std::vector<std::string>& values, std::vector<int> states,
+    std::function<void(std::vector<int>)> chosen);
 // A question, answered with `yes` or Cancel.
 void ask(const std::string& question, const std::string& yes, std::function<void()> run);
 void inform(const std::string& text);

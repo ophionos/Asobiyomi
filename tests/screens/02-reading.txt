@@ -38,7 +38,7 @@ press -
 press down
 press A
 sleep 500
-press down
+repeat 3 press down
 press A
 wait reader: strip
 sleep 2500

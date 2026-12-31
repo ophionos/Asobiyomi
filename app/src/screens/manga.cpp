@@ -11,7 +11,8 @@
 using namespace brls::literals;
 
 // Mihon's numbers for how chapters are shown (crates/asobi-core/src/reading.rs).
-static constexpr int64_t ASCENDING = 0x1, ONLY_UNREAD = 0x2, ONLY_READ = 0x4, ONLY_DOWNLOADED = 0x8, ONLY_BOOKMARKED = 0x20, FILTERS = 0x7E,
+static constexpr int64_t ASCENDING = 0x1, ONLY_UNREAD = 0x2, ONLY_READ = 0x4, ONLY_DOWNLOADED = 0x8, NOT_DOWNLOADED = 0x10,
+                         ONLY_BOOKMARKED = 0x20, NOT_BOOKMARKED = 0x40, FILTERS = 0x7E,
                          SORT_BY = 0x300, BY_NUMBER = 0x100, BY_DATE = 0x200;
 
 static constexpr float LEFT = 430, TEXT = LEFT - 84, COVER = 144, BESIDE = TEXT - COVER - 16;
@@ -541,11 +542,19 @@ void MangaScreen::menu()
         return;
     const int64_t flags = manga["chapter_flags"];
     const auto show     = [this, flags] {
-        static const std::vector<int64_t> WHICH = { 0, ONLY_UNREAD, ONLY_READ, ONLY_BOOKMARKED, ONLY_DOWNLOADED };
-        const auto selected = std::find(WHICH.begin(), WHICH.end(), flags & FILTERS);
-        popups::choose("manga/show"_i18n,
-            { "manga/show_all"_i18n, "manga/show_unread"_i18n, "manga/show_read"_i18n, "manga/show_bookmarked"_i18n, "manga/show_downloaded"_i18n },
-            selected == WHICH.end() ? -1 : static_cast<int>(selected - WHICH.begin()), [this](int which) { setFlags(FILTERS, WHICH[which]); });
+        // Each: only these, or only the others.
+        static const std::pair<int64_t, int64_t> WHICH[] = { { ONLY_UNREAD, ONLY_READ }, { ONLY_BOOKMARKED, NOT_BOOKMARKED }, { ONLY_DOWNLOADED, NOT_DOWNLOADED } };
+        std::vector<int> states;
+        for (const auto& [only, others] : WHICH)
+            states.push_back(flags & only ? 1 : flags & others ? 2 : 0);
+        popups::chooseStates("manga/show"_i18n, { "manga/show_unread"_i18n, "manga/show_bookmarked"_i18n, "manga/show_downloaded"_i18n }, states,
+            [this, before = states](const std::vector<int>& states) {
+                int64_t set = 0;
+                for (size_t i = 0; i < states.size(); i++)
+                    set |= states[i] == 1 ? WHICH[i].first : states[i] == 2 ? WHICH[i].second : 0;
+                if (states != before)
+                    setFlags(FILTERS, set);
+            });
     };
     const auto sort = [this, flags] {
         const int64_t by   = flags & SORT_BY;
@@ -558,7 +567,20 @@ void MangaScreen::menu()
             { flags & ASCENDING ? "manga/newest_first"_i18n : "manga/oldest_first"_i18n, [this] { turnOrder(); } },
             { "manga/sort"_i18n, sort },
             { "manga/show"_i18n, show },
+            { "manga/for_all"_i18n, [this] { forAll(); } },
             { "downloads/menu"_i18n, [this] { downloadMenu(); } } });
+}
+
+// The order and filter of this manga's chapters for others too.
+void MangaScreen::forAll()
+{
+    const auto use = [this](bool library) {
+        return [this, library] {
+            requests.send({ { "request", "chapter_defaults" }, { "manga", id }, { "library", library } },
+                [](const Json& event) { failed(event) ? complain(event) : popups::message("manga/for_all_done"_i18n); });
+        };
+    };
+    popups::menu("manga/for_all_question"_i18n, { { "manga/for_new"_i18n, use(false) }, { "manga/for_library"_i18n, use(true) } });
 }
 
 void MangaScreen::downloadMenu()

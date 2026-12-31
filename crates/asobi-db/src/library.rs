@@ -274,6 +274,23 @@ impl Library {
         self.db.execute("UPDATE manga SET user_chapter_flags = ?2 WHERE id = ?1", [id, flags]).map(drop)
     }
 
+    /// The same order and filter of chapters for every manga outside the library, and if wanted for those in it. Only the bits in `mask`
+    /// change: the others are kept for backups.
+    pub fn set_all_chapter_flags(&self, flags: i64, mask: i64, library: bool) -> Result<()> {
+        self.db
+            .execute(
+                "UPDATE manga SET user_chapter_flags = (user_chapter_flags & ~?2) | (?1 & ?2)
+                 WHERE (?3 OR user_favorite_at IS NULL) AND user_chapter_flags & ?2 <> ?1 & ?2",
+                params![flags, mask, library],
+            )
+            .map(drop)
+    }
+
+    /// Every manga is read as the settings say.
+    pub fn reset_reader_flags(&self) -> Result<()> {
+        self.db.execute("UPDATE manga SET user_reader_flags = 0 WHERE user_reader_flags <> 0", []).map(drop)
+    }
+
     /// Everything in the library, by title.
     pub fn library(&self) -> Result<Vec<LibraryEntry>> {
         // The description isn't on that screen, and it is most of the data.

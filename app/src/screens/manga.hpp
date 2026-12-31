@@ -29,6 +29,7 @@ class MangaScreen : public Screen
     void mark(const std::vector<int64_t>& chapters, bool on);
     void menu();
     void downloadMenu();
+    void forAll();
     // How the chapters on this screen stand with the downloads.
     void downloads(const Json& event);
     // Choosing several chapters: A picks one, B ends it.
