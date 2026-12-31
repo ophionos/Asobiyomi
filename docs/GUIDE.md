@@ -83,6 +83,12 @@ unread, downloads their next chapters, puts them into categories, or removes the
 one. To sort manga into them, select several, then **Y > Set categories**. A manga can be in more than one; those in none are under "Default".
 **− > Check this category for new chapters** asks only for what is in the open one. Deleting a category keeps its manga in your library.
 
+## To another source
+
+When a source is gone or falls behind: **− > Move to another source** on a manga's page in your library. The app searches your sources for the
+title, and **X** searches for another one. Choose a result: the app compares the chapters and asks. What you have read, bookmarks, the page, the history
+and the settings for this manga go along. **Keep both** leaves the old one in the library too. It is never deleted: search for it at its source, and you can move back.
+
 ## New chapters
 
 **Updates > X** asks the sources of all manga in your library. What they found is in the same list, newest first. A setting does this at each

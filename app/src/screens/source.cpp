@@ -15,10 +15,11 @@ using namespace brls::literals;
 
 static constexpr float GAP = 12, FONT = 20;
 
-SourceScreen::SourceScreen(const Json& source, const std::string& query, bool genre)
+SourceScreen::SourceScreen(const Json& source, const std::string& query, bool genre, const moving::Plans& plan)
     : Screen(source.value("name", ""))
     , source(source)
     , query(query)
+    , plan(plan)
     , mode(query.empty() ? Popular : Search)
     , genre(genre)
 {
@@ -27,7 +28,9 @@ SourceScreen::SourceScreen(const Json& source, const std::string& query, bool ge
 brls::View* SourceScreen::content()
 {
     list = new List(views::saved(views::SOURCES));
-    list->onSelect = [this](size_t index) { Screen::open(new MangaScreen(ids[index])); };
+    list->onSelect = [this](size_t index) {
+        plan ? moving::choose(requests, this->plan, ids[index]) : Screen::open(new MangaScreen(ids[index]));
+    };
     list->onEnd    = [this] {
         if (more && !loading)
             load();
@@ -187,7 +190,7 @@ void SourceScreen::show(const Json& event)
     {
         const int64_t id = manga["id"];
         // Sites repeat a manga when their list moves while it is read.
-        if (!seen.insert(id).second)
+        if (!seen.insert(id).second || (plan && id == plan->from))
             continue;
         const bool favorite = manga.value("favorite", false);
         if (favorite && hide)
@@ -320,6 +323,8 @@ void SourceScreen::filter()
 void SourceScreen::menu()
 {
     std::vector<popups::Choice> choices;
+    if (const auto index = list->current(); index && plan)
+        choices.push_back({ "moving/open"_i18n, [id = ids[*index]] { Screen::open(new MangaScreen(id)); } });
     if (const auto index = list->current())
         choices.push_back({ favorites.count(ids[*index]) ? "manga/drop"_i18n : "manga/keep"_i18n, [this, index = *index] { keep(index); } });
     if (folded)
