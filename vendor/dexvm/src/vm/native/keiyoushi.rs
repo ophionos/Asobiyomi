@@ -29,6 +29,9 @@ pub struct HttpData {
     pub use_cookie_store: bool,
 }
 
+/// Asobiyomi: the host's answer when it only wanted to know the request, see `Vm::start_preparing`.
+pub const PREPARED: i32 = -1;
+
 /// wasm: the host's cookie store, behind the app client's `CookieJar`.
 #[derive(Clone)]
 pub struct CookieStore {
@@ -1927,7 +1930,9 @@ pub(crate) fn rate_limit_interceptor_intercept(vm: &mut Vm, args: &[JValue]) -> 
         }
         _ => false,
     };
-    if should_limit {
+    // Asobiyomi: this request was counted when it was prepared.
+    let answered = vm.answered;
+    if should_limit && !answered {
         loop {
             let now = now_millis();
             let wait_ms = match payload_mut(vm, self_obj) {
@@ -1950,9 +1955,13 @@ pub(crate) fn rate_limit_interceptor_intercept(vm: &mut Vm, args: &[JValue]) -> 
                 _ => 0,
             };
             if wait_ms <= 0 {
+                vm.note_counted(self_obj);
                 break;
             }
-            std::thread::sleep(std::time::Duration::from_millis(wait_ms as u64));
+            if vm.note_wait(wait_ms as u64) {
+                return Err(NatErr::Fatal(crate::vm::JvmError::Fatal("wait".into())));
+            }
+            crate::vm::pause(std::time::Duration::from_millis(wait_ms as u64));
         }
     }
     crate::vm::native::okhttp::chain_proceed(vm, &[chain, request])

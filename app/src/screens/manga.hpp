@@ -1,5 +1,7 @@
 #pragma once
 
+#include <set>
+
 #include "../ui/picture.hpp"
 #include "screen.hpp"
 
@@ -16,6 +18,8 @@ class MangaScreen : public Screen
     // Shows what is stored; then asks the source if that isn't complete, or if the user wants it.
     void load(bool refresh);
     void ask();
+    // Takes a part of the chapters. True once everything is there: then `show` it.
+    bool complete(const Json& event);
     void show(const Json& event);
     void showChapters();
     void favorite();
@@ -23,10 +27,27 @@ class MangaScreen : public Screen
     void markMenu();
     void mark(const std::vector<int64_t>& chapters, bool on);
     void menu();
+    void downloadMenu();
+    // How the chapters on this screen stand with the downloads.
+    void downloads(const Json& event);
+    // Choosing several chapters: A picks one, B ends it.
+    void choose(bool on);
+    void pick(size_t index);
+    void chosenMenu();
+    void sayButtons();
+    // A request that changes chapters, and then what is stored of them.
+    void change(Json request);
+    Item itemOf(const Json& chapter) const;
     void setFlags(int64_t clear, int64_t set);
 
     int64_t id;
     Json manga;
+    Json chapters = Json::array(); // of an answer that isn't complete
+    std::vector<Item> items;       // and what the list shows of them
+    std::set<int64_t> chosen;
+    bool choosing = false;
+    Json fetching; // what the core said last about the downloads
+    core::News news;
     bool asked   = false;
     bool asking  = false;
     bool placed  = false;

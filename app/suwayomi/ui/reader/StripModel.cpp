@@ -24,6 +24,7 @@ StripOptions stripOptionsFrom(const core::RuntimeProfile& profile, const core::R
     options.width = reader.stripWidth;
     options.screensBehind = profile.stripScreensBehind;
     options.screensAhead = profile.stripScreensAhead;
+    options.pagesAheadOnCard = profile.pagesAheadOnCard;
     options.maxZoom = profile.maxZoom;
     options.maxDecodeScale = profile.maxDecodeScale;
     options.zoomPages = profile.stripZoomPages;
@@ -468,6 +469,9 @@ void StripModel::updateWindow() {
             const bool onScreen = item >= first && item < last;
             startLoad(*part, it.page, onScreen ? net::Priority::Reader : net::Priority::Prefetch);
         }
+    }
+    if (page_ >= 0) {
+        backend_.ahead(readingId_, page_ + 1, options_.pagesAheadOnCard);
     }
 }
 

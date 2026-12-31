@@ -1,15 +1,17 @@
-# Screens for 0.1
+# Screens
 
 Made for a 1280 x 720 screen held sideways, and for the TV. Everything works with a controller, and by touch in handheld mode.
 B always goes back, + quits, - opens the screen's menu. The bottom bar shows what the buttons do.
 
 | Screen | Shows | Main actions |
 |---|---|---|
-| Library | Covers in a grid, unread count | A open, X search, Y sort |
+| Library | Covers in a grid, unread count | A open, X search, Y sort, − update, filter, downloads |
+| New | New chapters, grouped by day | A read, X look for more, Y the manga, − what failed |
 | History | Last read first, grouped by day | A continue, X remove |
-| Browse | Installed sources, by language | A open, X search all |
+| Browse | Installed sources, by language | A open, X search all, Y pin |
 | Source | Popular, Latest, Search with filters | A open, X search, Y filter, L and R switch list |
-| Manga | Cover, details, chapters | A read, X library, Y mark read |
+| Manga | Cover, details, chapters | A read, X library, Y one or several chapters, − download, sort, filter |
+| Downloads | What waits, and what is on the card | A what to do with it, X stop and go on, − all of them |
 | Reader | One page, two pages, or a long strip | L and R turn, ZL and ZR zoom, Y rotate |
 | Extensions | Installed, updates, available | A install or update, X remove |
 | Source settings | What the extension offers | as the extension defines |

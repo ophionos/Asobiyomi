@@ -1,6 +1,6 @@
 # after 02-reading
 # library 1000
-wait screen library: 1001
+wait screen library: 100
 press right
 sleep 2000
 picture top
@@ -20,8 +20,10 @@ repeat 3 press ZL
 press left
 press down
 wait list closed
+press down
 wait screen history
 sleep 500
+press up
 press up
 wait screen library
 sleep 500

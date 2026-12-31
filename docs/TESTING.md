@@ -36,6 +36,7 @@ pictures in `build/screens` (`DARK=1` for the dark look). Scripts run side by si
 walk takes about 5 minutes: put something long in a script of its own, so that no other script waits for it. `EMULATOR_RUN=screens tools/run-emulator.sh` runs the same ones in the
 emulator, and `EMULATOR_SCRIPTS` chooses some. `app/src/script.hpp` lists the steps. A script's comments prepare its run:
 
+`12-big` opens a list of 18,000 manga and a manga with 5,000 chapters, and fails if an answer keeps the interface busy.
 `11-awkward` uses content like that of real sites. To see it with real pages, put some in a folder outside the repository and run
 `ASOBI_PAGES=/that/folder tools/test-screens.sh tests/screens/01* tests/screens/02* tests/screens/11*`.
 
@@ -44,6 +45,7 @@ emulator, and `EMULATOR_SCRIPTS` chooses some. `app/src/script.hpp` lists the st
 | `# after 02-reading` | Goes on with a copy of what that script left. Without it the data start empty (on the PC) |
 | `# offline`, `# slow` | No network, or 5 seconds for each answer |
 | `# library 1000` | So many invented manga in the library |
+| `# from 0.1` | A library as version 0.1 left it |
 | `# only on a PC` | The emulator skips it: it passes no mouse on, so touch is tried on the PC only |
 | `# crashed`, `# crashed often` | The last run crashed, or the last two ended early |
 
@@ -75,7 +77,7 @@ SD card layout:
 /switch/asobiyomi/network.json        optional: {"proxy": "http://address:port", "certificates": "file.pem"}
 /switch/asobiyomi/test-sites          optional folder: invented answers instead of the network. With an invented
                                       store in it (`make-test-store`), add https://store.example/repo.json.
-                                      A file `offline` or `slow` in it cuts or slows that network
+                                      A file `offline` or `slow` in it cuts or slows that network. `slow` may hold milliseconds
 /switch/asobiyomi/script              optional: presses buttons by itself, see "Walking through the screens"
 /switch/asobiyomi/crash-last.txt      a report, if the app crashed
 /switch/asobiyomi/autorun             optional: "tests" runs the offline tests and closes, "start" closes at once
@@ -110,7 +112,7 @@ contacted. `EMULATOR_RUN` chooses something else:
 | `kills` | Kills the app at a random moment while it changes a database, 200 times, and checks the database each time | 25 min |
 | `gives-up` | Makes the app give up in two ways, one of them without memory, and expects a crash report of both | 1 min |
 | `network` | The four extensions over real HTTPS, against `tools/test-proxy.py` on the same machine. One accepts only TLS 1.3, one has a wrong certificate | 1 min |
-| `screens` | Walks through every screen (`tests/screens`) and takes pictures | 9 min |
+| `screens` | Walks through every screen (`tests/screens`) and takes pictures. Times of frames are only checked on a PC | 20 min |
 | `live` | The four extensions on their real sites. By hand only: they are other people's servers | 1 min |
 
 - On GitHub: put `[emulator]` in a commit message, `[kills]` or `[live]` for those. It takes the newest `asobiyomi.nro` of the branch, so build that first

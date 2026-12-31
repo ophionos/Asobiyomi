@@ -169,7 +169,7 @@ pub(crate) fn thread_sleep(vm: &mut Vm, args: &[JValue]) -> R {
     if millis < 0 || !(0..=999_999).contains(&nanos) {
         return Err(iae(vm, "invalid sleep duration"));
     }
-    std::thread::sleep(
+    crate::vm::pause(
         std::time::Duration::from_millis(millis as u64)
             + std::time::Duration::from_nanos(nanos as u64),
     );

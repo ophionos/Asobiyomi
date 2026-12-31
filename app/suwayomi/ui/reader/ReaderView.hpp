@@ -47,13 +47,15 @@ class ReaderView : public brls::Box {
     // page's start position (the top; core::startPosition), back at the fit unless keepZoomOnTurn. Another image of the same
     // page (a sharper decode, WP-13) replaces the textures and keeps the zoom and position; the new textures are reserved and
     // made first, and if they don't fit the old ones stay.
+    // Ours: `second` is the page after it, drawn beside it as if both were one.
     void showPage(const image::ImagePtr& image, core::PageFit fit, core::ReadingDirection direction,
-                  const std::string& pageKey, std::optional<core::Side> half = std::nullopt);
+                  const std::string& pageKey, std::optional<core::Side> half = std::nullopt,
+                  const image::ImagePtr& second = nullptr);
     // The GPU budget had no room for the page (S7): it isn't drawn.
     bool textureRefused() const { return refused_; }
-    bool hasPage() const { return !textures_.empty(); }
+    bool hasPage() const { return !sheets_[0].textures.empty(); }
     // The image drawn now (nullptr: none): its decoded size is what the "sharp" rule looks at.
-    const image::ImagePtr& image() const { return image_; }
+    const image::ImagePtr& image() const { return sheets_[0].image; }
     // Goes up with every new page (or half) shown (the activity's test events tell one page from the next). Not for a sharper
     // decode.
     unsigned pageRevision() const { return revision_; }
@@ -112,6 +114,13 @@ class ReaderView : public brls::Box {
 
     // The box the activity's views go into: the reader's screen, laid out upright for the orientation.
     brls::Box* overlay() const { return overlay_; }
+
+    // Ours: empty borders of a page are cut off (image::findContent). Not of a double page shown as halves.
+    void setCrop(bool on);
+    // How much bigger that makes the page on screen. A decode for the whole page has too few pixels then.
+    float cropScale() const;
+    // Ours: everything darker, for the night: 0 is as bright as the console, 0.8 leaves a fifth.
+    void setDim(float dim) { dim_ = dim; }
     // How the console is held; `screen` = this view's real (landscape) size in units. The page starts again at its start,
     // at the fit.
     void setOrientation(core::ReaderOrientation orientation, core::SizeF screen);
@@ -164,7 +173,23 @@ class ReaderView : public brls::Box {
     };
     class PinchRecognizer;
 
+    // The part of a page to show, as shares of its width and height.
+    struct Part {
+        float x = 0, y = 0, width = 1, height = 1;
+    };
+    // A page on the screen: one, or two side by side.
+    struct Sheet {
+        image::ImagePtr image;
+        std::vector<int> textures;  // one per tile, in image->tiles() order
+        std::vector<image::TextureLease> leases;
+        Part part;
+        float across = 0, share = 1;  // where it begins, and its width, as shares of what is drawn
+    };
+
     void freeTextures();
+    void freeTextures(Sheet& sheet);
+    bool makeTextures(Sheet& sheet) { return makeTextures(sheet.image, sheet.textures, sheet.leases); }
+    void drawSheet(NVGcontext* vg, const Sheet& sheet, float x, float y, core::SizeF screen);
     bool makeTextures(const image::ImagePtr& image, std::vector<int>& textures, std::vector<image::TextureLease>& leases);
     void layout(core::SizeF screen);
     void setZoomValue(float zoom);
@@ -185,11 +210,10 @@ class ReaderView : public brls::Box {
     static std::int64_t nowMs();
 
     image::TextureBudget& budget_;
-    image::ImagePtr image_;
     std::string pageKey_;
     std::optional<core::Side> half_;  // WP-13c: the half of the image drawn; nothing = all of it
-    std::vector<int> textures_;  // one per tile, in image_->tiles() order
-    std::vector<image::TextureLease> leases_;
+    Sheet sheets_[2];
+    static core::SizeF shownSize(const Sheet& sheet);
     bool refused_ = false;
     unsigned revision_ = 0;
     unsigned imageRevision_ = 0;
@@ -223,6 +247,9 @@ class ReaderView : public brls::Box {
     bool doubleTapWait_ = true;
     std::optional<PendingTap> pendingTap_;
     bool spinner_ = false;
+    void findParts();
+    bool crop_ = false;
+    float dim_ = 0;
     brls::Box* overlay_ = nullptr;  // a child: borealis deletes it
     core::ReaderOrientation orientation_ = core::ReaderOrientation::Landscape;
     core::SizeF real_{1280, 720};

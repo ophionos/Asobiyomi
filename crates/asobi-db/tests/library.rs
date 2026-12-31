@@ -34,7 +34,8 @@ fn ch(url: &str, number: f64) -> ChapterInfo {
 fn addresses_and_memos_are_kept_exactly() {
     let mut l = new("exact");
     let odd = "/manga/%E3%81%82?x=1#fragment  ";
-    let m = &l.remember(-5, &[info(odd, "A")]).unwrap()[0];
+    let id = l.remember(-5, &[info(odd, "A")]).unwrap()[0].id;
+    let m = l.manga(id).unwrap().unwrap();
     assert_eq!((m.source, m.info.url.as_str(), m.info.memo.as_deref()), (-5, odd, Some("{\"a\": 1}")));
     // The same address at another source is another manga.
     assert_ne!(l.remember(6, &[info(odd, "A")]).unwrap()[0].id, m.id);
@@ -44,13 +45,15 @@ fn addresses_and_memos_are_kept_exactly() {
 fn a_list_does_not_overwrite_details() {
     let mut l = new("details");
     let id = l.remember(1, &[info("/a", "Short")]).unwrap()[0].id;
-    assert_eq!(l.remember(1, &[info("/a", "Other")]).unwrap()[0].info.title, "Other");
+    assert_eq!(l.remember(1, &[info("/a", "Other")]).unwrap()[0].title, "Other");
     l.set_favorite(id, true).unwrap();
     let mut full = info("/ignored", "Full title");
     full.description = "Text".into();
     full.cover = "c.jpg".into();
     l.set_details(id, &full).unwrap();
-    let m = l.remember(1, &[info("/a", "Short")]).unwrap().remove(0);
+    assert_eq!(l.manga(id).unwrap().unwrap().asked_at, l.manga(id).unwrap().unwrap().asked_at.max(1));
+    l.remember(1, &[info("/a", "Short")]).unwrap();
+    let m = l.manga(id).unwrap().unwrap();
     assert_eq!((m.info.title.as_str(), m.info.description.as_str(), m.info.url.as_str()), ("Full title", "Text", "/a"));
     full.cover.clear();
     l.set_details(id, &full).unwrap();
@@ -71,7 +74,7 @@ fn a_new_chapter_list_keeps_what_the_user_did() {
     let fetched = c[2].date_fetch;
     assert!(fetched > 0);
     l.set_read(&[c[2].id, c[3].id], true).unwrap();
-    l.set_bookmark(c[2].id, true).unwrap();
+    l.set_bookmark(&[c[2].id], true).unwrap();
     l.save_progress(c[1].id, 7, false, 1000).unwrap();
     l.save_progress(c[2].id, 0, true, 1000).unwrap();
     assert_eq!(l.manga(id).unwrap().unwrap().unread, 2);
@@ -198,4 +201,63 @@ fn five_thousand_manga() {
     let started = Instant::now();
     assert_eq!(l.merge_chapters(1, &chapters).unwrap(), Merged::default());
     println!("a chapter list without news: {:?}", started.elapsed());
+}
+
+#[test]
+fn downloads_and_their_queue() {
+    let mut l = new("downloads");
+    let manga = l.remember(1, &[info("/a", "A")]).unwrap()[0].id;
+    let list = [ch("/3", 3.0), ch("/2", 2.0), ch("/1", 1.0)];
+    l.merge_chapters(manga, &list).unwrap();
+    let id: Vec<i64> = l.chapters(manga).unwrap().iter().map(|c| c.id).collect();
+    assert_eq!(l.queue_downloads(&[id[2], id[1], 99]).unwrap(), 2);
+    assert_eq!(l.queue_downloads(&[id[2], id[0]]).unwrap(), 1, "it waits already");
+    assert_eq!(l.next_download().unwrap().unwrap().chapter, id[2]);
+    l.download_first(id[0]).unwrap();
+    assert_eq!(l.download_queue().unwrap().iter().map(|d| d.chapter).collect::<Vec<_>>(), [id[0], id[2], id[1]]);
+    assert!(l.download_done(id[2], "a/b.cbz", 700, 20).unwrap());
+    l.download_failed(id[0], "http").unwrap();
+    assert_eq!(l.next_download().unwrap().unwrap().chapter, id[1]);
+    assert_eq!(l.queue_downloads(&[id[0], id[2]]).unwrap(), 1, "the failed one gets another try");
+    assert_eq!(l.download_bytes().unwrap(), 700);
+    assert_eq!(l.chapters(manga).unwrap()[2].download, Some(DownloadState::There));
+
+    // The source no longer lists it, or has it at another address.
+    let merged = l.merge_chapters(manga, &list[..2]).unwrap();
+    assert_eq!((merged.removed, l.chapters(manga).unwrap().len()), (0, 3));
+    let merged = l.merge_chapters(manga, &[ch("/new", 1.0), list[1].clone()]).unwrap();
+    assert_eq!((merged.added, merged.moved, merged.removed), (1, 1, 2), "a waiting one goes");
+    let there = l.downloads(Some(manga)).unwrap();
+    assert_eq!((there.len(), there[0].file.as_str()), (1, "a/b.cbz"));
+    assert_eq!(l.chapter(there[0].chapter).unwrap().unwrap().info.url, "/new");
+    l.set_favorite(manga, true).unwrap();
+    assert!(l.library().unwrap()[0].downloaded);
+    l.forget_downloads(&[there[0].chapter]).unwrap();
+    assert!(l.downloads(None).unwrap().is_empty() && !l.library().unwrap()[0].downloaded);
+}
+
+#[test]
+fn new_chapters_are_listed_once() {
+    let mut l = new("new-chapters");
+    let manga = l.remember(1, &[info("/a", "A")]).unwrap()[0].id;
+    l.set_favorite(manga, true).unwrap();
+    let new = |l: &Library| l.new_chapters((i64::MAX, 0), 50).unwrap().iter().map(|c| c.name.clone()).collect::<Vec<_>>();
+    let mut list = vec![ch("/2", 2.0), ch("/1", 1.0)];
+    l.merge_chapters(manga, &list).unwrap();
+    assert!(new(&l).is_empty(), "the first time all of them are new");
+    list.insert(0, ch("/3", 3.0));
+    list.insert(0, ch("/4", 4.0));
+    for _ in 0..3 {
+        l.merge_chapters(manga, &list).unwrap();
+        assert_eq!(new(&l), ["Chapter 4", "Chapter 3"]);
+    }
+    // Another address for the same chapter isn't news.
+    list[2] = ch("/2b", 2.0);
+    l.merge_chapters(manga, &list).unwrap();
+    assert_eq!(new(&l).len(), 2);
+    let first = &l.new_chapters((i64::MAX, 0), 1).unwrap()[0];
+    let rest = l.new_chapters((first.at, first.chapter), 50).unwrap();
+    assert_eq!((rest.len(), rest[0].name.as_str()), (1, "Chapter 3"));
+    l.set_favorite(manga, false).unwrap();
+    assert!(new(&l).is_empty(), "not in the library");
 }

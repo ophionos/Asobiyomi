@@ -25,10 +25,12 @@ struct ReaderOptions {
     core::ImageSize screen{1280, 720};  // the screen in real pixels: pages decode for it (core::decodeBoxFor)
     int prefetchBehind = 1;             // RuntimeProfile::prefetchBehind
     int prefetchAhead = 3;              // RuntimeProfile::prefetchAhead
+    int pagesAheadOnCard = 0;           // RuntimeProfile::pagesAheadOnCard
     int nextChapterPages = 2;           // RuntimeProfile::nextChapterPrefetchPages
     bool backgroundPrefetch = true;     // RuntimeProfile::backgroundPrefetch: the next chapter's pages near the end
     float maxZoom = 4.0f;               // RuntimeProfile::maxZoom (WP-13)
     float maxDecodeScale = 2.0f;        // RuntimeProfile::maxDecodeScale: the zoomed decode's cap (core::zoomDecodeBox)
+    bool twoPages = false;              // ours: two pages side by side, held as a landscape
     core::SpreadSplit spreadSplit = core::SpreadSplit::Portrait;  // ReaderSettings::splitSpreads (WP-13c)
     // Milliseconds on a steady clock, for the progress timing (the app: appClockMs). Required.
     std::function<std::int64_t()> clock;
@@ -93,6 +95,16 @@ class ReaderModel {
     // A key, tap or swipe toward `side`: step(core::pageStep(side, direction())).
     bool turn(core::Side side);
 
+    void goTo(int page);  // a page of this chapter
+
+    // Ours: two pages side by side, when the screen is wide and the fit is the whole page. The first page is a cover and stands
+    // alone, as do double pages. A step then takes both.
+    void setTwoPages(bool on);
+    // The page beside the one on screen, -1 when it stands alone. It may still be loading: ready() tells.
+    int partner() const;
+    // What belongs on the screen is there.
+    bool ready() const;
+
     void setDirection(core::ReadingDirection direction);
     void setFit(core::PageFit fit);  // the pages load again, decoded for the new fit
     // The screen pages decode for, in real pixels (WP-22: turned to portrait, docked), and the orientation in effect (WP-13c:
@@ -117,6 +129,7 @@ class ReaderModel {
     // The image to draw for the page on screen: the sharper decode once it is there, else the page's own (fit) image.
     // nullptr when the page isn't ready.
     image::ImagePtr shownImage() const;
+    image::ImagePtr shownPartner() const;  // the same for partner()
     // The box the page on screen wants for the zoom it was last given (setPageZoom; the fit's box at zoom 1).
     core::ImageSize wantedBox() const;
     // The box a page wants at `zoom` (the fit's box at zoom 1): what "sharp" is measured against, for the zoom on screen.
@@ -173,11 +186,16 @@ class ReaderModel {
         float zoom = 1;          // as last set (setPageZoom)
         core::ImageSize box;     // the zoomed box; {0, 0} = none (the fit)
         image::ImagePtr image;   // once it is there
+        image::ImagePtr partner; // the page beside it
         bool loading = false;
         net::CancelToken cancel;
     };
 
     void dropZoom();
+    bool pairing() const;
+    bool isSpread(int index) const { return slots_[static_cast<std::size_t>(index)].spread; }
+    void noteProgress();
+    void loadZoomed(int index);
     bool zoomIsForScreen() const;  // zoom_ belongs to the page (and half) on screen
     bool splitting() const;        // spreads split now (the setting and the orientation)
     core::ImageSize boxFor(const Slot& slot) const;

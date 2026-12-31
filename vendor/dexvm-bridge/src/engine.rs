@@ -35,10 +35,35 @@ struct Captured {
     headers: Vec<(String, String)>,
 }
 
+/// Asobiyomi: the answer to one GET request.
+pub struct Ready {
+    pub url: String,
+    pub answer: Result<HttpResp, String>,
+}
+
+/// Asobiyomi: the next request goes to this address, if it is the one that was prepared, gets this answer instead of being sent.
+/// Afterwards [`answer_left`] tells whether it was.
+pub fn give_answer(ready: Ready) {
+    READY.with(|r| *r.borrow_mut() = Some(ready));
+}
+
+pub fn answer_left() -> bool {
+    READY.with(|r| r.borrow_mut().take().is_some())
+}
+
+/// Only the first request of a page can be the prepared one. Another address means that the extension changed its mind.
+fn take_answer(req: &HttpData) -> Option<Result<HttpResp, String>> {
+    let fits = |r: &Ready| req.method == "GET" && req.body.is_none() && r.url == req.url;
+    READY.with(|r| r.borrow_mut().take_if(|r| fits(r))).map(|r| r.answer)
+}
+
 thread_local! {
     static ENGINES: RefCell<Vec<Option<Engine>>> = const { RefCell::new(Vec::new()) };
     static AFTER_GC: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     static CAPTURE: RefCell<Option<Captured>> = const { RefCell::new(None) };
+    // Asobiyomi: requests that were noted instead of sent, and an answer that was fetched before (`prepareImage`).
+    static NOTED: RefCell<Option<Vec<HttpData>>> = const { RefCell::new(None) };
+    static READY: RefCell<Option<Ready>> = const { RefCell::new(None) };
     static LAST_HTTP_ERROR: RefCell<Option<String>> = const { RefCell::new(None) };
     static LAST_CONTENT_TYPE: RefCell<Option<String>> = const { RefCell::new(None) };
     // Image CDNs in front of some sites reject requests without a Referer;
@@ -110,7 +135,12 @@ fn on_http(req: &HttpData) -> HttpResp {
             final_url: String::new(),
         };
     }
-    match crate::host::http_call(req) {
+    let noted = NOTED.with(|n| n.borrow_mut().as_mut().map(|n| n.push(req.clone())).is_some());
+    if noted {
+        let code = dexvm::vm::native::keiyoushi::PREPARED;
+        return HttpResp { code, message: String::new(), headers: Vec::new(), body: None, final_url: String::new() };
+    }
+    match take_answer(req).unwrap_or_else(|| crate::host::http_call(req)) {
         Ok(r) => {
             // After a redirect these are the headers of the last hop.
             let from = if r.final_url.is_empty() { &req.url } else { &r.final_url };
@@ -903,6 +933,7 @@ pub fn dispatch(op: &str, req: &Value) -> R<Value> {
                 "pages" => with_engine(h, |e| op_pages(e, req)),
                 "imageUrl" => with_engine(h, |e| op_image_url(e, req)),
                 "imageRequest" => with_engine(h, |e| op_image_request(e, req)),
+                "prepareImage" => with_engine(h, |e| op_prepare_image(e, req)),
                 "fetchImage" => with_engine(h, |e| op_fetch_image(e, req)),
                 "preferences" => with_engine(h, |e| op_preferences(e, req)),
                 "clickPreference" => with_engine(h, |e| op_click_preference(e, req)),
@@ -1388,6 +1419,28 @@ fn op_image_request(e: &mut Engine, req: &Value) -> R<Value> {
     }
 }
 
+/// Asobiyomi: runs the extension up to the first request for a page's picture, and tells that request instead of sending it. The
+/// host can fetch several at once, and hand each over with [`give_answer`] before `fetchImage`. Finding the address may use the
+/// network as usual.
+fn op_prepare_image(e: &mut Engine, req: &Value) -> R<Value> {
+    let page = page_from(req.get("page").unwrap_or(&Value::Null));
+    let src = source_by_id(e, id_arg(req))?;
+    take_http_error();
+    let url = resolve_image_url(&mut e.k, &src, &page);
+    if url.is_empty() {
+        return Err(err("bad_args", "page has no image url"));
+    }
+    DEFAULT_REFERER.with(|c| *c.borrow_mut() = base_url_of(&mut e.k, &src));
+    e.k.ctx().vm().start_preparing();
+    NOTED.with(|n| *n.borrow_mut() = Some(Vec::new()));
+    let _ = image_response(&mut e.k, &src, &page, &url);
+    let noted = NOTED.with(|n| n.borrow_mut().take()).unwrap_or_default();
+    let wait = e.k.ctx().vm().end_preparing();
+    let _ = e.k.take_java_stack();
+    let first = noted.first().filter(|r| r.method == "GET" && r.body.is_none());
+    Ok(json!({ "imageUrl": url, "wait": wait, "request": first.map(|r| json!({ "url": r.url, "headers": r.headers })) }))
+}
+
 fn op_fetch_image(e: &mut Engine, req: &Value) -> R<Value> {
     use base64::Engine as _;
     let id = id_arg(req);
@@ -1400,7 +1453,10 @@ fn op_fetch_image(e: &mut Engine, req: &Value) -> R<Value> {
     LAST_CONTENT_TYPE.with(|c| *c.borrow_mut() = None);
     DEFAULT_REFERER.with(|c| *c.borrow_mut() = base_url_of(&mut e.k, &src));
     take_http_error();
-    let (bytes, resp_mime) = match image_response(&mut e.k, &src, &page, &url) {
+    e.k.ctx().vm().answered = READY.with(|r| r.borrow().is_some());
+    let response = image_response(&mut e.k, &src, &page, &url);
+    e.k.ctx().vm().answered = false;
+    let (bytes, resp_mime) = match response {
         Ok(resp) => match response_bytes(&mut e.k, resp) {
             Ok(b) => (b, response_content_type(&mut e.k, resp)),
             Err(msg) => return Err(fail(e, "java", msg)),

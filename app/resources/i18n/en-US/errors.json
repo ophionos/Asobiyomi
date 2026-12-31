@@ -6,6 +6,7 @@
   "cancelled": "Stopped.",
   "no_thread": "There is not enough memory to do this. Restart the app.",
   "storage": "The SD card could not be written. Check that it has free space.",
+  "downloads_full": "The space for downloads is full. Remove some, or allow more in the settings.",
   "no_library": "The library could not be opened.",
   "not_found": "It is not there any more.",
   "offline": "There is no internet connection.",

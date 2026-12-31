@@ -11,7 +11,7 @@
 //! | `settings`; `set` with `values` | `settings` with `settings`; `done` |
 //! | `space`; `clear_cache` | `space` with bytes of `covers` and `pages`; `done` |
 //!
-//! extensions.rs and reading.rs list the rest.
+//! extensions.rs, reading.rs, downloads.rs and updates.rs list the rest.
 //!
 //! Any request can end in `error` with a code in `error`, and sometimes `detail`: words from an extension or a site. Codes:
 //! `bad_request`, `unknown_request`, `busy`, `cancelled`, `no_thread`, `storage`, `no_library`, `not_found`; from the network
@@ -19,23 +19,29 @@
 //! the status) and `browser`; from extensions `source`, `memory`, `not_installed`, `extension_broken`; and those in extensions.rs.
 //!
 //! An event with `bytes` comes with that many bytes of data, which [`Core::take_bytes`] hands over. Events with id 0 come from the
-//! core itself: `autorun` with `run` (docs/TESTING.md).
+//! core itself: `autorun` with `run` (docs/TESTING.md), `downloads` (downloads.rs)
+//! and `update` (updates.rs).
 
 mod app;
 mod cache;
+mod chapter_file;
 mod chapter_names;
 mod diagnostics;
+mod downloads;
 mod extensions;
 pub mod ffi;
 mod following;
+mod kept_lists;
 mod last_run;
 mod limits;
 pub mod log;
 mod network;
+mod page_loads;
 mod pool;
 mod reading;
 pub mod signature;
 pub mod stores;
+mod updates;
 mod workers;
 
 use app::Message;
@@ -243,9 +249,9 @@ impl Core {
             let run = Some(text.trim()).filter(|r| matches!(*r, "start" | "writes" | "network" | "abort" | "fill")).unwrap_or("tests");
             let _ = event_sender.send(json!({ "id": 0, "event": "autorun", "run": run }).to_string());
         }
-        let (dir, to_self) = (dir.to_path_buf(), messages.clone());
+        let (dir, to_self, news) = (dir.to_path_buf(), messages.clone(), event_sender.clone());
         let thread =
-            std::thread::Builder::new().name("core".into()).spawn(move || app::run(inbox, to_self, &dir, platform))?;
+            std::thread::Builder::new().name("core".into()).spawn(move || app::run(inbox, to_self, news, &dir, platform))?;
         Ok(Core {
             next: AtomicU64::new(1),
             messages,
@@ -276,6 +282,7 @@ impl Core {
                 blobs.remove(&id);
             }
             let _ = self.event_sender.send(json!({ "id": id, "event": "error", "error": "cancelled" }).to_string());
+            let _ = self.messages.send(Message::Cancelled);
         }
     }
 

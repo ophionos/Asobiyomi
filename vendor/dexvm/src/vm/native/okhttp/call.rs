@@ -903,6 +903,8 @@ fn host_execute(vm: &mut Vm, request: JValue, call: JValue) -> R {
                 return Err(uoe(vm, "no HTTP client registered for this SourceEngine"));
             };
             debug!("DBG HOST fetch {method} {url} hdrs={}", headers.len());
+            // Asobiyomi: only this one was counted before.
+            vm.answered = false;
             http(&crate::vm::native::keiyoushi::HttpData {
                 url: url.clone(),
                 method,
@@ -912,6 +914,9 @@ fn host_execute(vm: &mut Vm, request: JValue, call: JValue) -> R {
             })
         }
     };
+    if resp.code == crate::vm::native::keiyoushi::PREPARED {
+        return Err(NatErr::Fatal(crate::vm::JvmError::Fatal("prepared".into())));
+    }
     if resp.code == 0 {
         // The host could not connect.
         return Err(ioe(vm, resp.message));

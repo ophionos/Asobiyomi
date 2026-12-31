@@ -9,6 +9,7 @@ class MainScreen : public brls::Activity
     enum Name
     {
         Library,
+        New,
         History,
         Browse,
         Extensions,
@@ -29,6 +30,7 @@ class MainScreen : public brls::Activity
 
   private:
     void addTabs();
+    void hear();
 
     bool coreRuns;
     std::function<void()> ready;
@@ -37,4 +39,7 @@ class MainScreen : public brls::Activity
     brls::TabFrame* tabs = nullptr;
     StatusView* status   = nullptr;
     Tab* tab             = nullptr;
+    // What goes on behind the screens.
+    std::unique_ptr<core::News> downloads, update;
+    std::string stuck;
 };

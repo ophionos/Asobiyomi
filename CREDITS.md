@@ -15,7 +15,7 @@
 | [mbedTLS](https://github.com/Mbed-TLS/mbedtls) 3.6.8 | downloaded by `switch/mbedtls.sh` | Apache-2.0 | HTTPS on the Switch |
 | Mozilla's certificates, as [webpki-root-certs](https://github.com/rustls/webpki-roots) | downloaded by cargo | CDLA-Permissive-2.0 | Whom HTTPS trusts |
 | [rsa](https://github.com/RustCrypto/RSA) 0.10 and [p256](https://github.com/RustCrypto/elliptic-curves) 0.14 | downloaded by cargo | MIT or Apache-2.0 | Checking who signed an extension |
-| [suwayomi-nx](https://github.com/RaymarMonte/suwayomi-nx) at `e8e99aa` | `app/suwayomi`: image decoding, page fits, zoom, the strip, the grid and the reader's views and models (`ui/reader`, cut down to one `Backend.hpp`), with tests and test pictures. `app/src/screens/reader.cpp` is adapted from its `ReaderActivity`, `app/src/ui/picture.cpp` from its `CoverImage`. `ui/TextFit` is rewritten. `ui/CoverGrid` gives the kept focus back to the right item, and `image/JpegDecoder.cpp` shows JPEGs that are odd but whole. `core/RuntimeProfile.hpp`, `core/AppConfig.hpp`, `net/Priority.hpp`, `image/ImageLoader`, `images.cmake` and `tests/test_image_loader.cpp` are ours or cut down | Apache-2.0 | Images and the reader |
+| [suwayomi-nx](https://github.com/RaymarMonte/suwayomi-nx) at `e8e99aa` | `app/suwayomi`: image decoding, page fits, zoom, the strip, the grid and the reader's views and models (`ui/reader`, cut down to one `Backend.hpp`), with tests and test pictures. `app/src/screens/reader.cpp` is adapted from its `ReaderActivity`, `app/src/ui/picture.cpp` from its `CoverImage`. `ui/TextFit` is rewritten. `ui/CoverGrid` gives the kept focus back to the right item, `image/JpegDecoder.cpp` shows JPEGs that are odd but whole, `image/DecodedImage.cpp` finds empty borders, and the reader's model and view show two pages side by side. `core/RuntimeProfile.hpp`, `core/AppConfig.hpp`, `net/Priority.hpp`, `image/ImageLoader`, `images.cmake` and `tests/test_image_loader.cpp` are ours or cut down | Apache-2.0 | Images and the reader |
 | [libwebp](https://chromium.googlesource.com/webm/libwebp) 1.6.0 | downloaded by `app/suwayomi/images.cmake` | BSD-3-Clause | WebP images |
 | [libavif](https://github.com/AOMediaCodec/libavif) 1.4.2 | downloaded by `app/suwayomi/images.cmake` | BSD-2-Clause | AVIF images |
 | [dav1d](https://code.videolan.org/videolan/dav1d) 1.5.0 | from devkitPro | BSD-2-Clause | The pictures in AVIF files |
@@ -47,4 +47,8 @@ The behaviour to match is [Mihon](https://github.com/mihonapp/mihon)'s (Apache-2
 - `vendor/dexvm/src/vm/native/okio/buffer.rs`: the calls of okio's `Buffer`, `BufferedSink` and `BufferedSource` that were missing.
 - `vendor/dexvm/src/vm/native/serialization.rs`: a sealed class falls back on the default that the module gives for unknown kinds.
 - `vendor/dexvm/src/vm`: a clean-up also in the middle of a call (`clean_up_in_call`), and JSON data that is shared instead of copied.
+- `vendor/dexvm-bridge/src/engine.rs` (`prepareImage`, `give_answer`) and `vendor/dexvm/src/vm` (`start_preparing`): a page's request can be learned
+  without sending it, and answered later. A limit of requests per second doesn't sleep meanwhile, and counts it once.
+- `vendor/dexvm/src/vm`: how long an extension paused by itself is counted (`pause`), and the members of a JSON object are matched
+  without copying them, nor the names of a class's fields.
 - `vendor/dexvm-bridge/Cargo.toml`: paths, and no release profile.

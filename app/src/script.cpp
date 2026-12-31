@@ -115,6 +115,13 @@ void poll()
         }
         pause = std::chrono::milliseconds(100);
     }
+    else if (verb == "never")
+    {
+        // Since the last button. "steps of an answer": one kept the interface busy for longer than a frame (core.cpp).
+        for (const std::string& line : lines)
+            if (line.find(rest) != std::string::npos)
+                return stop("FAILED script: \"" + line + "\"");
+    }
     else if (verb == "press")
     {
         // While a screen fades in, borealis ignores buttons.

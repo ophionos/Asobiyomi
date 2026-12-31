@@ -152,6 +152,11 @@ pub fn hand_over(bytes: usize) {
     add(-(bytes as isize));
 }
 
+/// The other side of [`hand_over`]: for what another thread asked for and this one will free.
+pub(crate) fn take_over(bytes: usize) {
+    add(bytes as isize);
+}
+
 /// Bytes this thread asked for and has neither given back nor handed over ([`hand_over`]).
 pub fn thread_memory() -> usize {
     USED.try_with(Cell::get).unwrap_or(0).max(0) as usize

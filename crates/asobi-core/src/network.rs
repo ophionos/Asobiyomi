@@ -3,9 +3,11 @@
 use crate::Fail;
 use asobi_engine::{Host, HttpRequest, HttpResponse};
 use asobi_net::{Client, Request};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
+use std::io::Write;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 pub const USER_AGENT: &str =
     "Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36";
@@ -27,6 +29,41 @@ pub fn stop_with(stop: Option<Stop>) {
 
 pub fn stopped() -> bool {
     STOP.with(|s| s.borrow().as_ref().is_some_and(|s| s.load(Ordering::Relaxed)))
+}
+
+/// What the network took of this thread's time.
+#[derive(Clone, Copy, Default)]
+pub struct Spent {
+    pub requests: u32,
+    pub bytes: usize,
+    pub time: Duration,
+}
+
+thread_local! {
+    static SPENT: Cell<Spent> = const { Cell::new(Spent { requests: 0, bytes: 0, time: Duration::ZERO }) };
+}
+
+/// Since this was asked last.
+pub fn spent() -> Spent {
+    SPENT.with(Cell::take)
+}
+
+/// Counts what goes through it.
+pub struct Counted(pub Box<dyn Host>);
+
+impl Host for Counted {
+    fn http(&mut self, r: &HttpRequest) -> Result<HttpResponse, String> {
+        let started = Instant::now();
+        let answer = self.0.http(r);
+        SPENT.with(|s| {
+            let mut spent = s.get();
+            spent.requests += 1;
+            spent.bytes += answer.as_ref().map_or(0, |a| a.body.len());
+            spent.time += started.elapsed();
+            s.set(spent);
+        });
+        answer
+    }
 }
 
 /// The real network. Errors are "code: text".
@@ -108,8 +145,13 @@ impl Host for TestSites {
         if stopped() {
             return Err("cancelled: ".into());
         }
-        if self.store.join("slow").exists() {
-            for _ in 0..100 {
+        // Where a test wants to know what was asked for.
+        if let Ok(mut asked) = std::fs::OpenOptions::new().append(true).open(self.store.join("asked")) {
+            let _ = writeln!(asked, "{}", r.url);
+        }
+        // The file may say how many milliseconds.
+        if let Ok(slow) = std::fs::read_to_string(self.store.join("slow")) {
+            for _ in 0..slow.trim().parse().unwrap_or(5000) / 50 {
                 std::thread::sleep(std::time::Duration::from_millis(50));
                 if stopped() {
                     return Err("cancelled: ".into());

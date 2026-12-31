@@ -6,6 +6,8 @@
 #include <cstdlib>
 #include <mutex>
 #include <stdexcept>
+#include <array>
+#include <cstring>
 #include <string>
 #include <thread>
 #include <vector>
@@ -387,6 +389,43 @@ TEST_SUITE("image") {
         REQUIRE_FALSE(shrunk.ok());
         CHECK(shrunk.error().kind == ImageErrorKind::Cancelled);
         CHECK(took < std::chrono::seconds(5));
+    }
+
+    TEST_CASE("findContent: empty borders are cut off, and only those") {
+        // A grey picture with borders of one color around it: left, top, right, bottom.
+        const auto page = [](int width, int height, std::array<int, 4> border, std::uint8_t color) {
+            image::RgbaImage image;
+            image.size = {width, height};
+            image.pixels.assign(static_cast<std::size_t>(width) * height * 4, 255);
+            for (int y = 0; y < height; ++y) {
+                for (int x = 0; x < width; ++x) {
+                    const bool inside = x >= border[0] && x < width - border[2] && y >= border[1] && y < height - border[3];
+                    std::memset(&image.pixels[(static_cast<std::size_t>(y) * width + x) * 4], inside ? 128 : color, 3);
+                }
+            }
+            return image;
+        };
+        const auto is = [](const image::RgbaImage& image, int x, int y, int width, int height) {
+            const core::TileRect r = image::findContent(image);
+            return r.x == x && r.y == y && r.width == width && r.height == height;
+        };
+        // 400 x 600: 3 pixels of a border stay.
+        CHECK(is(page(400, 600, {40, 60, 20, 0}, 250), 37, 57, 346, 543));
+        CHECK(is(page(400, 600, {40, 60, 20, 30}, 5), 37, 57, 346, 516));
+        // No borders, borders too narrow to matter, and borders of another color.
+        CHECK(is(page(400, 600, {0, 0, 0, 0}, 255), 0, 0, 400, 600));
+        CHECK(is(page(400, 600, {2, 2, 2, 2}, 255), 0, 0, 400, 600));
+        CHECK(is(page(400, 600, {40, 60, 20, 30}, 90), 0, 0, 400, 600));
+        // An empty page, and one with nearly nothing on it.
+        CHECK(is(page(400, 600, {200, 300, 200, 300}, 255), 0, 0, 400, 600));
+        CHECK(is(page(400, 600, {190, 290, 190, 290}, 255), 0, 0, 400, 600));
+        // Dust doesn't stop it.
+        image::RgbaImage dusty = page(400, 600, {40, 60, 20, 0}, 250);
+        dusty.pixels[(10 * 400 + 100) * 4] = 0;
+        CHECK(is(dusty, 37, 57, 346, 543));
+        // What can be seen through has no borders.
+        dusty.hasAlpha = true;
+        CHECK(is(dusty, 0, 0, 400, 600));
     }
 
     TEST_CASE("DecodedImage: tiles, bytes, tile pixels") {

@@ -240,6 +240,33 @@ pub(crate) fn trace_enabled() -> bool {
     *ENABLED.get_or_init(|| std::env::var("DEXVM_TRACE").is_ok())
 }
 
+thread_local! {
+    static PAUSED: std::cell::Cell<std::time::Duration> = const { std::cell::Cell::new(std::time::Duration::ZERO) };
+}
+
+/// Asobiyomi: waits because the program wants to, such as between two requests to a site.
+pub(crate) fn pause(time: std::time::Duration) {
+    std::thread::sleep(time);
+    PAUSED.with(|p| p.set(p.get() + time));
+}
+
+/// Asobiyomi: how long this thread's programs waited so since this was asked last.
+pub fn paused() -> std::time::Duration {
+    PAUSED.with(std::cell::Cell::take)
+}
+
+/// Asobiyomi: what happened between [`Vm::start_preparing`] and [`Vm::end_preparing`].
+#[derive(Default)]
+struct Preparing {
+    /// Held before.
+    monitors: HashMap<u32, usize>,
+    /// Taken since, and not given back.
+    locks: Vec<u32>,
+    /// The limits that counted the request.
+    counted: Vec<u32>,
+    wait: u64,
+}
+
 pub struct Vm {
     /// All dex files of the loaded program. Ids in dex tables (strings,
     /// types, methods, fields) are relative to the file that defines the
@@ -310,6 +337,9 @@ pub struct Vm {
     pub http_cache: native::http_cache::HttpCache,
     #[cfg(feature = "tachiyomi")]
     pub(crate) followed: Option<(String, native::keiyoushi::HttpResp)>,
+    preparing: Option<Preparing>,
+    /// The next request has been counted and answered before: a limit of requests per second lets it pass.
+    pub answered: bool,
     /// Host callback resolving per-host request headers (User-Agent and
     /// Cookie) from a host-owned store. Called right before each HTTP
     /// request with the lowercase host of the request URL (the same string
@@ -460,6 +490,8 @@ impl Vm {
             http_cache: Default::default(),
             #[cfg(feature = "tachiyomi")]
             followed: None,
+            preparing: None,
+            answered: false,
             #[cfg(feature = "tachiyomi")]
             host_headers: None,
             // wasm:
@@ -2643,6 +2675,62 @@ impl Vm {
             self.caught_stacks.pop_front();
         }
         self.caught_stacks.push_back((exc, stack));
+    }
+
+    /// From now on a request may end the call ([`native::keiyoushi::PREPARED`]) in a way that no code of the extension notices: its
+    /// `catch` and `finally` don't run.
+    pub fn start_preparing(&mut self) {
+        self.preparing = Some(Preparing { monitors: self.monitors.clone(), ..Default::default() });
+    }
+
+    /// Gives back the locks that such a call left behind. Returns how many milliseconds to wait before trying again, if a limit of
+    /// requests per second ended it: then the request was not counted.
+    pub fn end_preparing(&mut self) -> u64 {
+        let Some(preparing) = self.preparing.take() else { return 0 };
+        self.monitors = preparing.monitors;
+        if preparing.wait > 0 {
+            for id in preparing.counted {
+                if let Some(object::Native::RateLimiter { timestamps, .. }) =
+                    self.arena.objects.get_mut(id as usize).and_then(|o| o.native.as_mut())
+                {
+                    timestamps.pop();
+                }
+            }
+        }
+        for id in preparing.locks {
+            match self.arena.objects.get_mut(id as usize).and_then(|o| o.native.as_mut()) {
+                Some(object::Native::Mutex { locked } | object::Native::ReentrantLock { locked }) => *locked = false,
+                Some(object::Native::Semaphore(free)) => *free += 1,
+                _ => {}
+            }
+        }
+        preparing.wait
+    }
+
+    /// A limit of requests per second counted the request that is being prepared.
+    pub(crate) fn note_counted(&mut self, limiter: JValue) {
+        if let (Some(p), JValue::Obj(id)) = (&mut self.preparing, limiter) {
+            p.counted.push(id);
+        }
+    }
+
+    /// While preparing, nobody sleeps for a limit: finished pages would wait too. Returns whether the call must end instead.
+    pub(crate) fn note_wait(&mut self, milliseconds: u64) -> bool {
+        self.preparing.as_mut().map(|p| p.wait = milliseconds).is_some()
+    }
+
+    pub(crate) fn note_lock(&mut self, lock: JValue) {
+        if let (Some(p), JValue::Obj(id)) = (&mut self.preparing, lock) {
+            p.locks.push(id);
+        }
+    }
+
+    pub(crate) fn note_unlock(&mut self, lock: JValue) {
+        if let (Some(p), JValue::Obj(id)) = (&mut self.preparing, lock) {
+            if let Some(at) = p.locks.iter().rposition(|l| *l == id) {
+                p.locks.remove(at);
+            }
+        }
     }
 
     pub fn take_java_stack(&mut self) -> Option<String> {

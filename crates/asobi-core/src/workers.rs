@@ -4,10 +4,10 @@
 //! At most [`OPEN_EXTENSIONS`] are open. A job for another one closes the one that was idle longest, or waits.
 
 use crate::limits::{extension_most, EXTENSION_GROWTH, EXTENSION_STACK, OPEN_EXTENSIONS};
-use crate::network::{stop_with, MakeHost, Stop, USER_AGENT};
+use crate::network::{spent, stop_with, Counted, MakeHost, Stop, USER_AGENT};
 use crate::signature::signer;
 use crate::{lock, log};
-use asobi_engine::{give_back, set_host, set_memory_guard, thread_memory, Error, Extension};
+use asobi_engine::{give_back, paused, set_host, set_memory_guard, thread_memory, Error, Extension};
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
@@ -154,7 +154,7 @@ impl Workers {
         let number = state.count;
         let (this, name) = (self.clone(), package.to_string());
         let thread = std::thread::Builder::new().name("extension".into()).stack_size(EXTENSION_STACK).spawn(move || {
-            set_host((this.0.host)());
+            set_host(Box::new(Counted((this.0.host)())));
             let extension = std::fs::read(&installed.file)
                 .map_err(|e| Error::new("file", e.to_string()))
                 .and_then(|apk| match signer(&apk) {
@@ -171,6 +171,7 @@ impl Workers {
                 if !job.stop.load(Ordering::Relaxed) {
                     stop_with(Some(job.stop.clone()));
                     let started = Instant::now();
+                    (spent(), paused());
                     (job.work)(extension.as_ref());
                     stop_with(None);
                     // Mostly a slow site. In an emulator, or on a console that is too slow, the extension itself.

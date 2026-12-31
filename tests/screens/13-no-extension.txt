@@ -1,0 +1,47 @@
+# after 05b-downloads: a downloaded chapter opens although its extension was removed, and there is no network.
+# offline
+wait screen library
+repeat 4 press down
+wait screen extensions
+press right
+press X
+wait question
+press right
+press A
+wait screen extensions
+sleep 500
+picture removed
+press left
+repeat 4 press up
+wait screen library
+press right
+press -
+press down
+press A
+wait choices
+sleep 500
+press A
+press B
+wait screen library: 1
+sleep 1000
+picture downloaded-only
+press A
+wait screen manga
+sleep 1000
+press -
+repeat 3 press down
+press A
+wait menu: Show
+repeat 4 press down
+press A
+wait screen manga
+sleep 1000
+picture downloaded-chapters
+press right
+press A
+wait reader: 
+sleep 2500
+picture reader
+press B
+wait screen manga
+quit

@@ -166,6 +166,7 @@ pub(crate) fn mutex_lock(vm: &mut Vm, args: &[JValue]) -> R {
         return Err(npe(vm));
     };
     *locked = true;
+    vm.note_lock(args[0]);
     Ok(JValue::Null)
 }
 pub(crate) fn mutex_try_lock(vm: &mut Vm, args: &[JValue]) -> R {
@@ -176,6 +177,7 @@ pub(crate) fn mutex_try_lock(vm: &mut Vm, args: &[JValue]) -> R {
         return Ok(JValue::Int(0));
     }
     *locked = true;
+    vm.note_lock(args[0]);
     Ok(JValue::Int(1))
 }
 /// wasm: `unlock` on an unlocked mutex throws IllegalStateException, as
@@ -456,7 +458,7 @@ pub(crate) fn coroutines_delay(vm: &mut Vm, args: &[JValue]) -> R {
             vm.pending_suspend = Some((args[1], due_at_ms));
             return Ok(vm.coroutine_suspended_token());
         }
-        std::thread::sleep(std::time::Duration::from_millis(millis as u64));
+        crate::vm::pause(std::time::Duration::from_millis(millis as u64));
     }
     Ok(lazy_unit_instance(vm))
 }

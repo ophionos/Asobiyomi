@@ -13,6 +13,8 @@ struct Item
     std::string subtitle {}; // rows only
     std::string detail {};   // rows: at the right end; covers: a small tag on the picture
     std::string picture {};  // a name from images.hpp
+    std::string mark {};     // rows: small pictures before the detail
+    bool chosen   = false;   // rows: one of several that were picked
     int badge     = 0;       // covers: a number on the picture
     bool dim      = false;   // finished, or not to be used
     bool heading  = false;   // rows only: a title above others. It can't be chosen
@@ -38,6 +40,8 @@ class List : public snx::ui::CoverGrid, private snx::ui::GridSource
     void add(std::vector<Item> items);
     // The same number of items with other words.
     void change(std::vector<Item> items);
+    // One item with other words.
+    void change(size_t index, Item item);
     void focusOn(size_t index);
     // A screenful up or down.
     void leap(int by);

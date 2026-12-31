@@ -46,6 +46,8 @@ struct World : ui::Backend, image::Fetcher {
         };
     }
     std::string pageName(std::int64_t id, int index) override { return std::to_string(id) + "/" + std::to_string(index); }
+    std::vector<int> onCard;  // chapter, from, count
+    void ahead(std::int64_t id, int from, int count) override { onCard = {static_cast<int>(id), from, count}; }
     void save(const ui::Progress& p) override {
         saved.push_back(p);
         facts[p.chapter].lastPage = p.finished ? 0 : p.page;
@@ -81,6 +83,7 @@ struct Paged : World {
         : model(*this, loader, direction, core::PageFit::Screen, options(*this)) {}
     static ui::ReaderOptions options(World& w) {
         ui::ReaderOptions o;
+        o.pagesAheadOnCard = 6;
         o.clock = [&w] { return w.now; };
         return o;
     }
@@ -95,6 +98,7 @@ struct Strip : World {
     Strip() : model(*this, loader, options(*this)) {}
     static ui::StripOptions options(World& w) {
         ui::StripOptions o;
+        o.pagesAheadOnCard = 6;
         o.clock = [&w] { return w.now; };
         return o;
     }
@@ -116,6 +120,9 @@ TEST_SUITE("reader") {
         r.settle();
         CHECK(r.model.page(3).state == Shown::Waiting);
         CHECK(r.model.page(8).state == Shown::Ready);
+        CHECK(r.onCard == std::vector<int>{1, 6, 6});  // more of them wait on the card
+        r.model.park();
+        CHECK(r.onCard[2] == 0);
     }
 
     TEST_CASE("right to left, the left side goes on") {
@@ -245,6 +252,67 @@ TEST_SUITE("reader") {
         CHECK(r.model.halfSide() == Side::Left);
         r.model.setScreen({1280, 720}, core::ReaderOrientation::Landscape);
         CHECK_FALSE(r.model.split());
+    }
+
+    TEST_CASE("two pages side by side: the cover alone, then two at a time, and a double page alone") {
+        Paged r;
+        r.wide = {"1/5"};
+        r.model.setTwoPages(true);
+        r.open(1, 0);
+        CHECK(r.model.partner() == -1);
+        r.model.step(1);
+        r.settle();
+        CHECK(r.model.position() == 1);
+        CHECK(r.model.partner() == 2);
+        REQUIRE(r.model.ready());
+        CHECK(r.model.shownPartner() == r.model.page(2).image);
+        // Zoomed, both are decoded again.
+        r.model.setPageZoom(2);
+        r.settle();
+        CHECK(r.model.shownImage() != r.model.page(1).image);
+        CHECK(r.model.shownPartner() != r.model.page(2).image);
+        r.model.step(1);
+        r.settle();
+        CHECK(r.model.position() == 3);
+        CHECK(r.model.partner() == 4);
+        r.model.step(1);
+        r.settle();
+        CHECK(r.model.position() == 5);
+        CHECK(r.model.partner() == -1);  // a double page
+        r.model.step(-1);
+        CHECK(r.model.position() == 3);
+        r.model.step(1);
+        r.model.step(1);
+        r.settle();
+        CHECK(r.model.position() == 6);
+        r.model.step(1);
+        r.settle();
+        CHECK(r.model.position() == 8);
+        CHECK(r.model.partner() == 9);
+        CHECK(r.saved.back().finished);  // the last page is on the screen
+        r.model.step(1);
+        CHECK_FALSE(r.model.onPage());
+        r.model.step(-1);
+        CHECK(r.model.position() == 8);
+        // Not when the console is held sideways, nor when one of them is broken.
+        r.model.setScreen({720, 1280}, core::ReaderOrientation::PortraitLeft);
+        CHECK(r.model.partner() == -1);
+        r.model.setScreen({1280, 720}, core::ReaderOrientation::Landscape);
+        r.settle();
+        r.model.goTo(1);
+        r.settle();
+        CHECK(r.model.partner() == 2);
+    }
+
+    TEST_CASE("two pages side by side: one that fails leaves the other to be read") {
+        Paged r;
+        r.broken = {"1/4"};
+        r.model.setTwoPages(true);
+        r.open(1, 3);
+        CHECK(r.model.partner() == -1);
+        CHECK(r.model.ready());
+        r.model.step(1);
+        CHECK(r.model.position() == 4);
     }
 
     TEST_CASE("nothing happens after it is gone") {

@@ -34,6 +34,7 @@ struct StripOptions {
     core::StripWidth width = core::StripWidth::Half;                           // ReaderSettings::stripWidth
     double screensBehind = 1;  // RuntimeProfile::stripScreensBehind
     double screensAhead = 3;   // RuntimeProfile::stripScreensAhead
+    int pagesAheadOnCard = 0;  // RuntimeProfile::pagesAheadOnCard
     float maxZoom = 4;         // RuntimeProfile::maxZoom (WP-13d)
     float maxDecodeScale = 4;  // RuntimeProfile::maxDecodeScale: the sharper decode's cap (core::stripZoomDecodeBox)
     int zoomPages = 2;         // RuntimeProfile::stripZoomPages: at most this many pages on screen decode sharper

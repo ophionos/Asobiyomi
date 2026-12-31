@@ -21,11 +21,13 @@ ReaderOptions readerOptionsFrom(const core::RuntimeProfile& profile, const core:
     ReaderOptions options;
     options.prefetchBehind = profile.prefetchBehind;
     options.prefetchAhead = profile.prefetchAhead;
+    options.pagesAheadOnCard = profile.pagesAheadOnCard;
     options.nextChapterPages = profile.nextChapterPrefetchPages;
     options.backgroundPrefetch = profile.backgroundPrefetch;
     options.maxZoom = profile.maxZoom;
     options.maxDecodeScale = profile.maxDecodeScale;
     options.spreadSplit = reader.splitSpreads;
+    options.twoPages = reader.twoPages;
     return options;
 }
 
@@ -111,6 +113,7 @@ void ReaderModel::retry() {
 
 void ReaderModel::park() {
     leaveChapter();
+    backend_.ahead(chapter_.id, 0, 0);
     nextCancel_.cancel();
     if (next_) {
         for (Slot& slot : next_->slots) {
@@ -223,6 +226,9 @@ void ReaderModel::showList(const ChapterPages& list, std::vector<Slot> ready, St
         page = count - 1;
     }
     position_ = count == 0 ? 0 : std::clamp(page, 0, count - 1);  // no pages: the "next chapter" screen
+    if (start.kind == Start::Kind::Last && pairing() && count >= 3) {
+        position_ = count - 2;
+    }
     half_ = start.kind == Start::Kind::Last ? 1 : 0;  // back from the next chapter: a spread's last half
 
     state_ = State::Ready;
@@ -242,7 +248,12 @@ bool ReaderModel::step(int delta) {
         changed();
         return true;
     }
-    const int target = position_ + delta;
+    int target = position_ + delta;
+    if (delta == 1 && partner() >= 0) {
+        target = position_ + 2;
+    } else if (delta == -1 && pairing() && position_ >= 3 && !isSpread(position_ - 1) && !isSpread(position_ - 2)) {
+        target = position_ - 2;
+    }
     if (target > pageCount()) {
         const Chapter* next = nextChapter();
         if (next == nullptr) {
@@ -272,11 +283,62 @@ bool ReaderModel::turn(core::Side side) {
     return step(core::pageStep(side, direction_));
 }
 
+void ReaderModel::goTo(int page) {
+    if (state_ != State::Ready || pageCount() == 0) {
+        return;
+    }
+    position_ = std::clamp(page, 0, pageCount() - 1);
+    half_ = 0;
+    arrive();
+    changed();
+}
+
+void ReaderModel::setTwoPages(bool on) {
+    if (on == options_.twoPages) {
+        return;
+    }
+    options_.twoPages = on;
+    dropZoom();
+    if (state_ == State::Ready) {
+        updateWindow();
+        noteProgress();
+    }
+    changed();
+}
+
+bool ReaderModel::pairing() const {
+    return options_.twoPages && orientation_ == core::ReaderOrientation::Landscape && fit_ == core::PageFit::Screen;
+}
+
+int ReaderModel::partner() const {
+    const int next = position_ + 1;
+    if (!pairing() || state_ != State::Ready || position_ < 1 || next >= pageCount() || isSpread(position_) || isSpread(next)) {
+        return -1;
+    }
+    // One that failed must not keep the other from being read. It says so when it is turned to.
+    return page(next).state == ReaderPage::State::Failed ? -1 : next;
+}
+
+bool ReaderModel::ready() const {
+    if (state_ != State::Ready || !onPage() || current().state != ReaderPage::State::Ready) {
+        return false;
+    }
+    const int beside = partner();
+    return beside < 0 || page(beside).state == ReaderPage::State::Ready;
+}
+
+void ReaderModel::noteProgress() {
+    if (!onPage()) {
+        return;
+    }
+    const int beside = partner();
+    const int last = beside >= 0 && ready() ? beside : position_;
+    progress_.shown(chapter_.id, position_, last == pageCount() - 1);
+}
+
 void ReaderModel::arrive() {
     dropZoom();  // a zoomed decode belongs to the page it was made for; the reader asks again for the new one
-    if (onPage()) {
-        progress_.shown(chapter_.id, position_, position_ == pageCount() - 1);
-    }
+    noteProgress();
     // A page that failed for want of the server loads again when it is turned to (updateWindow starts it).
     if (onPage() && failedForNetwork(slots_[static_cast<std::size_t>(position_)].page)) {
         resetSlot(slots_[static_cast<std::size_t>(position_)]);
@@ -295,7 +357,8 @@ void ReaderModel::updateWindow() {
         return;
     }
     const int centre = std::clamp(position_, 0, count - 1);
-    const std::vector<int> wanted = core::prefetchOrder(centre, count, options_.prefetchBehind, options_.prefetchAhead);
+    const std::vector<int> wanted = core::prefetchOrder(
+        centre, count, options_.prefetchBehind + (pairing() ? 1 : 0), options_.prefetchAhead + (pairing() ? 1 : 0));
     const std::set<int> window(wanted.begin(), wanted.end());
     for (int i = 0; i < count; ++i) {
         Slot& slot = slots_[static_cast<std::size_t>(i)];
@@ -305,13 +368,14 @@ void ReaderModel::updateWindow() {
     }
     for (const int i : wanted) {
         Slot& slot = slots_[static_cast<std::size_t>(i)];
-        const net::Priority priority = i == position_ ? net::Priority::Reader : net::Priority::Prefetch;
+        const net::Priority priority = i == position_ || i == partner() ? net::Priority::Reader : net::Priority::Prefetch;
         if (slot.page.state == ReaderPage::State::Waiting) {
             startLoad(slot, chapter_.id, i, priority);
         } else {
             sharpenSpread(slot, chapter_.id, i, priority);  // e.g. a spread prefetched with the next chapter
         }
     }
+    backend_.ahead(chapter_.id, centre + 1, options_.pagesAheadOnCard);
     if (options_.backgroundPrefetch && options_.nextChapterPages > 0 &&
         core::nearChapterEnd(centre, count, options_.prefetchAhead) && !next_ && nextChapter() != nullptr) {
         requestNext();
@@ -375,6 +439,9 @@ void ReaderModel::onLoaded(std::int64_t chapterId, int index, const image::Image
         }
         if (slots == &slots_) {
             reloadNetworkFailures();
+            if (index == position_ || index == position_ + 1) {
+                noteProgress();  // the page beside may be the last one
+            }
         }
     } else if (page.reloading) {
         page.reloading = false;  // the doubled decode didn't come (busy, memory): the smaller image stays, scaled by the GPU
@@ -577,28 +644,34 @@ void ReaderModel::setPageZoom(float zoom) {
     zoom_.half = half();
     zoom_.zoom = zoom;
     zoom_.box = box;
+    loadZoomed(position_);
+    if (partner() >= 0) {
+        loadZoomed(partner());
+    }
+    changed();
+}
+
+void ReaderModel::loadZoomed(int index) {
+    const Slot& slot = slots_[static_cast<std::size_t>(index)];
+    const core::ImageSize box = zoom_.box;
     if (image::ImagePtr hit = images_.cached(slot.url, box, image::ImageKind::Page)) {
-        zoom_.image = std::move(hit);
-        changed();
+        (index == zoom_.index ? zoom_.image : zoom_.partner) = std::move(hit);
         return;
     }
     zoom_.loading = true;
-    const net::CancelToken token = zoom_.cancel;
-    const std::int64_t chapterId = chapter_.id;
-    const int index = position_;
-    const int half = zoom_.half;
-    images_.load(image::LoadRequest{slot.url, box, net::Priority::Reader, image::ImageKind::Page},
-                 token,
-                 [this, token, chapterId, index, half, box](const image::ImageResult& result) {
-                     if (token.cancelled() || zoom_.chapterId != chapterId || zoom_.index != index ||
-                         zoom_.half != half || zoom_.box != box) {
-                         return;  // turned away, zoomed again, or the model is gone
+    // Turned away, zoomed again, or the model is gone: then the token is cancelled (dropZoom).
+    images_.load(image::LoadRequest{slot.url, box, net::Priority::Reader, image::ImageKind::Page}, zoom_.cancel,
+                 [this, token = zoom_.cancel, index](const image::ImageResult& result) {
+                     if (token.cancelled()) {
+                         return;
                      }
-                     zoom_.loading = false;
-                     if (result.ok()) {
-                         zoom_.image = result.value();
+                     if (index == zoom_.index) {
+                         zoom_.loading = false;
                      }
                      // A failed zoomed decode (busy, memory) isn't an error: the fit's image stays, scaled by the GPU.
+                     if (result.ok()) {
+                         (index == zoom_.index ? zoom_.image : zoom_.partner) = result.value();
+                     }
                      changed();
                  });
 }
@@ -611,6 +684,14 @@ image::ImagePtr ReaderModel::shownImage() const {
         return zoom_.image;
     }
     return current().image;
+}
+
+image::ImagePtr ReaderModel::shownPartner() const {
+    const int beside = partner();
+    if (beside < 0) {
+        return nullptr;
+    }
+    return zoom_.partner && zoomIsForScreen() ? zoom_.partner : page(beside).image;
 }
 
 core::ImageSize ReaderModel::wantedBox() const {

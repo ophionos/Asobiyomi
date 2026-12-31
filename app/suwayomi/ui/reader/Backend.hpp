@@ -16,6 +16,7 @@ struct Chapter {
     std::string name;
     bool read = false;
     int lastPage = 0;  // where it was left
+    bool missing = false;  // neither on the card nor to be had now
 };
 
 struct ChapterPages {
@@ -47,6 +48,8 @@ class Backend {
                        std::function<void(const ChapterPages&, const ReaderError&)> done) = 0;
     // The page's name for the image loader.
     virtual std::string pageName(std::int64_t chapter, int index) = 0;
+    // Loads these pages onto the card, in place of those it was asked for before. Asked again and again with the same.
+    virtual void ahead(std::int64_t chapter, int from, int count) = 0;
     virtual void save(const Progress& progress) = 0;
 };
 

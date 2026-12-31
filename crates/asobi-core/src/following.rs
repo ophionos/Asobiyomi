@@ -1,7 +1,7 @@
 //! Which chapter comes next. Sites list a chapter once for each translation and each group; a reader wants it once, in a language
 //! they read, and from the same people as before if they made it (D32). The language is a tag in front of the group: "[en] Group".
 
-use asobi_db::Chapter;
+use asobi_db::{Chapter, DownloadState};
 
 /// The languages the user chose, for sources in several languages.
 pub(crate) struct Languages(pub(crate) Vec<String>);
@@ -13,7 +13,7 @@ impl Languages {
     }
 
     /// In a language the user reads, or in no known one.
-    fn fits(&self, c: &Chapter) -> bool {
+    pub(crate) fn fits(&self, c: &Chapter) -> bool {
         language(c).is_none_or(|l| self.has(l))
     }
 }
@@ -41,7 +41,8 @@ pub(crate) fn step(chapters: &[Chapter], at: usize, forward: bool, languages: &L
     // The first of the best.
     same.min_by_key(|&i| {
         let c = &chapters[i];
-        (c.info.scanlators != from.info.scanlators, language(c) != language(from))
+        // One that is on the card opens at once, and without a network.
+        (c.download != Some(DownloadState::There), c.info.scanlators != from.info.scanlators, language(c) != language(from))
     })
 }
 
@@ -75,7 +76,7 @@ mod tests {
             let info = ChapterInfo {
                 url: i.to_string(), name: String::new(), scanlators: by.to_string(), number: *number, date_upload: 0, memo: None,
             };
-            Chapter { id: i as i64, manga: 1, info, order: i as i64, read: *read, bookmark: false, last_page: 0, date_fetch: 0 }
+            Chapter { id: i as i64, manga: 1, info, order: i as i64, read: *read, bookmark: false, last_page: 0, date_fetch: 0, download: None }
         };
         chapters.iter().enumerate().map(one).collect()
     }
@@ -107,6 +108,16 @@ mod tests {
         for at in 0..5 {
             assert_eq!(step(&all, at, true, &english()), Some(at + 1));
         }
+    }
+
+    #[test]
+    fn a_downloaded_one_comes_first() {
+        let mut all = list(&[(1.0, "[en] A", false), (2.0, "[en] A", false), (2.0, "[en] B", false), (3.0, "[en] A", false)]);
+        assert_eq!(step(&all, 0, true, &english()), Some(1));
+        all[2].download = Some(DownloadState::Waiting);
+        assert_eq!(step(&all, 0, true, &english()), Some(1));
+        all[2].download = Some(DownloadState::There);
+        assert_eq!(step(&all, 0, true, &english()), Some(2));
     }
 
     #[test]

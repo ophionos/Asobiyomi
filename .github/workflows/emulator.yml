@@ -42,7 +42,7 @@ jobs:
       - name: Tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xvfb xdotool imagemagick tesseract-ocr tesseract-ocr-eng mesa-vulkan-drivers libgl1-mesa-dri python3-pil llvm-18 libicu74 libpulse0
+          sudo apt-get install -y --no-install-recommends xvfb xdotool imagemagick tesseract-ocr tesseract-ocr-eng mesa-vulkan-drivers libgl1-mesa-dri python3-pil llvm-18 libicu74 libpulse0 libcurl4-openssl-dev
       - run: tools/fetch-fixtures.sh
       - name: The diagnostics
         run: tools/run-emulator.sh built/asobiyomi.nro built/asobiyomi.elf
@@ -54,6 +54,13 @@ jobs:
         run: |
           mkdir -p .emulator-starts && cp -r .emulator/app .emulator-starts/
           EMULATOR_DIR="$PWD/.emulator-starts" tools/run-emulator.sh built/asobiyomi.nro built/asobiyomi.elf
+      - name: A walk through all screens
+        if: success() || failure()
+        env:
+          EMULATOR_RUN: screens
+        run: |
+          mkdir -p .emulator-screens && cp -r .emulator/app .emulator-screens/
+          EMULATOR_DIR="$PWD/.emulator-screens" tools/run-emulator.sh built/asobiyomi.nro built/asobiyomi.elf
       - name: HTTPS, against a server on this machine
         if: success() || failure()
         env:
@@ -78,6 +85,7 @@ jobs:
           path: |
             .emulator/screen-*.png
             .emulator-starts/screen-*.png
+            .emulator-screens/screen-*.png
             .emulator-net/screen-*.png
           include-hidden-files: true
           retention-days: 14

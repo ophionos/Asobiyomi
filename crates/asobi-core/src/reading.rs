@@ -2,43 +2,67 @@
 //!
 //! | Request | Events |
 //! |---|---|
-//! | `browse` with `source`, `list`: `popular`, `latest` or `search`, `query`, `filters`, `page` | `manga`: a list of `id`, `title`, `favorite`; `more` |
+//! | `browse` with `source`, `list`: `popular`, `latest` or `search`, `query`, `filters`, `page`; `fresh`: not what is kept (kept_lists.rs) | `manga`: a list of `id`, `title`, `favorite`; `more` |
 //! | `filters` with `source` | `filters`: a list to show, change and give back to `browse` |
 //! | `manga` with `id`, `refresh`: ask the source | `manga` (below) |
 //! | `favorite` with `manga`, `on` | `done` |
 //! | `flags` with `manga`, and `chapters` or `reader`: Mihon's numbers | `manga` |
 //! | `read` with `chapters` (ids), `on` | `done` |
-//! | `library` with `sort`: `title`, `added`, `read` or `unread`, `down`, `query` | `library`: a list of `id`, `title`, `unread` |
+//! | `bookmark` with `chapters` (ids), `on` | `done` |
+//! | `library` with `sort`: `title`, `added`, `read` or `unread`, `down`, `query`, and perhaps `downloaded`, `unread`, `started`, `bookmarked`, `completed`: true for only those, false for only the others | `library`: a list of `id`, `title`, `unread` |
 //! | `history` with `before` | `history`: a list, newest first; `more` |
 //! | `forget` with `manga`, or none for all | `done` |
-//! | `pages` with `chapter` | `pages` with `count`, and `chapter`, `previous`, `next`, `manga` |
+//! | `pages` with `chapter` | `pages` with `count`, and `chapter`, `previous`, `next`, `manga`, `online` |
 //! | `progress` with `chapter`, `page`, `finished`, `seconds` | `done` |
+//! | `reading_ended`: the reader was closed | `done` |
 //! | `image` with `kind`: `cover` and `manga`; `page`, `chapter` and `index`; or `icon` and `package`. `fresh`: not from the card | `image` with data |
+//! | `ahead` with `chapter`, `from`, `count`: loads pages onto the card, in place of the last such request | `done` |
 //!
-//! `manga` holds what is stored about it, its `chapters` in the order to show them, and `next`: the chapter to continue with.
+//! `manga` holds what is stored about it, its `chapters` in the order to show them, and `next`: the chapter to continue with. `old`:
+//! a visit should ask the source. `others`: sources from which the library has a manga of the same title.
+//!
+//! With `parts`, long lists of manga (`browse`) and chapters (`manga`, `flags`) come as several events `part`, and what is left in
+//! the last one, so that the interface can draw in between.
 
 use crate::following::{next_chapter, step, Languages};
-use crate::app::{App, Pages};
+use crate::app::App;
 use crate::cache::{key, Cache};
-use crate::limits::{HISTORY, PAGE_LISTS};
-use crate::network::{get, Stop};
+use crate::downloads::ids;
+use crate::kept_lists::{send_list, Which};
+use crate::limits::{HISTORY, LIST_PART, MANGA_OLD};
+use crate::network::{get, spent, Stop};
+use crate::page_loads::Place;
 use crate::{chapter_names, lock, log, Fail, Reply};
-use asobi_db::{Chapter, ChapterInfo, Manga, MangaInfo};
-use asobi_engine::Error;
+use asobi_db::{now_ms, Chapter, DownloadState, ChapterInfo, LibraryEntry, Manga, MangaInfo, Merged};
+use asobi_engine::{Error, Extension, Page};
 use serde_json::{json, Value};
 use std::cmp::Ordering::Equal;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 // Mihon's bits for how chapters are shown, so that a backup fits.
 const ASCENDING: i64 = 0x1;
 const ONLY_UNREAD: i64 = 0x2;
 const ONLY_READ: i64 = 0x4;
+const ONLY_DOWNLOADED: i64 = 0x8;
+const NOT_DOWNLOADED: i64 = 0x10;
 const ONLY_BOOKMARKED: i64 = 0x20;
 const NOT_BOOKMARKED: i64 = 0x40;
 const SORT_BY: i64 = 0x300;
 const BY_NUMBER: i64 = 0x100;
 const BY_DATE: i64 = 0x200;
 const BY_NAME: i64 = 0x300;
+
+/// What the library can be narrowed down to: only those that fit, or only those that don't.
+type Fits = fn(&LibraryEntry) -> bool;
+const FILTERS: &[(&str, Fits)] = &[
+    ("downloaded", |e| e.downloaded),
+    ("unread", |e| e.manga.unread > 0),
+    ("started", |e| e.manga.unread < e.manga.chapters || e.last_read_at.is_some()),
+    ("bookmarked", |e| e.bookmarked),
+    ("completed", |e| e.manga.info.status == COMPLETED),
+];
+const COMPLETED: i64 = 2;
 
 fn stored(m: asobi_engine::Manga) -> MangaInfo {
     MangaInfo {
@@ -95,7 +119,7 @@ fn chapter_for_source(c: &ChapterInfo) -> asobi_engine::Chapter {
 }
 
 /// From the first chapter to the newest, whatever the user sorts by. `chapters` come in the source's order: newest first.
-fn in_reading_order(mut chapters: Vec<Chapter>, flags: i64) -> Vec<Chapter> {
+pub(crate) fn in_reading_order(mut chapters: Vec<Chapter>, flags: i64) -> Vec<Chapter> {
     chapters.reverse();
     match flags & SORT_BY {
         BY_NUMBER => chapters.sort_by(|a, b| a.info.number.partial_cmp(&b.info.number).unwrap_or(Equal)),
@@ -107,8 +131,11 @@ fn in_reading_order(mut chapters: Vec<Chapter>, flags: i64) -> Vec<Chapter> {
 }
 
 fn shown(c: &Chapter, flags: i64) -> bool {
+    let there = c.download == Some(DownloadState::There);
     !(flags & ONLY_UNREAD != 0 && c.read
         || flags & ONLY_READ != 0 && !c.read
+        || flags & ONLY_DOWNLOADED != 0 && !there
+        || flags & NOT_DOWNLOADED != 0 && there
         || flags & ONLY_BOOKMARKED != 0 && !c.bookmark
         || flags & NOT_BOOKMARKED != 0 && c.bookmark)
 }
@@ -117,9 +144,37 @@ fn genres(m: &Manga) -> Vec<&str> {
     m.info.genre.split(',').map(str::trim).filter(|g| !g.is_empty()).collect()
 }
 
+/// A manga's details and chapters. On the extension's thread.
+pub(crate) fn ask_for_update(extension: Result<&Extension, &Error>, m: &Manga) -> Result<(asobi_engine::Manga, Vec<asobi_engine::Chapter>), Error> {
+    extension.map_err(Error::clone).and_then(|e| e.update(m.source, &for_source(&m.info)))
+}
+
+/// Whether a visit should ask the source: when something is missing, or after a day. The console's clock may have been set back.
+fn is_old(m: &Manga, now: i64) -> bool {
+    let age = now - m.asked_at;
+    !m.initialized || m.chapters == 0 || !(0..MANGA_OLD.as_millis() as i64).contains(&age)
+}
+
+/// In parts if the interface can take them: it draws between two of them.
+fn send_manga(reply: &Reply, facts: Result<Value, Fail>, parts: bool) {
+    let mut facts = match facts {
+        Ok(facts) => facts,
+        Err(fail) => return reply.fail(&fail),
+    };
+    if let Some(chapters) = facts["chapters"].as_array_mut().filter(|_| parts) {
+        let mut all = std::mem::take(chapters).into_iter();
+        while all.len() > LIST_PART {
+            let part: Vec<Value> = all.by_ref().take(LIST_PART).collect();
+            reply.send("part", json!({ "chapters": part }));
+        }
+        *chapters = all.collect();
+    }
+    reply.send("manga", facts);
+}
+
 fn chapter_json(c: &Chapter) -> Value {
     json!({ "id": c.id, "name": c.info.name, "number": c.info.number, "scanlators": c.info.scanlators, "date": c.info.date_upload,
-        "read": c.read, "bookmark": c.bookmark, "page": c.last_page })
+        "read": c.read, "bookmark": c.bookmark, "page": c.last_page, "download": c.download.map(crate::downloads::state) })
 }
 
 /// Fetches an image unless the card has it. `find` gets it from elsewhere and gives it to the function it is handed.
@@ -131,6 +186,46 @@ fn from_card(app: &App, cache: &Cache, reply: Reply, key: String, fresh: bool, f
     });
 }
 
+/// How long each step of an answer took, for the log.
+struct Steps {
+    last: Instant,
+    text: String,
+}
+
+impl Steps {
+    fn start() -> Steps {
+        Steps { last: Instant::now(), text: String::new() }
+    }
+    fn took(&mut self) -> Duration {
+        std::mem::replace(&mut self.last, Instant::now()).elapsed()
+    }
+    fn add(&mut self, what: &str, time: Duration) {
+        self.text += &format!(", {what} {} ms", time.as_millis());
+    }
+    /// Until now it waited for the extension: to be opened, or to finish something else.
+    fn extension_starts(&mut self) {
+        let time = self.took();
+        self.add("waited", time);
+    }
+    /// On the extension's thread.
+    fn extension_done(&mut self) {
+        let (time, site, paused) = (self.took(), spent(), asobi_engine::paused());
+        self.add(&format!("site ({} requests, {} KB)", site.requests, site.bytes / 1024), site.time);
+        // So as not to ask the site too often.
+        self.add("pauses", paused);
+        self.add("extension", time.saturating_sub(site.time + paused));
+    }
+    fn library_starts(&mut self) {
+        let time = self.took();
+        self.add("queue", time);
+    }
+    fn log(mut self, what: &str) {
+        let time = self.took();
+        self.add("library", time);
+        log::line(&format!("steps of {what}{}", self.text));
+    }
+}
+
 struct Keep {
     cache: Cache,
     key: String,
@@ -139,18 +234,10 @@ struct Keep {
 
 impl Keep {
     fn end(self, reply: &Reply, result: Result<Vec<u8>, Fail>) {
-        let bytes = match result {
-            Ok(bytes) if !bytes.is_empty() => bytes,
-            Ok(_) => return reply.error("empty"),
+        let bytes = match result.and_then(picture) {
+            Ok(bytes) => bytes,
             Err(fail) => return reply.fail(&fail),
         };
-        if let Some(start) = strange_start(&bytes) {
-            log::line(&format!("not a picture we know ({} bytes): {start}", bytes.len()));
-        }
-        // Not kept, or it would come back the next time.
-        if is_text(&bytes) {
-            return reply.error("not_a_picture");
-        }
         reply.data("image", bytes.clone());
         // Not on this thread: it may be an extension's, and the card is slow.
         asobi_engine::hand_over(bytes.capacity());
@@ -164,15 +251,15 @@ impl Keep {
 
 impl App {
     /// The extension that runs a source, or why there is none.
-    fn package_of(&self, source: i64) -> Result<String, Fail> {
+    pub(crate) fn package_of(&self, source: i64) -> Result<String, Fail> {
         self.sources.get(&source).map(|s| s.package.clone()).ok_or_else(|| Fail::new("not_installed"))
     }
 
-    fn stored_manga(&mut self, id: i64) -> Result<Manga, Fail> {
+    pub(crate) fn stored_manga(&mut self, id: i64) -> Result<Manga, Fail> {
         self.library(|l| l.manga(id))?.ok_or_else(|| Fail::new("not_found"))
     }
 
-    fn stored_chapter(&mut self, id: i64) -> Result<(Chapter, Manga), Fail> {
+    pub(crate) fn stored_chapter(&mut self, id: i64) -> Result<(Chapter, Manga), Fail> {
         let chapter = self.library(|l| l.chapter(id))?.ok_or_else(|| Fail::new("not_found"))?;
         let manga = self.stored_manga(chapter.manga)?;
         Ok((chapter, manga))
@@ -194,10 +281,10 @@ impl App {
                     }),
                 }
             }
-            "manga" if r["refresh"] == true => self.refresh(reply, id("id")),
+            "manga" if r["refresh"] == true => self.refresh(reply, id("id"), r["parts"] == true),
             "manga" => {
                 let facts = self.manga_facts(id("id"));
-                reply.end("manga", facts);
+                send_manga(&reply, facts, r["parts"] == true);
             }
             "favorite" => done(self.library(|l| l.set_favorite(id("manga"), r["on"] == true)), &reply),
             "flags" => {
@@ -212,12 +299,20 @@ impl App {
                     Ok(())
                 });
                 let facts = result.and_then(|()| self.manga_facts(manga));
-                reply.end("manga", facts);
+                send_manga(&reply, facts, r["parts"] == true);
             }
             "read" => {
-                let chapters: Vec<i64> = r["chapters"].as_array().into_iter().flatten().filter_map(Value::as_i64).collect();
-                done(self.library(|l| l.set_read(&chapters, r["on"] == true)), &reply);
+                done(self.library(|l| l.set_read(&ids(&r["chapters"]), r["on"] == true)), &reply);
             }
+            "bookmark" => done(self.library(|l| l.set_bookmark(&ids(&r["chapters"]), r["on"] == true)), &reply),
+            "reading_ended" => done(self.reading_ended(), &reply),
+            "ahead" => match self.stored_chapter(id("chapter")) {
+                Ok((chapter, manga)) => {
+                    let place = self.place(&chapter, &manga);
+                    self.ahead(reply, place, id("from").max(0) as usize, id("count").max(0) as usize);
+                }
+                Err(fail) => reply.fail(&fail),
+            },
             "library" => {
                 let facts = self.library_facts(r);
                 reply.end("library", facts);
@@ -240,7 +335,10 @@ impl App {
             "pages" => self.pages(reply, id("chapter")),
             "progress" => {
                 let (page, seconds) = (id("page"), id("seconds"));
-                done(self.library(|l| l.save_progress(id("chapter"), page, r["finished"] == true, seconds * 1000)), &reply);
+                let (chapter, finished) = (id("chapter"), r["finished"] == true);
+                let saved = self.library(|l| l.save_progress(chapter, page, finished, seconds * 1000));
+                let saved = saved.and_then(|()| if finished { self.mark_copies(chapter) } else { Ok(()) });
+                done(saved.and_then(|()| self.download_while_reading(chapter, finished)), &reply);
             }
             "image" => self.image(reply, r),
             _ => return Some(reply),
@@ -250,46 +348,90 @@ impl App {
 
     fn browse(&mut self, reply: Reply, r: &Value) {
         let source = r["source"].as_i64().unwrap_or_default();
-        let package = match self.package_of(source) {
-            Ok(package) => package,
-            Err(fail) => return reply.fail(&fail),
+        let (package, version) = match self.sources.get(&source) {
+            Some(s) => (s.package.clone(), s.version.to_string()),
+            None => return reply.error("not_installed"),
         };
-        let page = r["page"].as_u64().unwrap_or(1) as u32;
+        let page = r["page"].as_u64().unwrap_or(1).max(1) as u32;
+        let parts = r["parts"] == true;
         let list = r["list"].as_str().unwrap_or_default().to_string();
         let (query, filters) = (r["query"].as_str().unwrap_or_default().to_string(), r["filters"].clone());
+        let settings = self.workers.preferences(&package);
+        let about = ["list", &source.to_string(), &list, &query, &filters.to_string(), &version, &settings];
+        let which = Which::new(&about, list == "latest", page as usize);
+        let kept = which.clone();
+        let ask = move |app: &mut App, reply: Reply| app.ask_for_list(reply, &package, source, (list, query, filters), which, parts);
+        if r["fresh"] == true {
+            ask(self, reply);
+        } else {
+            self.kept_list(reply, kept, parts, ask);
+        }
+    }
+
+    fn ask_for_list(&mut self, reply: Reply, package: &str, source: i64, what: (String, String, Value), which: Which, parts: bool) {
+        let (list, query, filters) = what;
+        let page = which.page as u32;
         let back = self.back.clone();
-        self.workers.run(&package, reply.stop.clone(), move |extension| {
+        let mut steps = Steps::start();
+        self.workers.run(package, reply.stop.clone(), move |extension| {
+            steps.extension_starts();
             let found = extension.map_err(Error::clone).and_then(|e| match list.as_str() {
                 "latest" => e.latest(source, page),
                 "search" => e.search(source, &query, &filters, page),
                 _ => e.popular(source, page),
             });
+            steps.extension_done();
             let found = match found {
                 Ok(found) => found,
                 Err(e) => return reply.fail(&e.into()),
             };
             back.run(move |app| {
+                steps.library_starts();
                 let list: Vec<MangaInfo> = found.manga.into_iter().map(stored).filter(|m| !m.url.is_empty()).collect();
                 let rows = app.library(|l| l.remember(source, &list));
-                reply.end("manga", rows.map(|rows| {
-                    let list: Value =
-                        rows.iter().map(|m| json!({ "id": m.id, "title": m.info.title, "favorite": m.favorite_at.is_some() })).collect();
-                    json!({ "manga": list, "more": found.has_next })
-                }));
+                match rows {
+                    Ok(rows) => {
+                        send_list(&reply, &rows, found.has_next, parts);
+                        app.keep_list_page(&which, &rows, found.has_next);
+                    }
+                    Err(fail) => reply.fail(&fail),
+                }
+                steps.log(&format!("page {page} of a list, {} manga", list.len()));
             });
         });
     }
 
-    fn languages(&self) -> Languages {
+    pub(crate) fn languages(&self) -> Languages {
         let chosen = self.settings["values"]["languages"].as_array();
         let chosen: Vec<String> = chosen.into_iter().flatten().filter_map(|l| Some(l.as_str()?.to_string())).collect();
         Languages(if chosen.is_empty() { vec!["en".into()] } else { chosen })
+    }
+
+    /// If the user wants that: the same chapter by others is read as well.
+    fn mark_copies(&mut self, chapter: i64) -> Result<(), Fail> {
+        if !self.is_on("read_copies") {
+            return Ok(());
+        }
+        let (read, manga) = self.stored_chapter(chapter)?;
+        let number = read.info.number;
+        let same: Vec<i64> = (self.library(|l| l.chapters(manga.id))?.iter())
+            .filter(|c| number >= 0.0 && c.info.number == number && !c.read)
+            .map(|c| c.id)
+            .collect();
+        if same.is_empty() { Ok(()) } else { self.library(|l| l.set_read(&same, true)) }
     }
 
     fn manga_facts(&mut self, id: i64) -> Result<Value, Fail> {
         let m = self.stored_manga(id)?;
         let known = self.library(|l| l.source_name(m.source))?;
         let (source, language) = known.unwrap_or_default();
+        // Where else the library has it from. Only of interest before it is added.
+        let mut others = Vec::new();
+        if m.favorite_at.is_none() {
+            for (_, source) in self.library(|l| l.same_title(id))? {
+                others.push(self.library(|l| l.source_name(source))?.unwrap_or_default().0);
+            }
+        }
         let flags = m.chapter_flags;
         let chapters = in_reading_order(self.library(|l| l.chapters(id))?, flags);
         let next = next_chapter(&chapters, &self.languages()).map(|c| json!({ "id": c.id, "name": c.info.name, "page": c.last_page }));
@@ -300,35 +442,45 @@ impl App {
         Ok(json!({ "id": id, "source": m.source, "source_name": source, "language": language,
             "installed": self.sources.contains_key(&m.source), "title": m.info.title, "author": m.info.author,
             "artist": m.info.artist, "description": plain_text(&m.info.description), "genres": genres(&m), "status": m.info.status,
-            "favorite": m.favorite_at.is_some(), "complete": m.initialized, "total": m.chapters, "unread": m.unread,
-            "chapter_flags": flags, "reader_flags": m.reader_flags, "chapters": list, "next": next }))
+            "favorite": m.favorite_at.is_some(), "complete": m.initialized, "old": is_old(&m, now_ms()), "total": m.chapters, "unread": m.unread,
+            "chapter_flags": flags, "reader_flags": m.reader_flags, "chapters": list, "next": next, "others": others }))
     }
 
-    fn refresh(&mut self, reply: Reply, id: i64) {
+    fn refresh(&mut self, reply: Reply, id: i64, parts: bool) {
         let found = self.stored_manga(id).and_then(|m| Ok((self.package_of(m.source)?, m)));
         let (package, manga) = match found {
             Ok(found) => found,
             Err(fail) => return reply.fail(&fail),
         };
         let back = self.back.clone();
+        let mut steps = Steps::start();
         self.workers.run(&package, reply.stop.clone(), move |extension| {
-            let update = extension.map_err(Error::clone).and_then(|e| e.update(manga.source, &for_source(&manga.info)));
+            steps.extension_starts();
+            let update = ask_for_update(extension, &manga);
+            steps.extension_done();
             let (details, chapters) = match update {
                 Ok(update) => update,
                 Err(e) => return reply.fail(&e.into()),
             };
             back.run(move |app| {
-                let details = stored(details);
-                let title = if details.title.is_empty() { manga.info.title.clone() } else { details.title.clone() };
-                let chapters: Vec<_> = chapters.into_iter().map(|c| stored_chapter(c, &title)).collect();
-                let result = app.library(|l| {
-                    l.set_details(id, &details)?;
-                    l.merge_chapters(id, &chapters)
-                });
-                let facts = result.and_then(|_| app.manga_facts(id));
-                reply.end("manga", facts);
+                steps.library_starts();
+                let count = chapters.len();
+                let facts = app.take_update(&manga, details, chapters).and_then(|_| app.manga_facts(id));
+                send_manga(&reply, facts, parts);
+                steps.log(&format!("a manga, {count} chapters"));
             });
         });
+    }
+
+    /// Writes down what a source said about a manga.
+    pub(crate) fn take_update(&mut self, m: &Manga, details: asobi_engine::Manga, chapters: Vec<asobi_engine::Chapter>) -> Result<Merged, Fail> {
+        let details = stored(details);
+        let title = if details.title.is_empty() { &m.info.title } else { &details.title };
+        let chapters: Vec<_> = chapters.into_iter().map(|c| stored_chapter(c, title)).collect();
+        self.library(|l| {
+            l.set_details(m.id, &details)?;
+            l.merge_chapters(m.id, &chapters)
+        })
     }
 
     fn library_facts(&mut self, r: &Value) -> Result<Value, Fail> {
@@ -340,6 +492,11 @@ impl App {
                 let i = &e.manga.info;
                 [&i.title, &i.author, &i.artist, &i.genre].iter().any(|t| t.to_lowercase().contains(&query))
             });
+        }
+        for (filter, fits) in FILTERS {
+            if let Some(wanted) = r[*filter].as_bool() {
+                all.retain(|e| fits(e) == wanted);
+            }
         }
         match r["sort"].as_str() {
             Some("added") => all.sort_by_key(|e| std::cmp::Reverse(e.manga.favorite_at)),
@@ -357,43 +514,65 @@ impl App {
 
     fn pages(&mut self, reply: Reply, id: i64) {
         let found = self.stored_chapter(id).and_then(|(c, m)| {
-            let all = in_reading_order(self.library(|l| l.chapters(m.id))?, m.chapter_flags);
+            let mut all = in_reading_order(self.library(|l| l.chapters(m.id))?, m.chapter_flags);
+            // As in Mihon: hidden ones are left out unless the user wants them.
+            let (read, hidden) = (self.is_on("skip_read"), self.settings["values"]["skip_hidden"] != false);
+            all.retain(|c| c.id == id || !(read && c.read || hidden && !shown(c, m.chapter_flags)));
             let at = all.iter().position(|c| c.id == id).unwrap_or_default();
             let languages = self.languages();
             let beside = |forward| step(&all, at, forward, &languages).map(|i| chapter_json(&all[i]));
             let facts = json!({ "chapter": chapter_json(&c), "previous": beside(false), "next": beside(true),
-                "manga": { "id": m.id, "title": m.info.title, "genres": genres(&m), "reader_flags": m.reader_flags } });
-            Ok((self.package_of(m.source)?, c, m, facts))
+                "manga": { "id": m.id, "title": m.info.title, "genres": genres(&m), "reader_flags": m.reader_flags }, "online": self.online() });
+            Ok((self.library(|l| l.download(id))?, c, m, facts))
         });
-        let (package, chapter, manga, mut facts) = match found {
+        let (download, chapter, manga, mut facts) = match found {
             Ok(found) => found,
             Err(fail) => return reply.fail(&fail),
         };
-        if let Some((_, pages)) = self.pages.iter().find(|(c, _)| *c == id) {
-            facts["count"] = pages.len().into();
+        if let Some(there) = download.filter(|d| d.state == DownloadState::There) {
+            let (file, back) = (self.downloads.folder.join(there.file), self.back.clone());
+            return self.pool.run(reply.stop.clone(), move |_| {
+                if file.exists() {
+                    facts["count"] = there.pages.into();
+                    return reply.send("pages", facts);
+                }
+                back.run(move |app| {
+                    app.download_is_gone(id);
+                    app.pages(reply, id);
+                });
+            });
+        }
+        let package = match self.package_of(manga.source) {
+            Ok(package) => package,
+            Err(fail) => return reply.fail(&fail),
+        };
+        if let Some(list) = self.list(id) {
+            facts["count"] = list.pages.len().into();
             return reply.send("pages", facts);
         }
-        let back = self.back.clone();
-        self.workers.run(&package, reply.stop.clone(), move |extension| {
-            let pages = extension.map_err(Error::clone).and_then(|e| e.pages(manga.source, &chapter_for_source(&chapter.info)));
-            match pages {
-                Err(e) => reply.fail(&e.into()),
-                Ok(pages) if pages.is_empty() => reply.error("empty"),
-                Ok(pages) => back.run(move |app| {
+        let place = self.place(&chapter, &manga);
+        let (workers, back, cache) = (self.workers.clone(), self.back.clone(), self.pages_on_card.clone());
+        let (key, source, info) = (place.list_key(), place.source, place.info.clone());
+        self.pool.run(reply.stop.clone(), move |_| {
+            let end = move |reply: Reply, pages: Vec<Page>, new: bool| {
+                back.run(move |app| {
                     facts["count"] = pages.len().into();
-                    app.keep_pages(id, Arc::new(pages));
+                    app.keep_list(&place, Arc::new(pages), new);
                     reply.send("pages", facts);
-                }),
+                });
+            };
+            let kept = cache.get(&key).and_then(|b| serde_json::from_slice::<Vec<Value>>(&b).ok()).filter(|l| !l.is_empty());
+            if let Some(list) = kept {
+                return end(reply, list.into_iter().map(Page::kept).collect(), false);
             }
+            workers.run(&package, reply.stop.clone(), move |extension| {
+                match extension.map_err(Error::clone).and_then(|e| e.pages(source, &info)) {
+                    Err(e) => reply.fail(&e.into()),
+                    Ok(pages) if pages.is_empty() => reply.error("empty"),
+                    Ok(pages) => end(reply, pages, true),
+                }
+            });
         });
-    }
-
-    fn keep_pages(&mut self, chapter: i64, pages: Pages) {
-        self.pages.retain(|(c, _)| *c != chapter);
-        if self.pages.len() >= PAGE_LISTS {
-            self.pages.remove(0);
-        }
-        self.pages.push((chapter, pages));
     }
 
     fn image(&mut self, reply: Reply, r: &Value) {
@@ -406,7 +585,10 @@ impl App {
             Some("page") => {
                 let index = r["index"].as_u64().unwrap_or_default() as usize;
                 match self.stored_chapter(r["chapter"].as_i64().unwrap_or_default()) {
-                    Ok((chapter, manga)) => self.page(reply, chapter, manga, index, fresh),
+                    Ok((chapter, manga)) => {
+                        let place = self.place(&chapter, &manga);
+                        self.page(reply, place, index, fresh);
+                    }
                     Err(fail) => reply.fail(&fail),
                 }
             }
@@ -460,44 +642,25 @@ impl App {
         });
     }
 
-    fn page(&mut self, reply: Reply, c: Chapter, m: Manga, index: usize, fresh: bool) {
-        let source = m.source;
-        // Other settings may mean other pictures. An update rarely does, and what was read offline should stay readable.
-        let settings = self.package_of(source).map(|p| self.workers.preferences(&p)).unwrap_or_default();
-        let name = key(&["page", &source.to_string(), &settings, &c.info.url, &index.to_string()]);
-        let pages = self.pages.iter().find(|(id, _)| *id == c.id).map(|(_, p)| p.clone());
-        let package = self.package_of(source);
-        let (workers, back) = (self.workers.clone(), self.back.clone());
-        from_card(self, &self.pages_on_card, reply, name, fresh, move |reply, keep| {
-            let package = match package {
-                Ok(package) => package,
-                Err(fail) => return reply.fail(&fail),
-            };
-            workers.run(&package, reply.stop.clone(), move |extension| {
-                let image = extension.map_err(Error::clone).and_then(|e| {
-                    let pages = match pages.filter(|_| !fresh) {
-                        Some(pages) => pages,
-                        // Addresses can expire: a second try asks for new ones.
-                        None => {
-                            let pages = Arc::new(e.pages(source, &chapter_for_source(&c.info))?);
-                            let (id, copy) = (c.id, pages.clone());
-                            back.run(move |app| app.keep_pages(id, copy));
-                            pages
-                        }
-                    };
-                    let page = pages.get(index).ok_or_else(|| Error::new("source", "the chapter has fewer pages now"))?;
-                    e.image(source, page)
-                });
-                let image = image.map(|i| i.bytes).map_err(Fail::from);
-                if let Err(fail) = &image {
-                    if fail.code != "cancelled" {
-                        log::line(&format!("page {} not shown: {} {}", index + 1, fail.code, fail.detail));
-                    }
-                }
-                keep.end(&reply, image);
-            });
-        });
+    pub(crate) fn place(&mut self, c: &Chapter, m: &Manga) -> Place {
+        let package = self.package_of(m.source);
+        let settings = package.as_ref().map(|p| self.workers.preferences(p)).unwrap_or_default();
+        let there = c.download == Some(DownloadState::There);
+        let file = there.then(|| self.downloaded_file(c.id)).flatten();
+        Place { file, chapter: c.id, info: Arc::new(chapter_for_source(&c.info)), source: m.source, package, settings }
     }
+}
+
+/// What a source sent, if it is a picture.
+pub(crate) fn picture(bytes: Vec<u8>) -> Result<Vec<u8>, Fail> {
+    if bytes.is_empty() {
+        return Err(Fail::new("empty"));
+    }
+    if let Some(start) = strange_start(&bytes) {
+        log::line(&format!("not a picture we know ({} bytes): {start}", bytes.len()));
+    }
+    // Not kept, or it would come back the next time.
+    if is_text(&bytes) { Err(Fail::new("not_a_picture")) } else { Ok(bytes) }
 }
 
 /// The first bytes of something that is none of the formats the app shows, for the log.
@@ -569,7 +732,7 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("asobi-sent-{}", std::process::id()));
         let (events, sent) = std::sync::mpsc::channel();
         let host: crate::network::MakeHost = std::sync::Arc::new(|| Box::<crate::network::TestSites>::default());
-        let (cache, pool, blobs) = (Cache::new(&folder, 1 << 30), crate::pool::Pool::new(&host), crate::Blobs::default());
+        let (cache, pool, blobs) = (Cache::new(&folder, 1 << 30), crate::pool::Pool::new(&host, 4), crate::Blobs::default());
         let before = asobi_engine::thread_memory();
         for id in 0..50 {
             let reply = Reply { id, stop: Stop::default(), open: Default::default(), events: events.clone(), blobs: blobs.clone() };
@@ -586,7 +749,20 @@ mod tests {
 
     fn chapter(id: i64, number: f64, read: bool, page: i64) -> Chapter {
         let info = ChapterInfo { url: id.to_string(), name: format!("c{id}"), scanlators: String::new(), number, date_upload: -id, memo: None };
-        Chapter { id, manga: 1, info, order: id, read, bookmark: false, last_page: page, date_fetch: 0 }
+        Chapter { id, manga: 1, info, order: id, read, bookmark: false, last_page: page, date_fetch: 0, download: None }
+    }
+
+    #[test]
+    fn when_a_visit_asks_the_source() {
+        const HOUR: i64 = 3600 * 1000;
+        let now = 1_000_000 * HOUR;
+        let manga = |initialized, chapters, asked_at| Manga { id: 1, source: 1, info: stored(Default::default()), favorite_at: None,
+            reader_flags: 0, chapter_flags: 0, initialized, chapters, unread: 0, asked_at };
+        assert!(!is_old(&manga(true, 5, now - 23 * HOUR), now));
+        assert!(is_old(&manga(true, 5, now - 25 * HOUR), now));
+        assert!(is_old(&manga(true, 0, now), now) && is_old(&manga(false, 5, now), now), "something is missing");
+        assert!(is_old(&manga(true, 5, now + HOUR), now), "the clock was set back");
+        assert!(is_old(&manga(true, 5, 0), now), "from an earlier version");
     }
 
     #[test]

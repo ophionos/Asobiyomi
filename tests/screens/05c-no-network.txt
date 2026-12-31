@@ -1,0 +1,59 @@
+# after 05b-downloads: without a network, downloaded chapters open and lead to each other, and the end says why it stops.
+# offline
+# nothing kept
+wait screen library: 1
+picture library
+press right
+press A
+wait screen manga: 500 chapters
+sleep 1500
+picture manga
+press A
+wait reader: 
+sleep 2500
+picture reader
+press -
+press A
+wait menu: Go to page
+repeat 13 press down
+press A
+sleep 1500
+press down
+sleep 1500
+picture end
+press down
+sleep 1500
+press down
+sleep 1500
+picture next-chapter
+press B
+wait screen manga
+sleep 1500
+press right
+# From 499, which was read last, to 495.
+repeat 4 press down
+press A
+wait read chapter 6
+wait reader: strip 1 / 40
+sleep 1000
+press -
+press A
+wait menu: Go to page
+repeat 39 press down
+press A
+sleep 1500
+press down
+sleep 1500
+picture next-is-missing
+press B
+wait screen manga
+sleep 1500
+# One that isn't on the card at all.
+repeat 12 press down
+press A
+wait read chapter
+sleep 5000
+picture not-there
+press B
+wait screen manga
+quit

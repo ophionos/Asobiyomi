@@ -28,12 +28,41 @@ pub const POOL_STACK: usize = 512 << 10;
 /// Images on the SD card, unless the user chose something else.
 pub const ON_CARD: u64 = 1000 * MB as u64;
 
+/// Downloaded chapters, unless the user chose something else. Beside the images above.
+pub const DOWNLOADS: u64 = 5000 * MB as u64;
+/// A page of a download that failed is tried again after so many seconds, once for each.
+pub const DOWNLOAD_AGAIN: [u64; 2] = [2, 6];
+/// Without a network, downloads try again after this.
+pub const DOWNLOADS_WAIT: std::time::Duration = std::time::Duration::from_secs(60);
+
 /// How many bytes of covers and of pages, together `all`. Covers are small and needed without a network.
 pub fn covers_and_pages(all: u64) -> (u64, u64) {
     let covers = (all / 10 * 3).min(300 * MB as u64);
     (covers, all - covers)
 }
+/// Pages fetched at once, each held in memory until its extension has finished it.
+pub fn pages_at_once(all: usize) -> usize {
+    if (1..LITTLE_MEMORY).contains(&all) { 2 } else { 5 }
+}
+/// So many of a chapter come before more are fetched at once than this.
+pub const PAGES_AT_FIRST: usize = 3;
+/// When a page fails, an older list than this may be to blame: some sources give addresses that end after a while.
+pub const PAGE_LIST_OLD: std::time::Duration = std::time::Duration::from_secs(5 * 60);
 /// Chapters whose list of pages stays in memory.
 pub const PAGE_LISTS: usize = 20;
+/// A list of manga is asked for again after this.
+pub const LIST_OLD: std::time::Duration = std::time::Duration::from_secs(60 * 60);
+/// The same for what is new.
+pub const LATEST_OLD: std::time::Duration = std::time::Duration::from_secs(10 * 60);
+/// Lists of manga kept in memory, besides the card.
+pub const LISTS_IN_MEMORY: usize = 10;
+/// So many manga or chapters go to the interface at once. It draws between two parts.
+pub const LIST_PART: usize = 250;
+/// A visit to a manga asks its source again after this.
+pub const MANGA_OLD: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
+/// After so many failures in a row of a site that doesn't answer, an update of the library gives up on it.
+pub const SITE_IS_GONE: usize = 3;
+/// New chapters sent at once.
+pub const NEW_CHAPTERS: usize = 100;
 /// History entries sent at once.
 pub const HISTORY: usize = 100;

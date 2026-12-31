@@ -156,7 +156,43 @@ JPEG without transparency.
 ran for documents too. Now it runs once, and `tools/tests-needed.sh` leaves out what a change can't break. It looks at the whole pull
 request, not at the last push, and runs everything for a file it doesn't know: a test too many costs minutes, one too few hides a mistake.
 
+**D42. The finished list is kept, not the site's answer.** (2026-12-31) Mihon keeps up to 5 MB of what sites answered. Measured with an
+invented list of 18,000 manga, the extension needed 2 seconds on a PC to make the list out of the answer, and our own work 0.1. So we
+keep what comes out: which manga are on which page of a list, for an hour, or ten minutes for what is new. A new first page ends the
+pages behind it, because they moved. Another version or other settings of the extension, another search and other filters are another list.
+A manga's source is asked when something is missing, after a day, or on Refresh.
+
 **D43. Compiled code comes from a cache that goes by content.** (2026-12-31) `sccache` keeps what was compiled, by what is in the files and
 the compiler's settings. GitHub's cache of cargo's `target` folder helped only with downloaded libraries, and C++ had none. Giving files their old
 dates back, so that cargo and ninja skip them, was turned down: a wrong date would leave old code in the app without a word. The Switch
 build unpacks curl and mbedTLS in folders with fixed names, so the same source gives the same `asobiyomi.nro`, byte for byte.
+
+**D44. The library asks for new chapters only when told.** (2026-12-31) The Switch runs one program at a time, so nothing happens in the
+background, and an update at each start would keep the user's sites and battery busy. A button starts it; a setting does at each
+start. Three extensions are asked at once, so that one thread stays for whoever is reading, and each gets one question at a time: a
+manga opened meanwhile waits for one answer at most. A site that failed three times in a row isn't asked again in that
+update. Finished series are left out, unless chosen; Mihon leaves out more (what wasn't started, or has unread chapters), which surprises people.
+A manga's first list of chapters is not news. If a chapter only moved to another address, it isn't new either.
+
+**D45. Empty borders are found on the decoded page.** (2026-12-31) A line of pixels is empty when it is white or black from one end to the
+other, except for specks. What is left is drawn bigger, and the page is then decoded once more with enough pixels. The page is never cut to less than a
+quarter of its width or height, and not at all as a long strip or as halves of a double page.
+
+**D46. Two pages side by side go by simple rules.** (2026-12-31) The first page is the cover and stands alone, then two at a time; a double page stands
+alone too. Only when the screen is wide and pages fit as a whole. The second page is waited for, so that nothing jumps, unless
+it failed. Where someone goes back over a double page, or opens a chapter in its middle, the pairs may be others than going forward: every page is still shown.
+
+**D47. A page is loaded in three steps.** (2026-12-31) An extension runs on one thread and waited there for each picture, so pages came
+one by one. Now it says what it would request (the call ends at that point, unnoticed by the extension's code), a thread of ours
+fetches it, and the extension runs again with the answer and finishes the picture. Its limit of requests per second counts the first run
+only. If the second run asks for another address, the picture comes from that one, and the source loads one by one from then on.
+Which page is next is decided in one place, `crates/asobi-core/src/page_loads.rs`. HTTP/2 stays out: each thread has its own connection, so
+it could only help with a shared one, and a trial with 20 comic pages varied more from run to run than between the two.
+
+**D48. A download is one `.cbz` file.** (2026-12-31) That is a zip of the pictures as the site sent them, with a small file that says what
+they are: Mihon writes the same, and any reader opens it. One file for a chapter is also far quicker on the SD card than a folder of pages.
+Pages are gathered in a folder of their own, so a download that was cut short goes on where it stopped, and only a whole
+chapter gets its name. One chapter is fetched at a time, its pages several at once (D47), and the page someone reads goes first. When the
+space that was allowed is used up (5 GB unless chosen), downloads stop and say so: nothing that was downloaded is ever removed by
+itself, unless the setting for chapters that were read is on. The pictures are stored without compression, so the holes known in `zip` (D38) still
+don't concern us. While something is fetched, the console doesn't fall asleep by itself.

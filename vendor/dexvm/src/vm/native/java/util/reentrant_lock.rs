@@ -17,6 +17,7 @@ pub(crate) fn reentrant_lock_lock(vm: &mut Vm, args: &[JValue]) -> R {
         return Err(npe(vm));
     };
     *locked = true;
+    vm.note_lock(args[0]);
     Ok(JValue::Null)
 }
 
@@ -97,7 +98,7 @@ pub(crate) fn condition_await_nanos(vm: &mut Vm, args: &[JValue]) -> R {
     if nanos <= 0 {
         return Ok(JValue::Long(nanos));
     }
-    std::thread::sleep(std::time::Duration::from_nanos(nanos as u64));
+    crate::vm::pause(std::time::Duration::from_nanos(nanos as u64));
     Ok(JValue::Long(0))
 }
 
@@ -106,7 +107,7 @@ pub(crate) fn condition_await_timed(vm: &mut Vm, args: &[JValue]) -> R {
     let timeout = long_of(vm, args[1]);
     let dur = time_unit_duration(vm, timeout, args[2]);
     if !dur.is_zero() {
-        std::thread::sleep(dur);
+        crate::vm::pause(dur);
     }
     Ok(JValue::Int(0))
 }

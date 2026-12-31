@@ -16,6 +16,7 @@ press left
 press down
 press down
 press down
+press down
 wait screen extensions
 picture extensions
 press right
@@ -48,9 +49,11 @@ press B
 press left
 press up
 press up
+press up
 wait screen library: 1
 sleep 800
 picture library
+press down
 press down
 press down
 press down

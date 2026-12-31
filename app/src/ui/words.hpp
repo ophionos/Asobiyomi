@@ -32,6 +32,10 @@ std::string time(int64_t ms);
 int64_t dayNumber(int64_t ms);
 
 std::string size(uint64_t bytes);
+// A small picture for a chapter that is on the card, or waits to be. `state` is the core's word for it, or empty.
+std::string downloadMark(const std::string& state);
+// The same for a chapter with a bookmark.
+extern const char* const BOOKMARK;
 // "English" for "en", and the code itself when we have no name for it.
 std::string language(const std::string& code);
 

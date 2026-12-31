@@ -1,0 +1,36 @@
+{
+  "title": "Downloads",
+  "download": "Download",
+  "cancel": "Don't download",
+  "remove": "Remove the download",
+  "menu": "Download…",
+  "next_one": "The next chapter",
+  "next_some": "The next {} chapters",
+  "unread": "All unread chapters",
+  "added": {
+    "one": "{} chapter will be downloaded.",
+    "other": "{} chapters will be downloaded."
+  },
+  "remove_read": "Remove those that are read",
+  "remove_all": "Remove all downloads of this manga",
+  "remove_question": "Remove all downloads of this manga from the SD card? What you have read stays known.",
+  "remove_read_question": "Remove every downloaded chapter that is read? Those with a bookmark stay.",
+  "queue": "To be downloaded",
+  "there": "On the SD card",
+  "room": "{} of {} used",
+  "starting": "Starting…",
+  "waiting": {
+    "one": "{} chapter to go",
+    "other": "{} chapters to go"
+  },
+  "paused": "Paused",
+  "failed": "Failed",
+  "pause": "Pause",
+  "go_on": "Go on",
+  "first": "Download this first",
+  "open": "Open the manga",
+  "retry": "Try the failed ones again",
+  "cancel_all": "Download none of them",
+  "empty": "No downloads",
+  "empty_hint": "Open a manga, then: More, Download."
+}

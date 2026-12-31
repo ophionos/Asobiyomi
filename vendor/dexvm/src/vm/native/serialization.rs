@@ -9,6 +9,7 @@
 //! `StreamingJsonDecoder` host object, so the result obeys the extension's
 //! own serializer bytecode.
 
+use std::sync::Arc;
 use super::*;
 use crate::vm::object::JsonConfig;
 
@@ -804,17 +805,17 @@ fn descriptor_owner(vm: &Vm, desc: JValue) -> JValue {
     }
 }
 
-fn descriptor_elements(vm: &Vm, desc: JValue) -> Vec<String> {
+fn descriptor_elements(vm: &Vm, desc: JValue) -> Arc<Vec<String>> {
     match descriptor_payload(vm, desc) {
         Some(Native::SerialDescriptor { elements, .. }) => elements.clone(),
-        _ => Vec::new(),
+        _ => Default::default(),
     }
 }
 
-fn descriptor_optional(vm: &Vm, desc: JValue) -> Vec<bool> {
+fn descriptor_optional(vm: &Vm, desc: JValue) -> Arc<Vec<bool>> {
     match descriptor_payload(vm, desc) {
         Some(Native::SerialDescriptor { optional, .. }) => optional.clone(),
-        _ => Vec::new(),
+        _ => Default::default(),
     }
 }
 
@@ -887,9 +888,9 @@ fn serializer_get_descriptor(vm: &mut Vm, serializer: JValue) -> R {
             "Lkotlinx/serialization/internal/PluginGeneratedSerialDescriptor;",
             Native::SerialDescriptor {
                 name: "kotlinx.serialization.json.JsonElement".into(),
-                elements: Vec::new(),
+                elements: Default::default(),
                 element_annotations: Vec::new(),
-                optional: Vec::new(),
+                optional: Default::default(),
                 kind_desc: "Lkotlinx/serialization/descriptors/StructureKind$CLASS;",
                 owner: serializer,
             },
@@ -1047,9 +1048,9 @@ fn primitive_serializer_descriptor(vm: &mut Vm, args: &[JValue]) -> R {
         "Lkotlinx/serialization/internal/PluginGeneratedSerialDescriptor;",
         Native::SerialDescriptor {
             name: name.into(),
-            elements: Vec::new(),
+            elements: Default::default(),
             element_annotations: Vec::new(),
-            optional: Vec::new(),
+            optional: Default::default(),
             kind_desc,
             owner: args[0],
         },
@@ -1190,6 +1191,9 @@ fn member_by_index(
 /// wasm: `@JsonNames` alternatives of a descriptor element.
 fn json_alternative_names(vm: &mut Vm, descriptor: JValue, index: usize) -> Vec<String> {
     let annotations = descriptor_element_annotations_at(vm, descriptor, index);
+    if annotations.is_empty() {
+        return Vec::new();
+    }
     let Ok(json_names) = vm.ensure_class_by_desc("Lkotlinx/serialization/json/JsonNames;") else {
         return Vec::new();
     };
@@ -2051,32 +2055,22 @@ pub(crate) fn dec_decode_element_index(vm: &mut Vm, args: &[JValue]) -> R {
         }) => (*element, *index as usize, *config),
         _ => return Err(npe(vm)),
     };
-    let keys: Vec<String> = match payload(vm, element) {
-        Some(Native::Json(JsonVal::Object(members))) => {
-            members.iter().map(|(key, _)| key.clone()).collect()
-        }
-        _ => Vec::new(),
+    // Asobiyomi: shared, not copied, and other names are looked up only for a key that isn't one of the usual ones. This runs once
+    // for each member of each object.
+    let members = match payload(vm, element) {
+        Some(Native::Json(JsonVal::Object(members))) => members.clone(),
+        _ => Default::default(),
     };
     let elements = descriptor_elements(vm, args[1]);
     let optional = descriptor_optional(vm, args[1]);
-    let serial_name = descriptor_name(vm, args[1]);
-    let alternatives: Vec<Vec<String>> = (0..elements.len())
-        .map(|i| json_alternative_names(vm, args[1], i))
-        .collect();
-    let position = |key: &String| {
-        elements.iter().position(|name| name == key).or_else(|| {
-            (0..elements.len()).find(|i| {
-                alternatives
-                    .get(*i)
-                    .map_or(false, |names| names.contains(key))
-            })
-        })
-    };
     let mut found = None;
     let mut next = start;
-    while found.is_none() && next < keys.len() + elements.len() {
-        if let Some(key) = keys.get(next) {
-            match position(key) {
+    while found.is_none() && next < members.len() + elements.len() {
+        if let Some((key, _)) = members.get(next) {
+            let position = elements.iter().position(|name| name == key).or_else(|| {
+                (0..elements.len()).find(|i| json_alternative_names(vm, args[1], *i).contains(key))
+            });
+            match position {
                 Some(i) => {
                     let is_optional = optional.get(i) == Some(&true);
                     let coerced = config.coerce_input_values
@@ -2086,6 +2080,7 @@ pub(crate) fn dec_decode_element_index(vm: &mut Vm, args: &[JValue]) -> R {
                     }
                 }
                 None if !config.ignore_unknown_keys => {
+                    let serial_name = descriptor_name(vm, args[1]);
                     return Err(decoding_err(
                         vm,
                         format!("Encountered an unknown key '{key}' for serial name '{serial_name}'"),
@@ -2095,7 +2090,7 @@ pub(crate) fn dec_decode_element_index(vm: &mut Vm, args: &[JValue]) -> R {
             }
         } else if !config.explicit_nulls {
             // An absent element that may be null and has no default is null.
-            let i = next - keys.len();
+            let i = next - members.len();
             if optional.get(i) == Some(&false)
                 && member_by_index(vm, element, args[1], i as i32).is_none()
                 && element_is_nullable(vm, args[1], i)?
@@ -2391,9 +2386,9 @@ fn json_element_serializer_descriptor(vm: &mut Vm, args: &[JValue]) -> R {
         "Lkotlinx/serialization/internal/PluginGeneratedSerialDescriptor;",
         Native::SerialDescriptor {
             name: "kotlinx.serialization.json.JsonElement".into(),
-            elements: Vec::new(),
+            elements: Default::default(),
             element_annotations: Vec::new(),
-            optional: Vec::new(),
+            optional: Default::default(),
             kind_desc: "Lkotlinx/serialization/descriptors/PolymorphicKind$SEALED;",
             owner: args[0],
         },
@@ -2410,9 +2405,9 @@ fn sealed_serializer_descriptor(vm: &mut Vm, args: &[JValue]) -> R {
         "Lkotlinx/serialization/internal/PluginGeneratedSerialDescriptor;",
         Native::SerialDescriptor {
             name,
-            elements: vec!["type".into(), "value".into()],
+            elements: vec!["type".into(), "value".into()].into(),
             element_annotations: vec![Vec::new(), Vec::new()],
-            optional: vec![false, false],
+            optional: vec![false, false].into(),
             kind_desc: "Lkotlinx/serialization/descriptors/PolymorphicKind$SEALED;",
             owner: args[0],
         },
@@ -2527,9 +2522,9 @@ fn object_serializer_descriptor(vm: &mut Vm, args: &[JValue]) -> R {
         "Lkotlinx/serialization/internal/PluginGeneratedSerialDescriptor;",
         Native::SerialDescriptor {
             name,
-            elements: Vec::new(),
+            elements: Default::default(),
             element_annotations: Vec::new(),
-            optional: Vec::new(),
+            optional: Default::default(),
             kind_desc: "Lkotlinx/serialization/descriptors/StructureKind$OBJECT;",
             owner: args[0],
         },
@@ -2841,7 +2836,8 @@ fn nullable_serializer_serialize(vm: &mut Vm, args: &[JValue]) -> R {
 pub(crate) fn throw_missing_field(vm: &mut Vm, args: &[JValue]) -> R {
     let missing = !int_of(vm, args[0]) & int_of(vm, args[1]);
     let names: Vec<String> = descriptor_elements(vm, args[2])
-        .into_iter()
+        .iter()
+        .cloned()
         .take(32)
         .enumerate()
         .filter(|(index, _)| missing & (1 << index) != 0)
@@ -2957,9 +2953,9 @@ fn byte_array_serializer_descriptor(vm: &mut Vm, args: &[JValue]) -> R {
         "Lkotlinx/serialization/internal/PluginGeneratedSerialDescriptor;",
         Native::SerialDescriptor {
             name: "kotlin.ByteArray".into(),
-            elements: vec!["element".into()],
+            elements: vec!["element".into()].into(),
             element_annotations: vec![Vec::new()],
-            optional: Vec::new(),
+            optional: Default::default(),
             kind_desc: "Lkotlinx/serialization/descriptors/StructureKind$LIST;",
             owner: args[0],
         },
@@ -3064,9 +3060,9 @@ pub(crate) fn descriptor_init(vm: &mut Vm, args: &[JValue]) -> R {
     let owner = args.get(2).copied().unwrap_or(JValue::Null);
     let desc = Native::SerialDescriptor {
         name,
-        elements: Vec::new(),
+        elements: Default::default(),
         element_annotations: Vec::new(),
-        optional: Vec::new(),
+        optional: Default::default(),
         kind_desc: "Lkotlinx/serialization/descriptors/StructureKind$CLASS;",
         owner,
     };
@@ -3090,8 +3086,8 @@ pub(crate) fn descriptor_add_element(vm: &mut Vm, args: &[JValue]) -> R {
     else {
         return Err(npe(vm));
     };
-    elements.push(name);
-    optional.push(is_optional);
+    Arc::make_mut(elements).push(name);
+    Arc::make_mut(optional).push(is_optional);
     // Keep the parallel per-element annotation list in sync so a following
     // `pushAnnotation` lands on this element.
     element_annotations.push(Vec::new());
@@ -3301,9 +3297,9 @@ fn tuple_descriptor(vm: &mut Vm, args: &[JValue]) -> R {
         "Lkotlinx/serialization/internal/PluginGeneratedSerialDescriptor;",
         Native::SerialDescriptor {
             name: if count == 2 { "kotlin.Pair" } else { "kotlin.Triple" }.into(),
-            elements: TUPLE_MEMBERS[..count].iter().map(|name| (*name).into()).collect(),
+            elements: TUPLE_MEMBERS[..count].iter().map(|name| (*name).into()).collect::<Vec<String>>().into(),
             element_annotations: vec![Vec::new(); count],
-            optional: Vec::new(),
+            optional: Default::default(),
             kind_desc: "Lkotlinx/serialization/descriptors/StructureKind$CLASS;",
             owner: args[0],
         },
@@ -3562,9 +3558,9 @@ fn polymorphic_get_descriptor(vm: &mut Vm, args: &[JValue]) -> R {
         "Lkotlinx/serialization/internal/PluginGeneratedSerialDescriptor;",
         Native::SerialDescriptor {
             name: "Polymorphic".into(),
-            elements: Vec::new(),
+            elements: Default::default(),
             element_annotations: Vec::new(),
-            optional: Vec::new(),
+            optional: Default::default(),
             kind_desc: "Lkotlinx/serialization/descriptors/StructureKind$CLASS;",
             owner: args[0],
         },
@@ -3774,9 +3770,9 @@ fn primitive_serial_descriptor(vm: &mut Vm, args: &[JValue]) -> R {
         "Lkotlinx/serialization/internal/PluginGeneratedSerialDescriptor;",
         Native::SerialDescriptor {
             name,
-            elements: Vec::new(),
+            elements: Default::default(),
             element_annotations: Vec::new(),
-            optional: Vec::new(),
+            optional: Default::default(),
             kind_desc: "Lkotlinx/serialization/descriptors/PrimitiveKind$STRING;",
             owner: JValue::Null,
         },
@@ -3792,9 +3788,9 @@ fn build_class_descriptor_default(vm: &mut Vm, args: &[JValue]) -> R {
         "Lkotlinx/serialization/internal/PluginGeneratedSerialDescriptor;",
         Native::SerialDescriptor {
             name,
-            elements: Vec::new(),
+            elements: Default::default(),
             element_annotations: Vec::new(),
-            optional: Vec::new(),
+            optional: Default::default(),
             kind_desc: "Lkotlinx/serialization/descriptors/StructureKind$CLASS;",
             owner: JValue::Null,
         },
@@ -3810,9 +3806,9 @@ fn inline_class_descriptor_init(vm: &mut Vm, args: &[JValue]) -> R {
     };
     vm.arena.objects[this as usize].native = Some(Native::SerialDescriptor {
         name,
-        elements: Vec::new(),
+        elements: Default::default(),
         element_annotations: Vec::new(),
-        optional: Vec::new(),
+        optional: Default::default(),
         kind_desc: "Lkotlinx/serialization/descriptors/StructureKind$CLASS;",
         owner,
     });
@@ -3825,7 +3821,7 @@ fn inline_class_descriptor_add_element(vm: &mut Vm, args: &[JValue]) -> R {
     let Some(Native::SerialDescriptor { elements, .. }) = payload_mut(vm, args[0]) else {
         return Err(npe(vm));
     };
-    elements.push(name);
+    Arc::make_mut(elements).push(name);
     Ok(JValue::Null)
 }
 
@@ -3836,9 +3832,9 @@ fn array_list_serializer_descriptor(vm: &mut Vm, args: &[JValue]) -> R {
         "Lkotlinx/serialization/internal/PluginGeneratedSerialDescriptor;",
         Native::SerialDescriptor {
             name: "kotlin.collections.ArrayList".into(),
-            elements: vec!["element".into()],
+            elements: vec!["element".into()].into(),
             element_annotations: vec![Vec::new()],
-            optional: Vec::new(),
+            optional: Default::default(),
             kind_desc: "Lkotlinx/serialization/descriptors/StructureKind$LIST;",
             owner: args[0],
         },
@@ -4070,9 +4066,9 @@ fn linked_hash_map_descriptor(vm: &mut Vm, args: &[JValue]) -> R {
         "Lkotlinx/serialization/internal/PluginGeneratedSerialDescriptor;",
         Native::SerialDescriptor {
             name: "LinkedHashMap".into(),
-            elements: vec!["key".into(), "value".into()],
+            elements: vec!["key".into(), "value".into()].into(),
             element_annotations: vec![Vec::new(), Vec::new()],
-            optional: Vec::new(),
+            optional: Default::default(),
             kind_desc: "Lkotlinx/serialization/descriptors/StructureKind$MAP;",
             owner: args[0],
         },
@@ -4165,9 +4161,9 @@ fn enum_serializer_descriptor(vm: &mut Vm, args: &[JValue]) -> R {
         "Lkotlinx/serialization/internal/EnumDescriptor;",
         Native::SerialDescriptor {
             name: String::new(),
-            elements: names,
+            elements: names.into(),
             element_annotations: Vec::new(),
-            optional: Vec::new(),
+            optional: Default::default(),
             kind_desc: "Lkotlinx/serialization/descriptors/SerialKind$ENUM;",
             owner: args[0],
         },

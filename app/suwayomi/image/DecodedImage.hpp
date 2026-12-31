@@ -15,12 +15,15 @@ namespace snx::image {
 // the caches and the UI share it through ImagePtr. The UI makes one texture per tile, on the main thread only.
 class DecodedImage {
   public:
-    DecodedImage(RgbaImage image, int maxTextureSide, ImageFormat format, core::ImageSize sourceSize);
+    // `content`: also looks for what is inside of empty borders.
+    DecodedImage(RgbaImage image, int maxTextureSide, ImageFormat format, core::ImageSize sourceSize, bool content = false);
 
     core::ImageSize size() const { return image_.size; }
     core::ImageSize sourceSize() const { return sourceSize_; }  // the image as it was stored
     ImageFormat format() const { return format_; }
     bool hasAlpha() const { return image_.hasAlpha; }
+    // The part inside of empty borders, in pixels of size(). All of it when there are none, or nobody looked.
+    core::TileRect content() const { return content_; }
 
     // What it counts for in a memory cache: its pixels plus a little bookkeeping.
     std::uint64_t bytes() const;
@@ -38,10 +41,15 @@ class DecodedImage {
 
   private:
     RgbaImage image_;
+    core::TileRect content_;
     std::vector<core::TileRect> tiles_;
     ImageFormat format_;
     core::ImageSize sourceSize_;
 };
+
+// Ours: the part of a picture that is left when borders of plain white or black are cut off, with a little of them kept. The
+// whole picture when it is empty, or the borders are too narrow to matter.
+core::TileRect findContent(const RgbaImage& image);
 
 using ImagePtr = std::shared_ptr<const DecodedImage>;
 
