@@ -43,5 +43,7 @@ std::string language(const std::string& code);
 std::string source(const std::string& name);
 // The sources of a "sources" event, each with a name.
 core::Json sources(const core::Json& event);
+// The reader's own files, and there are none: as good as no source.
+bool isEmpty(const core::Json& source);
 
 } // namespace words

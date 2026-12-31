@@ -127,6 +127,11 @@ std::string source(const std::string& name)
     return name.empty() ? "source/local"_i18n : name;
 }
 
+bool isEmpty(const core::Json& source)
+{
+    return source.value("local", false) && source.value("empty", false);
+}
+
 core::Json sources(const core::Json& event)
 {
     core::Json all = event["sources"];

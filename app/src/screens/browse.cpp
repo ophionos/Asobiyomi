@@ -46,12 +46,6 @@ static bool isLeftOut(const Json& source)
     return isIn(settings::get("hidden_sources", Json::array()), source);
 }
 
-// The reader's own files, and there are none.
-static bool isEmpty(const Json& source)
-{
-    return source.value("local", false) && source.value("empty", false);
-}
-
 static bool isShown(const Json& source)
 {
     return source.value("local", false) || settings::showsLanguage(source["language"]);
@@ -146,7 +140,7 @@ void BrowseTab::show(const Json& event)
             continue;
         if (own)
             local = source;
-        useful += !isEmpty(source);
+        useful += !words::isEmpty(source);
         (isPinned(source) ? top : rest).push_back(source);
     }
     if (!top.empty())
@@ -209,7 +203,7 @@ void BrowseTab::searchAll()
     Json all = Json::array();
     for (const Json& source : sources)
         // The one used last is there twice.
-        if (source.is_object() && !isEmpty(source) && std::find(all.begin(), all.end(), source) == all.end())
+        if (source.is_object() && !words::isEmpty(source) && std::find(all.begin(), all.end(), source) == all.end())
             all.push_back(source);
     if (all.empty())
         return;
@@ -226,7 +220,7 @@ void searchEverywhere(core::Requests& requests, const std::string& text)
             return complain(event);
         Json shown = Json::array();
         for (const Json& source : words::sources(event))
-            if (isShown(source) && !isEmpty(source) && !isLeftOut(source))
+            if (isShown(source) && !words::isEmpty(source) && !isLeftOut(source))
                 shown.push_back(source);
         shown.empty() ? popups::message("browse/empty"_i18n) : Screen::open(new SearchAllScreen(text, shown));
     });
