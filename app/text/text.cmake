@@ -10,7 +10,7 @@ FetchContent_Declare(sheenbidi
     SOURCE_SUBDIR none)
 FetchContent_MakeAvailable(harfbuzz sheenbidi)
 # Each has one file that includes all others. HB_LEAN leaves out what we don't use: drawing, files, variable fonts, Apple's rules.
-add_library(text STATIC ${CMAKE_CURRENT_LIST_DIR}/Shaping.cpp ${harfbuzz_SOURCE_DIR}/src/harfbuzz.cc ${sheenbidi_SOURCE_DIR}/Source/SheenBidi.c)
+add_library(text STATIC ${CMAKE_CURRENT_LIST_DIR}/Shaping.cpp ${CMAKE_CURRENT_LIST_DIR}/Languages.cpp ${harfbuzz_SOURCE_DIR}/src/harfbuzz.cc ${sheenbidi_SOURCE_DIR}/Source/SheenBidi.c)
 target_include_directories(text PUBLIC ${CMAKE_CURRENT_LIST_DIR})
 target_include_directories(text SYSTEM PRIVATE ${harfbuzz_SOURCE_DIR}/src ${sheenbidi_SOURCE_DIR}/Headers)
 target_include_directories(text PRIVATE ${sheenbidi_SOURCE_DIR}/Source)

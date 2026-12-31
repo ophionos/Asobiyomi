@@ -10,7 +10,24 @@ namespace snx::ui {
 // asks the grid where the focus goes, because a flex box would only know "the next child".
 class CoverGrid::Content : public brls::Box {
   public:
-    explicit Content(CoverGrid& grid) : brls::Box(brls::Axis::COLUMN), grid_(grid) {}
+    explicit Content(CoverGrid& grid) : brls::Box(brls::Axis::COLUMN), grid_(grid) {
+        // Asobiyomi: rows look as if they touch, so a tap on the few pixels between two of them opens the one above.
+        addGestureRecognizer(new brls::TapGestureRecognizer([this](brls::TapGestureStatus status, brls::Sound* sound) {
+            if (status.state != brls::GestureState::END || !grid_.fillWidth_ || hitTest(status.position) != this) {
+                return;
+            }
+            const float y = status.position.y;
+            for (brls::View* cell : getChildren()) {
+                const float below = y - (cell->getY() + cell->getHeight());
+                if (cell->isFocusable() && below >= 0 && below <= grid_.metrics_.spacing) {
+                    brls::Application::giveFocus(cell);
+                    *sound = brls::SOUND_CLICK;
+                    grid_.source_->select(static_cast<GridCell*>(cell)->index());
+                    return;
+                }
+            }
+        }));
+    }
 
     brls::View* getNextFocus(brls::FocusDirection direction, brls::View* currentView) override {
         return grid_.nextFocus(direction, currentView);

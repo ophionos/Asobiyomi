@@ -83,6 +83,11 @@
     "dark": "Dark",
     "black": "Black"
   },
+  "app_language": {
+    "title": "App language",
+    "console": "Same as the console",
+    "later": "The app uses this language from the next start."
+  },
   "date_format": "Date format",
   "date_by_language": "Automatic ({})",
   "dates_by_name": "Show “Today” and “Yesterday” instead of dates",
