@@ -1,5 +1,7 @@
 //! okio host shims: in-memory `BufferedSource`/`Buffer` over a byte cursor.
 
+pub(crate) mod buffer;
+
 use super::*;
 use crate::permission::{FilesystemPermission, Permission};
 use crate::vm::native::okhttp::resp_body_bytes;

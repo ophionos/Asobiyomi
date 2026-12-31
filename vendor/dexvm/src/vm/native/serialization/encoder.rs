@@ -319,5 +319,11 @@ pub(crate) mod tests {
             }
             assert_eq!(WRITTEN.take(), expected);
         }
+
+        let pair = alloc(vm, "Lkotlinx/serialization/internal/PairSerializer;", Native::TupleSerializer(vec![string, boolean])).unwrap();
+        let two = alloc(vm, "Lkotlin/Pair;", Native::Pair(key, yes)).unwrap();
+        let encoder = alloc(vm, FORMAT, Native::Opaque).unwrap();
+        inv_virt(vm, encoder, "encodeSerializableValue", WITH, &[pair, two]).unwrap();
+        assert_eq!(WRITTEN.take(), "key true ] ");
     }
 }

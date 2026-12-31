@@ -57,11 +57,18 @@ Under way. Seen so far, with 0.0.4 or 0.0.5:
 - Hachirumi: "Key 1 - is missing in the map". It reads the number out of the chapter's name, and a dash stayed at the end of ours. Names
   are now trimmed as in Mihon. Tested without it.
 - BookWalker: `encodeSerializableValue` was missing. It writes a format of its own, and the library's base class for that
-  (`AbstractEncoder`) was empty. Now complete, tested without the extension.
+  (`AbstractEncoder`) was empty. Complete since 0.0.8. The owner then met the next gap: `writeByte`, one of some forty calls of okio that
+  were missing. They are there since 0.0.9, and so is the rest of reading such a format. Tested without the extension.
 - Animated pages: a GIF showed its first picture, a WebP an error. Now both show the first; playing them is W307.
 - Coomer ended the app, or loaded without end: its site sends the whole list at once, and the extension's memory was only cleaned up
   afterwards. With 200,000 invented entries on a PC it now needs 220 MB instead of 986, and 0.4 seconds instead of 3.3. If memory
   still runs short there is an error, and the app goes on (D37). Tested without the extension.
+  The owner: the sources that failed before 0.0.8 work as expected. Coomer opens, but takes a while, and so does a manga with a lot in
+  it. For W308: measure on a console which step takes the time (network, extension, our work, screen), and look at what Mihon and the
+  extension do; the owner suspects that the site is asked in parts. The extension decides that, not us.
+- A review found that this clean-up could throw away results that were still needed, so that lists came out wrong without a message, in
+  extensions that use Kotlin's sequences or RxJava. Repaired in 0.0.9 (`crates/asobi-engine/tests/in_hand.rs`). Pages already sent to the
+  reader also no longer count as the extension's memory.
 - That crash left no report of ours, only Atmosphère's: running out of memory went past our handler. Now it leaves one, with the memory
   in use. Tried in the emulator (`EMULATOR_RUN=gives-up`). The log also names the memory in use while browsing, and when the space on
   the card is cleared.

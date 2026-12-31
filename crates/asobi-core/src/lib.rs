@@ -190,6 +190,7 @@ impl Reply {
         // Under the same lock as in `cancel`, so that nothing stays here that nobody will take.
         let mut blobs = lock(&self.blobs);
         if !self.cancelled() {
+            asobi_engine::hand_over(bytes.capacity());
             blobs.insert(self.id, bytes);
             drop(blobs);
             self.send(event, json!({ "bytes": length }));
@@ -203,7 +204,9 @@ impl Reply {
         facts["id"] = self.id.into();
         facts["event"] = event.into();
         // Fails only when the core is closing.
-        let _ = self.events.send(facts.to_string());
+        let event = facts.to_string();
+        asobi_engine::hand_over(event.capacity());
+        let _ = self.events.send(event);
     }
     fn error(&self, code: &str) {
         self.send("error", json!({ "error": code }));
