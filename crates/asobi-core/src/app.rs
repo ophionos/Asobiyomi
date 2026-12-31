@@ -44,6 +44,7 @@ pub(crate) struct App {
     pub(crate) pool: Pool,
     pub(crate) back: Back,
     test: Option<JoinHandle<()>>,
+    pub(crate) login: Option<crate::login::Running>,
     /// What cookies.json holds.
     cookies: String,
     library: Option<Library>,
@@ -121,6 +122,7 @@ pub(crate) fn run(inbox: Receiver<Message>, to_self: Sender<Message>, news: Send
             Message::Quit => break,
         }
     }
+    app.end_login();
     app.loads.stop();
     app.update.stop();
     app.workers.close();
@@ -187,6 +189,7 @@ impl App {
             back,
             host,
             test: None,
+            login: None,
             cookies,
             library,
             library_state,
@@ -311,6 +314,7 @@ impl App {
             }
             Some(name) => {
                 let left = (self.extension_request(name, reply, &request))
+                    .and_then(|reply| self.login_request(name, reply, &request))
                     .and_then(|reply| self.reading_request(name, reply, &request))
                     .and_then(|reply| self.moving_request(name, reply, &request))
                     .and_then(|reply| self.category_request(name, reply, &request))

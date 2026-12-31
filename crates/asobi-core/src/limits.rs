@@ -76,3 +76,8 @@ pub const APP_FILE: u64 = 128 * MB as u64;
 /// A restore gives the core's thread so much at once. In between, it does other things.
 pub const RESTORE_MANGA: usize = 100;
 pub const RESTORE_CHAPTERS: usize = 5000;
+/// Pages, pictures and scripts of a site that are fetched at once while someone logs in to it, and connections of the browser that wait.
+pub const LOGIN_THREADS: usize = 4;
+pub const LOGIN_CONNECTIONS: usize = 24;
+/// What the browser may send at once.
+pub const LOGIN_REQUEST: usize = 8 * MB;
