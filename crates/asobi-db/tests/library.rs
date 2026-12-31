@@ -422,7 +422,11 @@ fn a_manga_moves_to_another_source_and_back() {
         l.chapters(manga).unwrap().into_iter().map(|c| (c.info.url, c.read, c.bookmark, c.last_page)).collect()
     };
     let s = |url: &str, read, bookmark, page| (url.to_string(), read, bookmark, page);
+    let link = Track { manga: old, service: 2, remote: 77, title: "A".into(), status: 1, read: 2.0, ..Default::default() };
+    l.save_track(&link).unwrap();
+    assert_eq!((l.highest_read(old, &[]).unwrap(), l.highest_read(old, &[id(&l, old, "/1")]).unwrap()), (2.0, 1.0));
     l.move_manga(old, to, false, |_| true).unwrap();
+    assert_eq!((l.tracks(old).unwrap(), l.tracks(to).unwrap()), (vec![], vec![Track { manga: to, ..link.clone() }]));
     assert_eq!(state(&l, to), [s("/n4", false, false, 0), s("/n3", false, false, 7), s("/n3b", false, false, 0), s("/n1", true, true, 0), s("/n0", true, false, 0)]);
     let m = l.manga(to).unwrap().unwrap();
     assert_eq!((m.favorite_at, m.reader_flags, m.chapter_flags, m.unread), (added, 3, 0x100, 3));
@@ -444,4 +448,5 @@ fn a_manga_moves_to_another_source_and_back() {
     l.move_manga(old, to, true, |_| true).unwrap();
     assert_eq!(l.library().unwrap().len(), 2);
     assert_eq!(history(&l).len(), 2);
+    assert_eq!((l.tracks(old).unwrap(), l.tracks(to).unwrap()), (vec![link.clone()], vec![Track { manga: to, ..link }]));
 }

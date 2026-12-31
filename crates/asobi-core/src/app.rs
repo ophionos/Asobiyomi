@@ -9,6 +9,7 @@ use crate::network::{MakeHost, Real, Stop, TestSites};
 use crate::page_loads::{List, Loads};
 use crate::pool::Pool;
 use crate::stores::Offer;
+use crate::tracking::{Tracking, ACCOUNTS};
 use crate::updates::Update;
 use crate::workers::Workers;
 use crate::{diagnostics, log, Fail, Platform, Reply, VERSION};
@@ -64,6 +65,7 @@ pub(crate) struct App {
     pub(crate) loads: Loads,
     pub(crate) downloads: Downloads,
     pub(crate) update: Update,
+    pub(crate) tracking: Tracking,
     /// Held a second time while a backup is made or restored.
     pub(crate) backup: Arc<()>,
     /// When to look again at what waits: a page to try once more, or the network.
@@ -104,6 +106,7 @@ pub(crate) fn run(inbox: Receiver<Message>, to_self: Sender<Message>, news: Send
                     if app.wake.is_some_and(|at| at <= now) {
                         app.wake = None;
                         app.download_on();
+                        app.send_tracks();
                     }
                     continue;
                 }
@@ -123,6 +126,7 @@ pub(crate) fn run(inbox: Receiver<Message>, to_self: Sender<Message>, news: Send
     }
     app.loads.stop();
     app.update.stop();
+    app.tracking.stop.store(true, std::sync::atomic::Ordering::Relaxed);
     app.workers.close();
     app.loads.pool.close();
     app.pool.close();
@@ -161,7 +165,7 @@ impl App {
         log::leave_names_out(false);
         // First: it may clear what is stored.
         let last_run = LastRun::read(dir);
-        for file in ["cookies.json", "settings.json", "stores.json"] {
+        for file in ["cookies.json", "settings.json", "stores.json", ACCOUNTS] {
             finish_replacing(&dir.join(file));
         }
         set_up_network(dir, platform.online);
@@ -201,6 +205,7 @@ impl App {
             kept_lists: Vec::new(),
             downloads: Downloads::new(dir),
             update: Update::default(),
+            tracking: Tracking::new(dir),
             backup: Arc::default(),
             wake: None,
             news,
@@ -208,6 +213,7 @@ impl App {
         };
         app.load_extensions();
         app.start_downloads();
+        app.send_tracks();
         app
     }
 
@@ -316,7 +322,8 @@ impl App {
                     .and_then(|reply| self.category_request(name, reply, &request))
                     .and_then(|reply| self.backup_request(name, reply, &request))
                     .and_then(|reply| self.download_request(name, reply, &request))
-                    .and_then(|reply| self.update_request(name, reply, &request));
+                    .and_then(|reply| self.update_request(name, reply, &request))
+                    .and_then(|reply| self.tracking_request(name, reply, &request));
                 if let Some(reply) = left {
                     reply.error("unknown_request");
                 }

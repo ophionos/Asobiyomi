@@ -21,6 +21,8 @@
   "browser": "The site wants to check your browser first, which this app can't do yet.",
   "login": "The site wants you to log in with a browser, which this app can't do yet.",
   "account": "This source needs your username and password. Enter them on the source's page: More, then Source settings.",
+  "not_logged_in": "You are not logged in to this tracking service.",
+  "login_ended": "The tracking service doesn't accept this login. Log in again.",
   "memory": "The source sent more data than the app has memory for.",
   "source": "The extension reported a problem.",
   "not_installed": "The extension needed for this is not installed.",

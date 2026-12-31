@@ -5,12 +5,14 @@ mod categories;
 mod downloads;
 mod library;
 mod moving;
+mod tracking;
 pub mod vfs;
 pub use backups::*;
 pub use categories::*;
 pub use downloads::*;
 pub use library::*;
 pub use moving::*;
+pub use tracking::*;
 
 pub use rusqlite::Connection;
 use rusqlite::OpenFlags;
@@ -27,6 +29,7 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     include_str!("v3.sql"),
     include_str!("v4.sql"),
     include_str!("v5.sql"),
+    include_str!("v6.sql"),
 ];
 
 /// What happened while opening, if the user should hear of it.

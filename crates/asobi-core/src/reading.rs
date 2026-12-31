@@ -337,7 +337,7 @@ impl App {
                 let (manga, on) = (ids(&r["manga"]), r["on"] == true);
                 let chapters = ids(&r["chapters"]);
                 let marked = self.library(|l| if manga.is_empty() { l.set_read(&chapters, on) } else { l.set_manga_read(&manga, on) });
-                done(marked.and_then(|()| if on { self.marked_as_read(&chapters, &manga) } else { Ok(()) }), &reply);
+                done(marked.and_then(|()| if on { self.track_read(&chapters, &manga).and_then(|()| self.marked_as_read(&chapters, &manga)) } else { Ok(()) }), &reply);
             }
             "bookmark" => done(self.library(|l| l.set_bookmark(&ids(&r["chapters"]), r["on"] == true)), &reply),
             "reading_ended" => done(self.reading_ended(), &reply),
@@ -381,7 +381,7 @@ impl App {
                 let (page, seconds) = (id("page"), id("seconds"));
                 let (chapter, finished) = (id("chapter"), r["finished"] == true);
                 let saved = self.library(|l| l.save_progress(chapter, page, finished, seconds * 1000));
-                let saved = saved.and_then(|()| if finished { self.mark_copies(chapter) } else { Ok(()) });
+                let saved = saved.and_then(|()| if finished { self.mark_copies(chapter).and_then(|()| self.track_read(&[chapter], &[])) } else { Ok(()) });
                 done(saved.and_then(|()| self.download_while_reading(chapter, finished)), &reply);
             }
             "image" => self.image(reply, r),

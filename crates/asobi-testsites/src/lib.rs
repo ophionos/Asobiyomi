@@ -1,6 +1,8 @@
 //! Made-up answers in the shape four Mihon extensions expect, so they can be tested without contacting any site.
 //! `tools/make-testsites.py` creates `sites/`. The content is invented: no text or picture comes from a real site.
 
+pub mod tracking;
+
 macro_rules! file {
     ($name:literal) => {
         (include_bytes!(concat!("../sites/", $name)).as_slice(), $name)

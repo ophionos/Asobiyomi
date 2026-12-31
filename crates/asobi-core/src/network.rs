@@ -170,6 +170,11 @@ impl Host for TestSites {
                 final_url: r.url.clone(),
             });
         }
+        let token = r.headers.iter().find(|(name, _)| name == "Authorization").map_or("", |(_, value)| value);
+        let list = self.store.join("list.json");
+        if let Some((status, body)) = asobi_testsites::tracking::answer(&r.url, token, r.body.as_deref().unwrap_or_default(), &list) {
+            return Ok(HttpResponse { status, body: body.into_bytes(), final_url: r.url.clone(), ..Default::default() });
+        }
         if let Some(answer) = self.replaced(&r.url) {
             return answer;
         }
