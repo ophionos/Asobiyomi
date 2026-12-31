@@ -15,7 +15,7 @@ enum class ImageErrorKind {
     Http,         // the server answered, but not with the image (httpStatus says what: 404, 401, 500, ...)
     TooLarge,     // the file is over maxImageBytes, a side is over maxImageSide, or decoding it would need more than
                   // maxDecodeBytes (SAFETY.md S6: checked from the header, before anything big is allocated)
-    Unsupported,  // not JPEG, PNG, WebP, GIF or AVIF
+    Unsupported,  // not JPEG, PNG, WebP, GIF, AVIF or JPEG XL
     Corrupt,      // looks like an image, but the data is broken, cut short or empty
     Busy,         // too many loads waiting already (imageQueueLimit); try again later
     Paused,       // memory is low, so prefetching is paused (the memory-pressure guard); ask again when it's needed

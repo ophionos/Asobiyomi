@@ -32,6 +32,8 @@ fn ending(page: &[u8]) -> &'static str {
         [b'G', b'I', b'F', ..] => "gif",
         _ if page.get(8..12) == Some(b"WEBP") => "webp",
         _ if page.get(4..8) == Some(b"ftyp") => "avif",
+        [0xFF, 0x0A, ..] => "jxl",
+        _ if page.get(4..8) == Some(b"JXL ") => "jxl",
         _ => "jpg",
     }
 }
