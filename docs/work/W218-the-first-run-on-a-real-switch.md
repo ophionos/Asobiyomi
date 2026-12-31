@@ -50,4 +50,6 @@ Under way. Seen so far, with 0.0.4 or 0.0.5:
   Nobody has tried it with an account.
 - Alpha Manga failed at every page: it draws with a `RectF` that it changes, which dexvm couldn't. Since 0.0.8 it can, and most of the
   rest of drawing too (matrices, cropping, scaling), tested without the extension. The reader also shows now why a page failed.
+- "The picture is too large": a picture could have 16,384 pixels on a side and 128 MB while it is decoded. Now 65,535 and 512 MB, except
+  when started from the Album. The log names the size of what is still too large.
 - Asked for and done in 0.0.7: tabs in the title bar and the chapter in the button (W225), a limit for the space on the card (W226).

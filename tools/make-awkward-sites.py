@@ -113,15 +113,20 @@ for i, (title, text, people, tags, kind, cover) in enumerate(MANGA):
         n = c['id']
         files = [f'{kind}-{p}.jpg' for p in range(len(SHAPES[kind]))]
         if 'broken' in (c['attributes']['title'] or ''):
-            files[2:6] = ['broken.jpg', 'gone.jpg', 'lost.jpg', 'page.html', 'page.avif']
+            files[2:6] = ['broken.jpg', 'gone.jpg', 'lost.jpg', 'page.html', 'page.avif', 'huge.png', 'long.jpg']
         answer(f'/at-home/server/{n}', f'home-{n}.json', {'result': 'ok', 'baseUrl': 'https://node.mangadex.example', 'chapter': {
             'hash': 'awkward', 'data': files, 'dataSaver': files}})
     answer(f'/manga/{ident(i)}', f'manga-{i}.json', {'result': 'ok', 'response': 'entity', 'data': m})
 open(out + '/awkward/broken.jpg', 'wb').write(open(out + '/awkward/odd-0.jpg', 'rb').read()[:300] + b'not a picture')
 open(out + '/awkward/page.html', 'w').write('<!DOCTYPE html><html><body>Checking your browser</body></html>')
+# Each was too large once: over 128 MB while it is decoded, and over 16,384 pixels long.
+for name, size in ('huge.png', (5400, 7600)), ('long.jpg', (1000, 21000)):
+    picture = Image.new('RGB', size, COLORS[1])
+    ImageDraw.Draw(picture).ellipse((size[0] // 4, size[1] // 4, size[0] * 3 // 4, size[1] * 3 // 4), fill=COLORS[0])
+    picture.save(f'{out}/awkward/{name}')
 shutil.copy(os.path.dirname(__file__) + '/../app/suwayomi/tests/images/page.avif', out + '/awkward/page.avif')
-for name in sorted({f'{k}-{p}.jpg' for k in SHAPES for p in range(len(SHAPES[k]))} | {'broken.jpg', 'gone.jpg', 'page.html', 'page.avif'}):
+for name in sorted({f'{k}-{p}.jpg' for k in SHAPES for p in range(len(SHAPES[k]))} | {'broken.jpg', 'gone.jpg', 'page.html', 'page.avif', 'huge.png', 'long.jpg'}):
     answer('/awkward/' + name, name)
-answer('/awkward/lost.jpg', 'error:connection: The site hung up in the middle of the picture, and said so at some length')
+answers.append(['/awkward/lost.jpg', 'error:connection: The site hung up in the middle of the picture, and said so at some length'])
 answer('api.mangadex.org/manga?', 'list.json', collection(all_manga))
 json.dump(answers, open(out + '/answers.json', 'w'))

@@ -105,6 +105,12 @@ press left
 sleep 1200
 picture avif
 press left
+sleep 4000
+picture huge
+press left
+sleep 3000
+picture long
+press left
 sleep 1200
 picture wide
 press A

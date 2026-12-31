@@ -274,6 +274,18 @@ TEST_SUITE("image") {
         CHECK(huge.error().kind == ImageErrorKind::TooLarge);
     }
 
+    TEST_CASE("a large picture is decoded with room to spare, and shrunk to what may stay") {
+        const std::string strip = fixtureImage("gamma-strip.webp");  // 800x12000, 36.6 MiB
+        const auto kept = image::decodeImage(strip, {0, 0}, {65535, 64 * core::kMiB, 0, 16 * core::kMiB}, net::CancelToken());
+        REQUIRE(kept.ok());
+        CHECK(core::rgbaBytes(kept.value().size) <= 16 * core::kMiB);
+        CHECK(core::rgbaBytes(kept.value().size) > 15 * core::kMiB);
+        const image::DecodeLimits ours = image::decodeLimitsFrom(core::profileFor(3184 * core::kMiB));
+        const auto wide = image::decodeImage(pngHeaderClaiming(65536, 10), {0, 0}, ours, net::CancelToken());
+        REQUIRE_FALSE(wide.ok());
+        CHECK(wide.error().kind == ImageErrorKind::TooLarge);
+    }
+
     TEST_CASE("no single decode needs more than maxDecodeBytes: the webtoon strip and a progressive JPEG") {
         // 800x12000 is 36.6 MiB at full size. With a 16 MiB budget it still shows, smaller.
         image::DecodeInfo info;

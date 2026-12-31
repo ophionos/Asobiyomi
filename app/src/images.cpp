@@ -66,6 +66,7 @@ struct Images
     explicit Images(const snx::core::RuntimeProfile& profile)
         : profile(profile)
     {
+        loader.onProblem = [](const std::string& problem) { core::log("not decoded: " + problem); };
     }
 };
 static std::unique_ptr<Images> all;

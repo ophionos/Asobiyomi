@@ -101,6 +101,9 @@ void ImageLoader::poll() {
     for (Decoded& d : decoded) {
         ++counts_.decoded;
         counts_.decodeMs += d.ms;
+        if (!d.problem.empty() && onProblem) {
+            onProblem(d.job->url + ": " + d.problem);
+        }
         const auto give = [&](const Waiter& waiter, const ImageResult& result) {
             if (result.ok()) {
                 cacheFor(waiter.kind).put(cacheKey(d.job->url, waiter.box), result.value());
@@ -203,6 +206,9 @@ void ImageLoader::decode(const JobPtr& job, std::shared_ptr<const std::string> b
             if (found == done.end()) {
                 DecodeInfo info;
                 auto pixels = decodeImage(*bytes, waiter.box, decodeLimitsFrom(profile_), job->cancel, &info);
+                if (!pixels.ok() && pixels.error().kind != ImageErrorKind::Cancelled) {
+                    out.problem = pixels.error().message;
+                }
                 ImageResult result = pixels.ok()
                     ? ImageResult(std::make_shared<const DecodedImage>(std::move(pixels).value(), profile_.maxTextureSide,
                                                                        info.header.format, info.header.size))

@@ -62,13 +62,17 @@ ImageResultOf<RgbaImage> decodeChecked(std::string_view bytes, core::ImageSize b
     if (h.animated) {
         return imageError(ImageErrorKind::Unsupported, "animated WebP images aren't supported");
     }
+    if (limits.maxOutputBytes > 0 && core::rgbaBytes(core::fitInside(h.size, box)) > limits.maxOutputBytes) {
+        box = core::fitDecoded(h.size, box, limits.maxOutputBytes);
+    }
     const core::DecodePlan plan = core::planDecode(h.size, box, scalingOf(h.format), limits.maxDecodeBytes, h.extraDecodeBytes,
                                                    limits.shrinkSlackPercent);
     if (info != nullptr) {
         info->plan = plan;
     }
     if (!plan.ok) {
-        return imageError(ImageErrorKind::TooLarge, "decoding this image would need more than " + mib(limits.maxDecodeBytes));
+        return imageError(ImageErrorKind::TooLarge, "decoding " + std::to_string(h.size.width) + "x" + std::to_string(h.size.height) +
+                                                        " pixels would need more than " + mib(limits.maxDecodeBytes));
     }
     if (cancel.cancelled()) {
         return imageError(ImageErrorKind::Cancelled, "cancelled");
@@ -169,7 +173,7 @@ ImageResultOf<ImageHeader> readHeader(std::string_view bytes) {
 }
 
 DecodeLimits decodeLimitsFrom(const core::RuntimeProfile& profile) {
-    return DecodeLimits{profile.maxImageSide, profile.maxDecodeBytes, profile.shrinkSlackPercent};
+    return DecodeLimits{profile.maxImageSide, profile.maxDecodeBytes, profile.shrinkSlackPercent, profile.maxOutputBytes};
 }
 
 ImageResultOf<RgbaImage> decodeImage(std::string_view bytes, core::ImageSize box, const DecodeLimits& limits,

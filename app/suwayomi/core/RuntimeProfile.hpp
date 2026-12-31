@@ -12,10 +12,11 @@ struct RuntimeProfile {
     std::uint64_t imageCacheBytes = 256 * kMiB;     // decoded pages
     std::uint64_t coverCacheBytes = 48 * kMiB;      // decoded covers
     std::uint64_t textureBudgetBytes = 256 * kMiB;  // pictures handed to the graphics chip
-    std::uint64_t maxDecodeBytes = 128 * kMiB;      // one image while it is decoded
+    std::uint64_t maxDecodeBytes = 512 * kMiB;      // one image while it is decoded, with all the decoder needs
+    std::uint64_t maxOutputBytes = 128 * kMiB;      // what is left of it afterwards: a larger one is shrunk
     float maxDecodeScale = 4.0f;                    // decode up to this many times the screen, for zooming
     float maxZoom = 4.0f;
-    int maxImageSide = 16384;
+    int maxImageSide = 65535;     // the most a JPEG can have
     int maxTextureSide = 2048;    // larger pictures are cut into tiles
     int shrinkSlackPercent = 15;  // a picture this little too large is left to the graphics chip
     int decodeThreads = 2;
@@ -46,7 +47,7 @@ inline RuntimeProfile profileFor(std::uint64_t totalMemory) {
     p.imageCacheBytes = 40 * kMiB;
     p.coverCacheBytes = 10 * kMiB;
     p.textureBudgetBytes = 40 * kMiB;
-    p.maxDecodeBytes = 26 * kMiB;
+    p.maxDecodeBytes = p.maxOutputBytes = 26 * kMiB;
     p.maxDecodeScale = p.maxZoom = 2.0f;
     p.decodeThreads = 1;
     p.prefetchAhead = 1;

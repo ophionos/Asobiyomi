@@ -81,6 +81,8 @@ class ImageLoader {
         std::int64_t decodeMs = 0;
     };
     Counts counts() const { return counts_; }
+    // Hears why a picture could not be decoded, with its size, for the log.
+    std::function<void(const std::string&)> onProblem;
 
   private:
     struct Waiter {
@@ -107,6 +109,7 @@ class ImageLoader {
         JobPtr job;
         std::vector<ImageResult> results;  // one for each waiter there was
         std::int64_t ms = 0;
+        std::string problem;  // for the log
     };
 
     core::ImageSize clampBox(core::ImageSize box) const;
