@@ -4,6 +4,7 @@
 
 #include "../images.hpp"
 #include "../settings.hpp"
+#include "../ui/keeping.hpp"
 #include "../ui/views.hpp"
 #include "filters.hpp"
 #include "manga.hpp"
@@ -14,11 +15,12 @@ using namespace brls::literals;
 
 static constexpr float GAP = 12, FONT = 20;
 
-SourceScreen::SourceScreen(const Json& source, const std::string& query)
+SourceScreen::SourceScreen(const Json& source, const std::string& query, bool genre)
     : Screen(source.value("name", ""))
     , source(source)
     , query(query)
     , mode(query.empty() ? Popular : Search)
+    , genre(genre)
 {
 }
 
@@ -74,13 +76,13 @@ void SourceScreen::onContentAvailable()
     button("source/filter"_i18n, brls::BUTTON_Y, [this] { filter(); });
     button("source/more"_i18n, brls::BUTTON_BACK, [this] { menu(); });
     makeTabs();
-    start(mode);
+    genre ? startGenre() : start(mode);
 }
 
 std::string SourceScreen::nameOf(Mode which) const
 {
-    if (which == Search && mode == Search && !query.empty())
-        return brls::getStr("source/search_for", query);
+    if (which == Search && mode == Search && !(query.empty() && byGenre.empty()))
+        return brls::getStr("source/search_for", query.empty() ? byGenre : query);
     return which == Popular ? "source/popular"_i18n : which == Latest ? "source/latest"_i18n : "source/search"_i18n;
 }
 
@@ -228,11 +230,73 @@ void SourceScreen::search()
     });
 }
 
+// Turns on the filter with this name, as Mihon does: a switch in a group, or one of several values. False if there is none.
+static bool turnOn(Json& filters, const std::string& name)
+{
+    const auto same = [&name](const Json& other) {
+        const auto lower = [](unsigned char c) { return c < 128 ? std::tolower(c) : c; };
+        const std::string text = other.is_string() ? other.get<std::string>() : "";
+        return std::equal(text.begin(), text.end(), name.begin(), name.end(), [&](char a, char b) { return lower(a) == lower(b); });
+    };
+    for (Json& filter : filters)
+    {
+        const std::string kind = filter.value("kind", "");
+        if (kind == "group" && filter.contains("children"))
+            for (Json& child : filter["children"])
+            {
+                const std::string kind = child.value("kind", "");
+                if ((kind != "checkbox" && kind != "tristate") || !same(child.value("name", Json())))
+                    continue;
+                child["state"] = kind == "checkbox" ? Json(true) : Json(1);
+                return true;
+            }
+        if (kind == "select" && filter.contains("options"))
+            for (size_t i = 0; i < filter["options"].size(); i++)
+                if (same(filter["options"][i]))
+                {
+                    filter["state"] = i;
+                    return true;
+                }
+    }
+    return false;
+}
+
+// Many sites find nothing when a genre is searched for as a text.
+void SourceScreen::startGenre()
+{
+    markTabs();
+    place->status()->loading();
+    running = requests.send({ { "request", "filters" }, { "source", source["id"] } }, [this](const Json& event) {
+        genre    = false;
+        Json all = failed(event) ? Json::array() : event["filters"];
+        const bool found = turnOn(all, query);
+        core::log(found ? "a genre: with a filter" : "a genre: as a text");
+        if (found)
+        {
+            filters = all;
+            byGenre = std::exchange(query, "");
+        }
+        start(Search);
+    });
+}
+
+// Into the library, or out of it.
+void SourceScreen::keep(size_t index)
+{
+    const int64_t id = ids[index];
+    keeping::turn(requests, id, [this, id](bool on) {
+        on ? void(favorites.insert(id)) : void(favorites.erase(id));
+        if (const auto at = places.find(id); at != places.end())
+            list->change(at->second, item(at->second));
+    });
+}
+
 void SourceScreen::filter()
 {
     const auto open = [this](const Json& all) {
         Screen::open(new FilterScreen(all, [this](const Json& changed) {
             filters = changed;
+            byGenre.clear();
             start(Search);
         }));
     };
@@ -256,6 +320,8 @@ void SourceScreen::filter()
 void SourceScreen::menu()
 {
     std::vector<popups::Choice> choices;
+    if (const auto index = list->current())
+        choices.push_back({ favorites.count(ids[*index]) ? "manga/drop"_i18n : "manga/keep"_i18n, [this, index = *index] { keep(index); } });
     if (folded)
         for (const Mode which : { Popular, Latest, Search })
             if (which != mode && (which != Latest || source.value("latest", false)))
@@ -265,6 +331,7 @@ void SourceScreen::menu()
     if (!filters.empty())
         choices.push_back({ "source/reset_filters"_i18n, [this] {
                                filters = Json::array();
+                               byGenre.clear();
                                start(mode);
                            } });
     choices.push_back({ "source/reload"_i18n, [this] { start(mode, true); } });
