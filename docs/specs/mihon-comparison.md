@@ -37,6 +37,11 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Two pages side by side | Not in 0.21.3; in its unreleased code | No | Done: a wide screen is where it helps most (#11, D46) |
 | Turning pages by touch zones | Five layouts | One | When someone asks |
 | Save or share a page | Yes | No | Later; the console has its own screenshots |
+| Next chapter, bookmark and a page slider in the reader's menu | Yes | No: only a list of page numbers | #44 |
+| Say when chapters are missing | Between chapters, and in the manga's list | No | #45 |
+| Back to the general reading settings | For one manga, and for all | No: a choice for one manga stays | #52 |
+| Go to the next chapter without a page between | A setting | No | When someone asks |
+| Where a zoomed page starts, wide pages turned or zoomed | Yes | No | When someone asks |
 | Animated pages | Yes | The first picture only | #17 |
 | Volume keys, notch, flash for e-paper screens | Yes | - | Never: not on a Switch |
 
@@ -59,6 +64,16 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Move to another source | Yes | No | #19 |
 | Notes, own cover, statistics | Yes | No | Later, when someone asks |
 | Local files | Yes | No | #16 |
+| Several manga at once: read, download, remove | Yes | No | #47, after #14 |
+| Sort by latest chapter, chapters in total or random; filters that exclude | Yes | No | #48 |
+| Downloads and language on the cover | Yes | No | Downloads: #48. Language: when someone asks |
+| Download what an update finds | Yes | No | #46 |
+| Delete the downloads of a manga that is removed, or of chapters marked as read | Asks; a setting | No: they stay | #46 |
+| Order of the download queue | By date or number, or by hand | One can be moved to the top | When someone asks |
+| Chapter filters together, and defaults for all manga | Yes | One at a time, for each manga | #52 |
+| Search the history, remove one entry | Yes | Only all of a manga | #49 |
+| Filter the updates, counts on the tabs | Yes | No | #49 |
+| When the next chapter is expected, and a calendar of them | Yes | No | When someone asks |
 | Tracking | 12 services | No | #18 |
 
 ## Sources and the rest
@@ -68,6 +83,13 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Stores, install, update, trust, settings of a source, filters, search in all | Yes | Yes | - |
 | Pin sources, last used first | Yes | No | Done (#11) |
 | Hide what is in the library already | Yes | A mark says so | Done (#11), as a setting |
+| Add to the library from a source's list | A long press | No: open it first | #50 |
+| Hide single sources | Yes | Only languages | #50 |
+| Search in all sources: pinned ones, or only those with results | Yes | All of them | #50 |
+| Search by a genre or author from a manga's page | Yes | No | #50 |
+| Incognito mode | For the app, or for single extensions | No | #51 |
+| Light or dark, black, colours, how dates look | Settings | Light or dark as the console | When someone asks |
+| Delete the cookies of an extension | Yes | No | When someone asks |
 | Log in and pass checks in a browser | Yes | No | Left out (README.md) |
 | DNS over HTTPS, own user agent | Yes | No | When someone asks |
 | App lock, widgets, notifications, updates in the background | Yes | - | Never: not on a Switch, or the console does it |
