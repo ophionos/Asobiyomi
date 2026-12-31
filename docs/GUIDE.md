@@ -94,11 +94,11 @@ then one manga after the other.
 
 ## Tracking
 
-If you keep a list at AniList, the app can mark in it what you read. **Settings > Tracking > Accounts** shows an address: open it on your phone, in the
-same Wi-Fi, and follow the two steps there. You enter your password only on AniList's own site. The way from your phone to the console is not
+If you keep a list at AniList or MyAnimeList, the app can mark in it what you read. **Settings > Tracking > Accounts** shows an address: open it on your phone, in the
+same Wi-Fi, and follow the two steps there. You enter your password only on the service's own site. The way from your phone to the console is not
 encrypted, so do this in a Wi-Fi you trust.
 
-Then, on a manga's page: **− > Tracking**, and choose the manga at AniList. From then on each chapter you finish goes into your list. The app never
+Then, on a manga's page: **− > Tracking**, and choose the manga there. From then on each chapter you finish goes into your list. The app never
 takes chapters away by reading an older one. Choose the manga there again to change the status, the number of chapters or the score, or to unlink it.
 Without a connection it is sent later. In incognito mode nothing is sent.
 
@@ -144,4 +144,4 @@ Deleting the folder removes everything.
 | The app crashed | [Report it](https://github.com/ophionos/Asobiyomi/issues/new/choose), with `crash-last.txt` and `log.txt` from the app's folder. They name the extensions and manga you opened, and everyone can read a report: take out what you don't want to show |
 | It crashes at every start | After two times it clears its stored pictures and offers to reset the settings. The library stays |
 
-Not there yet: backups from Mihon, tracking with other services than AniList.
+Not there yet: backups from Mihon, tracking with other services.

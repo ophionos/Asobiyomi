@@ -17,12 +17,18 @@
     "address": "1. On your phone, in the same Wi-Fi as this console, open this address in the browser:",
     "steps": "2. Follow the two steps on the page that opens there. {} asks for your password on its own site. This app never sees it.",
     "wait": "Waiting for your phone…",
-    "refused": "That didn't work. Copy everything that {} shows, and try again."
+    "refused": {
+      "anilist": "That didn't work. Copy everything that AniList shows, and try again.",
+      "myanimelist": "That didn't work. Start again with the first step on your phone, and copy the whole address."
+    }
   },
   "page": {
     "title": "Log in to {} for Asobiyomi",
     "open": "Log in to {}",
-    "paste": "Copy what {} shows afterwards, come back to this page, and paste it here:",
+    "paste": {
+      "anilist": "Copy what AniList shows afterwards, come back to this page, and paste it here:",
+      "myanimelist": "Afterwards your browser says that it can't open a page. That is as it should be. Copy the whole address of that page, which begins with http://localhost, come back to this page, and paste it here:"
+    },
     "button": "Send to the console",
     "sent": "Sent. Look at your console. If it didn't work, go back and try again."
   },

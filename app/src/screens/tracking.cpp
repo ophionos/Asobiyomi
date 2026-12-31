@@ -117,9 +117,11 @@ void LoginScreen::ask()
 {
     place->status()->loading();
     Json words;
-    for (const char* word : { "title", "open", "paste", "button", "sent" })
+    for (const char* word : { "title", "open", "button", "sent" })
         words[word] = brls::getStr("tracking/page/" + std::string(word), name);
-    requests.send({ { "request", "track_door" }, { "service", tracker["service"] }, { "words", words } }, [this](const Json& event) {
+    const std::string service = tracker["service"];
+    words["paste"]            = brls::getStr("tracking/page/paste/" + service);
+    requests.send({ { "request", "track_door" }, { "service", tracker["service"] }, { "words", words } }, [this, service](const Json& event) {
         // As after the console slept.
         if (failed(event))
             return place->status()->error("login", event, [this] { ask(); });
@@ -135,7 +137,7 @@ void LoginScreen::ask()
         {
             // Without a network it isn't the user's fault.
             const bool wrong = event["error"] == "login_ended";
-            progress->setText(wrong ? brls::getStr("tracking/login/refused", name) : words::problem(event).title);
+            progress->setText(wrong ? brls::getStr("tracking/login/refused/" + service) : words::problem(event).title);
             core::log("login: refused, " + event.value("error", ""));
         }
         else
