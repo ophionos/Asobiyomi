@@ -289,8 +289,9 @@ class RowCell : public GridCell
             picture->setVisibility(item.heading ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
         }
         title->setText(item.title);
-        title->setFontSize(item.heading ? 20 : 22);
-        title->setTextColor(theme[item.heading ? "brls/accent" : item.dim ? "asobi/faint" : "brls/text"]);
+        title->setFontSize(item.heading ? 20 : item.note ? 18 : 22);
+        title->setTextColor(theme[item.heading ? "brls/accent" : item.dim || item.note ? "asobi/faint" : "brls/text"]);
+        title->setHorizontalAlign(item.note ? brls::HorizontalAlign::CENTER : brls::HorizontalAlign::LEFT);
         subtitle->setText(item.subtitle);
         subtitle->setTextColor(theme["asobi/faint"]);
         subtitle->setVisibility(item.subtitle.empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
@@ -348,10 +349,18 @@ void List::leap(int by)
     if (items.empty())
         return;
     const auto last = static_cast<ptrdiff_t>(items.size()) - 1;
-    auto to         = std::clamp<ptrdiff_t>(static_cast<ptrdiff_t>(focusIndex()) + by * static_cast<ptrdiff_t>(screenful()), 0, last);
-    while (to < last && items[to].heading)
-        to++;
-    reload(to);
+    reload(takesFocus(std::clamp<ptrdiff_t>(static_cast<ptrdiff_t>(focusIndex()) + by * static_cast<ptrdiff_t>(screenful()), 0, last)));
+}
+
+size_t List::takesFocus(size_t index) const
+{
+    for (size_t i = index; i < items.size(); i++)
+        if (focusable(i))
+            return i;
+    for (size_t i = std::min(index, items.size()); i-- > 0;)
+        if (focusable(i))
+            return i;
+    return index;
 }
 
 List::~List()
@@ -366,7 +375,7 @@ List::~List()
 void List::set(std::vector<Item> items, bool stay)
 {
     size_t focus = stay ? focusIndex() : 0;
-    if (focus < this->items.size() && !this->items[focus].heading)
+    if (focus < this->items.size() && focusable(focus))
     {
         // The focus follows its item to another place.
         const Item& before = this->items[focus];
@@ -378,9 +387,7 @@ void List::set(std::vector<Item> items, bool stay)
         focus = nearest.value_or(focus);
     }
     this->items = std::move(items);
-    while (focus + 1 < this->items.size() && this->items[focus].heading)
-        focus++;
-    reload(focus);
+    reload(takesFocus(focus));
 }
 
 void List::add(std::vector<Item> items)
@@ -391,7 +398,7 @@ void List::add(std::vector<Item> items)
 
 void List::change(std::vector<Item> items)
 {
-    const auto same = [](const Item& a, const Item& b) { return a.title == b.title && a.heading == b.heading; };
+    const auto same = [](const Item& a, const Item& b) { return a.title == b.title && a.heading == b.heading && a.note == b.note; };
     if (!std::equal(items.begin(), items.end(), this->items.begin(), this->items.end(), same))
         return set(std::move(items), true);
     this->items = std::move(items);
@@ -448,7 +455,7 @@ void List::unbind(GridCell& cell)
 
 void List::select(size_t index)
 {
-    if (onSelect && index < items.size() && !items[index].heading)
+    if (onSelect && index < items.size() && focusable(index))
         onSelect(index);
 }
 

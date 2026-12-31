@@ -533,3 +533,36 @@ fn chapters_are_skipped_and_marked_as_the_settings_say() {
     assert_eq!(app.ok("manga", json!({ "id": copy }))["others"], json!(["MangaPill"]));
     assert_eq!(app.ok("manga", json!({ "id": manga }))["others"], json!([]));
 }
+
+#[test]
+fn missing_chapters_are_told() {
+    let (app, first) = opened("missing", PILL);
+    let app = app.restart_after(|dir| {
+        let db = asobi_db::connect(&dir.join("library.db").to_string_lossy(), asobi_db::vfs::NAME).unwrap();
+        db.execute("DELETE FROM chapter WHERE remote_number IN (3, 4, 7)", []).unwrap();
+    });
+    let manga = app.ok("pages", json!({ "chapter": first }))["manga"]["id"].clone();
+    let show = |flags: i64| app.ok("flags", json!({ "manga": manga, "chapters": flags }));
+    let gaps = |answer: &Value| -> Vec<(f64, i64)> {
+        let all = answer["chapters"].as_array().unwrap().iter();
+        all.map(|c| (c["number"].as_f64().unwrap(), c["skipped"].as_i64().unwrap())).filter(|c| c.1 > 0).collect()
+    };
+    let all = show(1);
+    assert_eq!((gaps(&all), &all["missing"]), (vec![(5.0, 2), (8.0, 1)], &json!(3)));
+    let by_date = show(0x201);
+    assert_eq!((gaps(&by_date), &by_date["missing"]), (vec![], &json!(0)), "by date, a gap says nothing");
+
+    // In the reader, on the way there and back.
+    let id = |number: f64| all["chapters"].as_array().unwrap().iter().find(|c| c["number"] == number).unwrap()["id"].clone();
+    show(1);
+    let (two, five) = (app.ok("pages", json!({ "chapter": id(2.0) })), app.ok("pages", json!({ "chapter": id(5.0) })));
+    assert_eq!((&two["next"]["number"], &two["next"]["skipped"], &two["chapter"]["skipped"]), (&json!(5.0), &json!(2), &json!(0)));
+    assert_eq!((&five["previous"]["number"], &five["chapter"]["skipped"], &five["next"]["skipped"]), (&json!(2.0), &json!(2), &json!(0)));
+
+    // The filter hides 5, which isn't missing: the gap before it is told at 6.
+    app.ok("read", json!({ "chapters": [id(5.0)], "on": true }));
+    assert_eq!(gaps(&show(1 | 2)), [(6.0, 2), (8.0, 1)]);
+    app.ok("set", json!({ "values": { "hide_missing": true } }));
+    let hidden = show(1);
+    assert_eq!((gaps(&hidden), &hidden["missing"]), (vec![], &json!(0)));
+}

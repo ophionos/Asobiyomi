@@ -12,14 +12,15 @@
 //! | `library` with `sort`: `title`, `added`, `read` or `unread`, `down`, `query`, and perhaps `category` (categories.rs), `downloaded`, `unread`, `started`, `bookmarked`, `completed`: true for only those, false for only the others | `library`: a list of `id`, `title`, `unread`, `last_read` (a chapter's name, or null), `started`; `total`: how many there are without `query` and the filters |
 //! | `history` with `before` | `history`: a list, newest first; `more` |
 //! | `forget` with `manga`, or none for all | `done` |
-//! | `pages` with `chapter` | `pages` with `count`, and `chapter`, `previous`, `next`, `manga`, `online` |
+//! | `pages` with `chapter` | `pages` with `count`, and `chapter`, `previous`, `next`, `manga`, `online`; `skipped` in `chapter` and `next`: how many are missing before it |
 //! | `progress` with `chapter`, `page`, `finished`, `seconds` | `done` |
 //! | `reading_ended`: the reader was closed | `done` |
 //! | `image` with `kind`: `cover` and `manga`; `page`, `chapter` and `index`; or `icon` and `package`. `fresh`: not from the card | `image` with data |
 //! | `ahead` with `chapter`, `from`, `count`: loads pages onto the card, in place of the last such request | `done` |
 //!
-//! `manga` holds what is stored about it, its `chapters` in the order to show them, and `next`: the chapter to continue with. `old`:
-//! a visit should ask the source. `others`: sources from which the library has a manga of the same title.
+//! `manga` holds what is stored about it, its `chapters` in the order to show them, and `next`: the chapter to continue with. `missing`:
+//! how many chapters the source left out, and `skipped` in a chapter: how many of them before it (missing.rs). Both only where the order
+//! goes by number or source, and not with the setting `hide_missing`. `old`: a visit should ask the source. `others`: sources from which the library has a manga of the same title.
 //!
 //! With `parts`, long lists of manga (`browse`) and chapters (`manga`, `flags`) come as several events `part`, and what is left in
 //! the last one, so that the interface can draw in between.
@@ -32,7 +33,7 @@ use crate::kept_lists::{send_list, Which};
 use crate::limits::{HISTORY, LIST_PART, MANGA_OLD};
 use crate::network::{get, spent, Stop};
 use crate::page_loads::Place;
-use crate::{chapter_names, lock, log, titles, Fail, Reply};
+use crate::{chapter_names, lock, log, missing, titles, Fail, Reply};
 use asobi_db::{now_ms, Chapter, DownloadState, ChapterInfo, LibraryEntry, Manga, MangaInfo, Merged};
 use asobi_engine::{Error, Extension, Page};
 use serde_json::{json, Value};
@@ -439,7 +440,19 @@ impl App {
         let flags = m.chapter_flags;
         let chapters = in_reading_order(self.library(|l| l.chapters(id))?, flags);
         let next = next_chapter(&chapters, &self.languages()).map(|c| json!({ "id": c.id, "name": c.info.name, "page": c.last_page }));
-        let mut list: Vec<Value> = chapters.iter().filter(|c| shown(c, flags)).map(chapter_json).collect();
+        let says_missing = matches!(flags & SORT_BY, 0 | BY_NUMBER) && !self.is_on("hide_missing");
+        let gaps = if says_missing { missing::before_each(&chapters) } else { vec![0; chapters.len()] };
+        let mut list = Vec::with_capacity(chapters.len());
+        let mut skipped = 0;
+        for (c, gap) in chapters.iter().zip(gaps) {
+            // A gap before a hidden chapter is told at the next one.
+            skipped += gap;
+            if shown(c, flags) {
+                let mut c = chapter_json(c);
+                c["skipped"] = std::mem::take(&mut skipped).into();
+                list.push(c);
+            }
+        }
         if flags & ASCENDING == 0 {
             list.reverse();
         }
@@ -447,7 +460,7 @@ impl App {
             "installed": self.sources.contains_key(&m.source), "title": m.info.title, "author": m.info.author,
             "artist": m.info.artist, "description": plain_text(&m.info.description), "genres": genres(&m), "status": m.info.status,
             "favorite": m.favorite_at.is_some(), "complete": m.initialized, "old": is_old(&m, now_ms()), "total": m.chapters, "unread": m.unread,
-            "chapter_flags": flags, "reader_flags": m.reader_flags, "chapters": list, "next": next, "others": others }))
+            "missing": if says_missing { missing::in_all(&chapters) } else { 0 }, "chapter_flags": flags, "reader_flags": m.reader_flags, "chapters": list, "next": next, "others": others }))
     }
 
     fn refresh(&mut self, reply: Reply, id: i64, parts: bool) {
@@ -523,14 +536,24 @@ impl App {
 
     fn pages(&mut self, reply: Reply, id: i64) {
         let found = self.stored_chapter(id).and_then(|(c, m)| {
-            let mut all = in_reading_order(self.library(|l| l.chapters(m.id))?, m.chapter_flags);
+            let whole = in_reading_order(self.library(|l| l.chapters(m.id))?, m.chapter_flags);
+            let mut all = whole.clone();
             // As in Mihon: hidden ones are left out unless the user wants them.
             let (read, hidden) = (self.is_on("skip_read"), self.settings["values"]["skip_hidden"] != false);
             all.retain(|c| c.id == id || !(read && c.read || hidden && !shown(c, m.chapter_flags)));
             let at = all.iter().position(|c| c.id == id).unwrap_or_default();
             let languages = self.languages();
-            let beside = |forward| step(&all, at, forward, &languages).map(|i| chapter_json(&all[i]));
-            let facts = json!({ "chapter": chapter_json(&c), "previous": beside(false), "next": beside(true),
+            let beside = |forward| step(&all, at, forward, &languages).map(|i| &all[i]);
+            let place = |c: &Chapter| whole.iter().position(|o| o.id == c.id).unwrap_or_default();
+            let by_number = matches!(m.chapter_flags & SORT_BY, 0 | BY_NUMBER);
+            let after = |c: &Chapter, before: Option<&Chapter>| {
+                let mut json = chapter_json(c);
+                let skipped = before.filter(|_| by_number).map(|b| missing::on_the_way(&whole, place(b), place(c), &languages));
+                json["skipped"] = skipped.unwrap_or(0).into();
+                json
+            };
+            let (previous, next) = (beside(false), beside(true));
+            let facts = json!({ "chapter": after(&c, previous), "previous": previous.map(chapter_json), "next": next.map(|n| after(n, Some(&c))),
                 "manga": { "id": m.id, "title": m.info.title, "genres": genres(&m), "reader_flags": m.reader_flags }, "online": self.online() });
             Ok((self.library(|l| l.download(id))?, c, m, facts))
         });
