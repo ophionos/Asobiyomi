@@ -268,6 +268,15 @@ fn five_thousand_manga() {
     assert_eq!(l.latest_chapters().unwrap().len(), 5000);
     println!("the latest chapter of each: {:?}", started.elapsed());
     let all: Vec<i64> = all.iter().map(|e| e.manga.id).collect();
+    let started = Instant::now();
+    l.set_manga_read(&all[..500], true).unwrap();
+    println!("500 manga with 50,000 chapters marked as read: {:?}", started.elapsed());
+    let waiting: Vec<i64> = all[500..1000].iter().flat_map(|m| l.chapters(*m).unwrap()).map(|c| c.id).collect();
+    let started = Instant::now();
+    assert_eq!(l.queue_downloads(&waiting).unwrap(), 50_000);
+    println!("50,000 chapters to be downloaded: {:?}", started.elapsed());
+    let manga = |l: &Library, at: usize| l.manga(all[at]).unwrap().unwrap().unread;
+    assert_eq!((manga(&l, 0), manga(&l, 499), manga(&l, 500)), (0, 0, 100));
     for i in 0..20 {
         let c = l.add_category(&format!("{i}"), 0).unwrap();
         l.categorize(&all[i * 100..], &[c], &[]).unwrap();

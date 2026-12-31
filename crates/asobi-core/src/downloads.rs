@@ -2,7 +2,7 @@
 //!
 //! | Request | Events |
 //! |---|---|
-//! | `download` with `chapters` (ids), or `manga` and `next`: how many after the last one read, 0 for all unread | `done` with `count` |
+//! | `download` with `chapters` (ids), or `manga` (one id or several) and `next`: how many of each after the last one read, 0 for all unread | `done` with `count` |
 //! | `downloads` | `downloads`: `queue`, `manga` with what is there of each, `bytes`, `limit`, `now` (below) |
 //! | `download_states` with `manga` | `done` with `states`: a word for each chapter that has one |
 //! | `cancel_downloads` with `chapters`, or none for all that wait | `done` |
@@ -126,8 +126,9 @@ fn parts(folder: &Path) -> (HashSet<usize>, u64) {
     (pages.collect(), bytes)
 }
 
+/// A list of numbers, or a single one.
 pub(crate) fn ids(list: &Value) -> Vec<i64> {
-    list.as_array().into_iter().flatten().filter_map(Value::as_i64).collect()
+    list.as_array().map_or(std::slice::from_ref(list), Vec::as_slice).iter().filter_map(Value::as_i64).collect()
 }
 
 impl Downloads {
@@ -187,10 +188,10 @@ impl App {
     }
 
     fn queue(&mut self, r: &Value) -> Result<usize, Fail> {
-        let chapters = match r["manga"].as_i64() {
-            Some(manga) => self.unread(manga, r["next"].as_u64().unwrap_or(0) as usize)?,
-            None => ids(&r["chapters"]),
-        };
+        let mut chapters = ids(&r["chapters"]);
+        for manga in ids(&r["manga"]) {
+            chapters.extend(self.unread(manga, r["next"].as_u64().unwrap_or(0) as usize)?);
+        }
         let count = self.library(|l| l.queue_downloads(&chapters))?;
         self.downloads_changed();
         Ok(count)
@@ -473,6 +474,7 @@ impl App {
 
     fn cancel_downloads(&mut self, chapters: Option<Vec<i64>>) -> Result<(), Fail> {
         let waiting = self.library(|l| l.download_queue())?;
+        let chapters: Option<HashSet<i64>> = chapters.map(|l| l.into_iter().collect());
         let gone: Vec<i64> = waiting.iter().map(|d| d.chapter).filter(|c| chapters.as_ref().is_none_or(|l| l.contains(c))).collect();
         self.library(|l| l.forget_downloads(&gone))?;
         if self.loads.download.as_ref().is_some_and(|r| gone.contains(&r.place.chapter)) {
@@ -507,6 +509,18 @@ impl App {
             all.retain(|d| d.read && !d.bookmark);
         }
         self.remove_downloads(all)
+    }
+
+    /// Everything of these manga: on the card, and in the queue.
+    pub(crate) fn drop_downloads(&mut self, manga: &[i64]) -> Result<(), Fail> {
+        let manga: HashSet<i64> = manga.iter().copied().collect();
+        let theirs = |d: &Download| manga.contains(&d.manga);
+        let waiting: Vec<i64> = self.library(|l| l.download_queue())?.iter().filter(|d| theirs(d)).map(|d| d.chapter).collect();
+        if !waiting.is_empty() {
+            self.cancel_downloads(Some(waiting))?;
+        }
+        let there: Vec<Download> = self.library(|l| l.downloads(None))?.into_iter().filter(theirs).collect();
+        if there.is_empty() { Ok(()) } else { self.remove_downloads(there).map(drop) }
     }
 
     fn remove_downloads(&mut self, which: Vec<Download>) -> Result<usize, Fail> {

@@ -55,6 +55,11 @@ list. The library has its own choice, and all sources share another. Both stay a
 - **− > Marks on covers** can show how many chapters are downloaded, and the language of the source ("Multi": several).
 - **− > Open a random manga** picks one of those on the screen.
 
+## Several manga at once
+
+**− > Select several** in the library. **A** picks a manga, **X** all of them, and **−** turns the selection around. **Y** then marks them as read or
+unread, downloads their next chapters, or removes them from the library, with or without their downloads. **B** ends it.
+
 ## New chapters
 
 **Updates > X** asks the sources of all manga in your library. What they found is in the same list, newest first. A setting does this at each

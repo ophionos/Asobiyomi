@@ -257,14 +257,21 @@ impl Library {
     }
 
     /// Puts a manga into the library or takes it out. Its chapters and progress stay either way.
-    pub fn set_favorite(&self, id: i64, favorite: bool) -> Result<()> {
+    pub fn set_favorite(&mut self, id: i64, favorite: bool) -> Result<()> {
+        self.set_favorites(&[id], favorite)
+    }
+
+    /// The same for several, all or none.
+    pub fn set_favorites(&mut self, ids: &[i64], favorite: bool) -> Result<()> {
         let at = favorite.then(now_ms);
-        // A second "add" keeps the first date.
-        self.db.execute(
-            "UPDATE manga SET user_favorite_at = iif(?2 IS NULL, NULL, coalesce(user_favorite_at, ?2)) WHERE id = ?1",
-            params![id, at],
-        )?;
-        Ok(())
+        let change = self.db.transaction()?;
+        for id in ids {
+            // A second "add" keeps the first date.
+            change
+                .prepare_cached("UPDATE manga SET user_favorite_at = iif(?2 IS NULL, NULL, coalesce(user_favorite_at, ?2)) WHERE id = ?1")?
+                .execute(params![id, at])?;
+        }
+        change.commit()
     }
 
     pub fn set_reader_flags(&self, id: i64, flags: i64) -> Result<()> {
@@ -409,6 +416,20 @@ impl Library {
         let change = self.db.transaction()?;
         for id in chapters {
             change.prepare_cached("UPDATE chapter SET user_read = ?2, user_last_page_read = 0 WHERE id = ?1")?.execute(params![id, read])?;
+        }
+        change.commit()
+    }
+
+    /// The same for every chapter of these manga.
+    pub fn set_manga_read(&mut self, manga: &[i64], read: bool) -> Result<()> {
+        let change = self.db.transaction()?;
+        for id in manga {
+            change
+                .prepare_cached(
+                    "UPDATE chapter SET user_read = ?2, user_last_page_read = 0
+                     WHERE manga_id = ?1 AND (user_read <> ?2 OR user_last_page_read <> 0)",
+                )?
+                .execute(params![id, read])?;
         }
         change.commit()
     }
