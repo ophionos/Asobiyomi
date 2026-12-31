@@ -14,10 +14,11 @@
 
 #define RESULTS "sdmc:/switch/asobiyomi-browser-test.txt"
 
-enum { OPENS, REACHES, COOKIE, GOES_ON, PHONE, HIDDEN, QUESTIONS };
+enum { OPENS, REACHES, TYPES, COOKIE, GOES_ON, PHONE, HIDDEN, QUESTIONS };
 static const char *const questions[QUESTIONS] = {
     "Does the hidden browser open?",
     "Does it reach a page of this app?",
+    "Can you type on the page?",
     "Is the login's cookie in the app?",
     "Does the app go on afterwards?",
     "Does a phone reach the page?",
@@ -111,12 +112,17 @@ static void close_when_finished(void *config) {
     if (!browser_gone) closing = webConfigRequestExit(config);
 }
 
+// Before the next step: the page may be within reach at the other address.
+static void other_address(Seen seen) {
+    if (!seen.requests && !over_wifi) say("The browser didn't get to the page. Press -, then A and X again.");
+}
+
 static void login(void) {
     static WebCommonConfig config;
     static WebCommonReply reply;
     if (!possible() || !start_for_browser()) return;
     if (page(&config, "form")) {
-        say("The browser opens. Press Log in, then Back to the app.");
+        say("The browser opens. Type the word it asks for, press Log in, then Back to the app.");
         memset(&reply, 0, sizeof reply);
         Thread closer;
         browser_gone = false;
@@ -140,6 +146,7 @@ static void login(void) {
         if (R_FAILED(rc)) result(OPENS, "error 0x%x%s", rc, seen.requests ? ", but it asked for pages" : "");
         else result(OPENS, seen.requests ? "yes" : "unclear: no error, and no request");
         result(REACHES, seen.form_shown ? "yes" : "no");
+        result(TYPES, seen.typed ? "yes" : seen.logged_in ? "no: the word didn't arrive" : "unclear: no login arrived");
         result(COOKIE, seen.cookies_kept && seen.welcome_shown ? "yes, also HttpOnly"
             : seen.logged_in ? "in part: logged in, but no welcome" : "no: no login arrived");
         if (R_SUCCEEDED(has_reason))
@@ -147,6 +154,7 @@ static void login(void) {
         if (R_FAILED(closing)) say("closing it: 0x%x", closing);
         if (seen.cookie_leaked) say("FAILED: the browser had one of the cookies");
         if (seen.agent[0]) say("browser: %s", seen.agent);
+        other_address(seen);
     }
     // Pages must still work after the browser has gone. A new start forgets the login.
     const char *wrong = start(INADDR_LOOPBACK) ? server_check() : "no server";
@@ -207,9 +215,24 @@ static void hidden(void) {
     rc = webSessionWaitForExit(&session, &reply);
     webSessionClose(&session);
 
+    // Only the one in front of the screen knows. A press from before doesn't count.
+    say("Did anything of the browser show on the screen?  A: no, nothing   X: yes");
+    const char *screen = "not answered";
+    padUpdate(&pad);
+    while (appletMainLoop()) {
+        padUpdate(&pad);
+        u64 down = padGetButtonsDown(&pad);
+        if (down & HidNpadButton_A) screen = "nothing showed";
+        if (down & HidNpadButton_X) screen = "it showed";
+        if (down & (HidNpadButton_A | HidNpadButton_X)) break;
+        consoleUpdate(NULL);
+    }
+    say("on the screen: %s", screen);
+
     result(HIDDEN, message && seen.script_called ? "yes, by message and by request" : message ? "yes, by message only"
         : seen.script_called ? "yes, by request only" : seen.requests ? "no: the page loads, no result" : "no: the page isn't loaded");
     if (ended) say("it closed by itself");
+    other_address(seen);
     if (R_FAILED(receive)) say("messages: 0x%x", receive);
     if (R_FAILED(rc)) say("end: 0x%x", rc);
     const char *wrong = start(INADDR_LOOPBACK) ? server_check() : "no server";
@@ -222,7 +245,7 @@ static void phone(void) {
     char url[128];
     server_address(url, sizeof url, host, "form");
     // Not in the file: it is an address in someone's home.
-    printf("\nOn a phone in the same Wi-Fi, open\n\n    %s\n\nand log in. Leave the words as they are.\nB: stop\n\n", url);
+    printf("\nOn a phone in the same Wi-Fi, open\n\n    %s\n\nand log in as the page says.\nB: stop\n\n", url);
     consoleUpdate(NULL);
     while (appletMainLoop() && !server_seen().welcome_shown) {
         padUpdate(&pad);

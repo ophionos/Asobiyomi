@@ -22,6 +22,7 @@ bool failedForNetwork(const ReaderPage& page) {
 StripOptions stripOptionsFrom(const core::RuntimeProfile& profile, const core::ReaderSettings& reader) {
     StripOptions options;
     options.width = reader.stripWidth;
+    options.between = reader.between;
     options.screensBehind = profile.stripScreensBehind;
     options.screensAhead = profile.stripScreensAhead;
     options.pagesAheadOnCard = profile.pagesAheadOnCard;
@@ -242,6 +243,31 @@ core::StripItem StripModel::bandItem() const {
     return band;
 }
 
+double StripModel::bandHeight(int k) const {
+    const double full = core::stripBandHeight(options_.units.height);
+    if (options_.between || k <= 0 || k >= static_cast<int>(parts_.size())) {
+        return full;
+    }
+    const Part& below = parts_[static_cast<std::size_t>(k)];
+    const std::optional<Chapter>& next = parts_[static_cast<std::size_t>(k - 1)].next;
+    return below.chapter.skipped > 0 || (next && next->missing) || below.slots.empty() ? full : 0;
+}
+
+// A band that isn't needed goes once nobody looks at it. The place on the screen stays.
+void StripModel::fitBands(bool alsoOnScreen) {
+    for (int k = 0; k <= static_cast<int>(parts_.size()); ++k) {
+        const int item = firstItem(static_cast<std::size_t>(k)) - 1;
+        const double height = bandHeight(k);
+        if (layout_.item(item).height == height) {
+            continue;
+        }
+        const auto [first, last] = layout_.overlapping(layout_.top(), layout_.bottom());
+        if (alsoOnScreen || item < first || item >= last) {
+            layout_.setHeight(item, height);
+        }
+    }
+}
+
 double StripModel::heightFor(const Part& part, const Slot& slot) const {
     if (slot.page.state == ReaderPage::State::Failed) {
         return options_.units.height;  // the failed band: one screen, with the reason and the retry
@@ -281,7 +307,7 @@ void StripModel::relayout() {
     for (int item = 0; item < layout_.size(); ++item) {
         const core::StripItem& it = layout_.item(item);
         if (it.kind == core::StripItemKind::Band) {
-            if (it.height != band.height) {
+            if (it.height != band.height && it.height > 0) {
                 layout_.setHeight(item, band.height);
             }
         } else if (Part* part = partOf(it.chapterId)) {
@@ -426,6 +452,7 @@ void StripModel::update() {
     int rounds = 0;
     do {
         again_ = false;
+        fitBands();
         followMiddle();
         updateWindow();
         dropSharpOffScreen();
@@ -800,6 +827,15 @@ void StripModel::setScreen(core::ImageSize units, core::ImageSize screen, core::
     relayout();
     if (decodeBox() != before) {
         decodeAgain();
+    }
+    update();
+    changed();
+}
+
+void StripModel::setBetween(bool always) {
+    options_.between = always;
+    if (state_ == State::Ready) {
+        fitBands(true);
     }
     update();
     changed();
