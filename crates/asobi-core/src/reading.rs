@@ -5,15 +5,15 @@
 //! | `browse` with `source`, `list`: `popular`, `latest` or `search`, `query`, `filters`, `page`; `fresh`: not what is kept (kept_lists.rs) | `manga`: a list of `id`, `title`, `favorite`; `more` |
 //! | `filters` with `source` | `filters`: a list to show, change and give back to `browse` |
 //! | `manga` with `id`, `refresh`: ask the source | `manga` (below) |
-//! | `favorite` with `manga`, `on` | `done` |
+//! | `favorite` with `manga` (one id or several), `on`; when they leave, `downloads`: true deletes what is on the card and in the queue too | `done` |
 //! | `flags` with `manga`, and `chapters` or `reader`: Mihon's numbers | `manga` |
 //! | `chapter_defaults` with `manga`, `library`: new manga get this one's order and filter, and if wanted those in the library | `done` |
 //! | `reset_reading`: no manga is read in a way of its own any more | `done` |
-//! | `read` with `chapters` (ids), `on` | `done` |
+//! | `read` with `chapters` (ids), or `manga` (one id or several) for all their chapters, `on` | `done` |
 //! | `bookmark` with `chapters` (ids), `on` | `done` |
 //! | `library` with `sort`: `title`, `added`, `read`, `unread`, `chapters`, `latest` (its latest chapter), `found` (when one was found) or `random` with `seed`: the same number gives the same order; `down`, `query`, and perhaps `category` (categories.rs), `downloaded`, `unread`, `started`, `bookmarked`, `completed`: true for only those, false for only the others | `library`: a list of `id`, `title`, `unread`, `last_read` (a chapter's name, or null), `started`, `downloaded` (how many chapters), `language` (of its source, or null); `total`: how many there are without `query` and the filters |
-//! | `history` with `before` | `history`: a list, newest first; `more` |
-//! | `forget` with `manga`, or none for all | `done` |
+//! | `history` with `before`, and perhaps `query`: words in the manga's title | `history`: a list, newest first; `more` |
+//! | `forget` with `chapter`, or `manga`, or none for all | `done` |
 //! | `pages` with `chapter` | `pages` with `count`, and `chapter`, `previous`, `next`, `manga`, `online`; `skipped` in `chapter` and `next`: how many are missing before it |
 //! | `progress` with `chapter`, `page`, `finished`, `seconds` | `done` |
 //! | `reading_ended`: the reader was closed | `done` |
@@ -305,7 +305,11 @@ impl App {
                 let facts = self.manga_facts(id("id"));
                 send_manga(&reply, facts, r["parts"] == true);
             }
-            "favorite" => done(self.library(|l| l.set_favorite(id("manga"), r["on"] == true)), &reply),
+            "favorite" => {
+                let (manga, on) = (ids(&r["manga"]), r["on"] == true);
+                let gone = if !on && r["downloads"] == true { self.drop_downloads(&manga) } else { Ok(()) };
+                done(gone.and_then(|()| self.library(|l| l.set_favorites(&manga, on))), &reply);
+            }
             "flags" => {
                 let manga = id("manga");
                 let result = self.library(|l| {
@@ -330,7 +334,8 @@ impl App {
             }
             "reset_reading" => done(self.library(|l| l.reset_reader_flags()), &reply),
             "read" => {
-                done(self.library(|l| l.set_read(&ids(&r["chapters"]), r["on"] == true)), &reply);
+                let (manga, on) = (ids(&r["manga"]), r["on"] == true);
+                done(self.library(|l| if manga.is_empty() { l.set_read(&ids(&r["chapters"]), on) } else { l.set_manga_read(&manga, on) }), &reply);
             }
             "bookmark" => done(self.library(|l| l.set_bookmark(&ids(&r["chapters"]), r["on"] == true)), &reply),
             "reading_ended" => done(self.reading_ended(), &reply),
@@ -347,7 +352,8 @@ impl App {
             }
             "history" => {
                 let before = r["before"].as_i64().unwrap_or(i64::MAX);
-                let list = self.library(|l| l.history(before, HISTORY));
+                let query = r["query"].as_str().unwrap_or_default().trim().to_lowercase();
+                let list = self.library(|l| l.history(before, HISTORY, |h| h.title.to_lowercase().contains(&query)));
                 reply.end("history", list.map(|list| {
                     let more = list.len() == HISTORY;
                     let list: Value = (list.iter())
@@ -359,7 +365,13 @@ impl App {
                     json!({ "history": list, "more": more })
                 }));
             }
-            "forget" => done(self.library(|l| l.forget_history(r["manga"].as_i64())), &reply),
+            "forget" => {
+                let forgotten = self.library(|l| match r["chapter"].as_i64() {
+                    Some(chapter) => l.forget_reading(chapter),
+                    None => l.forget_history(r["manga"].as_i64()),
+                });
+                done(forgotten, &reply);
+            }
             "pages" => self.pages(reply, id("chapter")),
             // Nothing is downloaded ahead or removed then either.
             "progress" if self.incognito => done(Ok(()), &reply),

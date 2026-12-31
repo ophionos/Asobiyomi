@@ -22,8 +22,8 @@ ExtensionsTab::ExtensionsTab()
     list->onSelect = [this](size_t index) { select(index); };
     place = new Switcher(list);
     addView(place);
-    button("extensions/search"_i18n, brls::BUTTON_Y, [this] { search(); });
-    button("extensions/remove"_i18n, brls::BUTTON_X, [this] { remove(); });
+    button("extensions/search"_i18n, brls::BUTTON_X, [this] { search(); });
+    button("extensions/remove"_i18n, brls::BUTTON_Y, [this] { remove(); });
     button("extensions/more"_i18n, brls::BUTTON_BACK, [this] { menu(); });
     load(false);
 }
@@ -53,6 +53,7 @@ void ExtensionsTab::show(const Json& event)
     for (const Json& store : event["failed"])
         popups::message(brls::getStr("extensions/store_failed", store["name"].get<std::string>(), words::problem(store).title));
     all = event["extensions"];
+    MainScreen::count();
     rebuild(true);
 }
 

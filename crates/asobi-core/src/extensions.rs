@@ -8,6 +8,7 @@
 //! | `install` with `package` and `store` | `done` |
 //! | `trust` with `file`: use a file that the user put on the card | `done` |
 //! | `remove_extension` with `package` | `done` |
+//! | `counts`, for the tabs | `counts`: how many `new` chapters since `new_seen` (updates.rs), and how many `extensions` have an update |
 //! | `sources` | `sources`: a list of `id`, `name`, `language`, `latest`, `configurable`, `adult`, `package` |
 //! | `languages` | `languages`: of all installed sources and all offers |
 //! | `preferences` with `source`; `set_preference` with `source`, `key`, `value` | `preferences`: a list; the same |
@@ -168,6 +169,10 @@ impl App {
                 let list = self.extension_list();
                 reply.end("extensions", list.map(|l| json!({ "extensions": l, "failed": [] })));
             }
+            "counts" => {
+                let counts = self.counts();
+                reply.end("counts", counts);
+            }
             "install" => self.install(reply, &text("package"), &text("store")),
             "trust" => self.trust(reply, &text("file")),
             "remove_extension" => {
@@ -295,13 +300,7 @@ impl App {
             let mut entry = json!({ "package": e.package, "name": e.name, "language": language.as_deref().unwrap_or("all"),
                 "adult": source.is_some_and(|s| s.adult), "version": e.version_name, "sources": mine.count(), "state": "installed",
                 "store": e.store_url });
-            // Only from someone with the same key: anything else couldn't be installed over it.
-            let newer = known.iter().filter(|s| s.signing_key == e.signing_key).find_map(|s| {
-                let offers = &self.offers.iter().find(|(url, _)| *url == s.index_url)?.1;
-                let offer = offers.iter().find(|o| o.package == e.package)?;
-                (offer.version_code > e.version_code && offer.lib_version == LIB_VERSION).then_some((s, offer))
-            });
-            if let Some((store, offer)) = newer {
+            if let Some((store, offer)) = self.newer(&known, e) {
                 entry["state"] = "update".into();
                 entry["new_version"] = offer.version_name.clone().into();
                 entry["store"] = store.index_url.clone().into();
@@ -321,6 +320,25 @@ impl App {
         offered.sort_by_key(|e| e["name"].as_str().unwrap_or_default().to_lowercase());
         list.extend(offered);
         Ok(list.into())
+    }
+
+    /// A newer version of an extension, as far as the stores said when they were asked last. Only from someone with the same key:
+    /// anything else couldn't be installed over it.
+    fn newer<'a>(&'a self, known: &'a [asobi_db::Store], e: &asobi_db::Extension) -> Option<(&'a asobi_db::Store, &'a Offer)> {
+        known.iter().filter(|s| s.signing_key == e.signing_key).find_map(|s| {
+            let offers = &self.offers.iter().find(|(url, _)| *url == s.index_url)?.1;
+            let offer = offers.iter().find(|o| o.package == e.package)?;
+            (offer.version_code > e.version_code && offer.lib_version == LIB_VERSION).then_some((s, offer))
+        })
+    }
+
+    /// The numbers on the tabs. Nobody is asked over the network for them.
+    fn counts(&mut self) -> Result<Value, Fail> {
+        let seen = self.setting("new_seen", 0);
+        let new = self.library(|l| l.count_new(seen))?;
+        let (installed, known) = self.library(|l| Ok((l.extensions()?, l.stores()?)))?;
+        let updates = installed.iter().filter(|e| self.newer(&known, e).is_some()).count();
+        Ok(json!({ "new": new, "extensions": updates }))
     }
 
     fn install(&mut self, reply: Reply, package: &str, store: &str) {
