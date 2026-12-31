@@ -46,6 +46,17 @@ static bool isLeftOut(const Json& source)
     return isIn(settings::get("hidden_sources", Json::array()), source);
 }
 
+// The reader's own files, and there are none.
+static bool isEmpty(const Json& source)
+{
+    return source.value("local", false) && source.value("empty", false);
+}
+
+static bool isShown(const Json& source)
+{
+    return source.value("local", false) || settings::showsLanguage(source["language"]);
+}
+
 static bool isPinned(const Json& source)
 {
     return isIn(settings::get("pinned_sources", Json::array()), source);
@@ -83,7 +94,8 @@ void BrowseTab::chooseSources()
     std::vector<bool> on;
     for (const Json& source : all)
     {
-        names.push_back(brls::getStr("extensions/source", source["name"].get<std::string>(), words::language(source["language"])));
+        const std::string name = source["name"];
+        names.push_back(source.value("local", false) ? name : brls::getStr("extensions/source", name, words::language(source["language"])));
         on.push_back(!isLeftOut(source));
     }
     popups::chooseMany("browse/choose_sources"_i18n, names, on, [this, all = all](const std::vector<bool>& on) {
@@ -111,20 +123,31 @@ void BrowseTab::show(const Json& event)
         if (withLanguage)
             item.subtitle = words::language(source["language"]);
         item.detail  = source.value("adult", false) ? "browse/adult"_i18n : "";
-        item.picture = images::icon(source["package"]);
+        item.picture = source.value("local", false) ? "" : images::icon(source["package"]);
         items.push_back(item);
     };
     // Those pinned stand above the rest, and only there. The one used last is found again quickly, and keeps its own place.
     const Json last = settings::get("last_source", nullptr);
     std::vector<Json> top, rest;
     all = Json::array();
-    for (const Json& source : event["sources"])
+    const Json known = words::sources(event);
+    // Besides an empty folder for files.
+    size_t installed = 0, inLanguage = 0, useful = 0;
+    Json local;
+    for (const Json& source : known)
     {
-        if (!settings::showsLanguage(source["language"]))
+        const bool own = source.value("local", false);
+        installed += !own;
+        if (!isShown(source))
             continue;
+        inLanguage += !own;
         all.push_back(source);
-        if (!isLeftOut(source))
-            (isPinned(source) ? top : rest).push_back(source);
+        if (isLeftOut(source))
+            continue;
+        if (own)
+            local = source;
+        useful += !isEmpty(source);
+        (isPinned(source) ? top : rest).push_back(source);
     }
     if (!top.empty())
         heading("browse/pinned"_i18n);
@@ -136,30 +159,33 @@ void BrowseTab::show(const Json& event)
         heading("browse/last"_i18n);
         add(*used, true);
     }
-    std::string language;
+    std::string language = "none yet";
     for (const Json& source : rest)
     {
         if (source["language"] != language)
         {
             language = source["language"];
-            heading(words::language(language));
+            heading(source.value("local", false) ? "browse/local"_i18n : words::language(language));
         }
         add(source, false);
     }
     core::log("screen browse: " + std::to_string(items.size()));
-    if (!items.empty())
+    if (useful > 0)
     {
         list->set(std::move(items), true);
         return place->showContent();
     }
-    if (event["sources"].empty())
+    if (installed == 0)
         place->status()->message("browse/empty"_i18n, "browse/empty_hint"_i18n, "library/to_extensions"_i18n,
             [] { MainScreen::go(MainScreen::Extensions); });
-    else if (!all.empty())
+    else if (inLanguage > 0)
         place->status()->message("browse/all_hidden"_i18n, "", "browse/choose_sources"_i18n, [this] { chooseSources(); });
     else
         place->status()->message("browse/other_languages"_i18n, "", "browse/languages"_i18n,
             [this] { chooseLanguages(requests, [this] { refresh(); }); });
+    // It says where to put them.
+    if (local.is_object())
+        place->status()->also("source/local"_i18n, [local] { Screen::open(new SourceScreen(local)); });
 }
 
 void BrowseTab::pin()
@@ -183,7 +209,7 @@ void BrowseTab::searchAll()
     Json all = Json::array();
     for (const Json& source : sources)
         // The one used last is there twice.
-        if (source.is_object() && std::find(all.begin(), all.end(), source) == all.end())
+        if (source.is_object() && !isEmpty(source) && std::find(all.begin(), all.end(), source) == all.end())
             all.push_back(source);
     if (all.empty())
         return;
@@ -199,8 +225,8 @@ void searchEverywhere(core::Requests& requests, const std::string& text)
         if (failed(event))
             return complain(event);
         Json shown = Json::array();
-        for (const Json& source : event["sources"])
-            if (settings::showsLanguage(source["language"]) && !isLeftOut(source))
+        for (const Json& source : words::sources(event))
+            if (isShown(source) && !isEmpty(source) && !isLeftOut(source))
                 shown.push_back(source);
         shown.empty() ? popups::message("browse/empty"_i18n) : Screen::open(new SearchAllScreen(text, shown));
     });
@@ -298,7 +324,7 @@ void SearchAllScreen::rebuild()
         Item own { parts[i].source["name"] };
         own.subtitle = words::language(parts[i].source["language"]);
         own.detail   = parts[i].note;
-        own.picture  = images::icon(parts[i].source["package"]);
+        own.picture  = parts[i].source.value("local", false) ? "" : images::icon(parts[i].source["package"]);
         items.push_back(own);
         places.push_back({ i, 0 });
         for (size_t k = 0; k < parts[i].items.size(); k++)

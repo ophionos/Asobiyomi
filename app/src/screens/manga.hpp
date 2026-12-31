@@ -32,6 +32,10 @@ class MangaScreen : public Screen
     void mark(const std::vector<int64_t>& chapters, bool on);
     void menu();
     void downloadMenu();
+    // The reader's own files, which are never downloaded.
+    bool isLocal() const { return manga["source"] == 0; }
+    // The names of files that can't be opened, a line each.
+    std::string unreadable() const;
     void forAll();
     // How the chapters on this screen stand with the downloads.
     void downloads(const Json& event);

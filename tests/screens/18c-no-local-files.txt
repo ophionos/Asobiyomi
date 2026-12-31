@@ -1,0 +1,16 @@
+# Nothing is installed and there are no files: Browse leads to the extensions, and to the text that says where files go.
+wait screen library: 0
+sleep 600
+repeat 3 press down
+wait screen browse: 2
+press right
+sleep 500
+picture nothing-yet
+press down
+press A
+wait screen source: 0
+sleep 800
+picture no-files
+press B
+wait screen browse
+quit

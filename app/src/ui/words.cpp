@@ -122,4 +122,17 @@ std::string language(const std::string& code)
     return name.empty() ? code : name;
 }
 
+std::string source(const std::string& name)
+{
+    return name.empty() ? "source/local"_i18n : name;
+}
+
+core::Json sources(const core::Json& event)
+{
+    core::Json all = event["sources"];
+    for (core::Json& one : all)
+        one["name"] = source(one["name"]);
+    return all;
+}
+
 } // namespace words
