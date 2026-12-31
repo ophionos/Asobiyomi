@@ -1,4 +1,4 @@
-//! Loads pages: several at once, first those someone waits for, then some ahead onto the card (D40).
+//! Loads pages: several at once, first those someone waits for, then some ahead onto the card (D47).
 //!
 //! An extension runs on one thread, and fetching takes most of the time. So it only says what it would ask for, a thread of
 //! `Loads::pool` fetches that, and the extension finishes the picture. Where that doesn't work it does all by itself, page by page.

@@ -6,6 +6,8 @@
 #ifdef __SWITCH__
 #include <switch.h>
 extern "C" void asobi_give_up(const char* why); // switch/crash.c
+#elif defined(__GLFW__)
+#include <GLFW/glfw3.h>
 #endif
 
 #include "core.hpp"
@@ -57,6 +59,10 @@ static void chooseLook()
 // A PC keyboard has arrows, Enter and Escape from borealis. These are the other buttons.
 static void addKeys()
 {
+#ifdef __GLFW__
+    // borealis looks at the mouse once a frame. Without this, a click that is shorter than a slow frame is lost.
+    glfwSetInputMode(glfwGetCurrentContext(), GLFW_STICKY_MOUSE_BUTTONS, GLFW_TRUE);
+#endif
     brls::Application::getPlatform()->getInputManager()->getKeyboardKeyStateChanged()->subscribe([](brls::KeyState key) {
         static const std::unordered_map<int, brls::ControllerButton> buttons = {
             { brls::BRLS_KBD_KEY_EQUAL, brls::BUTTON_START },

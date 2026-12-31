@@ -19,7 +19,7 @@ console differ: a controller, a large screen, one program at a time, and an SD c
 | Search in all sources | 5 at once | 4 at once | - |
 | Downloads | 5 sources and 5 pages at once | None | Done: one chapter at a time, 5 pages at once (#8, D43) |
 | Library's counts | Counted at each look | Kept up to date by the database | Ours should be faster |
-| HTTP/2 | Yes | No: curl is built without it | Left out: a trial showed no clear gain (D40) |
+| HTTP/2 | Yes | No: curl is built without it | Left out: a trial showed no clear gain (D47) |
 
 With an invented site that takes half a second for a picture, 20 pages took 10.1 seconds in 0.1, and take 2.5 now (on a PC). An invented list
 of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.

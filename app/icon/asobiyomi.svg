@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>Asobiyomi</title>
+  <rect width="256" height="256" fill="#1B1A2E"/>
+  <circle cx="128" cy="128" r="113" fill="none" stroke="#FFB000" stroke-width="16"/>
+  <!-- The letter "a" of asobi: a loop, with a D-pad for its cross. -->
+  <g transform="translate(130 127) scale(.8) translate(-131 -131)">
+    <g fill="none" stroke="#FFF6E0" stroke-width="32" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M106 126C107 164 113 194 122 214"/>
+      <path d="M176 122C160 172 122 214 86 214C62 214 48 200 48 181C48 154 88 137 136 137C184 137 214 156 214 184C214 208 192 222 164 226"/>
+    </g>
+    <g fill="#1B1A2E">
+      <rect x="42" y="49" width="124" height="54" rx="14"/>
+      <rect x="77" y="14" width="54" height="124" rx="14"/>
+    </g>
+    <g fill="#FFB000">
+      <rect x="50" y="57" width="108" height="38" rx="8"/>
+      <rect x="85" y="22" width="38" height="108" rx="8"/>
+    </g>
+    <circle cx="104" cy="76" r="9.1" fill="#1B1A2E"/>
+  </g>
+</svg>

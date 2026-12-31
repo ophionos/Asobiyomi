@@ -146,12 +146,11 @@ and pull requests what was done and tested. Before, a status note, a roadmap and
 in step by hand. `docs/` keeps what stays true: how the app is built, why, and how to test it. Before this change, work items were called
 W101 to W405. Old commit messages still use those names.
 
-**D40. A page is loaded in three steps.** (2026-12-31) An extension runs on one thread and waited there for each picture, so pages came
-one by one. Now it says what it would request (the call ends at that point, unnoticed by the extension's code), a thread of ours
-fetches it, and the extension runs again with the answer and finishes the picture. Its limit of requests per second counts the first run
-only. If the second run asks for another address, the picture comes from that one, and the source loads one by one from then on.
-Which page is next is decided in one place, `crates/asobi-core/src/page_loads.rs`. HTTP/2 stays out: each thread has its own connection, so
-it could only help with a shared one, and a trial with 20 comic pages varied more from run to run than between the two.
+**D40. The logo is a D-pad あ in a ring.** (2026-12-31, the owner) Suwayomi and Mihon use the first letters of their names in a ring.
+Ours is あ, the "a" of *asobi* (play), and its cross is a controller's D-pad. Yellow, because the others are teal and blue; no red, which
+is Nintendo's. The drawing is our own, not a font's letter. It lives in `app/icon`; where it is tiny, the ring may be left out. After a
+change of `asobiyomi.svg`, make the JPEG again: render it in a browser at 1024 by 1024, shrink it to 256, and save it as a baseline
+JPEG without transparency.
 
 **D41. Tests run only for what changed.** (2026-12-31, owner) A run takes about 17 minutes, ran twice for each push to a pull request, and
 ran for documents too. Now it runs once, and `tools/tests-needed.sh` leaves out what a change can't break. It looks at the whole pull
@@ -166,7 +165,7 @@ A manga's source is asked when something is missing, after a day, or on Refresh.
 **D43. A download is one `.cbz` file.** (2026-12-31) That is a zip of the pictures as the site sent them, with a small file that says what
 they are: Mihon writes the same, and any reader opens it. One file for a chapter is also far quicker on the SD card than a folder of pages.
 Pages are gathered in a folder of their own, so a download that was cut short goes on where it stopped, and only a whole
-chapter gets its name. One chapter is fetched at a time, its pages several at once (D40), and the page someone reads goes first. When the
+chapter gets its name. One chapter is fetched at a time, its pages several at once (D47), and the page someone reads goes first. When the
 space that was allowed is used up (5 GB unless chosen), downloads stop and say so: nothing that was downloaded is ever removed by
 itself, unless the setting for chapters that were read is on. The pictures are stored without compression, so the holes known in `zip` (D38) still
 don't concern us. While something is fetched, the console doesn't fall asleep by itself.
@@ -185,3 +184,10 @@ quarter of its width or height, and not at all as a long strip or as halves of a
 **D46. Two pages side by side go by simple rules.** (2026-12-31) The first page is the cover and stands alone, then two at a time; a double page stands
 alone too. Only when the screen is wide and pages fit as a whole. The second page is waited for, so that nothing jumps, unless
 it failed. Where someone goes back over a double page, or opens a chapter in its middle, the pairs may be others than going forward: every page is still shown.
+
+**D47. A page is loaded in three steps.** (2026-12-31) An extension runs on one thread and waited there for each picture, so pages came
+one by one. Now it says what it would request (the call ends at that point, unnoticed by the extension's code), a thread of ours
+fetches it, and the extension runs again with the answer and finishes the picture. Its limit of requests per second counts the first run
+only. If the second run asks for another address, the picture comes from that one, and the source loads one by one from then on.
+Which page is next is decided in one place, `crates/asobi-core/src/page_loads.rs`. HTTP/2 stays out: each thread has its own connection, so
+it could only help with a shared one, and a trial with 20 comic pages varied more from run to run than between the two.

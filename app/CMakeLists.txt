@@ -126,10 +126,11 @@ if(NINTENDO_SWITCH)
     add_custom_command(TARGET asobiyomi POST_BUILD COMMAND ${Python3_EXECUTABLE}
         ${CMAKE_CURRENT_SOURCE_DIR}/../switch/patch-unwinder.py $<TARGET_FILE:asobiyomi> ${CMAKE_NM} VERBATIM)
     nx_generate_nacp(asobiyomi.nacp NAME "Asobiyomi" AUTHOR "ophionos" VERSION ${APP_VERSION})
+    set(ICON ${CMAKE_CURRENT_SOURCE_DIR}/icon/asobiyomi.jpg)
     add_custom_command(OUTPUT asobiyomi.nro
-        COMMAND ${NX_ELF2NRO_EXE} $<TARGET_FILE:asobiyomi> asobiyomi.nro --icon=${NX_DEFAULT_ICON}
+        COMMAND ${NX_ELF2NRO_EXE} $<TARGET_FILE:asobiyomi> asobiyomi.nro --icon=${ICON}
             --nacp=asobiyomi.nacp --romfsdir=${RESOURCES}
-        DEPENDS asobiyomi asobiyomi.nacp ${CMAKE_CURRENT_BINARY_DIR}/resources.stamp VERBATIM)
+        DEPENDS asobiyomi asobiyomi.nacp ${ICON} ${CMAKE_CURRENT_BINARY_DIR}/resources.stamp VERBATIM)
     add_custom_target(nro ALL DEPENDS asobiyomi.nro)
 else()
     find_package(Threads REQUIRED)

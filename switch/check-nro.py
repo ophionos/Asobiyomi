@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Checks a built .nro and its .elf for mistakes that only show on a console. Usage: check-nro.py app.nro app.elf nm"""
+import pathlib
 import struct
 import subprocess
 import sys
@@ -19,10 +20,12 @@ check(nro[16:20] == b"NRO0", "has an NRO header")
 size = struct.unpack_from("<I", nro, 24)[0]
 check(nro[size:size + 4] == b"ASET", "has the block with name and icon (loaders refuse a file without it)")
 if nro[size:size + 4] == b"ASET":
-    _, icon_size, nacp_at, nacp_size = struct.unpack_from("<4Q", nro, size + 8)
+    icon_at, icon_size, nacp_at, nacp_size = struct.unpack_from("<4Q", nro, size + 8)
     nacp = nro[size + nacp_at:size + nacp_at + nacp_size]
     name = nacp[:0x200].split(b"\0")[0].decode()
-    check(name == "Asobiyomi" and icon_size > 0, f"is named {name!r} and has an icon")
+    check(name == "Asobiyomi", f"is named {name!r}")
+    icon = (pathlib.Path(__file__).parent.parent / "app/icon/asobiyomi.jpg").read_bytes()
+    check(nro[size + icon_at:size + icon_at + icon_size] == icon, "has our own icon")
 
     romfs_size = struct.unpack_from("<Q", nro, size + 48)[0]
     check(romfs_size > 0, "carries its labels, layouts and fonts")

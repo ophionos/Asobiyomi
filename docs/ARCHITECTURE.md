@@ -39,7 +39,7 @@ in `switch/` set up threads and system services.
 | Core | Takes requests, owns the database, sends events |
 | One for each open extension, at most 4 | Runs it |
 | Pool (4) | Covers, stores, files on the card |
-| Pages (5, from the Album 2) | Fetch pages for the extensions (D40) |
+| Pages (5, from the Album 2) | Fetch pages for the extensions (D47) |
 | Image workers (2) | Decode and scale pages |
 
 Downloads (`crates/asobi-core/src/downloads.rs`) use the page threads when nobody waits for a page, and an update of the library
