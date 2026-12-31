@@ -26,6 +26,8 @@ void chooseStates(const std::string& title, const std::vector<std::string>& valu
     std::function<void(std::vector<int>)> chosen);
 // A question, answered with `yes` or Cancel.
 void ask(const std::string& question, const std::string& yes, std::function<void()> run);
+// A question with several answers beside Cancel. borealis has room for two.
+void ask(const std::string& question, std::vector<Choice> answers);
 void inform(const std::string& text);
 // A few seconds at the bottom of the screen.
 void message(const std::string& text);
