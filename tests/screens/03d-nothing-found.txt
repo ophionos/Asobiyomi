@@ -1,0 +1,16 @@
+# after 03c-fewer-sources: without a network no source answers, and those without results are hidden. The way back is one press.
+# offline
+wait screen library
+repeat 3 press down
+wait screen browse
+press right
+type something else
+press X
+wait screen search: nothing found
+sleep 500
+picture nothing-found
+press A
+wait search: all sources shown
+sleep 800
+picture shown-again
+quit

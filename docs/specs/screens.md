@@ -8,9 +8,10 @@ B always goes back, + asks whether to close the app, - opens the screen's menu. 
 | Library | Covers in a grid, unread count | A open, X search, Y sort, − update, filter, downloads, marks on covers, a random one |
 | Updates | New chapters, grouped by day | A read, X look for more, Y the manga, − filter, what failed |
 | History | Last read first, grouped by day | A continue, X search, Y the manga, − remove a chapter or a manga |
-| Browse | Installed sources, by language | A open, X search all, Y pin |
-| Source | Popular, Latest, Search with filters | A open, X search, Y filter, L and R switch list |
-| Manga | Cover, details, chapters | A read, X library, Y one or several chapters, L or R turn their order, − download, sort, filter |
+| Browse | Installed sources, by language | A open, X search all, Y pin, − hide a source, languages |
+| Source | Popular, Latest, Search with filters | A open, X search, Y filter, L and R switch list, − add to the library |
+| Search in all sources | A few results of each source | A open, − add to the library, only pinned sources, only those with results |
+| Manga | Cover, details, chapters | A read, X library, Y one or several chapters, L or R turn their order, A on the author or the genres searches the source, − download, sort, filter |
 | Downloads | What waits, and what is on the card | A what to do with it, X stop and go on, − all of them |
 | Reader | One page, two pages, or a long strip | L and R turn, ZL and ZR zoom, Y rotate |
 | Extensions | Installed, updates, available | A install or update, X search, Y remove |
