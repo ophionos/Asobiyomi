@@ -261,6 +261,7 @@ void ReaderView::freeTextures(Sheet& sheet) {
     }
     sheet.textures.clear();
     sheet.leases.clear();
+    sheet.player.reset();
 }
 
 void ReaderView::freeTextures() {
@@ -807,8 +808,27 @@ void ReaderView::drawPage(NVGcontext* vg, float x, float y, core::SizeF screen) 
     if (!placed_ || screen_.width != screen.width || screen_.height != screen.height) {
         layout(screen);
     }
-    for (const Sheet& sheet : sheets_) {
+    for (Sheet& sheet : sheets_) {
+        advance(vg, sheet);
         drawSheet(vg, sheet, x, y, screen);
+    }
+}
+
+// The next picture of an animation takes the place of the last one in the same textures.
+void ReaderView::advance(NVGcontext* vg, Sheet& sheet) {
+    if (!play || sheet.textures.empty() || !sheet.image->animation()) {
+        return;
+    }
+    if (!sheet.player) {
+        sheet.player = play(sheet.image);
+    }
+    const image::ImagePtr next = sheet.player ? sheet.player->advance(nowMs()) : nullptr;
+    if (!next) {
+        return;
+    }
+    std::vector<std::uint8_t> scratch;
+    for (std::size_t i = 0; i < sheet.textures.size(); ++i) {
+        nvgUpdateImage(vg, sheet.textures[i], next->tilePixels(i, scratch));
     }
 }
 

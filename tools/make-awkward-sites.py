@@ -44,7 +44,14 @@ MANGA = [
     ('Лучшая книга о море и ветре, которую никто не читал', WORDS, ['Иван'], 5, 'odd', (60, 90)),
     ('The cover is gone', 'It answers 404.', ['C'], 2, 'odd', 'gone'),
 ] + [('Some chapters are missing', 'It starts with the second.', ['D'], 4, 'gaps', (512, 728))
-] + [(f'Ordinary Manga, Volume {i}', 'Text.', ['D'], 4, 'odd', (512, 728)) for i in range(9, 21)]
+] + [(f'Ordinary Manga, Volume {i}', 'Text.', ['D'], 4, 'odd', (512, 728)) for i in range(9, 17)] + [
+    ('مغامرات القط الأسود (الجزء 2)', 'قصة قصيرة عن قطة سوداء تسافر حول العالم مع صديقها Tom بحثًا عن أفضل فنجان قهوة. ' * 3
+     + '\n\nNaruto هو اسم معروف، ولكن هذه قصة أخرى!', ['سارة'], 1, 'one', None),
+    ('القط', 'Tom', ['سارة'], 1, 'one', None),
+    ('הרפתקאות החתול השחור: ספר 3', 'סיפור קצר על חתול שחור שיוצא למסע סביב העולם עם Tom, ומחפש את הקפה הטוב ביותר (באמת). ' * 3, ['דנה'], 1, 'one', None),
+    ('काली बिल्ली की यात्रा और क्षत्रिय', 'हिन्दी: एक काली बिल्ली दुनिया की सैर करती है। বাংলা: কালো বিড়ালের ভ্রমণ। ਪੰਜਾਬੀ: ਕਾਲੀ ਬਿੱਲੀ। ગુજરાતી: કાળી બિલાડી. '
+     'ଓଡ଼ିଆ: କଳା ବିଲେଇ। தமிழ்: கருப்புப் பூனையின் பயணம். తెలుగు: నల్ల పిల్లి ప్రయాణం. ಕನ್ನಡ: ಕಪ್ಪು ಬೆಕ್ಕಿನ ಪ್ರಯಾಣ. '
+     'മലയാളം: കറുത്ത പൂച്ചയുടെ യാത്ര. සිංහල: කළු පූසාගේ ගමන.', ['मीरा'], 1, 'one', None)]
 COLORS = ['#d9b38c', '#8cb3d9', '#b3d98c', '#d98cb3', '#b38cd9', '#8cd9b3']
 
 
@@ -91,6 +98,12 @@ SHAPES = {
 for kind, sizes in SHAPES.items():
     for i, size in enumerate(sizes):
         picture(f'{kind}-{i}.jpg', size, COLORS[i % 6], f'{kind} page {i + 1}', 'L' if i == 2 else 'RGB')
+# An animation as large as a page: a square that moves down.
+moving = []
+for i in range(8):
+    moving.append(Image.new('RGB', (800, 1200), COLORS[4]))
+    ImageDraw.Draw(moving[i]).rectangle([200, 100 + 100 * i, 600, 300 + 100 * i], outline='black', width=8, fill='white')
+moving[0].save(f'{out}/awkward/page-moving.webp', save_all=True, append_images=moving[1:], duration=120, loop=0, quality=80)
 # Page 4 has empty borders.
 bordered = Image.new('RGB', SHAPES['odd'][3], 'white')
 bordered.paste(Image.open(f'{out}/awkward/odd-3.jpg').resize((700, 1100)), (150, 300))
@@ -121,6 +134,8 @@ for i, (title, text, people, tags, kind, cover) in enumerate(MANGA):
     for c in mine:
         n = c['id']
         files = [f'{kind}-{p}.jpg' for p in range(len(SHAPES[kind]))]
+        if kind == 'strip':
+            files[1] = 'page-moving.webp'
         if 'broken' in (c['attributes']['title'] or ''):
             files[2:6] = ['broken.jpg', 'gone.jpg', 'lost.jpg', 'page.html', 'page.avif', 'page.jxl', 'huge.png', 'long.jpg', 'moving.webp']
         answer(f'/at-home/server/{n}', f'home-{n}.json', {'result': 'ok', 'baseUrl': 'https://node.mangadex.example', 'chapter': {
@@ -135,7 +150,7 @@ for name, size in ('huge.png', (5400, 7600)), ('long.jpg', (1000, 21000)):
     picture.save(f'{out}/awkward/{name}')
 for name in 'page.avif', 'page.jxl', 'animated.webp':
     shutil.copy(os.path.dirname(__file__) + '/../app/suwayomi/tests/images/' + name, f'{out}/awkward/{name.replace("animated", "moving")}')
-for name in sorted({f'{k}-{p}.jpg' for k in SHAPES for p in range(len(SHAPES[k]))} | {'broken.jpg', 'gone.jpg', 'page.html', 'page.avif', 'page.jxl', 'huge.png', 'long.jpg', 'moving.webp'}):
+for name in sorted({f'{k}-{p}.jpg' for k in SHAPES for p in range(len(SHAPES[k]))} | {'broken.jpg', 'gone.jpg', 'page.html', 'page.avif', 'page.jxl', 'huge.png', 'long.jpg', 'moving.webp', 'page-moving.webp'}):
     answer('/awkward/' + name, name)
 answers.append(['/awkward/lost.jpg', 'error:connection: The site hung up in the middle of the picture, and said so at some length'])
 answer('api.mangadex.org/manga?', 'list.json', collection(all_manga))

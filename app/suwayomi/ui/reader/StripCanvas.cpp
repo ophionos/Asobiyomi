@@ -339,6 +339,8 @@ void StripCanvas::freePage(NVGcontext* vg, HeldPage& page) {
         freeTile(vg, held);
     }
     page.tiles.clear();  // the leases go with them
+    page.player.reset();
+    page.now = nullptr;
 }
 
 bool StripCanvas::makeTexture(NVGcontext* vg, const image::ImagePtr& image, int tile, Held& out) {
@@ -521,12 +523,50 @@ void StripCanvas::updateTextures(NVGcontext* vg) {
             continue;  // the decode these textures come from is gone: a placeholder there until the page swaps over
         }
         any = true;
-        if (!upload(vg, order[i], source->second, order) && window[i].onScreen) {
+        const image::ImagePtr& now = page->second.now;
+        if (!upload(vg, order[i], now ? now : source->second, order) && window[i].onScreen) {
             refused_ = true;
         }
     }
-    if (any) {
+    // A picture of an animation can wait for a frame in which nothing else goes to the graphics chip.
+    if (!any) {
+        advance(vg, sources);
+    } else {
         uploadMs_ = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - started).count();
+    }
+}
+
+// Plays the animations on screen. The others stand still, and go on from their first picture when they come back.
+void StripCanvas::advance(NVGcontext* vg, const std::map<int, image::ImagePtr>& sources) {
+    if (!play) {
+        return;
+    }
+    const core::StripLayout& layout = model_.layout();
+    const auto [first, last] = layout.overlapping(layout.top(), layout.bottom());
+    bool handed = false;  // one picture in a frame
+    for (const auto& [item, image] : sources) {
+        if (!image->animation()) {
+            continue;
+        }
+        const core::StripItem& it = layout.item(item);
+        HeldPage& page = held_.at(PageKey{it.chapterId, it.page});
+        if (item < first || item >= last) {
+            page.player.reset();
+            continue;
+        }
+        if (!page.player) {
+            page.player = play(image);
+        }
+        const image::ImagePtr next = page.player && !handed ? page.player->advance(nowMs()) : nullptr;
+        if (!next) {
+            continue;
+        }
+        handed = true;
+        page.now = next;
+        std::vector<std::uint8_t> scratch;
+        for (const auto& [tile, held] : page.tiles) {
+            nvgUpdateImage(vg, held.texture, next->tilePixels(static_cast<std::size_t>(tile), scratch));
+        }
     }
 }
 

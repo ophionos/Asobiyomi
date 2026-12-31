@@ -4,12 +4,14 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
 
 #include "core/ReaderMath.hpp"
 #include "core/StripMath.hpp"
+#include "image/Animation.hpp"
 #include "image/Caches.hpp"
 #include "ui/reader/StripModel.hpp"
 
@@ -38,6 +40,8 @@ class StripCanvas {
 
     // The lines of text for a band or a failed page at layout item `item` (the activity's i18n texts).
     std::function<std::vector<std::string>(int item)> textFor;
+    // Makes the player of an animated page (image::ImageLoader::play).
+    std::function<std::unique_ptr<image::Player>(const image::ImagePtr&)> play;
     // A gesture began or ended: "fling", "glide" (the activity measures its frames and writes "gesture" events).
     std::function<void(const char* kind, bool started)> onGesture;
     void setTextColor(NVGcolor color) { textColor_ = color; }
@@ -138,6 +142,8 @@ class StripCanvas {
         core::ImageSize decoded;
         std::vector<core::TileRect> rects;
         std::map<int, Held> tiles;  // by tile index
+        std::unique_ptr<image::Player> player;  // of an animation, while it is on screen
+        image::ImagePtr now;        // the picture of it in the textures; nothing: its first
         core::ImageSize refused;    // a sharper decode of this size found no room: not tried again for this page
     };
     struct Fling {
@@ -157,6 +163,7 @@ class StripCanvas {
     };
 
     void updateTextures(NVGcontext* vg);
+    void advance(NVGcontext* vg, const std::map<int, image::ImagePtr>& sources);
     bool swapTo(NVGcontext* vg, HeldPage& held, const image::ImagePtr& image, int item);
     bool makeTexture(NVGcontext* vg, const image::ImagePtr& image, int tile, Held& out);
     bool upload(NVGcontext* vg, const Key& key, const image::ImagePtr& image, const std::vector<Key>& keepOrder);
