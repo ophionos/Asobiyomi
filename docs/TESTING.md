@@ -44,6 +44,7 @@ emulator, and `EMULATOR_SCRIPTS` chooses some. `app/src/script.hpp` lists the st
 |---|---|
 | `# after 02-reading` | Goes on with a copy of what that script left. Without it the data start empty |
 | `# offline`, `# slow` | No network, or 5 seconds for each answer |
+| `# not in the log: words` | The run fails if they are in `log.txt`. One line for each. Only checked on a PC |
 | `# library 1000` | So many invented manga in the library |
 | `# from 0.1` | A library as version 0.1 left it |
 | `# only on a PC` | The emulator skips it: it passes no mouse on, so touch is tried on the PC only |

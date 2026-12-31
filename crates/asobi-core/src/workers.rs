@@ -164,8 +164,8 @@ impl Workers {
                 })
                 .and_then(|apk| Extension::open_with(&apk, USER_AGENT, &installed.preferences));
             match &extension {
-                Ok(_) => log::line(&format!("opened {name}")),
-                Err(e) => log::line(&format!("could not open {name}: {e}")),
+                Ok(_) => log::line(&format!("opened {}", log::named(&name))),
+                Err(e) => log::line(&format!("could not open {}: {}", log::named(&name), log::named(&e.to_string()))),
             }
             for job in inbox {
                 if !job.stop.load(Ordering::Relaxed) {
@@ -176,13 +176,13 @@ impl Workers {
                     stop_with(None);
                     // Mostly a slow site. In an emulator, or on a console that is too slow, the extension itself.
                     if started.elapsed() > SLOW {
-                        log::line(&format!("slow: {name} worked for {} s", started.elapsed().as_secs()));
+                        log::line(&format!("slow: {} worked for {} s", log::named(&name), started.elapsed().as_secs()));
                     }
                 }
                 this.finished(&name, number, extension.is_err());
             }
             drop(extension);
-            log::line(&format!("closed {name}"));
+            log::line(&format!("closed {}", log::named(&name)));
             give_back();
         });
         // Joined, not only forgotten: the Switch gives a thread's memory back only then.

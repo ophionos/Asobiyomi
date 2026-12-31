@@ -6,6 +6,7 @@
   "browse": "Browse",
   "extensions": "Extensions",
   "settings": "Settings",
+  "incognito": "Incognito mode is on. What you read is not remembered.",
   "core_failed": "The app could not start.",
   "core_failed_hint": "Close the app and check that the SD card has free space.",
   "crashed": "The app crashed last time. A report was saved on the SD card: switch/asobiyomi/crash-last.txt. Please send it to the developers.",
