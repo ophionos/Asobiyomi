@@ -95,6 +95,8 @@
   "cache": "Saved covers and pages",
   "clear_question": "Delete the saved covers and pages? They load again when needed. Your library and downloads are kept.",
   "clear": "Delete",
+  "delete_cookies": "Delete all cookies",
+  "delete_cookies_question": "Delete the cookies of all sites? You will be logged out everywhere. Your library and settings are kept.",
   "about": "About",
   "version": "Version",
   "licences": "Credits and licenses",

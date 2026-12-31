@@ -3,16 +3,17 @@
 //! | Request | Events |
 //! |---|---|
 //! | `compare` with `from`, `to`: asks the new source for its chapters if they aren't known | `compared` with `from` and `to`, each with `title`, `source_name`, `language`, `chapters`, `last` (the highest number, or null) and `downloads`; `read`: how many chapters of the new one will be marked as read, `lost`: how many that were read aren't there |
+//! | `library_sources` | `library_sources` with `sources`: where the library has its manga from, a list of `id`, `name`, `language`, `installed` and `count`, those that aren't installed first |
 //! | `move` with `from`, `to`, and perhaps `both`: the old one stays in the library, `downloads`: what is on the card and in the queue of the old one is deleted | `done` |
 //!
-//! Both end in `empty` when the new source has no chapters.
+//! `library` (reading.rs) takes a `source`. `compare` and `move` end in `empty` when the new source has no chapters.
 
 use crate::app::App;
 use crate::reading::{ask_for_update, is_old};
-use crate::{log, Fail, Reply};
+use crate::{log, titles, Fail, Reply};
 use asobi_db::{carried, now_ms};
 use serde_json::{json, Value};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 impl App {
     /// Gives the request back when it isn't one of these.
@@ -21,6 +22,10 @@ impl App {
         let (from, to) = (id("from"), id("to"));
         match name {
             "compare" | "move" if from == to => reply.error("bad_request"),
+            "library_sources" => {
+                let facts = self.library_sources();
+                reply.end("library_sources", facts);
+            }
             "compare" => self.compare(reply, from, to),
             "move" => {
                 let moved = self.move_manga(from, to, r["both"] == true, r["downloads"] == true);
@@ -29,6 +34,24 @@ impl App {
             _ => return Some(reply),
         }
         None
+    }
+
+    fn library_sources(&mut self) -> Result<Value, Fail> {
+        let mut counts = HashMap::<i64, usize>::new();
+        for e in self.library(|l| l.library())? {
+            *counts.entry(e.manga.source).or_default() += 1;
+        }
+        let mut all = Vec::with_capacity(counts.len());
+        for (id, count) in counts {
+            // Without a name there is still its number.
+            let (name, language) = self.library(|l| l.source_name(id))?.unwrap_or_else(|| (id.to_string(), String::new()));
+            all.push((self.sources.contains_key(&id), titles::sort_key(&name), language, id, name, count));
+        }
+        all.sort();
+        let all: Value = (all.into_iter())
+            .map(|(installed, _, language, id, name, count)| json!({ "id": id, "name": name, "language": language, "installed": installed, "count": count }))
+            .collect();
+        Ok(json!({ "sources": all }))
     }
 
     fn compare(&mut self, reply: Reply, from: i64, to: i64) {

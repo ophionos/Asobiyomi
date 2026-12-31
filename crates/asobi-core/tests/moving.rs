@@ -39,12 +39,22 @@ fn from_one_source_to_another() {
     let expected = there.iter().filter(|c| c["number"].as_f64().unwrap() <= up_to).count();
     assert!(expected > 0 && c["read"] == expected && c["to"]["source_name"] == "Mangasushi", "{c}");
 
+    let from = |app: &App| -> Vec<(String, bool, i64)> {
+        let all = app.ok("library_sources", json!({}))["sources"].clone();
+        let one = |s: &Value| (s["name"].as_str().unwrap().to_string(), s["installed"] == true, s["count"].as_i64().unwrap());
+        all.as_array().unwrap().iter().map(one).collect()
+    };
+    assert_eq!(from(&app), [("MangaPill".into(), true, 1)]);
     app.ok("set", json!({ "values": { "downloads_paused": true } }));
     app.ok("download", json!({ "chapters": [ids[7]] }));
     app.ok("move", json!({ "from": old, "to": new, "downloads": true }));
     assert!(app.ok("downloads", json!({}))["queue"].as_array().unwrap().is_empty());
     let library = app.ok("library", json!({}))["library"].clone();
     assert_eq!((library.as_array().unwrap().len(), &library[0]["id"]), (1, &new));
+    assert_eq!(from(&app), [("Mangasushi".into(), true, 1)]);
+    let source = app.ok("library_sources", json!({}))["sources"][0]["id"].clone();
+    assert_eq!(app.ok("library", json!({ "source": source }))["total"], 1);
+    assert_eq!(app.ok("library", json!({ "source": 1 }))["total"], 0);
     let after = app.ok("manga", json!({ "id": new }));
     assert_eq!(after["unread"], json!(there.len() - expected));
     let next = after["next"]["id"].clone();
@@ -52,4 +62,10 @@ fn from_one_source_to_another() {
     assert_eq!((next["number"].as_f64(), &after["next"]["page"]), (Some(numbers[5]), &json!(7)), "it goes on at the same page");
     let history = app.ok("history", json!({}))["history"].clone();
     assert_eq!((history.as_array().unwrap().len(), &history[0]["manga"]), (1, &new));
+
+    // An extension that is gone comes first: its manga are the ones to move.
+    app.ok("favorite", json!({ "manga": old, "on": true }));
+    assert_eq!(from(&app).len(), 2);
+    app.ok("remove_extension", json!({ "package": SUSHI }));
+    assert_eq!(from(&app), [("Mangasushi".into(), false, 1), ("MangaPill".into(), true, 1)]);
 }
