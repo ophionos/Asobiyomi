@@ -35,9 +35,10 @@ ImageResultOf<RgbaImage> runDecoder(std::string_view bytes, const ImageHeader& h
         case ImageFormat::Webp: return detail::decodeWebp(bytes, plan.decoded, cancel);
         case ImageFormat::Gif: return detail::decodeGif(bytes, cancel);
         case ImageFormat::Avif: return detail::decodeAvif(bytes, cancel);
+        case ImageFormat::Jxl: return detail::decodeJxl(bytes, limits.maxDecodeBytes, cancel);
         case ImageFormat::Unknown: break;
     }
-    return imageError(ImageErrorKind::Unsupported, "not a JPEG, PNG, WebP, GIF or AVIF image");
+    return imageError(ImageErrorKind::Unsupported, "not a JPEG, PNG, WebP, GIF, AVIF or JPEG XL image");
 }
 
 ImageResultOf<RgbaImage> decodeChecked(std::string_view bytes, core::ImageSize box, const DecodeLimits& limits,
@@ -123,6 +124,7 @@ const char* imageFormatName(ImageFormat format) {
         case ImageFormat::Webp: return "webp";
         case ImageFormat::Gif: return "gif";
         case ImageFormat::Avif: return "avif";
+        case ImageFormat::Jxl: return "jxl";
         case ImageFormat::Unknown: break;
     }
     return "";
@@ -140,6 +142,10 @@ ImageFormat sniffFormat(std::string_view bytes) {
     }
     if (bytes.size() >= 12 && startsWith(bytes, "RIFF") && bytes.compare(8, 4, "WEBP") == 0) {
         return ImageFormat::Webp;
+    }
+    // Bare, or in a container.
+    if (startsWith(bytes, "\xFF\x0A") || startsWith(bytes, std::string_view("\0\0\0\x0CJXL \r\n\x87\n", 12))) {
+        return ImageFormat::Jxl;
     }
     // Its first box names the kinds of file it is.
     if (bytes.size() >= 16 && bytes.compare(4, 4, "ftyp") == 0) {
@@ -164,9 +170,10 @@ ImageResultOf<ImageHeader> readHeader(std::string_view bytes) {
         case ImageFormat::Webp: return detail::webpHeader(bytes);
         case ImageFormat::Gif: return detail::gifHeader(bytes);
         case ImageFormat::Avif: return detail::avifHeader(bytes);
+        case ImageFormat::Jxl: return detail::jxlHeader(bytes);
         case ImageFormat::Unknown: break;
     }
-    return imageError(ImageErrorKind::Unsupported, "not a JPEG, PNG, WebP, GIF or AVIF image");
+    return imageError(ImageErrorKind::Unsupported, "not a JPEG, PNG, WebP, GIF, AVIF or JPEG XL image");
 }
 
 DecodeLimits decodeLimitsFrom(const core::RuntimeProfile& profile) {

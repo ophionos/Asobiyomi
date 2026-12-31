@@ -15,9 +15,9 @@
 // of the way with a box filter. Runs on the calling thread (the loader's decode threads). Never throws.
 namespace snx::image {
 
-enum class ImageFormat { Unknown, Jpeg, Png, Webp, Gif, Avif };
+enum class ImageFormat { Unknown, Jpeg, Png, Webp, Gif, Avif, Jxl };
 
-// "jpeg", "png", "webp", "gif", "avif" or "" (unknown).
+// "jpeg", "png", "webp", "gif", "avif", "jxl" or "" (unknown).
 const char* imageFormatName(ImageFormat format);
 
 // From the magic bytes at the start, never from a Content-Type header (servers and scrapers get those wrong).

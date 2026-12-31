@@ -128,6 +128,7 @@ impl TestSites {
             Some("json") => "application/json",
             Some("png") => "image/png",
             Some("webp") => "image/webp",
+            Some("jxl") => "image/jxl",
             _ => "image/jpeg",
         };
         Some(Ok(HttpResponse {

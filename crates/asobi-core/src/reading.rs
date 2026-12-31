@@ -22,7 +22,8 @@
 //!
 //! `manga` holds what is stored about it, its `chapters` in the order to show them, and `next`: the chapter to continue with. `missing`:
 //! how many chapters the source left out, and `skipped` in a chapter: how many of them before it (missing.rs). Both only where the order
-//! goes by number or source, and not with the setting `hide_missing`. `old`: a visit should ask the source. `others`: sources from which the library has a manga of the same title.
+//! goes by number or source, and not with the setting `hide_missing`. `expected`: a
+//! moment of the day on which the next one is likely to come (expected.rs), or null. `old`: a visit should ask the source. `others`: sources from which the library has a manga of the same title.
 //!
 //! With `parts`, long lists of manga (`browse`) and chapters (`manga`, `flags`) come as several events `part`, and what is left in
 //! the last one, so that the interface can draw in between.
@@ -168,7 +169,7 @@ pub(crate) fn ask_for_update(extension: Result<&Extension, &Error>, m: &Manga) -
 }
 
 /// Whether a visit should ask the source: when something is missing, or after a day. The console's clock may have been set back.
-fn is_old(m: &Manga, now: i64) -> bool {
+pub(crate) fn is_old(m: &Manga, now: i64) -> bool {
     let age = now - m.asked_at;
     !m.initialized || m.chapters == 0 || !(0..MANGA_OLD.as_millis() as i64).contains(&age)
 }
@@ -500,7 +501,8 @@ impl App {
             "installed": self.sources.contains_key(&m.source), "title": m.info.title, "author": m.info.author,
             "artist": m.info.artist, "description": plain_text(&m.info.description), "genres": genres(&m), "status": m.info.status,
             "favorite": m.favorite_at.is_some(), "complete": m.initialized, "old": is_old(&m, now_ms()), "total": m.chapters, "unread": m.unread,
-            "missing": if says_missing { missing::in_all(&chapters) } else { 0 }, "downloads": downloads, "chapter_flags": flags, "reader_flags": m.reader_flags, "chapters": list, "next": next, "others": others }))
+            "missing": if says_missing { missing::in_all(&chapters) } else { 0 }, "downloads": downloads, "chapter_flags": flags, "reader_flags": m.reader_flags, "chapters": list, "next": next,
+            "expected": self.expected(&m, &chapters), "others": others }))
     }
 
     fn refresh(&mut self, reply: Reply, id: i64, parts: bool) {
@@ -766,7 +768,8 @@ pub(crate) fn picture(bytes: Vec<u8>) -> Result<Vec<u8>, Fail> {
 /// The first bytes of something that is none of the formats the app shows, for the log.
 fn strange_start(bytes: &[u8]) -> Option<String> {
     let at = |i: usize, name: &[u8]| bytes.get(i..).is_some_and(|b| b.starts_with(name));
-    let known = at(0, b"\xFF\xD8\xFF") || at(0, b"\x89PNG") || at(0, b"GIF8") || at(8, b"WEBP") || (at(4, b"ftyp") && at(8, b"avi"));
+    let known = at(0, b"\xFF\xD8\xFF") || at(0, b"\x89PNG") || at(0, b"GIF8") || at(8, b"WEBP") || (at(4, b"ftyp") && at(8, b"avi"))
+        || at(0, b"\xFF\x0A") || at(4, b"JXL ");
     (!known).then(|| bytes[..bytes.len().min(48)].escape_ascii().to_string())
 }
 
@@ -896,7 +899,9 @@ mod tests {
         assert!(!is_text(b"\xFF\xD8\xFF\xE0") && !is_text(b"<svg xmlns=") && !is_text(b""));
         assert_eq!(strange_start(b"\x00\x00\x00\x1Cftypavif\x00"), None);
         assert_eq!(strange_start(b"RIFF\x00\x00\x00\x00WEBP"), None);
-        assert_eq!(strange_start(b"\xFF\x0A"), Some("\\xff\\n".into()));
+        assert_eq!(strange_start(b"\xFF\x0A\xFA"), None);
+        assert_eq!(strange_start(b"\x00\x00\x00\x0CJXL \r\n\x87\n"), None);
+        assert_eq!(strange_start(b"BM\x0A"), Some("BM\\n".into()));
     }
 
     #[test]

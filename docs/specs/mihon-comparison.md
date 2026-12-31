@@ -41,7 +41,7 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Say when chapters are missing | Between chapters, and in the manga's list | No | Done (#45). Ours doesn't count chapters as missing that the user's own filter hides |
 | Back to the general reading settings | For one manga, and for all | No: a choice for one manga stays | Done (#52) |
 | Go to the next chapter without a page between | A setting | No | Done: a setting (#54) |
-| Where a zoomed page starts, wide pages turned or zoomed | Yes | No | #55 |
+| Where a zoomed page starts, wide pages turned or zoomed | Yes | No | Done (#55): turned only when the console is held upright |
 | Animated pages | Yes | The first picture only | #17 |
 | Volume keys, notch, flash for e-paper screens | Yes | - | Never: not on a Switch |
 
@@ -61,7 +61,7 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Mark several chapters | Yes | One, or all before it | Done (#11) |
 | Leave out groups | Yes | No | 0.3 |
 | Warn when a manga is already there from another source | Yes | No | Done (#11) |
-| Move to another source | Yes | No | #19 |
+| Move to another source | One, or many at once | No | One (#19), the rest is under way |
 | Notes, own cover, statistics | Yes | No | Later, when someone asks |
 | Local files | Yes | No | #16 |
 | Several manga at once: read, download, remove | Yes | No | Done (#47), and their categories (#14) |
@@ -73,7 +73,7 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Chapter filters together, and defaults for all manga | Yes | One at a time, for each manga | Done (#52) |
 | Search the history, remove one entry | Yes | Only all of a manga | Done (#49) |
 | Filter the updates, counts on the tabs | Yes | No | Done (#49) |
-| When the next chapter is expected, and a calendar of them | Yes | No | #57 |
+| When the next chapter is expected, and a calendar of them | Yes | No | Done (#57), as a list by day. Ours says nothing for a manga that stopped, and doesn't skip manga in an update |
 | Tracking | 12 services | No | #18 |
 
 ## Sources and the rest

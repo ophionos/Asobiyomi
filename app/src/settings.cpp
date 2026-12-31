@@ -1,6 +1,7 @@
 #include "settings.hpp"
 
 #include <borealis.hpp>
+#include <ctime>
 #include <memory>
 
 namespace settings
@@ -16,6 +17,19 @@ static void keepLanguages()
         set("languages", languages());
 }
 
+// The same for the clock: the core counts in days.
+static void keepClock()
+{
+    const std::time_t now = std::time(nullptr);
+    std::tm here {}, utc {};
+    localtime_r(&now, &here);
+    gmtime_r(&now, &utc);
+    const int days    = here.tm_year != utc.tm_year ? here.tm_year - utc.tm_year : here.tm_yday - utc.tm_yday;
+    const int minutes = (days * 24 + here.tm_hour - utc.tm_hour) * 60 + here.tm_min - utc.tm_min;
+    if (get("minutes_from_utc", 0) != minutes)
+        set("minutes_from_utc", minutes);
+}
+
 void load(std::function<void()> ready)
 {
     requests        = std::make_unique<core::Requests>();
@@ -23,6 +37,7 @@ void load(std::function<void()> ready)
         if (event.contains("settings") && event["settings"].is_object())
             values = event["settings"];
         keepLanguages();
+        keepClock();
         ready();
     });
     if (!sent)
@@ -56,6 +71,7 @@ void reset()
     values = core::Json::object();
     requests->send({ { "request", "reset_settings" } }, [](const core::Json&) {});
     keepLanguages();
+    keepClock();
 }
 
 std::vector<std::string> languages()
@@ -95,7 +111,8 @@ snx::core::ReaderSettings reader()
     r.orientation    = static_cast<ReaderOrientation>(one("reader_orientation", 0, 2));
     r.lastPortrait   = static_cast<ReaderOrientation>(one("reader_last_portrait", 1, 2));
     r.zoomOnTurn     = static_cast<ZoomOnTurn>(one("reader_zoom_on_turn", 0, 1));
-    r.splitSpreads   = static_cast<SpreadSplit>(one("reader_split", 0, 2));
+    r.splitSpreads   = static_cast<SpreadSplit>(one("reader_split", 0, 5));
+    r.start          = static_cast<PageStart>(one("reader_start", 0, 3));
     r.stripWidth     = static_cast<StripWidth>(one("reader_strip_width", 0, 2));
     r.twoPages       = get("reader_two_pages", false).get<bool>();
     r.between        = get("reader_between", true).get<bool>();
