@@ -1,6 +1,7 @@
 //! okio host shims: in-memory `BufferedSource`/`Buffer` over a byte cursor.
 
 pub(crate) mod buffer;
+pub(crate) mod utf8;
 
 use super::*;
 use crate::permission::{FilesystemPermission, Permission};

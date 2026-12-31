@@ -594,6 +594,8 @@ pub static SHIM_CLASSES: &[ShimDef] = &[
     #[cfg(feature = "okhttp")]
     shim!("Lokio/Okio;", Some("Ljava/lang/Object;"), &[], 0),
     #[cfg(feature = "okhttp")]
+    shim!("Lokio/Utf8;", Some("Ljava/lang/Object;"), &[], 0),
+    #[cfg(feature = "okhttp")]
     shim!(
         "Lokio/Source;",
         None,
