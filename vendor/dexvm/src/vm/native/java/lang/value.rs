@@ -40,7 +40,7 @@ fn content(vm: &mut Vm, value: JValue) -> Result<Option<Content>, NatErr> {
         Some(Native::IntProgression(a, b, step)) => Content::Text(format!("{a}..{b}..{step}")),
         Some(Native::Str(text)) => Content::Text(text.clone()),
         Some(Native::File { path }) => Content::Text(path.clone()),
-        Some(Native::List(_) | Native::Set(_) | Native::ArrayDeque(_)) => {
+        Some(Native::List(_) | Native::Set(_)) => {
             if is_a(vm, value, "Ljava/util/Set;")? {
                 Content::Unordered(coll_elems(vm, value)?)
             } else if is_a(vm, value, "Ljava/util/List;")? {
@@ -222,7 +222,7 @@ pub(super) fn text(vm: &mut Vm, value: JValue) -> Result<Option<String>, NatErr>
             "java.time.Instant" => instant_iso(*millis),
             _ => return Ok(None),
         },
-        Some(Native::List(_) | Native::Set(_) | Native::ArrayDeque(_)) => {
+        Some(Native::List(_) | Native::Set(_)) => {
             match content(vm, value)? {
                 Some(Content::Ordered(items) | Content::Unordered(items)) => {
                     format!("[{}]", join(vm, items)?)

@@ -2354,6 +2354,7 @@ fn sealed_serializer_init(vm: &mut Vm, args: &[JValue]) -> R {
     }
     vm.arena.objects[args[0].as_obj() as usize].native = Some(Native::SealedSerializer {
         name,
+        base: args[2],
         classes,
         serializers,
         discriminator,
@@ -2398,6 +2399,7 @@ fn sealed_serializer_descriptor(vm: &mut Vm, args: &[JValue]) -> R {
 fn sealed_serializer_deserialize(vm: &mut Vm, args: &[JValue]) -> R {
     let Some(Native::SealedSerializer {
         name,
+        base: base_class,
         serializers,
         discriminator,
         ..
@@ -2406,6 +2408,7 @@ fn sealed_serializer_deserialize(vm: &mut Vm, args: &[JValue]) -> R {
         return Err(npe(vm));
     };
     let base = name.clone();
+    let base_class = *base_class;
     let serializers = serializers.clone();
     let key = discriminator.clone().unwrap_or_else(|| "type".into());
     let (element, module, config) = match payload(vm, args[1]) {
@@ -2422,7 +2425,12 @@ fn sealed_serializer_deserialize(vm: &mut Vm, args: &[JValue]) -> R {
     };
     let kind = members.iter().position(|(name, _)| *name == key);
     let kind = kind.map(|index| jsonval_to_string(&members.remove(index).1));
+    // A kind that is not one of the class's own: the Json's module may know it, or have a default for it.
     let Some(kind) = kind else {
+        if let Some(serializer) = registered_serializer(vm, module, base_class, None)? {
+            let node = alloc_json_node(vm, &JsonVal::Object(members))?;
+            return run_serializer(vm, serializer, node, module, config);
+        }
         let message = format!("Class discriminator was missing and no default serializers were registered in the polymorphic scope of '{base}'");
         return Err(decoding_err(vm, message));
     };
@@ -2431,6 +2439,10 @@ fn sealed_serializer_deserialize(vm: &mut Vm, args: &[JValue]) -> R {
             let node = alloc_json_node(vm, &JsonVal::Object(members))?;
             return run_serializer(vm, serializer, node, module, config);
         }
+    }
+    if let Some(serializer) = registered_serializer(vm, module, base_class, Some(&kind))? {
+        let node = alloc_json_node(vm, &JsonVal::Object(members))?;
+        return run_serializer(vm, serializer, node, module, config);
     }
     let message = format!("Serializer for subclass '{kind}' is not found in the polymorphic scope of '{base}'");
     Err(decoding_err(vm, message))
@@ -2442,6 +2454,7 @@ fn sealed_serializer_serialize(vm: &mut Vm, args: &[JValue]) -> R {
         classes,
         serializers,
         discriminator,
+        ..
     }) = payload(vm, args[0])
     else {
         return Err(npe(vm));
@@ -2473,6 +2486,7 @@ fn object_serializer_init(vm: &mut Vm, args: &[JValue]) -> R {
     let name = jstr(vm, args[1])?;
     vm.arena.objects[args[0].as_obj() as usize].native = Some(Native::SealedSerializer {
         name,
+        base: args[2],
         classes: vec![args[2]],
         serializers: Vec::new(),
         discriminator: None,
@@ -3517,6 +3531,39 @@ fn serializer_descriptor_name(vm: &mut Vm, serializer: JValue) -> Result<String,
     Ok(descriptor_name(vm, desc))
 }
 
+/// What a module has for a kind of `base`: the subclass of that name, else what its default says.
+fn registered_serializer(
+    vm: &mut Vm,
+    module: Option<JValue>,
+    base: JValue,
+    kind: Option<&str>,
+) -> Result<Option<JValue>, NatErr> {
+    let polys = match module.and_then(|module| payload(vm, module)) {
+        Some(Native::SerializersModule { polys }) => polys.clone(),
+        _ => return Ok(None),
+    };
+    let mut fallback = None;
+    for (_, subclasses, default) in polys.into_iter().filter(|poly| poly.0 == base) {
+        fallback = default.or(fallback);
+        if let Some(kind) = kind {
+            for (_, serializer) in subclasses {
+                if serializer_descriptor_name(vm, serializer)? == kind {
+                    return Ok(Some(serializer));
+                }
+            }
+        }
+    }
+    let Some(fallback) = fallback else {
+        return Ok(None);
+    };
+    let kind = match kind {
+        Some(kind) => new_str(vm, kind),
+        None => JValue::Null,
+    };
+    let serializer = invoke_function1(vm, fallback, kind)?;
+    Ok(Some(serializer).filter(|s| !s.is_null_ref()))
+}
+
 /// `PolymorphicSerializer.deserialize(decoder)` — reads the "type"
 /// discriminator and dispatches to the subtype serializer registered in the
 /// Json's SerializersModule.
@@ -3552,47 +3599,14 @@ fn polymorphic_deserialize(vm: &mut Vm, args: &[JValue]) -> R {
             }),
         _ => None,
     };
-    let Some(discriminator) = discriminator else {
-        return Err(decoding_err(vm, "Class discriminator was missing"));
-    };
-    let Some(module) = module else {
-        let message = format!("Serializer for subclass '{discriminator}' is not found");
+    let Some(serializer) = registered_serializer(vm, module, base, discriminator.as_deref())? else {
+        let message = match discriminator {
+            Some(kind) => format!("Serializer for subclass '{kind}' is not found"),
+            None => "Class discriminator was missing".into(),
+        };
         return Err(decoding_err(vm, message));
     };
-    let polys = match payload(vm, module) {
-        Some(Native::SerializersModule { polys }) => polys.clone(),
-        _ => Vec::new(),
-    };
-    let mut found = None;
-    let mut fallback = None;
-    let mut candidates = Vec::new();
-    for (poly_base, subs, default) in polys {
-        if poly_base == base {
-            fallback = default;
-            for (kclass, serializer) in subs {
-                let name = serializer_descriptor_name(vm, serializer)?;
-                candidates.push(name.clone());
-                if name == discriminator {
-                    found = Some((kclass, serializer));
-                    break;
-                }
-            }
-        }
-    }
-    let serializer = if let Some((_, serializer)) = found {
-        serializer
-    } else {
-        let Some(default) = fallback else {
-            let message = format!(
-                "Serializer for subclass '{discriminator}' is not found (candidates: {})",
-                candidates.join(",")
-            );
-            return Err(decoding_err(vm, message));
-        };
-        let key = new_str(vm, &discriminator);
-        invoke_function1(vm, default, key)?
-    };
-    run_serializer(vm, serializer, element, Some(module), config)
+    run_serializer(vm, serializer, element, module, config)
 }
 
 /// Reads a JsonBuilder's current (module, config) state.
@@ -4996,10 +5010,12 @@ pub(crate) const SERIALIZATION_TABLE: &[NativeEntry] = &[
     ne!("Lkotlinx/serialization/json/JsonBuilder;", "setPrettyPrint", "(Z)V", true, json_builder_set_pretty_print),
     ne!("Lkotlinx/serialization/json/JsonBuilder;", "setAllowTrailingComma", "(Z)V", true, json_builder_set_allow_trailing_comma),
     ne!("Lkotlinx/serialization/json/JsonBuilder;", "setUseArrayPolymorphism", "(Z)V", true, json_builder_set_use_array_polymorphism),
-    ne!("Lkotlinx/serialization/json/JsonBuilder;", "getSerializersModule", "()Lkotlinx/serialization/modules/SerializersModule;", true, serializers_module_alloc),
+    ne!("Lkotlinx/serialization/json/JsonBuilder;", "getSerializersModule", "()Lkotlinx/serialization/modules/SerializersModule;", true, json_get_serializers_module),
     ne!("Lkotlinx/serialization/json/JvmStreamsKt;", "decodeFromStream", "(Lkotlinx/serialization/json/Json;Lkotlinx/serialization/DeserializationStrategy;Ljava/io/InputStream;)Ljava/lang/Object;", false, jvm_streams_decode),
     ne!("Lkotlinx/serialization/descriptors/SerialDescriptorsKt;", "PrimitiveSerialDescriptor", "(Ljava/lang/String;Lkotlinx/serialization/descriptors/PrimitiveKind;)Lkotlinx/serialization/descriptors/SerialDescriptor;", false, primitive_serial_descriptor),
     ne!("Lkotlinx/serialization/descriptors/SerialDescriptorsKt;", "buildClassSerialDescriptor$default", "(Ljava/lang/String;[Lkotlinx/serialization/descriptors/SerialDescriptor;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lkotlinx/serialization/descriptors/SerialDescriptor;", false, build_class_descriptor_default),
+    #[cfg(test)]
+    ne!("Lkotlin/jvm/internal/FunctionReferenceImpl;", "invoke", "(Ljava/lang/Object;)Ljava/lang/Object;", true, tests::any_kind),
     ne!("Lkotlinx/serialization/SealedClassSerializer;", "<init>", "(Ljava/lang/String;Lkotlin/reflect/KClass;[Lkotlin/reflect/KClass;[Lkotlinx/serialization/KSerializer;[Ljava/lang/annotation/Annotation;)V", true, sealed_serializer_init),
     ne!("Lkotlinx/serialization/SealedClassSerializer;", "getDescriptor", "()Lkotlinx/serialization/descriptors/SerialDescriptor;", true, sealed_serializer_descriptor),
     ne!("Lkotlinx/serialization/SealedClassSerializer;", "deserialize", "(Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;", true, sealed_serializer_deserialize),
@@ -5222,6 +5238,43 @@ mod tests {
 
         let iterator = json_array_iterator(vm, &[items]).unwrap();
         assert_eq!(iter_has_next(vm, &[iterator]).unwrap(), JValue::Int(1));
+    }
+
+    /// The default of the test below: every kind is read as plain JSON.
+    pub(super) fn any_kind(vm: &mut Vm, _args: &[JValue]) -> R {
+        alloc(vm, "Lkotlinx/serialization/KSerializer;", Native::JsonElementSerializer)
+    }
+
+    #[test]
+    fn a_sealed_class_falls_back_on_the_modules_default() {
+        let mut vm = Vm::new(Vec::new(), Box::new(Vec::new())).unwrap();
+        let vm = &mut vm;
+        let class = vm.ensure_class_by_desc("Lkotlinx/serialization/KSerializer;").unwrap();
+        let base = vm.class_obj(class).unwrap();
+        let sealed = Native::SealedSerializer {
+            name: "EntityDto".into(),
+            base,
+            classes: Vec::new(),
+            serializers: Vec::new(),
+            discriminator: None,
+        };
+        let sealed = alloc(vm, "Lkotlinx/serialization/SealedClassSerializer;", sealed).unwrap();
+        let default = alloc(vm, "Lkotlin/jvm/internal/FunctionReferenceImpl;", Native::Opaque).unwrap();
+        for (json, known) in [(r#"{"type":"creator","id":"7"}"#, true), (r#"{"id":"7"}"#, true), (r#"{"id":"7"}"#, false)] {
+            let polys = vec![(base, Vec::new(), Some(default).filter(|_| known))];
+            let desc = "Lkotlinx/serialization/modules/SerializersModule;";
+            let module = alloc(vm, desc, Native::SerializersModule { polys }).unwrap();
+            let format = alloc(vm, "Lkotlinx/serialization/json/Json;", Native::Opaque).unwrap();
+            let text = new_str(vm, json);
+            let element = json_parse_to_element(vm, &[format, text]).unwrap();
+            let config = crate::vm::object::JsonConfig::default();
+            let read = run_serializer(vm, sealed, element, Some(module), config);
+            assert_eq!(read.is_ok(), known, "{json}");
+            if let Ok(read) = read {
+                let left = vec![("id".to_string(), JsonVal::Str("7".into()))];
+                assert!(matches!(payload(vm, read), Some(Native::Json(JsonVal::Object(o))) if *o == left));
+            }
+        }
     }
 
     #[test]

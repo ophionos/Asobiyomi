@@ -20,7 +20,8 @@ ImageResultOf<RgbaImage> decodeJpeg(std::string_view bytes, int denominator, std
 ImageResultOf<ImageHeader> pngHeader(std::string_view bytes);
 ImageResultOf<RgbaImage> decodePng(std::string_view bytes, const net::CancelToken& cancel);
 
-// WebP (libwebp, lossy and lossless). Decodes straight to `output` with libwebp's own scaler.
+// WebP (libwebp, lossy and lossless). Decodes straight to `output` with libwebp's own scaler; of an animation the first picture,
+// at full size.
 ImageResultOf<ImageHeader> webpHeader(std::string_view bytes);
 ImageResultOf<RgbaImage> decodeWebp(std::string_view bytes, core::ImageSize output, const net::CancelToken& cancel);
 

@@ -58,6 +58,7 @@ Outlines only. Write the item's file when its stage begins: what we learn before
 | W304 | Categories | 3 |
 | W305 | Import and export of Mihon backups (docs/specs/backups.md) | 3 |
 | W306 | Local files: CBZ and folders | 3 |
+| W307 | Playing animated pages: GIF, WebP and AVIF | 3 |
 | W401 | Tracking: AniList, then MyAnimeList | 4 |
 | W402 | Move a manga to another source | 4 |
 | W403 | Translations | 4 |

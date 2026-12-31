@@ -1796,12 +1796,14 @@ pub static SHIM_CLASSES: &[ShimDef] = &[
     ),
     shim!(
         "Ljava/util/ArrayDeque;",
-        Some("Ljava/util/AbstractCollection;"),
-        &[
-            "Ljava/util/Deque;",
-            "Ljava/lang/Cloneable;",
-            "Ljava/io/Serializable;"
-        ],
+        Some("Ljava/util/ArrayList;"),
+        &["Ljava/util/Deque;"],
+        0
+    ),
+    shim!(
+        "Ljava/util/LinkedList;",
+        Some("Ljava/util/ArrayList;"),
+        &["Ljava/util/Deque;"],
         0
     ),
     shim!(
@@ -2769,7 +2771,7 @@ pub static SHIM_CLASSES: &[ShimDef] = &[
     #[cfg(feature = "kotlin")]
     shim!(
         "Lkotlin/collections/ArrayDeque;",
-        Some("Ljava/lang/Object;"),
+        Some("Ljava/util/ArrayList;"),
         &[],
         0
     ),

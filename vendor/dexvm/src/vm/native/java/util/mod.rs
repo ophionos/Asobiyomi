@@ -50,7 +50,6 @@ pub(crate) fn coll_elems(vm: &mut Vm, v: JValue) -> Result<Vec<JValue>, NatErr> 
         JValue::Obj(_) => match payload(vm, v) {
             Some(Native::List(items)) => Ok(items.clone()),
             Some(Native::Set(items)) => Ok(items.clone()),
-            Some(Native::ArrayDeque(items)) => Ok(items.clone()),
             Some(Native::SFilterList(items)) => Ok(items.clone()),
             Some(Native::IntRange(first, last)) => Ok((*first..=*last).map(JValue::Int).collect()),
             Some(Native::IntProgression(first, last, step)) => {
@@ -110,7 +109,6 @@ pub(crate) fn coll_elems(vm: &mut Vm, v: JValue) -> Result<Vec<JValue>, NatErr> 
                             let name = match p {
                                 Native::List(_) => "List",
                                 Native::Set(_) => "Set",
-                                Native::ArrayDeque(_) => "ArrayDeque",
                                 Native::Json(_) => "Json",
                                 Native::Str(_) => "Str",
                                 Native::Opaque => "Opaque",
@@ -264,6 +262,8 @@ pub(crate) fn coll_generic_contains_all(vm: &mut Vm, args: &[JValue]) -> R {
 pub(crate) const UTIL_TABLE: &[&[NativeEntry]] = &[
     crc32::TABLE,
     arraydeque::TABLE,
+    arraydeque::LINKED_LIST_TABLE,
+    arraydeque::KOTLIN_TABLE,
     arraylist::TABLE,
     arraylist::COW_TABLE,
     arrays::TABLE,

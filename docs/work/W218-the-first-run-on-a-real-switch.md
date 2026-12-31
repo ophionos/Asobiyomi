@@ -52,4 +52,7 @@ Under way. Seen so far, with 0.0.4 or 0.0.5:
   rest of drawing too (matrices, cropping, scaling), tested without the extension. The reader also shows now why a page failed.
 - "The picture is too large": a picture could have 16,384 pixels on a side and 128 MB while it is decoded. Now 65,535 and 512 MB, except
   when started from the Album. The log names the size of what is still too large.
+- NamiComi: kinds of data that an extension does not name went to an error, not to the default it gives. Fixed, tested without it.
+- `ArrayDeque` had no `iterator`: Kotlin's and Java's are now lists with all that lists can do, and `LinkedList` is new.
+- Animated pages: a GIF showed its first picture, a WebP an error. Now both show the first; playing them is W307.
 - Asked for and done in 0.0.7: tabs in the title bar and the chapter in the button (W225), a limit for the space on the card (W226).

@@ -5,10 +5,12 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <memory>
 #include <new>
 #include <string>
 
 #include <webp/decode.h>
+#include <webp/demux.h>
 
 #include "image/Decoders.hpp"
 
@@ -37,6 +39,36 @@ const std::uint8_t* data(std::string_view bytes) {
     return reinterpret_cast<const std::uint8_t*>(bytes.data());
 }
 
+// The first picture of an animation, on the animation's canvas.
+ImageResultOf<RgbaImage> firstPicture(std::string_view bytes, core::ImageSize size) {
+    WebPAnimDecoderOptions options;
+    if (WebPAnimDecoderOptionsInit(&options) == 0) {
+        return imageError(ImageErrorKind::Unsupported, "libwebp version mismatch");
+    }
+    options.color_mode = MODE_RGBA;
+    options.use_threads = 0;
+    const WebPData input{data(bytes), bytes.size()};
+    const std::unique_ptr<WebPAnimDecoder, decltype(&WebPAnimDecoderDelete)> decoder(WebPAnimDecoderNew(&input, &options),
+                                                                                  WebPAnimDecoderDelete);
+    WebPAnimInfo info;
+    std::uint8_t* pixels = nullptr;
+    int milliseconds = 0;
+    if (decoder == nullptr || WebPAnimDecoderGetInfo(decoder.get(), &info) == 0 ||
+        info.canvas_width != static_cast<std::uint32_t>(size.width) ||
+        info.canvas_height != static_cast<std::uint32_t>(size.height) ||
+        WebPAnimDecoderGetNext(decoder.get(), &pixels, &milliseconds) == 0) {
+        return imageError(ImageErrorKind::Corrupt, "broken animated WebP");
+    }
+    RgbaImage out;
+    out.size = size;
+    try {
+        out.pixels.assign(pixels, pixels + core::rgbaBytes(size));
+    } catch (const std::bad_alloc&) {
+        return imageError(ImageErrorKind::TooLarge, "not enough memory to decode the WebP");
+    }
+    return out;
+}
+
 }  // namespace
 
 ImageResultOf<ImageHeader> webpHeader(std::string_view bytes) {
@@ -54,7 +86,8 @@ ImageResultOf<ImageHeader> webpHeader(std::string_view bytes) {
     // A lossless image is decoded at full size into 32-bit pixels first; a lossy one with alpha keeps a full-size alpha plane.
     const std::uint64_t pixels = static_cast<std::uint64_t>(std::max(features.width, 0)) *
                                  static_cast<std::uint64_t>(std::max(features.height, 0));
-    header.extraDecodeBytes = header.lossless ? pixels * 4 : (header.hasAlpha ? pixels : 0);
+    // An animation's decoder keeps two canvases.
+    header.extraDecodeBytes = header.animated ? pixels * 8 : header.lossless ? pixels * 4 : (header.hasAlpha ? pixels : 0);
     return header;
 }
 
@@ -68,7 +101,7 @@ ImageResultOf<RgbaImage> decodeWebp(std::string_view bytes, core::ImageSize outp
         return imageError(ImageErrorKind::Corrupt, std::string("broken WebP header: ") + statusText(features));
     }
     if (config.input.has_animation != 0) {
-        return imageError(ImageErrorKind::Unsupported, "animated WebP images aren't supported");
+        return firstPicture(bytes, output);
     }
     RgbaImage out;
     out.size = output;

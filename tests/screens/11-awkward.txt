@@ -111,6 +111,9 @@ press left
 sleep 3000
 picture long
 press left
+sleep 1000
+picture moving
+press left
 sleep 1200
 picture wide
 press A

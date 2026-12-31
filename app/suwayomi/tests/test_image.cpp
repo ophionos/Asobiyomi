@@ -194,6 +194,16 @@ TEST_SUITE("image") {
         CHECK(pixelAt(animated.value(), 16, 16)[0] > 200);  // the first frame is red, the second blue
         CHECK(pixelAt(animated.value(), 16, 16)[2] < 50);
 
+        const std::string moving = fixtureImage("animated.webp");
+        const auto webp = decode(moving);
+        REQUIRE(webp.ok());
+        CHECK(pixelAt(webp.value(), 16, 16)[0] > 200);
+        CHECK(pixelAt(webp.value(), 16, 16)[2] < 50);
+        CHECK(decode(moving, {8, 8}).value().size == core::ImageSize{8, 8});
+        for (std::size_t keep = 0; keep < moving.size(); keep += 7) {
+            decode(moving.substr(0, keep));  // cut short: any answer, but no crash
+        }
+
         const auto plain = decode(fixtureImage("small.gif"));
         const auto interlaced = decode(fixtureImage("small-interlaced.gif"));
         REQUIRE(plain.ok());

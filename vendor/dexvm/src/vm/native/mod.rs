@@ -640,7 +640,11 @@ pub(crate) fn default_native_for(vm: &mut Vm, id: u32) -> Option<Native> {
             "Ljava/lang/Boolean;" => Some(Native::BoolBox(false)),
             "Ljava/lang/Float;" => Some(Native::FloatBox(0.0)),
             "Ljava/lang/Double;" => Some(Native::DoubleBox(0.0)),
-            "Ljava/util/ArrayList;" | "Ljava/util/concurrent/CopyOnWriteArrayList;" => {
+            "Ljava/util/ArrayList;"
+            | "Ljava/util/ArrayDeque;"
+            | "Ljava/util/LinkedList;"
+            | "Lkotlin/collections/ArrayDeque;"
+            | "Ljava/util/concurrent/CopyOnWriteArrayList;" => {
                 Some(Native::List(Vec::new()))
             }
             "Lkotlinx/serialization/internal/PluginGeneratedSerialDescriptor;" => {
@@ -665,7 +669,6 @@ pub(crate) fn default_native_for(vm: &mut Vm, id: u32) -> Option<Native> {
                     elements: Vec::new(),
                 })
             }
-            "Ljava/util/ArrayDeque;" => Some(Native::ArrayDeque(Vec::new())),
             "Ljava/lang/ThreadLocal;" | "Ljava/util/concurrent/atomic/AtomicReference;" => {
                 Some(Native::Lazy(JValue::Null))
             }

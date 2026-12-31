@@ -29,9 +29,10 @@ endif()
 add_subdirectory(${libavif_SOURCE_DIR} ${libavif_BINARY_DIR} EXCLUDE_FROM_ALL)
 
 file(GLOB IMAGE_SOURCES ${CMAKE_CURRENT_LIST_DIR}/image/*.cpp)
-add_library(images STATIC ${IMAGE_SOURCES} ${CMAKE_CURRENT_LIST_DIR}/core/ImageGeometry.cpp
+add_library(images STATIC ${IMAGE_SOURCES} ${libwebp_SOURCE_DIR}/src/demux/anim_decode.c ${libwebp_SOURCE_DIR}/src/demux/demux.c
+    ${CMAKE_CURRENT_LIST_DIR}/core/ImageGeometry.cpp
     ${CMAKE_CURRENT_LIST_DIR}/core/MemoryPressure.cpp)
-target_include_directories(images PUBLIC ${CMAKE_CURRENT_LIST_DIR} PRIVATE ${libwebp_SOURCE_DIR}/src)
+target_include_directories(images PUBLIC ${CMAKE_CURRENT_LIST_DIR} PRIVATE ${libwebp_SOURCE_DIR}/src ${libwebp_SOURCE_DIR})
 target_link_libraries(images PRIVATE webpdecoder avif)
 if(NINTENDO_SWITCH)
     target_link_libraries(images PRIVATE jpeg png16 z)

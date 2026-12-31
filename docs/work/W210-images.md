@@ -15,7 +15,7 @@ Covers and pages load quickly within a fixed amount of memory.
 
 ## Not here
 
-- Animated images.
+- Animated images: their first picture shows (W218). Playing them is W307.
 
 ## Done when
 

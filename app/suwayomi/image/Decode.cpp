@@ -19,10 +19,10 @@ bool startsWith(std::string_view bytes, std::string_view magic) {
     return bytes.size() >= magic.size() && bytes.compare(0, magic.size(), magic) == 0;
 }
 
-core::DecodeScaling scalingOf(ImageFormat format) {
-    switch (format) {
+core::DecodeScaling scalingOf(const ImageHeader& header) {
+    switch (header.format) {
         case ImageFormat::Jpeg: return core::DecodeScaling::Dct;
-        case ImageFormat::Webp: return core::DecodeScaling::Any;
+        case ImageFormat::Webp: return header.animated ? core::DecodeScaling::None : core::DecodeScaling::Any;
         default: return core::DecodeScaling::None;
     }
 }
@@ -59,13 +59,10 @@ ImageResultOf<RgbaImage> decodeChecked(std::string_view bytes, core::ImageSize b
                                                         std::to_string(h.size.height) + " pixels; the most is " +
                                                         std::to_string(limits.maxSide) + " per side");
     }
-    if (h.animated) {
-        return imageError(ImageErrorKind::Unsupported, "animated WebP images aren't supported");
-    }
     if (limits.maxOutputBytes > 0 && core::rgbaBytes(core::fitInside(h.size, box)) > limits.maxOutputBytes) {
         box = core::fitDecoded(h.size, box, limits.maxOutputBytes);
     }
-    const core::DecodePlan plan = core::planDecode(h.size, box, scalingOf(h.format), limits.maxDecodeBytes, h.extraDecodeBytes,
+    const core::DecodePlan plan = core::planDecode(h.size, box, scalingOf(h), limits.maxDecodeBytes, h.extraDecodeBytes,
                                                    limits.shrinkSlackPercent);
     if (info != nullptr) {
         info->plan = plan;

@@ -428,6 +428,7 @@ pub enum Native {
     /// base class's `@JsonClassDiscriminator`.
     SealedSerializer {
         name: String,
+        base: JValue,
         classes: Vec<JValue>,
         serializers: Vec<JValue>,
         discriminator: Option<String>,
@@ -773,8 +774,6 @@ pub enum Native {
     },
     /// java.text.ParsePosition (current index).
     ParsePosition(i32),
-    /// java.util.ArrayDeque (a FIFO list for our purposes).
-    ArrayDeque(Vec<JValue>),
     /// java.util.concurrent.locks.ReentrantLock.
     ReentrantLock {
         locked: bool,
@@ -1295,10 +1294,12 @@ impl Native {
             Native::Base64(_) => {}
             Native::Comparator { selectors, .. } => push_all(selectors, out),
             Native::SealedSerializer {
+                base,
                 classes,
                 serializers,
                 ..
             } => {
+                push(Some(base), out);
                 push_all(classes, out);
                 push_all(serializers, out);
             }
@@ -1365,7 +1366,7 @@ impl Native {
                     }
                 }
             }
-            Native::List(v) | Native::Set(v) | Native::ArrayDeque(v) => push_all(v, out),
+            Native::List(v) | Native::Set(v) => push_all(v, out),
             Native::Map(v) => {
                 for (k, val) in v {
                     push(Some(k), out);
