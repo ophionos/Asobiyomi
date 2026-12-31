@@ -51,7 +51,6 @@ list. The library has its own choice, and all sources share another. Both stay a
 **Browse > −** hides a source that you don't need, and "Shown sources" there brings it back. In a search in all sources, **−** limits it to
 the pinned ones, or hides those without results. On a manga's page, choose the author or the genres to search the source for them.
 
-<<<<<<< HEAD
 ## Finding something in the library
 
 - **Y** sorts: by title, by what was added or read last, by unread chapters or all of them, by the latest chapter, by when the app last found a
@@ -60,12 +59,11 @@ the pinned ones, or hides those without results. On a manga's page, choose the a
 - **X** searches titles, authors and genres. If nothing fits, it offers to search all sources.
 - **− > Marks on covers** can show how many chapters are downloaded, and the language of the source ("Multi": several).
 - **− > Open a random manga** picks one of those on the screen.
-=======
+
 ## Reading without a trace
 
 **Settings > Incognito mode**: while it is on, the app saves no history, no page and no read marks, and a line at the top of the first screen says so.
 It turns off when you close the app. Covers and pages are still saved on the SD card: **Settings > Storage** deletes them.
->>>>>>> f57406e (Incognito mode (#51))
 
 ## New chapters
 
