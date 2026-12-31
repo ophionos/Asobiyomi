@@ -15,6 +15,10 @@ concurrency:
   group: pc-${{ github.ref }}
   cancel-in-progress: true
 
+# So that old results don't pile up in the caches.
+env:
+  SCCACHE_CACHE_SIZE: 400M
+
 jobs:
   quick:
     runs-on: ubuntu-24.04
@@ -59,7 +63,14 @@ jobs:
       - name: Libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ninja-build libjpeg-turbo8-dev libpng-dev libdav1d-dev
+          sudo apt-get install -y --no-install-recommends sccache ninja-build libjpeg-turbo8-dev libpng-dev libdav1d-dev
+      # Compiled code by content, for tools/compiler-cache.sh. Each run saves what it added and starts from the newest one of its branch or main.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/sccache
+          key: compiled-pictures-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: compiled-pictures-
       - name: Test images and the reader's arithmetic
         run: tools/test-cpp.sh
 
@@ -75,17 +86,19 @@ jobs:
       - name: Libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev
+          sudo apt-get install -y --no-install-recommends sccache libcurl4-openssl-dev
       - name: Test extensions (not kept in this repository)
         run: tools/fetch-fixtures.sh
+      # Compiled code by content, for tools/compiler-cache.sh. Each run saves what it added and starts from the newest one of its branch or main.
       - uses: actions/cache@v4
         with:
           path: |
             ~/.cargo/registry
-            target
-          key: pc-${{ hashFiles('Cargo.lock') }}
+            ~/.cache/sccache
+          key: compiled-test-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: compiled-test-
       - name: Test
-        run: cargo test --release --locked -- --nocapture --test-threads=1
+        run: source tools/compiler-cache.sh && cargo test --release --locked -- --nocapture --test-threads=1
 
   desktop:
     needs: quick
@@ -99,15 +112,17 @@ jobs:
       - name: Tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ninja-build dbus xvfb xdotool imagemagick python3-pil tesseract-ocr \
+          sudo apt-get install -y --no-install-recommends sccache ninja-build dbus xvfb xdotool imagemagick python3-pil tesseract-ocr \
             tesseract-ocr-eng libgl1-mesa-dri libgl1-mesa-dev libdbus-1-dev libx11-dev libxrandr-dev libxinerama-dev \
             libxcursor-dev libxi-dev libcurl4-openssl-dev libjpeg-turbo8-dev libpng-dev libdav1d-dev
+      # Compiled code by content, for tools/compiler-cache.sh. Each run saves what it added and starts from the newest one of its branch or main.
       - uses: actions/cache@v4
         with:
           path: |
             ~/.cargo/registry
-            target
-          key: desktop-${{ hashFiles('Cargo.lock') }}
+            ~/.cache/sccache
+          key: compiled-desktop-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: compiled-desktop-
       - name: Build
         run: tools/build-desktop.sh
       - name: Look at the first screen

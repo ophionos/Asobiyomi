@@ -30,6 +30,11 @@ void start(const std::string& path)
         if (!line.empty() && line[0] != '#')
             steps.push_back(line);
     deadline = Clock::now() + PATIENCE;
+#ifndef __SWITCH__
+    // As on the console. A virtual screen doesn't hold the app back: it drew over 300 a second, and scripts had no room side by side.
+    if (!steps.empty())
+        brls::Application::setLimitedFPS(60);
+#endif
 }
 
 void heard(const std::string& line)

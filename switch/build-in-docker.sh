@@ -7,7 +7,7 @@ IMAGE="$(sed -n 's/^ *container: //p' "$ROOT/.github/workflows/switch.yml")"
 CARGO="${CARGO_HOME:-$HOME/.cargo}"
 RUSTUP="${RUSTUP_HOME:-$HOME/.rustup}"
 OPTIONS=(--rm --network host -v "$ROOT:$ROOT" -w "$ROOT" -v "$CARGO:$CARGO" -v "$RUSTUP:$RUSTUP"
-    -e CARGO_HOME="$CARGO" -e RUSTUP_HOME="$RUSTUP" -e ASOBI_OPENGL
+    -e CARGO_HOME="$CARGO" -e RUSTUP_HOME="$RUSTUP" -e ASOBI_OPENGL -e ASOBI_CACHE
     -e PATH="$CARGO/bin:/opt/devkitpro/tools/bin:/usr/local/bin:/usr/bin:/bin")
 # A machine behind a proxy with its own certificate, such as Claude's cloud machines.
 if [ -n "${HTTPS_PROXY:-}" ]; then OPTIONS+=(-e HTTPS_PROXY -e NO_PROXY); fi

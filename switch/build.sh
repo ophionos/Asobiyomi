@@ -7,6 +7,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT/switch/env.sh"
+. "$ROOT/switch/sccache.sh"
 . "$ROOT/switch/mbedtls.sh"
 . "$ROOT/switch/curl.sh"
 OPENGL="${ASOBI_OPENGL:-OFF}"

@@ -7,7 +7,9 @@ if [ ! -f "$CURL_DIR/lib/libcurl.a" ]; then
     curl -fsSL --retry 3 -o "$WORK/curl.tar.xz" \
         "https://github.com/curl/curl/releases/download/curl-${CURL_VERSION//./_}/curl-$CURL_VERSION.tar.xz"
     echo "fc2186817a3966cc99567da5d7284bcd5ed0538d654a634f666ebeeeebe4b174  $WORK/curl.tar.xz" | sha256sum --check
-    CURL_SOURCE="$(mktemp -d "$WORK/curl-source-XXXXXX")"
+    # Always the same folder: its name ends up in the app, and a new one each time would make the cache useless.
+    CURL_SOURCE="$WORK/curl-source"
+    rm -rf "$CURL_SOURCE" && mkdir "$CURL_SOURCE"
     tar xJf "$WORK/curl.tar.xz" -C "$CURL_SOURCE" --strip-components=1
     # New versions give up when the system refuses this setting, as the emulator does. It is about signals, which a Switch hasn't got.
     sed -i '/^#ifdef SO_NOSIGPIPE$/,/^#endif$/d' "$CURL_SOURCE/lib/curl_setup.h"
