@@ -73,7 +73,7 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Chapter filters together, and defaults for all manga | Yes | One at a time, for each manga | Done (#52) |
 | Search the history, remove one entry | Yes | Only all of a manga | Done (#49) |
 | Filter the updates, counts on the tabs | Yes | No | Done (#49) |
-| When the next chapter is expected, and a calendar of them | Yes | No | #57 |
+| When the next chapter is expected, and a calendar of them | Yes | No | Done (#57), as a list by day. Ours says nothing for a manga that stopped, and doesn't skip manga in an update |
 | Tracking | 12 services | No | #18 |
 
 ## Sources and the rest

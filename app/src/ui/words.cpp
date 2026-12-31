@@ -105,7 +105,7 @@ std::string day(int64_t ms)
         return date(ms);
     const auto now = std::chrono::system_clock::now().time_since_epoch();
     const int64_t ago = dayNumber(std::chrono::duration_cast<std::chrono::milliseconds>(now).count()) - dayNumber(ms);
-    return ago == 0 ? "dates/today"_i18n : ago == 1 ? "dates/yesterday"_i18n : date(ms);
+    return ago == 0 ? "dates/today"_i18n : ago == 1 ? "dates/yesterday"_i18n : ago == -1 ? "dates/tomorrow"_i18n : date(ms);
 }
 
 // From Material Icons, which borealis brings.

@@ -28,7 +28,7 @@ std::string date(int64_t ms);
 // In one of the ways that the setting "date_format" chooses from.
 constexpr int DATE_FORMS = 7;
 std::string date(int64_t ms, int form);
-// Today, yesterday, or the date. The user may want only the date.
+// Today, yesterday, tomorrow, or the date. The user may want only the date.
 std::string day(int64_t ms);
 std::string time(int64_t ms);
 // Which day it is, to compare.
