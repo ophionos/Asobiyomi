@@ -28,6 +28,8 @@ if [ -n "${ASOBI_XVFB:-}" ]; then
     done
     wait $app || { echo "WRONG $name: the app ended with an error"; tail -30 "$LOG"; exit 1; }
     grep -q '^script finished' "$LOG" && ! grep -E 'PANIC|FAILED|borealis: ' "$LOG" | grep -v 'nhibitor\|gamepad db' || { echo "WRONG $name"; tail -40 "$LOG"; exit 1; }
+    never="$(sed -n 's/^# not in the log: //p' "$script")"
+    if [ -n "$never" ] && grep -F "$never" "$LOG"; then echo "WRONG $name: the log has something that must not be in it"; exit 1; fi
     echo "ok    $name: $pictures pictures, $SECONDS s"
     exit
 fi

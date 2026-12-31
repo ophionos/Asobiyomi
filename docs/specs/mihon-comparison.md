@@ -83,11 +83,11 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Stores, install, update, trust, settings of a source, filters, search in all | Yes | Yes | - |
 | Pin sources, last used first | Yes | No | Done (#11) |
 | Hide what is in the library already | Yes | A mark says so | Done (#11), as a setting |
-| Add to the library from a source's list | A long press | No: open it first | #50 |
-| Hide single sources | Yes | Only languages | #50 |
-| Search in all sources: pinned ones, or only those with results | Yes | All of them | #50 |
-| Search by a genre or author from a manga's page | Yes | No | #50 |
-| Incognito mode | For the app, or for single extensions | No | #51 |
+| Add to the library from a source's list | A long press | No: open it first | Done: under − (#50) |
+| Hide single sources | Yes | Only languages | Done (#50) |
+| Search in all sources: pinned ones, or only those with results | Yes | All of them | Done (#50) |
+| Search by a genre or author from a manga's page | Yes | No | Done (#50) |
+| Incognito mode | For the app, or for single extensions | No | Done for the app (#51) |
 | Light or dark, black, colours, how dates look | Settings | Light or dark as the console | #58 |
 | Delete the cookies of an extension | Yes | No | #59 |
 | Log in and pass checks in a browser | Yes | No | Left out (README.md) |

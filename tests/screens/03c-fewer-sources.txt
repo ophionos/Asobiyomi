@@ -1,0 +1,82 @@
+# after 03-sources: sources that are hidden and brought back, and a search in all sources that is narrowed down.
+wait screen library: 1
+repeat 3 press down
+wait screen browse: 9
+press right
+press -
+wait menu
+sleep 500
+picture browse-menu
+press A
+wait message: MangaDex is hidden
+wait screen browse: 
+sleep 800
+picture one-hidden
+# Pin the first of those that are left.
+press Y
+wait screen browse
+sleep 500
+type title
+press X
+wait search in 5 sources
+wait screen search
+sleep 3000
+# Added from the results: the first row is the source, the second its first manga.
+press down
+press -
+wait menu
+sleep 500
+picture search-menu
+press A
+wait question: Your library already has
+sleep 500
+press right
+press A
+wait message: Added to your library
+sleep 800
+picture search-added
+press -
+wait menu
+sleep 500
+press down
+press A
+wait search in 1 sources
+wait screen search
+sleep 1500
+picture search-pinned
+press -
+wait menu
+sleep 500
+repeat 5 press down
+press A
+wait search: only sources with results shown
+sleep 800
+press B
+wait screen browse
+# Both choices are remembered.
+sleep 500
+type title
+press X
+wait search in 1 sources
+wait screen search
+sleep 1000
+press B
+wait screen browse
+sleep 500
+# And the hidden one comes back.
+press -
+wait menu
+sleep 500
+press down
+press A
+wait choices: Shown sources
+sleep 500
+picture shown-sources
+repeat 9 press up
+press A
+sleep 300
+press B
+wait screen browse: 
+sleep 800
+picture all-back
+quit

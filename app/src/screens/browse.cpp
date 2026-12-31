@@ -1,9 +1,12 @@
 #include "browse.hpp"
 
 #include <algorithm>
+#include <set>
 
 #include "../images.hpp"
+#include "../incognito.hpp"
 #include "../settings.hpp"
+#include "../ui/keeping.hpp"
 #include "main_screen.hpp"
 #include "manga.hpp"
 #include "source.hpp"
@@ -16,20 +19,78 @@ BrowseTab::BrowseTab()
 {
     list = new List(List::RowsWithIcons);
     list->onSelect = [this](size_t index) {
-        settings::set("last_source", sources[index]["id"]);
+        if (!incognito::on())
+            settings::set("last_source", sources[index]["id"]);
         Screen::open(new SourceScreen(sources[index]));
     };
     place = new Switcher(list);
     addView(place);
     button("browse/search_all"_i18n, brls::BUTTON_X, [this] { searchAll(); });
     button("browse/pin"_i18n, brls::BUTTON_Y, [this] { pin(); });
-    button("browse/languages"_i18n, brls::BUTTON_BACK, [this] { chooseLanguages(requests, [this] { refresh(); }); });
+    button("browse/more"_i18n, brls::BUTTON_BACK, [this] { menu(); });
     refresh();
 }
 
 void BrowseTab::refresh()
 {
     requests.send({ { "request", "sources" } }, [this](const Json& event) { show(event); });
+}
+
+static bool isIn(const Json& ids, const Json& source)
+{
+    return std::find(ids.begin(), ids.end(), source["id"]) != ids.end();
+}
+
+static bool isLeftOut(const Json& source)
+{
+    return isIn(settings::get("hidden_sources", Json::array()), source);
+}
+
+static bool isPinned(const Json& source)
+{
+    return isIn(settings::get("pinned_sources", Json::array()), source);
+}
+
+static void leaveOut(const Json& source, bool on)
+{
+    Json hidden   = settings::get("hidden_sources", Json::array());
+    const auto at = std::find(hidden.begin(), hidden.end(), source["id"]);
+    if (on == (at != hidden.end()))
+        return;
+    on ? hidden.push_back(source["id"]) : void(hidden.erase(at));
+    settings::set("hidden_sources", hidden);
+}
+
+void BrowseTab::menu()
+{
+    std::vector<popups::Choice> choices;
+    if (const auto index = list->current(); index && sources[*index].is_object())
+        choices.push_back({ brls::getStr("browse/hide", sources[*index]["name"].get<std::string>()), [this, source = sources[*index]] {
+                               leaveOut(source, true);
+                               popups::message(brls::getStr("browse/hidden", source["name"].get<std::string>()));
+                               refresh();
+                           } });
+    if (!all.empty())
+        choices.push_back({ "browse/choose_sources"_i18n, [this] { chooseSources(); } });
+    choices.push_back({ "browse/languages"_i18n, [this] { chooseLanguages(requests, [this] { refresh(); }); } });
+    popups::menu("browse/more"_i18n, choices);
+}
+
+// All in the chosen languages, those that are hidden too.
+void BrowseTab::chooseSources()
+{
+    std::vector<std::string> names;
+    std::vector<bool> on;
+    for (const Json& source : all)
+    {
+        names.push_back(brls::getStr("extensions/source", source["name"].get<std::string>(), words::language(source["language"])));
+        on.push_back(!isLeftOut(source));
+    }
+    popups::chooseMany("browse/choose_sources"_i18n, names, on, [this, all = all](const std::vector<bool>& on) {
+        for (size_t i = 0; i < on.size(); i++)
+            leaveOut(all[i], !on[i]);
+        refresh();
+    });
 }
 
 void BrowseTab::show(const Json& event)
@@ -54,13 +115,17 @@ void BrowseTab::show(const Json& event)
         items.push_back(item);
     };
     // Those pinned stand above the rest, and only there. The one used last is found again quickly, and keeps its own place.
-    const Json pinned = settings::get("pinned_sources", Json::array());
-    const Json last   = settings::get("last_source", nullptr);
-    const auto isPinned = [&](const Json& source) { return std::find(pinned.begin(), pinned.end(), source["id"]) != pinned.end(); };
+    const Json last = settings::get("last_source", nullptr);
     std::vector<Json> top, rest;
+    all = Json::array();
     for (const Json& source : event["sources"])
-        if (settings::showsLanguage(source["language"]))
+    {
+        if (!settings::showsLanguage(source["language"]))
+            continue;
+        all.push_back(source);
+        if (!isLeftOut(source))
             (isPinned(source) ? top : rest).push_back(source);
+    }
     if (!top.empty())
         heading("browse/pinned"_i18n);
     for (const Json& source : top)
@@ -90,6 +155,8 @@ void BrowseTab::show(const Json& event)
     if (event["sources"].empty())
         place->status()->message("browse/empty"_i18n, "browse/empty_hint"_i18n, "library/to_extensions"_i18n,
             [] { MainScreen::go(MainScreen::Extensions); });
+    else if (!all.empty())
+        place->status()->message("browse/all_hidden"_i18n, "", "browse/choose_sources"_i18n, [this] { chooseSources(); });
     else
         place->status()->message("browse/other_languages"_i18n, "", "browse/languages"_i18n,
             [this] { chooseLanguages(requests, [this] { refresh(); }); });
@@ -133,7 +200,7 @@ void searchEverywhere(core::Requests& requests, const std::string& text)
             return complain(event);
         Json shown = Json::array();
         for (const Json& source : event["sources"])
-            if (settings::showsLanguage(source["language"]))
+            if (settings::showsLanguage(source["language"]) && !isLeftOut(source))
                 shown.push_back(source);
         shown.empty() ? popups::message("browse/empty"_i18n) : Screen::open(new SearchAllScreen(text, shown));
     });
@@ -142,9 +209,8 @@ void searchEverywhere(core::Requests& requests, const std::string& text)
 SearchAllScreen::SearchAllScreen(const std::string& query, const Json& sources)
     : Screen(brls::getStr("browse/results", query))
     , query(query)
+    , sources(sources)
 {
-    for (const Json& source : sources)
-        parts.push_back({ source, "browse/searching"_i18n, {}, {} });
 }
 
 brls::View* SearchAllScreen::content()
@@ -157,17 +223,39 @@ brls::View* SearchAllScreen::content()
         else
             Screen::open(new SourceScreen(parts[place.part].source, query));
     };
-    return list;
+    return place = new Switcher(list);
 }
 
 void SearchAllScreen::onContentAvailable()
 {
+    button("browse/more"_i18n, brls::BUTTON_BACK, [this] { menu(); });
+    start();
+}
+
+bool SearchAllScreen::somePinned() const
+{
+    return std::any_of(sources.begin(), sources.end(), isPinned);
+}
+
+void SearchAllScreen::start()
+{
+    requests.cancelAll();
+    parts.clear();
+    // Without a pinned one the choice means nothing.
+    const bool only = settings::get("search_pinned", false).get<bool>() && somePinned();
+    for (const Json& source : sources)
+        if (!only || isPinned(source))
+            parts.push_back({ source, "browse/searching"_i18n, {}, {} });
+    frame->setTitle(only ? brls::getStr("browse/results_pinned", query) : title);
+    core::log("search in " + std::to_string(parts.size()) + " sources");
+    list->set({});
     rebuild();
     for (size_t i = 0; i < parts.size(); i++)
     {
         const Json request = { { "request", "browse" }, { "source", parts[i].source["id"] }, { "list", "search" }, { "query", query } };
         requests.send(request, [this, i](const Json& event) {
             Part& part = parts[i];
+            part.ended = true;
             if (failed(event))
             {
                 part.note = words::problem(event).title;
@@ -185,7 +273,7 @@ void SearchAllScreen::onContentAvailable()
                 item.picture = images::cover(part.ids.back());
                 part.items.push_back(item);
             }
-            core::log("screen search: " + part.source["name"].get<std::string>() + ": " + std::to_string(found.size()));
+            core::log("screen search: " + incognito::named(part.source["name"]) + ": " + std::to_string(found.size()));
             rebuild();
         });
     }
@@ -197,11 +285,14 @@ void SearchAllScreen::rebuild()
     // Also when another screen lies over this one.
     const size_t before = list->focusIndex();
     const Place focus   = before < places.size() ? places[before] : Place { 0, 0 };
+    const bool all      = !settings::get("search_found_only", false).get<bool>();
     places.clear();
     std::vector<Item> items;
     size_t at = 0;
     for (size_t i = 0; i < parts.size(); i++)
     {
+        if (!all && parts[i].items.empty())
+            continue;
         if (focus.part == i && focus.manga == 0)
             at = items.size();
         Item own { parts[i].source["name"] };
@@ -218,6 +309,73 @@ void SearchAllScreen::rebuild()
             places.push_back({ i, parts[i].ids[k] });
         }
     }
+    const size_t rows = items.size();
     list->set(std::move(items));
     list->focusOn(at);
+    if (rows > 0)
+        return place->showContent();
+    if (std::any_of(parts.begin(), parts.end(), [](const Part& part) { return !part.ended; }))
+        return place->status()->loading();
+    core::log("screen search: nothing found");
+    place->status()->message("browse/no_results"_i18n, "", "browse/show_all"_i18n, [this] { showAll(true); });
+}
+
+void SearchAllScreen::showAll(bool on)
+{
+    settings::set("search_found_only", !on);
+    core::log(on ? "search: all sources shown" : "search: only sources with results shown");
+    rebuild();
+}
+
+void SearchAllScreen::menu()
+{
+    std::vector<popups::Choice> choices;
+    if (const auto index = list->current(); index && places[*index].manga)
+    {
+        const Place at = places[*index];
+        const Part& part  = parts[at.part];
+        const size_t k    = std::find(part.ids.begin(), part.ids.end(), at.manga) - part.ids.begin();
+        const bool inside = !part.items[k].detail.empty();
+        choices.push_back({ inside ? "manga/drop"_i18n : "manga/keep"_i18n,
+            [this, id = at.manga] { keeping::turn(requests, id, [this, id](bool on) { mark(id, on); }); } });
+    }
+    const bool only = settings::get("search_pinned", false).get<bool>();
+    if (somePinned())
+        choices.push_back({ only ? "browse/search_every"_i18n : "browse/search_pinned"_i18n, [this, only] {
+                               settings::set("search_pinned", !only);
+                               start();
+                           } });
+    const bool found = settings::get("search_found_only", false).get<bool>();
+    choices.push_back({ found ? "browse/show_all"_i18n : "browse/show_found"_i18n, [this, found] { showAll(found); } });
+    popups::menu("browse/more"_i18n, choices);
+}
+
+void SearchAllScreen::mark(int64_t id, bool favorite)
+{
+    for (Part& part : parts)
+        for (size_t k = 0; k < part.ids.size(); k++)
+            if (part.ids[k] == id)
+                part.items[k].detail = favorite ? "source/in_library"_i18n : "";
+    rebuild();
+}
+
+// Back from a manga's page, where it may have been added or removed.
+void SearchAllScreen::onResume()
+{
+    requests.send({ { "request", "library" } }, [this](const Json& event) {
+        if (failed(event))
+            return;
+        std::set<int64_t> favorites;
+        for (const Json& manga : event["library"])
+            favorites.insert(manga["id"].get<int64_t>());
+        bool changed = false;
+        for (Part& part : parts)
+            for (size_t k = 0; k < part.ids.size(); k++)
+            {
+                const std::string now = favorites.count(part.ids[k]) ? "source/in_library"_i18n : "";
+                changed |= std::exchange(part.items[k].detail, now) != now;
+            }
+        if (changed)
+            rebuild();
+    });
 }

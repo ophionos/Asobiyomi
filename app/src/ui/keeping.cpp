@@ -1,0 +1,45 @@
+#include "keeping.hpp"
+
+#include <borealis.hpp>
+
+#include "../screens/screen.hpp"
+
+using namespace brls::literals;
+
+namespace keeping
+{
+
+void turn(core::Requests& requests, int64_t id, const Json& manga, std::function<void(bool)> done)
+{
+    const bool on     = !manga["favorite"].get<bool>();
+    const auto change = [&requests, id, on, done] {
+        requests.send({ { "request", "favorite" }, { "manga", id }, { "on", on } }, [on, done](const Json& event) {
+            if (failed(event))
+                return complain(event);
+            popups::message(on ? "manga/kept"_i18n : "manga/dropped"_i18n);
+            done(on);
+        });
+    };
+    std::string others;
+    for (const Json& name : manga["others"])
+        others += (others.empty() ? "" : ", ") + name.get<std::string>();
+    if (on && !others.empty())
+        popups::ask(brls::getStr("manga/known_question", others), "manga/keep"_i18n, change);
+    else if (on)
+        change();
+    else
+        popups::ask("manga/drop_question"_i18n, "manga/drop"_i18n, change);
+}
+
+void turn(core::Requests& requests, int64_t id, std::function<void(bool)> done)
+{
+    // In parts: its chapters are of no interest here, and there may be thousands.
+    requests.send({ { "request", "manga" }, { "id", id }, { "parts", true } }, [&requests, id, done](const Json& event) {
+        if (failed(event))
+            return complain(event);
+        if (event.value("event", "") != "part")
+            turn(requests, id, event, done);
+    });
+}
+
+} // namespace keeping

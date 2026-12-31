@@ -4,7 +4,11 @@ use crate::lock;
 use std::fs::{File, OpenOptions};
 use std::io::Write;
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
+
+/// While the user reads incognito, the log leaves out what is opened.
+static WITHOUT_NAMES: AtomicBool = AtomicBool::new(false);
 
 static FILE: Mutex<Option<File>> = Mutex::new(None);
 
@@ -16,6 +20,15 @@ pub fn open(path: &Path) {
 
 pub fn close() {
     *lock(&FILE) = None;
+}
+
+pub fn leave_names_out(on: bool) {
+    WITHOUT_NAMES.store(on, Ordering::Relaxed);
+}
+
+/// A name of something that was opened, or words from a site: for a line, unless names are left out.
+pub fn named(name: &str) -> &str {
+    if WITHOUT_NAMES.load(Ordering::Relaxed) { "(incognito)" } else { name }
 }
 
 /// One line, written out at once so that a crash doesn't lose it.

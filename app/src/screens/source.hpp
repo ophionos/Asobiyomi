@@ -9,8 +9,8 @@
 class SourceScreen : public Screen
 {
   public:
-    // As in the answer to the request `sources`. With a query it starts with a search.
-    explicit SourceScreen(const Json& source, const std::string& query = "");
+    // As in the answer to the request `sources`. With a query it starts with a search. A genre is looked for in the source's filters first.
+    explicit SourceScreen(const Json& source, const std::string& query = "", bool genre = false);
     brls::View* content() override;
     void onContentAvailable() override;
     void onResume() override;
@@ -29,6 +29,8 @@ class SourceScreen : public Screen
     void show(const Json& event);
     void search();
     void filter();
+    void startGenre();
+    void keep(size_t index);
     void menu();
     void makeTabs();
     void markTabs();
@@ -37,12 +39,14 @@ class SourceScreen : public Screen
 
     Json source;
     std::string query;
+    std::string byGenre; // the genre that the filters stand for, if they came from a manga's page
     Json filters = Json::array(); // as changed by the user
     Mode mode;
     int page     = 0;
     bool more    = false;
     bool loading = false;
     bool asked   = false; // for the filters
+    bool genre;           // `query` is one, and the filters weren't asked for it yet
     std::vector<int64_t> ids;
     size_t shown  = 0; // how many were in the list when the page was asked for
     size_t before = 0; // how many were seen when the page was asked for
