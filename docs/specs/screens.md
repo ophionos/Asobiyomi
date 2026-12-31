@@ -5,7 +5,7 @@ B always goes back, + asks whether to close the app, - opens the screen's menu. 
 
 | Screen | Shows | Main actions |
 |---|---|---|
-| Library | Covers in a grid, unread count | A open, X search, Y sort, − update, filter, downloads, marks on covers, a random one |
+| Library | Covers in a grid, unread count | A open, X search, Y sort, − update, filter, downloads, marks on covers, a random one, several at once |
 | Updates | New chapters, grouped by day | A read, X look for more, Y the manga, − filter, what failed |
 | History | Last read first, grouped by day | A continue, X search, Y the manga, − remove a chapter or a manga |
 | Browse | Installed sources, by language | A open, X search all, Y pin, − hide a source, languages |

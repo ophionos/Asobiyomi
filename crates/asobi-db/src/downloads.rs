@@ -84,14 +84,15 @@ impl Library {
     pub fn queue_downloads(&mut self, chapters: &[i64]) -> Result<usize> {
         let change = self.db.transaction()?;
         let mut added = 0;
+        // Asked once: for each chapter it would take longer the longer the queue is.
+        let last: i64 = change.query_row("SELECT coalesce(max(place), 0) FROM download", [], |r| r.get(0))?;
         for id in chapters {
             added += change
                 .prepare_cached(
-                    "INSERT INTO download (chapter_id, place) SELECT id, (SELECT coalesce(max(place), 0) + 1 FROM download)
-                     FROM chapter WHERE id = ?1
+                    "INSERT INTO download (chapter_id, place) SELECT id, ?2 FROM chapter WHERE id = ?1
                      ON CONFLICT DO UPDATE SET state = 0, error = '', place = excluded.place WHERE state = 1",
                 )?
-                .execute([id])?;
+                .execute([*id, last + 1 + added as i64])?;
         }
         change.commit()?;
         Ok(added)

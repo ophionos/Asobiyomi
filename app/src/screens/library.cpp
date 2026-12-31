@@ -32,7 +32,7 @@ static int64_t now()
 LibraryTab::LibraryTab()
 {
     list = new List(views::saved(views::LIBRARY));
-    list->onSelect = [this](size_t index) { Screen::open(new MangaScreen(ids[index])); };
+    list->onSelect = [this](size_t index) { choosing ? pick(index) : Screen::open(new MangaScreen(ids[index])); };
     place = new Switcher(list);
     addView(new UpdateLine());
     // Or someone wonders where the others are.
@@ -57,17 +57,26 @@ void LibraryTab::refresh()
     const bool down      = settings::get("library_down", false);
     requests.cancelAll();
     list->reshape(views::saved(views::LIBRARY)); // the settings may have been reset
-    std::string words;
-    for (size_t i = 0; i < FILTERS.size(); i++)
-        if (filters[i])
-            words += (words.empty() ? "" : ", ") + brls::getStr((filters[i] == 1 ? "library/only_" : "library/not_") + FILTERS[i]);
-    shownOnly->setText(brls::getStr("library/shown_only", words));
-    shownOnly->setVisibility(words.empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
+    sayAbove();
     Json request = { { "request", "library" }, { "sort", by }, { "down", down }, { "query", query }, { "seed", settings::get("library_seed", 0) } };
     for (size_t i = 0; i < FILTERS.size(); i++)
         if (filters[i])
             request[FILTERS[i]] = filters[i] == 1;
     requests.send(request, [this](const Json& event) { show(event); });
+}
+
+void LibraryTab::sayAbove()
+{
+    std::string words;
+    for (size_t i = 0; i < FILTERS.size(); i++)
+        if (filters[i])
+            words += (words.empty() ? "" : ", ") + brls::getStr((filters[i] == 1 ? "library/only_" : "library/not_") + FILTERS[i]);
+    if (!words.empty())
+        words = brls::getStr("library/shown_only", words);
+    if (choosing)
+        words = words::amount("library/chosen", static_cast<int64_t>(chosen.size()));
+    shownOnly->setText(words);
+    shownOnly->setVisibility(words.empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
 }
 
 // A code is short enough for a cover: "EN", "PT-BR".
@@ -86,6 +95,8 @@ void LibraryTab::show(const Json& event)
     const bool downloads = settings::get(MARKS[0], false), language = settings::get(MARKS[1], false);
     std::vector<int64_t> now;
     std::vector<Item> items;
+    std::set<int64_t> still;
+    withDownloads.clear();
     for (const Json& manga : event["library"])
     {
         now.push_back(manga["id"]);
@@ -100,13 +111,27 @@ void LibraryTab::show(const Json& event)
             item.detail = words::downloadMark("there") + std::to_string(manga["downloaded"].get<int>());
         if (language && manga["language"].is_string())
             item.detail += (item.detail.empty() ? "" : "  ") + shortLanguage(manga["language"]);
+        if (manga["downloaded"] != 0)
+            withDownloads.insert(now.back());
+        if (chosen.count(now.back()))
+        {
+            item.chosen = true;
+            still.insert(now.back());
+        }
         items.push_back(item);
     }
+    // What has gone meanwhile can't be meant any more.
+    chosen = std::move(still);
+    sayAbove();
     core::log("screen library: " + std::to_string(now.size()) + ", " + views::name(views::LIBRARY));
     const bool same = now == ids;
     ids             = std::move(now);
+    this->items     = items;
     if (ids.empty())
+    {
+        choose(false);
         return empty();
+    }
     if (same)
         list->change(std::move(items));
     else
@@ -185,7 +210,14 @@ void LibraryTab::menu()
         { "library/marks"_i18n, [this] { chooseMarks(); } },
     };
     if (!ids.empty())
+    {
         choices.push_back({ "library/any"_i18n, [this] { openAny(); } });
+        choices.push_back({ "manga/choose_several"_i18n, [this, at = list->current()] {
+                               choose(true);
+                               if (at)
+                                   pick(*at);
+                           } });
+    }
     popups::menu("library/more"_i18n, choices);
 }
 
@@ -233,4 +265,127 @@ void LibraryTab::search()
         query = text;
         refresh();
     });
+}
+
+void LibraryTab::choose(bool on)
+{
+    if (on == std::exchange(choosing, on))
+        return;
+    core::log(on ? "choosing manga" : "chose manga");
+    chosen.clear();
+    sayAbove();
+    if (on)
+    {
+        // On the list, so that they come before those of the tab.
+        const auto button = [this](const std::string& label, brls::ControllerButton which, std::function<void()> run) {
+            whileChoosing.push_back(list->registerAction(label, which, [this, run](brls::View*) {
+                if (choosing)
+                    run();
+                return true;
+            }));
+        };
+        button("manga/choose_all"_i18n, brls::BUTTON_X, [this] { pickAll(false); });
+        button("manga/with_these"_i18n, brls::BUTTON_Y, [this] { chosenMenu(); });
+        button("library/choose_others"_i18n, brls::BUTTON_BACK, [this] { pickAll(true); });
+        button("manga/choose_none"_i18n, brls::BUTTON_B, [this] { choose(false); });
+        brls::Application::getGlobalHintsUpdateEvent()->fire();
+        return;
+    }
+    for (Item& item : items)
+        item.chosen = false;
+    if (!items.empty())
+        list->change(items);
+    // Later: one of them may be running right now.
+    brls::sync([this, there = std::weak_ptr<bool>(alive), actions = std::exchange(whileChoosing, {})] {
+        if (there.expired())
+            return;
+        for (const auto action : actions)
+            list->unregisterAction(action);
+        brls::Application::getGlobalHintsUpdateEvent()->fire();
+    });
+}
+
+void LibraryTab::pick(size_t index)
+{
+    if (index >= ids.size())
+        return;
+    if (!chosen.erase(ids[index]))
+        chosen.insert(ids[index]);
+    items[index].chosen = chosen.count(ids[index]) != 0;
+    list->change(index, items[index]);
+    sayAbove();
+}
+
+// `around`: those that aren't, instead of those that are.
+void LibraryTab::pickAll(bool around)
+{
+    for (size_t i = 0; i < ids.size(); i++)
+    {
+        items[i].chosen = !around || !items[i].chosen;
+        items[i].chosen ? void(chosen.insert(ids[i])) : void(chosen.erase(ids[i]));
+    }
+    list->change(items);
+    sayAbove();
+}
+
+void LibraryTab::change(Json request, std::function<void(const Json&)> after)
+{
+    request["manga"] = chosen;
+    choose(false);
+    changes.send(request, [this, after](const Json& event) {
+        complain(event);
+        if (after && !failed(event))
+            after(event);
+        refresh();
+    });
+}
+
+void LibraryTab::chosenMenu()
+{
+    if (chosen.empty())
+        return popups::message("library/choose_manga"_i18n);
+    const auto count = static_cast<int64_t>(chosen.size());
+    // Asked first: nobody could bring back what was read of so many.
+    const auto mark = [this, count](bool on) {
+        return [this, count, on] {
+            popups::ask(words::amount(on ? "library/read_question" : "library/unread_question", count),
+                on ? "manga/mark_read"_i18n : "manga/mark_unread"_i18n, [this, on] { change({ { "request", "read" }, { "on", on } }); });
+        };
+    };
+    popups::menu(words::amount("library/chosen", count),
+        { { "manga/mark_read"_i18n, mark(true) },
+            { "manga/mark_unread"_i18n, mark(false) },
+            { "downloads/menu"_i18n, [this] { downloadChosen(); } },
+            { "manga/drop"_i18n, [this] { removeChosen(); } } });
+}
+
+void LibraryTab::downloadChosen()
+{
+    const auto fetch = [this](int count) {
+        return [this, count] {
+            change({ { "request", "download" }, { "next", count } },
+                [](const Json& event) { popups::message(words::amount("downloads/added", event["count"])); });
+        };
+    };
+    popups::menu("library/download_each"_i18n,
+        { { "downloads/next_one"_i18n, fetch(1) },
+            { brls::getStr("downloads/next_some", 5), fetch(5) },
+            { brls::getStr("downloads/next_some", 10), fetch(10) },
+            { "downloads/unread"_i18n, fetch(0) } });
+}
+
+void LibraryTab::removeChosen()
+{
+    const auto count  = static_cast<int64_t>(chosen.size());
+    const auto remove = [this, count](bool downloads) {
+        return [this, count, downloads] {
+            change({ { "request", "favorite" }, { "on", false }, { "downloads", downloads } },
+                [count](const Json&) { popups::message(words::amount("library/dropped", count)); });
+        };
+    };
+    const std::string question = words::amount("library/drop_question", count);
+    const bool any = std::any_of(chosen.begin(), chosen.end(), [this](int64_t id) { return withDownloads.count(id) != 0; });
+    if (!any)
+        return popups::ask(question, "manga/drop"_i18n, remove(false));
+    popups::menu(question, { { "library/drop_keep"_i18n, remove(false) }, { "library/drop_delete"_i18n, remove(true) } });
 }

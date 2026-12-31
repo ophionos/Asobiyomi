@@ -65,6 +65,11 @@ the pinned ones, or hides those without results. On a manga's page, choose the a
 **Settings > Incognito mode**: while it is on, the app saves no history, no page and no read marks, and a line at the top of the first screen says so.
 It turns off when you close the app. Covers and pages are still saved on the SD card: **Settings > Storage** deletes them.
 
+## Several manga at once
+
+**− > Select several** in the library. **A** picks a manga, **X** all of them, and **−** turns the selection around. **Y** then marks them as read or
+unread, downloads their next chapters, or removes them from the library, with or without their downloads. **B** ends it.
+
 ## New chapters
 
 **Updates > X** asks the sources of all manga in your library. What they found is in the same list, newest first. A setting does this at each
