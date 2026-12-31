@@ -1,4 +1,4 @@
-// GIF: the first frame only (WP-07), our own small decoder (D39: stb_image's GIF code has open memory-safety reports, and
+// GIF: our own small decoder (D39: stb_image's GIF code has open memory-safety reports, and
 // giflib isn't packaged for the Switch). A GIF is a header, a canvas size, colour tables, optional extension blocks and the
 // frames; each frame's pixels are colour-table indexes compressed with LZW. Everything is read through bounds-checked readers,
 // and the fuzz target (tests/fuzz/fuzz_image_decode.cpp) runs it under AddressSanitizer.
@@ -9,7 +9,10 @@
 #include <cstdint>
 #include <memory>
 #include <new>
+#include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "image/Decoders.hpp"
 
@@ -78,20 +81,33 @@ void readColourTable(ByteReader& reader, int count, ColourTable& table) {
     }
 }
 
-// Everything before the first frame's pixel data.
-struct FirstFrame {
-    core::ImageSize canvas;
+// What the file says before its frames, and between them for all that follow.
+struct Screen {
+    int width = 0;
+    int height = 0;
+    ColourTable colours;
+    int plays = 1;  // 0: without end
+};
+
+// Everything before a frame's pixel data.
+struct Frame {
     int left = 0;
     int top = 0;
     int width = 0;
     int height = 0;
     bool interlaced = false;
     int transparent = -1;  // the colour index that means "see-through", or -1
+    int milliseconds = 0;
+    int disposal = 0;  // what becomes of it before the next one: 2 is cleared, 3 is as it was before; else it stays
     ColourTable colours;
 };
 
-// Reads up to the start of the first frame's LZW data. On failure, `error` says why.
-bool readToFirstFrame(ByteReader& reader, FirstFrame& frame, std::string& error) {
+// Some encoders write a canvas smaller than the first frame (even 0x0): room for the whole frame.
+core::ImageSize canvasFor(const Screen& screen, const Frame& first) {
+    return {std::max(screen.width, first.left + first.width), std::max(screen.height, first.top + first.height)};
+}
+
+bool readScreen(ByteReader& reader, Screen& screen, std::string& error) {
     std::string signature;
     for (int i = 0; i < 6; ++i) {
         signature.push_back(static_cast<char>(reader.byte()));
@@ -100,15 +116,19 @@ bool readToFirstFrame(ByteReader& reader, FirstFrame& frame, std::string& error)
         error = "not a GIF";
         return false;
     }
-    const int screenWidth = reader.le16();
-    const int screenHeight = reader.le16();
+    screen.width = reader.le16();
+    screen.height = reader.le16();
     const std::uint8_t screenFlags = reader.byte();
     reader.skip(2);  // background colour, aspect ratio
-    ColourTable global;
     if ((screenFlags & 0x80) != 0) {
-        readColourTable(reader, 2 << (screenFlags & 7), global);
+        readColourTable(reader, 2 << (screenFlags & 7), screen.colours);
     }
-    int transparent = -1;
+    return true;
+}
+
+// Reads up to the start of the next frame's LZW data. On failure, `error` says why.
+bool readToFrame(ByteReader& reader, Screen& screen, Frame& frame, std::string& error) {
+    frame = {};
     while (reader.ok()) {
         const std::uint8_t block = reader.byte();
         if (block == 0x21) {  // an extension
@@ -117,16 +137,37 @@ bool readToFirstFrame(ByteReader& reader, FirstFrame& frame, std::string& error)
                 const std::uint8_t length = reader.byte();
                 if (length >= 4) {
                     const std::uint8_t flags = reader.byte();
-                    reader.skip(2);  // delay
+                    frame.disposal = (flags >> 2) & 7;
+                    frame.milliseconds = reader.le16() * 10;
                     const std::uint8_t index = reader.byte();
-                    transparent = (flags & 1) != 0 ? index : -1;
+                    frame.transparent = (flags & 1) != 0 ? index : -1;
                     reader.skip(length - 4U);
                 } else {
                     reader.skip(length);
                 }
+            } else if (label == 0xFF) {  // how often to repeat, in a block that Netscape invented
+                std::string name;
+                for (int left = reader.byte(); left > 0; --left) {
+                    name.push_back(static_cast<char>(reader.byte()));
+                }
+                if (name.empty()) {
+                    continue;
+                }
+                if (name == "NETSCAPE2.0") {
+                    const std::uint8_t length = reader.byte();
+                    if (length == 0) {
+                        continue;
+                    }
+                    if (length == 3 && reader.byte() == 1) {
+                        const int repeats = reader.le16();
+                        screen.plays = repeats == 0 ? 0 : repeats + 1;
+                    } else {
+                        reader.skip(length == 3 ? 2U : length);
+                    }
+                }
             }
             reader.skipSubBlocks();
-        } else if (block == 0x2C) {  // the first frame
+        } else if (block == 0x2C) {  // the frame
             frame.left = reader.le16();
             frame.top = reader.le16();
             frame.width = reader.le16();
@@ -136,7 +177,7 @@ bool readToFirstFrame(ByteReader& reader, FirstFrame& frame, std::string& error)
             if ((flags & 0x80) != 0) {
                 readColourTable(reader, 2 << (flags & 7), frame.colours);
             } else {
-                frame.colours = global;
+                frame.colours = screen.colours;
             }
             if (!reader.ok()) {
                 break;
@@ -145,11 +186,8 @@ bool readToFirstFrame(ByteReader& reader, FirstFrame& frame, std::string& error)
                 error = frame.colours.count == 0 ? "GIF frame without colours" : "empty GIF frame";
                 return false;
             }
-            frame.transparent = transparent;
-            // Some encoders write a canvas smaller than the frame (even 0×0): make room for the whole frame.
-            frame.canvas = {std::max(screenWidth, frame.left + frame.width), std::max(screenHeight, frame.top + frame.height)};
             return true;
-        } else if (block == 0x3B) {  // the end, before any frame
+        } else if (block == 0x3B) {  // the end
             error = "GIF without a frame";
             return false;
         } else {
@@ -190,6 +228,14 @@ class CodeReader {
         return code;
     }
 
+    // Over what is left of the data, to what comes behind it.
+    void finish() {
+        if (!ended_) {
+            reader_.skip(static_cast<std::size_t>(blockLeft_));
+            reader_.skipSubBlocks();
+        }
+    }
+
   private:
     ByteReader& reader_;
     std::uint32_t buffer_ = 0;
@@ -226,50 +272,18 @@ int interlacedRow(int row, int height) {
     return 1 + row * 2;
 }
 
-}  // namespace
-
-ImageResultOf<ImageHeader> gifHeader(std::string_view bytes) {
-    ByteReader reader(bytes);
-    FirstFrame frame;
-    std::string error;
-    if (!readToFirstFrame(reader, frame, error)) {
-        return imageError(ImageErrorKind::Corrupt, error);
-    }
-    ImageHeader header;
-    header.format = ImageFormat::Gif;
-    header.size = frame.canvas;
-    header.hasAlpha = frame.transparent >= 0 || frame.width != frame.canvas.width || frame.height != frame.canvas.height;
-    return header;
-}
-
-ImageResultOf<RgbaImage> decodeGif(std::string_view bytes, const net::CancelToken& cancel) {
-    ByteReader reader(bytes);
-    FirstFrame frame;
-    std::string error;
-    if (!readToFirstFrame(reader, frame, error)) {
-        return imageError(ImageErrorKind::Corrupt, error);
-    }
+// Draws a frame over what is on the canvas. What lies outside of it is left out.
+std::optional<ImageError> drawFrame(ByteReader& reader, const Frame& frame, RgbaImage& canvas, LzwTable& table,
+                                    const net::CancelToken& cancel) {
     const int minCodeBits = reader.byte();
     if (!reader.ok() || minCodeBits < 1 || minCodeBits >= kMaxCodeBits) {
         return imageError(ImageErrorKind::Corrupt, "broken GIF data");
     }
-    RgbaImage out;
-    out.size = frame.canvas;
-    out.hasAlpha = frame.transparent >= 0 || frame.width != frame.canvas.width || frame.height != frame.canvas.height;
-    std::unique_ptr<LzwTable> table;
-    try {
-        out.pixels.assign(static_cast<std::size_t>(frame.canvas.width) * static_cast<std::size_t>(frame.canvas.height) * 4,
-                          0);  // outside the frame: transparent
-        table = std::make_unique<LzwTable>();
-    } catch (const std::bad_alloc&) {
-        return imageError(ImageErrorKind::TooLarge, "not enough memory to decode the GIF");
-    }
-
     const int clearCode = 1 << minCodeBits;
     const int endCode = clearCode + 1;
     for (int i = 0; i < clearCode; ++i) {
-        table->suffix[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(i);
-        table->first[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(i);
+        table.suffix[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(i);
+        table.first[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(i);
     }
     int codeBits = minCodeBits + 1;
     int nextCode = clearCode + 2;
@@ -281,7 +295,7 @@ ImageResultOf<RgbaImage> decodeGif(std::string_view bytes, const net::CancelToke
     int x = 0;
     int row = 0;
     int y = 0;  // the frame row that `row` lands on (interlacing)
-    const std::size_t canvasStride = static_cast<std::size_t>(frame.canvas.width) * 4;
+    const std::size_t canvasStride = static_cast<std::size_t>(canvas.size.width) * 4;
     CodeReader codes(reader);
 
     while (written < total) {
@@ -309,22 +323,22 @@ ImageResultOf<RgbaImage> decodeGif(std::string_view bytes, const net::CancelToke
             }
         } else if (code == nextCode) {
             // A code that's being defined right now: the previous string plus its own first index.
-            table->stack[static_cast<std::size_t>(top++)] = table->first[static_cast<std::size_t>(previous)];
+            table.stack[static_cast<std::size_t>(top++)] = table.first[static_cast<std::size_t>(previous)];
             emit = previous;
         } else if (code > nextCode) {
             return imageError(ImageErrorKind::Corrupt, "broken GIF data");
         }
         // Walk back from `emit` to a single index. Every prefix is a smaller code, so this ends within kMaxCodes steps.
-        for (int c = emit;; c = table->prefix[static_cast<std::size_t>(c)]) {
-            table->stack[static_cast<std::size_t>(top++)] = table->suffix[static_cast<std::size_t>(c)];
+        for (int c = emit;; c = table.prefix[static_cast<std::size_t>(c)]) {
+            table.stack[static_cast<std::size_t>(top++)] = table.suffix[static_cast<std::size_t>(c)];
             if (c < clearCode) {
                 break;
             }
         }
         if (previous >= 0 && nextCode < kMaxCodes) {
-            table->prefix[static_cast<std::size_t>(nextCode)] = static_cast<std::uint16_t>(previous);
-            table->suffix[static_cast<std::size_t>(nextCode)] = table->first[static_cast<std::size_t>(emit)];
-            table->first[static_cast<std::size_t>(nextCode)] = table->first[static_cast<std::size_t>(previous)];
+            table.prefix[static_cast<std::size_t>(nextCode)] = static_cast<std::uint16_t>(previous);
+            table.suffix[static_cast<std::size_t>(nextCode)] = table.first[static_cast<std::size_t>(emit)];
+            table.first[static_cast<std::size_t>(nextCode)] = table.first[static_cast<std::size_t>(previous)];
             ++nextCode;
             if (nextCode == (1 << codeBits) && codeBits < kMaxCodeBits) {
                 ++codeBits;
@@ -333,9 +347,9 @@ ImageResultOf<RgbaImage> decodeGif(std::string_view bytes, const net::CancelToke
         previous = code;
 
         while (top > 0 && written < total) {
-            const int index = table->stack[static_cast<std::size_t>(--top)];
-            if (index != frame.transparent) {
-                std::uint8_t* p = out.pixels.data() + static_cast<std::size_t>(frame.top + y) * canvasStride +
+            const int index = table.stack[static_cast<std::size_t>(--top)];
+            if (index != frame.transparent && frame.top + y < canvas.size.height && frame.left + x < canvas.size.width) {
+                std::uint8_t* p = canvas.pixels.data() + static_cast<std::size_t>(frame.top + y) * canvasStride +
                                   static_cast<std::size_t>(frame.left + x) * 4;
                 if (index < frame.colours.count) {
                     p[0] = frame.colours.rgb[static_cast<std::size_t>(index) * 3];
@@ -357,6 +371,124 @@ ImageResultOf<RgbaImage> decodeGif(std::string_view bytes, const net::CancelToke
     }
     if (written < total) {
         return imageError(ImageErrorKind::Corrupt, "GIF data cut short");
+    }
+    codes.finish();
+    return std::nullopt;
+}
+
+bool seeThrough(const Frame& first, core::ImageSize canvas) {
+    return first.transparent >= 0 || first.width != canvas.width || first.height != canvas.height;
+}
+
+class GifFrames : public Frames {
+  public:
+    explicit GifFrames(std::string_view bytes) : bytes_(bytes), reader_(bytes), table_(std::make_unique<LzwTable>()) { (void)rewind(); }
+
+    bool next(RgbaImage& picture, int& milliseconds, const net::CancelToken& cancel) override {
+        std::string error;
+        Frame frame;
+        if (!readToFrame(reader_, screen_, frame, error)) {
+            return false;
+        }
+        plays = screen_.plays;
+        if (canvas_.pixels.empty()) {
+            canvas_.size = canvasFor(screen_, frame);
+            canvas_.hasAlpha = true;
+            canvas_.pixels.assign(core::rgbaBytes(canvas_.size), 0);
+        } else {
+            dispose();
+        }
+        if (frame.disposal == 3) {
+            before_ = canvas_.pixels;
+        }
+        if (drawFrame(reader_, frame, canvas_, *table_, cancel)) {
+            return false;
+        }
+        last_ = {frame.left, frame.top, frame.width, frame.height};
+        disposal_ = frame.disposal;
+        milliseconds = frame.milliseconds;
+        picture = canvas_;
+        return true;
+    }
+    bool rewind() override {
+        reader_ = ByteReader(bytes_);
+        screen_ = {};
+        canvas_ = {};
+        disposal_ = 0;
+        std::string error;
+        return readScreen(reader_, screen_, error);
+    }
+
+  private:
+    // Does with the last frame what it asked for.
+    void dispose() {
+        if (disposal_ == 3) {
+            canvas_.pixels = before_;
+        } else if (disposal_ == 2) {
+            const int right = std::min(last_.x + last_.width, canvas_.size.width);
+            const int bottom = std::min(last_.y + last_.height, canvas_.size.height);
+            for (int y = last_.y; y < bottom && last_.x < right; ++y) {
+                const auto row = canvas_.pixels.begin() + static_cast<std::ptrdiff_t>(y) * canvas_.size.width * 4;
+                std::fill(row + static_cast<std::ptrdiff_t>(last_.x) * 4, row + static_cast<std::ptrdiff_t>(right) * 4, std::uint8_t{0});
+            }
+        }
+    }
+
+    std::string_view bytes_;
+    ByteReader reader_;
+    std::unique_ptr<LzwTable> table_;
+    Screen screen_;
+    RgbaImage canvas_;
+    std::vector<std::uint8_t> before_;
+    core::TileRect last_;
+    int disposal_ = 0;
+};
+
+}  // namespace
+
+std::unique_ptr<Frames> gifFrames(std::string_view bytes) {
+    return std::make_unique<GifFrames>(bytes);
+}
+
+ImageResultOf<ImageHeader> gifHeader(std::string_view bytes) {
+    ByteReader reader(bytes);
+    Screen screen;
+    Frame frame;
+    std::string error;
+    if (!readScreen(reader, screen, error) || !readToFrame(reader, screen, frame, error)) {
+        return imageError(ImageErrorKind::Corrupt, error);
+    }
+    ImageHeader header;
+    header.format = ImageFormat::Gif;
+    header.size = canvasFor(screen, frame);
+    header.hasAlpha = seeThrough(frame, header.size);
+    // Over the first frame's data to the next one, if there is one.
+    reader.byte();
+    reader.skipSubBlocks();
+    header.animated = reader.ok() && readToFrame(reader, screen, frame, error);
+    return header;
+}
+
+ImageResultOf<RgbaImage> decodeGif(std::string_view bytes, const net::CancelToken& cancel) {
+    ByteReader reader(bytes);
+    Screen screen;
+    Frame frame;
+    std::string error;
+    if (!readScreen(reader, screen, error) || !readToFrame(reader, screen, frame, error)) {
+        return imageError(ImageErrorKind::Corrupt, error);
+    }
+    RgbaImage out;
+    out.size = canvasFor(screen, frame);
+    out.hasAlpha = seeThrough(frame, out.size);
+    std::unique_ptr<LzwTable> table;
+    try {
+        out.pixels.assign(core::rgbaBytes(out.size), 0);  // outside the frame: transparent
+        table = std::make_unique<LzwTable>();
+    } catch (const std::bad_alloc&) {
+        return imageError(ImageErrorKind::TooLarge, "not enough memory to decode the GIF");
+    }
+    if (auto failed = drawFrame(reader, frame, out, *table, cancel)) {
+        return *failed;
     }
     return out;
 }
