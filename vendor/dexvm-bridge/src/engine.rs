@@ -728,17 +728,28 @@ fn preference_value(v: &Value) -> PreferenceValue {
                 PreferenceValue::Float(n.as_f64().unwrap_or(0.0) as f32)
             }
         }
+        // Numbers with their kind, as preference_json writes them.
+        Value::Object(o) => {
+            if let Some(i) = o.get("int").and_then(Value::as_i64) {
+                PreferenceValue::Int(i as i32)
+            } else if let Some(l) = o.get("long").and_then(Value::as_i64) {
+                PreferenceValue::Long(l)
+            } else {
+                PreferenceValue::Float(o.get("float").and_then(Value::as_f64).unwrap_or(0.0) as f32)
+            }
+        }
         _ => PreferenceValue::String(String::new()),
     }
 }
 
+/// A number says its kind: an extension that asks for another kind than it stored gets nothing.
 fn preference_json(v: &PreferenceValue) -> Value {
     match v {
         PreferenceValue::Bool(b) => json!(b),
         PreferenceValue::String(s) => json!(s),
-        PreferenceValue::Int(i) => json!(i),
-        PreferenceValue::Long(l) => json!(l),
-        PreferenceValue::Float(f) => json!(f),
+        PreferenceValue::Int(i) => json!({ "int": i }),
+        PreferenceValue::Long(l) => json!({ "long": l }),
+        PreferenceValue::Float(f) => json!({ "float": f }),
         PreferenceValue::StringSet(items) => json!(items),
     }
 }
