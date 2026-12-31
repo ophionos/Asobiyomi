@@ -8,7 +8,7 @@ wait screen source
 sleep 1500
 press right
 press A
-wait screen manga
+wait screen manga: 500 chapters
 sleep 1000
 press X
 wait question: Your library already has
