@@ -4,7 +4,7 @@
 //! |---|---|
 //! | `trackers` | `trackers`: a list of `service`, `name`, `user` (null: not logged in), `ended`: the service no longer accepts the login, `waiting`: how many manga it wasn't told about yet, `login`: the address of the page to log in |
 //! | `track_login` with `service`, `token` | `done` with `user` |
-//! | `track_door` with `service` and `words` (`title`, `open`, `paste`, `button`, `sent`): a page for a phone in the same Wi-Fi, until someone has logged in there or this is cancelled | `door` with `address`, to be typed on the phone; `refused` with `error` for each login that is no good; `done` with `user` |
+//! | `track_door` with `service` and `words` (`title`, `open`, `paste`, `button`, `sent`): a page for a phone in the same Wi-Fi, until someone has logged in there or this is cancelled | `part` with `address`, to be typed on the phone; `part` with `error` for each login that is no good; `done` with `user` |
 //! | `track_logout` with `service`: the links stay | `done` |
 //! | `track_find` with `service`, `query` | `found`: a list of `id`, `title`, `cover`, `kind`, `year`, `chapters` (0: nobody knows) |
 //! | `tracks` with `manga`, perhaps `refresh`: ask the services | `tracks`: a list of `service`, `name`, `title`, `url`, `total`, `status`, `read`, `score` (of 100), `waiting` |
@@ -396,7 +396,7 @@ impl App {
                 }
                 reply.send("done", facts);
             }
-            Err(fail) => reply.send("refused", json!({ "error": fail.code, "detail": fail.detail })),
+            Err(fail) => reply.send("part", json!({ "error": fail.code, "detail": fail.detail })),
         });
     }
 

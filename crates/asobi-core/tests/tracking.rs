@@ -160,7 +160,7 @@ fn a_phone_logs_in() {
     let ask = || app.core.request(&json!({ "request": "track_door", "service": "anilist", "words": words }).to_string());
     let id = ask();
     let door = app.wait(id);
-    assert_eq!(door["event"], "door", "{door}");
+    assert_eq!(door["event"], "part", "{door}");
     let address = door["address"].as_str().unwrap();
     // One that says nothing holds up nobody.
     let _silent = std::net::TcpStream::connect(address.split_once('/').unwrap().0).unwrap();
@@ -173,7 +173,7 @@ fn a_phone_logs_in() {
     assert!(visit(address, "POST", "login=+").contains("<form"), "nothing was pasted: the form again");
     assert!(visit(address, "POST", "login=wrong").contains("Look at the console"));
     let refused = app.wait(id);
-    assert_eq!((&refused["event"], &refused["error"]), (&json!("refused"), &json!("login_ended")));
+    assert_eq!((&refused["event"], &refused["error"]), (&json!("part"), &json!("login_ended")));
     visit(address, "POST", &format!("login=https%3A%2F%2Fanilist.co%2Fapi%2Fv2%2Foauth%2Fpin%23access_token%3D{TOKEN}%26expires_in%3D9%0D%0A"));
     let done = app.wait(id);
     assert_eq!((&done["event"], &done["user"]), (&json!("done"), &json!("Reader")));

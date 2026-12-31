@@ -11,6 +11,7 @@
 #include "ui/TextFit.hpp"
 #include "reader.hpp"
 #include "source.hpp"
+#include "tracking.hpp"
 
 using namespace brls::literals;
 
@@ -612,6 +613,7 @@ void MangaScreen::menu()
             { "manga/for_all"_i18n, [this] { forAll(); } } };
     if (manga["favorite"].get<bool>())
         choices.push_back({ "moving/title"_i18n, [this] { move(); } });
+    choices.push_back({ "tracking/title"_i18n, [this] { Screen::open(new TrackingScreen(id, manga["title"])); } });
     popups::menu("manga/more"_i18n, choices);
 }
 

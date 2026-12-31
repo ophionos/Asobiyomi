@@ -54,7 +54,7 @@ impl Door {
         let stopped = stop.clone();
         let path = format!("/{code}");
         let run = move || {
-            reply.send("door", json!({ "address": place }));
+            reply.send("part", json!({ "address": place }));
             while !stopped.load(Ordering::Relaxed) && !reply.cancelled() {
                 let looked = door.look(|request| {
                     let mut first = request.split(' ');

@@ -17,7 +17,7 @@
 //! | `pages` with `chapter` | `pages` with `count`, and `chapter`, `previous`, `next`, `manga`, `online`; `skipped` in `chapter` and `next`: how many are missing before it |
 //! | `progress` with `chapter`, `page`, `finished`, `seconds` | `done` |
 //! | `reading_ended`: the reader was closed | `done` |
-//! | `image` with `kind`: `cover` and `manga`; `page`, `chapter` and `index`; or `icon` and `package`. `fresh`: not from the card | `image` with data |
+//! | `image` with `kind`: `cover` and `manga`; `page`, `chapter` and `index`; `icon` and `package`; or `listed` and `address` (tracking/mod.rs). `fresh`: not from the card | `image` with data |
 //! | `ahead` with `chapter`, `from`, `count`: loads pages onto the card, in place of the last such request | `done` |
 //!
 //! `manga` holds what is stored about it, its `chapters` in the order to show them, and `next`: the chapter to continue with. `missing`:
@@ -693,6 +693,15 @@ impl App {
                     }
                     Err(fail) => reply.fail(&fail),
                 }
+            }
+            Some("listed") => {
+                let (address, pool) = (r["address"].as_str().unwrap_or_default().to_string(), self.pool.clone());
+                if !address.starts_with("https://") {
+                    return reply.error("bad_request");
+                }
+                from_card(self, &self.covers, reply, key(&["listed", &address]), fresh, move |reply, keep| {
+                    pool.run(reply.stop.clone(), move |host| keep.end(&reply, get(host, &address, Vec::new())));
+                });
             }
             Some("icon") => {
                 let package = r["package"].as_str().unwrap_or_default();

@@ -13,6 +13,7 @@
 #include "main_screen.hpp"
 #include "source.hpp"
 #include "stores.hpp"
+#include "tracking.hpp"
 
 using namespace brls::literals;
 
@@ -223,6 +224,9 @@ SettingsTab::SettingsTab()
     box->addView(toggle("update_at_start", false));
     box->addView(toggle("update_finished", false));
     box->addView(toggle("hide_missing", false));
+
+    box->addView(heading("tracking/title"_i18n));
+    box->addView(cell("tracking/accounts"_i18n, "", [] { Screen::open(new AccountsScreen()); }));
 
     box->addView(heading("downloads/title"_i18n));
     box->addView(downloads = cell("downloads/there"_i18n, "", [] { Screen::open(new DownloadsScreen()); }));
