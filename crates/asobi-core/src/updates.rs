@@ -2,7 +2,7 @@
 //!
 //! | Request | Events |
 //! |---|---|
-//! | `update_library`, perhaps with `category` (categories.rs): starts, unless it runs already | `done` with `total`: how many manga it will ask for |
+//! | `update_library`, perhaps with `category` (categories.rs): starts, unless one runs already | `done` with `total`: how many manga it will ask for; `already`: whether one ran |
 //! | `stop_update` | `done` |
 //! | `update` | `update`: how it stands, and `failures`: a list of `manga`, `title`, `error`, `detail` |
 //! | `new_chapters` with `before`: `at` and `chapter` of the last one, and perhaps `only`: names of [`FILTERS`] that must all fit | `new_chapters`: a list, newest first; `more`; `newest`: when the newest one was found, whatever fits |
@@ -89,8 +89,9 @@ impl App {
     pub(crate) fn update_request(&mut self, name: &str, reply: Reply, r: &Value) -> Option<Reply> {
         match name {
             "update_library" => {
-                let started = self.start_update(r);
-                reply.end("done", started.map(|total| json!({ "total": total })));
+                let already = self.update.runs();
+                let total = if already { Ok(self.update.total) } else { self.start_update(r) };
+                reply.end("done", total.map(|total| json!({ "total": total, "already": already })));
             }
             "stop_update" => {
                 if self.update.runs() {
@@ -134,14 +135,11 @@ impl App {
     }
 
     fn start_update(&mut self, r: &Value) -> Result<usize, Fail> {
-        if self.update.runs() {
-            return Ok(self.update.total);
-        }
         let also_finished = self.is_on("update_finished");
         let wanted = |m: &Manga| m.chapters == 0 || (also_finished || m.info.status != COMPLETED) && m.info.update_strategy != ONLY_ONCE;
         let mut lanes: HashMap<Result<String, i64>, Lane> = HashMap::new();
         let mut total = 0;
-        for manga in self.library_of(r)?.into_iter().map(|e| e.manga).filter(wanted) {
+        for manga in self.to_update(r)?.into_iter().map(|e| e.manga).filter(wanted) {
             let package = self.package_of(manga.source);
             let key = package.clone().map_err(|_| manga.source);
             total += 1;
@@ -195,7 +193,12 @@ impl App {
                     match result {
                         Ok(merged) => {
                             lane.in_a_row = 0;
-                            app.update.new += if known { merged.added - merged.moved } else { 0 };
+                            if known {
+                                app.update.new += merged.new.len();
+                                if let Err(fail) = app.download_new(manga.id, &merged.new) {
+                                    log::line(&format!("new chapters were not queued: {}", fail.code));
+                                }
+                            }
                         }
                         Err(fail) if fail.code == "offline" => {
                             app.update.stuck = Some(fail);

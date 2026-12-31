@@ -202,6 +202,11 @@ ImageSize zoomDecodeBox(PageFit fit, ImageSize screen, float zoom, float maxZoom
 // source fitted inside the box (fitInside), give or take a pixel of rounding.
 bool isSharp(ImageSize decoded, ImageSize source, ImageSize box);
 
+// Ours: the slider for the page. How far along it a page is (0 = its left end), and the page at a place on it. Right to left, the
+// first page is at its right end.
+float sliderShare(int page, int count, ReadingDirection direction);
+int sliderPage(float share, int count, ReadingDirection direction);
+
 // The pages to load around `current` (0 <= current < count), most urgent first: the current page, then the next `ahead` pages
 // nearest first, then the previous `behind` pages nearest first. Pages outside [0, count) are left out; a current page
 // outside it gives only the pages of the window that exist.

@@ -1,0 +1,65 @@
+# after 02-reading: more categories than fit in the row, with a long name among them. A finger opens the one it touches, and L and R.
+# only on a PC
+# library 6
+wait screen library: 7
+press right
+sleep 500
+press -
+wait menu: More
+sleep 400
+repeat 7 press down
+press A
+wait screen categories: 0
+sleep 500
+type Reading now
+press A
+wait screen categories: 1
+sleep 300
+type A very long name for a category that nobody would give
+press X
+wait screen categories: 2
+sleep 300
+type Finished ones
+press X
+wait screen categories: 3
+sleep 300
+type On hold
+press X
+wait screen categories: 4
+sleep 300
+type Later
+press X
+wait screen categories: 5
+sleep 300
+type For the train
+press X
+wait screen categories: 6
+sleep 300
+type Borrowed
+press X
+wait screen categories: 7
+sleep 300
+type Once more
+press X
+wait screen categories: 8
+sleep 300
+picture list
+press B
+wait screen library: 7, comfortable, category 1 of 9
+sleep 800
+picture first
+tap 560 118
+wait screen library: 0, comfortable, category 2 of 9
+sleep 500
+picture empty
+repeat 3 press R
+wait category 5 of 9
+sleep 500
+picture middle
+repeat 4 press R
+wait category 9 of 9
+sleep 500
+picture last
+press L
+wait category 8 of 9
+quit

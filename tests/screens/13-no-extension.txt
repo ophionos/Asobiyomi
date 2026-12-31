@@ -31,9 +31,11 @@ sleep 1000
 press -
 repeat 3 press down
 press A
-wait menu: Filter chapters
-repeat 4 press down
+wait choices: Filter chapters
+sleep 500
+repeat 2 press down
 press A
+press B
 wait screen manga
 sleep 1000
 picture downloaded-chapters

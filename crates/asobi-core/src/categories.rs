@@ -11,13 +11,21 @@
 //!
 //! Errors of their own: `name_missing`, and `name_taken` when another category has that name.
 //!
-//! `library` (reading.rs) and `update_library` (updates.rs) take a `category`; 0 there means the manga in none.
+//! `library` (reading.rs) and `update_library` (updates.rs) take a `category`; 0 there means the manga in none. `library` with `tab`
+//! instead shows one of the library's tabs: that one, or the first if it has gone. Its answer has `tab`, and `tabs`: a list of `id`,
+//! `name` (not for 0) and `count`, how many manga fit the search and the filters. Manga in no category come first, only if there are
+//! any. Without categories there are no tabs, and all manga are shown.
+//!
+//! The settings `update_only` and `update_not`, lists of ids, say which categories an update of the whole library asks for: those, or
+//! all if it names none; and never what is in one of the others. 0 again means the manga in none. A category that was removed
+//! doesn't count.
 
 use crate::app::App;
 use crate::downloads::ids;
 use crate::{Fail, Reply};
 use asobi_db::LibraryEntry;
 use serde_json::{json, Value};
+use std::collections::HashSet;
 
 fn there(found: bool) -> Result<Value, Fail> {
     if found { Ok(json!({})) } else { Err(Fail::new("not_found")) }
@@ -93,6 +101,60 @@ impl App {
                 all.retain(|e| inside.contains(&e.manga.id));
             }
         }
+        Ok(all)
+    }
+
+    /// Leaves only the manga of the tab a request names. `all`: those that fit the search and the filters.
+    pub(crate) fn only_tab(&mut self, r: &Value, all: &mut Vec<LibraryEntry>) -> Result<Value, Fail> {
+        let Some(wish) = r["tab"].as_i64() else { return Ok(json!({})) };
+        let (categories, none) = self.library(|l| Ok((l.categories()?, l.uncategorized()?)))?;
+        if categories.is_empty() {
+            return Ok(json!({ "tab": 0, "tabs": [] }));
+        }
+        let mut tabs = Vec::with_capacity(categories.len() + 1);
+        if none > 0 {
+            let sorted = self.library(|l| l.categorized(None))?;
+            let ids: HashSet<i64> = all.iter().map(|e| e.manga.id).filter(|id| !sorted.contains(id)).collect();
+            tabs.push((json!({ "id": 0, "count": ids.len() }), 0, ids));
+        }
+        for c in categories {
+            let inside = self.library(|l| l.categorized(Some(c.id)))?;
+            let ids: HashSet<i64> = all.iter().map(|e| e.manga.id).filter(|id| inside.contains(id)).collect();
+            tabs.push((json!({ "id": c.id, "name": c.name, "count": ids.len() }), c.id, ids));
+        }
+        let open = tabs.iter().position(|(_, id, _)| *id == wish).unwrap_or(0);
+        all.retain(|e| tabs[open].2.contains(&e.manga.id));
+        let tab = tabs[open].1;
+        Ok(json!({ "tab": tab, "tabs": tabs.into_iter().map(|(facts, _, _)| facts).collect::<Value>() }))
+    }
+
+    /// What an update asks for: one category, or the library without what the settings leave out.
+    pub(crate) fn to_update(&mut self, r: &Value) -> Result<Vec<LibraryEntry>, Fail> {
+        let mut all = self.library_of(r)?;
+        if r["category"].is_i64() {
+            return Ok(all);
+        }
+        let there: Vec<i64> = self.library(|l| l.categories())?.iter().map(|c| c.id).collect();
+        let named = |key: &str| -> Vec<i64> {
+            ids(&self.settings["values"][key]).into_iter().filter(|id| *id == 0 && !there.is_empty() || there.contains(id)).collect()
+        };
+        let (only, not) = (named("update_only"), named("update_not"));
+        if only.is_empty() && not.is_empty() {
+            return Ok(all);
+        }
+        let sorted = self.library(|l| l.categorized(None))?;
+        let mut inside = |categories: &[i64]| -> Result<HashSet<i64>, Fail> {
+            let mut manga = HashSet::new();
+            for &id in categories {
+                match id {
+                    0 => manga.extend(all.iter().map(|e| e.manga.id).filter(|id| !sorted.contains(id))),
+                    _ => manga.extend(self.library(|l| l.categorized(Some(id)))?),
+                }
+            }
+            Ok(manga)
+        };
+        let (wanted, unwanted) = (inside(&only)?, inside(&not)?);
+        all.retain(|e| (only.is_empty() || wanted.contains(&e.manga.id)) && !unwanted.contains(&e.manga.id));
         Ok(all)
     }
 }

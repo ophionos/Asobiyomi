@@ -22,6 +22,7 @@ bool failedForNetwork(const ReaderPage& page) {
 StripOptions stripOptionsFrom(const core::RuntimeProfile& profile, const core::ReaderSettings& reader) {
     StripOptions options;
     options.width = reader.stripWidth;
+    options.between = reader.between;
     options.screensBehind = profile.stripScreensBehind;
     options.screensAhead = profile.stripScreensAhead;
     options.pagesAheadOnCard = profile.pagesAheadOnCard;
@@ -212,7 +213,7 @@ bool StripModel::sharpLoading() const {
 const Chapter& StripModel::chapter() const {
     static const Chapter kNone;
     const Chapter* chapter = chapterById(readingId_);
-    return chapter != nullptr ? *chapter : kNone;
+    return chapter != nullptr ? *chapter : opening_.id == readingId_ ? opening_ : kNone;
 }
 
 int StripModel::pageCount() const {
@@ -240,6 +241,31 @@ core::StripItem StripModel::bandItem() const {
     band.kind = core::StripItemKind::Band;
     band.height = core::stripBandHeight(options_.units.height);
     return band;
+}
+
+double StripModel::bandHeight(int k) const {
+    const double full = core::stripBandHeight(options_.units.height);
+    if (options_.between || k <= 0 || k >= static_cast<int>(parts_.size())) {
+        return full;
+    }
+    const Part& below = parts_[static_cast<std::size_t>(k)];
+    const std::optional<Chapter>& next = parts_[static_cast<std::size_t>(k - 1)].next;
+    return below.chapter.skipped > 0 || (next && next->missing) || below.slots.empty() ? full : 0;
+}
+
+// A band that isn't needed goes once nobody looks at it. The place on the screen stays.
+void StripModel::fitBands(bool alsoOnScreen) {
+    for (int k = 0; k <= static_cast<int>(parts_.size()); ++k) {
+        const int item = firstItem(static_cast<std::size_t>(k)) - 1;
+        const double height = bandHeight(k);
+        if (layout_.item(item).height == height) {
+            continue;
+        }
+        const auto [first, last] = layout_.overlapping(layout_.top(), layout_.bottom());
+        if (alsoOnScreen || item < first || item >= last) {
+            layout_.setHeight(item, height);
+        }
+    }
 }
 
 double StripModel::heightFor(const Part& part, const Slot& slot) const {
@@ -281,7 +307,7 @@ void StripModel::relayout() {
     for (int item = 0; item < layout_.size(); ++item) {
         const core::StripItem& it = layout_.item(item);
         if (it.kind == core::StripItemKind::Band) {
-            if (it.height != band.height) {
+            if (it.height != band.height && it.height > 0) {
                 layout_.setHeight(item, band.height);
             }
         } else if (Part* part = partOf(it.chapterId)) {
@@ -302,8 +328,45 @@ void StripModel::open(std::int64_t chapterId, int page) {
 
 void StripModel::goTo(int page) {
     if (const int item = layout_.find(readingId_, page); state_ == State::Ready && item >= 0) {
-        scrollTo(layout_.itemTop(item));
+        const double height = layout_.itemBottom(item) - layout_.itemTop(item);
+        const bool isShort = height < layout_.viewHeight() / 2;
+        scrollTo(layout_.itemTop(item) - (isShort ? (layout_.viewHeight() - height) / 2 : 0));
     }
+}
+
+const Chapter* StripModel::nextChapter() const {
+    const Part* part = partOf(readingId_);
+    return part != nullptr && part->next ? &*part->next : nullptr;
+}
+
+const Chapter* StripModel::previousChapter() const {
+    const Part* part = partOf(readingId_);
+    return part != nullptr && part->previous ? &*part->previous : nullptr;
+}
+
+bool StripModel::openBeside(int by) {
+    const Chapter* beside = by > 0 ? nextChapter() : previousChapter();
+    if (state_ != State::Ready || beside == nullptr) {
+        return false;
+    }
+    opening_ = Chapter(*beside);
+    // The strip begins anew: scrolling there would pass this chapter's last page, and it would count as read.
+    progress_.leave();
+    for (Part& part : parts_) {
+        for (Slot& slot : part.slots) {
+            resetSlot(slot);
+        }
+    }
+    parts_.clear();
+    layout_.clear();
+    for (Edge* edge : {&above_, &below_}) {
+        edge->cancel.cancel();
+        *edge = Edge{};
+    }
+    page_ = -1;
+    load(opening_.id, kWhereLeft);
+    changed();
+    return true;
 }
 
 void StripModel::retry() {
@@ -349,6 +412,9 @@ StripModel::Part StripModel::makePart(const ChapterPages& list) const {
 void StripModel::onOpened(int page, const ChapterPages& list) {
     Part part = makePart(list);
     const int count = static_cast<int>(part.slots.size());
+    if (page == kWhereLeft) {
+        page = list.chapter.read ? 0 : list.chapter.lastPage;
+    }
     const int at = count == 0 ? 0 : std::clamp(page, 0, count - 1);
 
     parts_.clear();
@@ -386,6 +452,7 @@ void StripModel::update() {
     int rounds = 0;
     do {
         again_ = false;
+        fitBands();
         followMiddle();
         updateWindow();
         dropSharpOffScreen();
@@ -760,6 +827,15 @@ void StripModel::setScreen(core::ImageSize units, core::ImageSize screen, core::
     relayout();
     if (decodeBox() != before) {
         decodeAgain();
+    }
+    update();
+    changed();
+}
+
+void StripModel::setBetween(bool always) {
+    options_.between = always;
+    if (state_ == State::Ready) {
+        fitBands(true);
     }
     update();
     changed();

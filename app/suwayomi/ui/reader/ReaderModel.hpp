@@ -30,6 +30,7 @@ struct ReaderOptions {
     bool backgroundPrefetch = true;     // RuntimeProfile::backgroundPrefetch: the next chapter's pages near the end
     float maxZoom = 4.0f;               // RuntimeProfile::maxZoom (WP-13)
     float maxDecodeScale = 2.0f;        // RuntimeProfile::maxDecodeScale: the zoomed decode's cap (core::zoomDecodeBox)
+    bool between = true;                // ours: always a page between two chapters
     bool twoPages = false;              // ours: two pages side by side, held as a landscape
     core::SpreadSplit spreadSplit = core::SpreadSplit::Portrait;  // ReaderSettings::splitSpreads (WP-13c)
     // Milliseconds on a steady clock, for the progress timing (the app: appClockMs). Required.
@@ -96,6 +97,12 @@ class ReaderModel {
     bool turn(core::Side side);
 
     void goTo(int page);  // a page of this chapter
+    // Ours: the next chapter (+1) or the previous one (-1) at once, where it was left. This one doesn't count as read by it.
+    bool openBeside(int by);
+
+    // Ours: without this, a step from one chapter into the next leaves out the page between, when that chapter is there and none
+    // is missing in between.
+    void setBetween(bool always);
 
     // Ours: two pages side by side, when the screen is wide and the fit is the whole page. The first page is a cover and stands
     // alone, as do double pages. A step then takes both.
@@ -211,6 +218,8 @@ class ReaderModel {
     void onLoaded(std::int64_t chapterId, int index, const image::ImageResult& result);
     void reloadNetworkFailures();
     void requestNext();
+    void requestPrevious();
+    bool straightOn(int by) const;
     void onNextPages(std::int64_t chapterId, const ChapterPages& list, const ReaderError& error);
     void resetSlot(Slot& slot);
     void decodeAgain();
@@ -239,6 +248,10 @@ class ReaderModel {
     int half_ = 0;
     core::ReaderOrientation orientation_ = core::ReaderOrientation::Landscape;
     std::optional<Prefetched> next_;
+    // Ours: the previous chapter's list, near the start of this one, when the page between is left out.
+    std::optional<ChapterPages> previousList_;
+    std::int64_t previousAsked_ = 0;
+    net::CancelToken previousCancel_;
     net::CancelToken nextCancel_;
     ZoomLoad zoom_;
 };

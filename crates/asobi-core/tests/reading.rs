@@ -575,3 +575,36 @@ fn missing_chapters_are_told() {
     let hidden = show(1);
     assert_eq!((gaps(&hidden), &hidden["missing"]), (vec![], &json!(0)));
 }
+
+#[test]
+fn the_order_and_filter_of_one_manga_for_all() {
+    let (app, chapter) = opened("defaults", PILL);
+    let first = app.ok("pages", json!({ "chapter": chapter }))["manga"]["id"].clone();
+    let source = app.ok("manga", json!({ "id": first }))["source"].clone();
+    let list = app.ok("browse", json!({ "source": source, "list": "popular" }))["manga"].clone();
+    let (kept, seen, new) = (list[1]["id"].clone(), list[2]["id"].clone(), list[3]["id"].clone());
+    let flags = |app: &App, manga: &Value| app.ok("manga", json!({ "id": manga }))["chapter_flags"].clone();
+    for manga in [&kept, &seen] {
+        app.ok("manga", json!({ "id": manga, "refresh": true }));
+        app.ok("flags", json!({ "manga": manga, "chapters": 0x0010_0002, "reader": 3 }));
+    }
+    app.ok("favorite", json!({ "manga": kept, "on": true }));
+
+    // Unread ones, by number, the oldest first.
+    app.ok("flags", json!({ "manga": first, "chapters": 0x103 }));
+    app.ok("chapter_defaults", json!({ "manga": first, "library": false }));
+    assert_eq!((flags(&app, &kept), flags(&app, &seen)), (json!(0x0010_0002), json!(0x0010_0103)), "not those in the library");
+    let app = app.restart();
+    let opened = app.ok("manga", json!({ "id": new, "refresh": true }));
+    assert_eq!((&opened["chapter_flags"], &opened["chapters"][0]["number"]), (&json!(0x103), &json!(1.0)));
+    // It has its own from then on.
+    app.ok("flags", json!({ "manga": new, "chapters": 0 }));
+    assert_eq!(app.ok("manga", json!({ "id": new, "refresh": true }))["chapter_flags"], 0);
+
+    app.ok("chapter_defaults", json!({ "manga": first, "library": true }));
+    assert_eq!((flags(&app, &kept), flags(&app, &new)), (json!(0x0010_0103), json!(0x103)));
+    assert_eq!(app.error("chapter_defaults", json!({ "manga": 99999 })), "not_found");
+
+    app.ok("reset_reading", json!({}));
+    assert_eq!(app.ok("manga", json!({ "id": kept }))["reader_flags"], 0);
+}
