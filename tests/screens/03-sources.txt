@@ -1,4 +1,5 @@
 # after 02-reading: the other extensions, search in all of them, filters, and the settings of a source.
+# also for drafts
 wait screen library: 1
 press down
 press down

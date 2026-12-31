@@ -33,7 +33,10 @@ To use it: `cd build/desktop && ./asobiyomi`. Arrows, Enter and Escape work, and
 
 `tools/test-screens.sh` runs the scripts in `tests/screens` on the desktop app: an invented store, invented sites, every screen, with
 pictures in `build/screens` (`DARK=1` for the dark look). Scripts run side by side, and what each one left is in `build/screens/data`. The whole
-walk takes about 5 minutes: put something long in a script of its own, so that no other script waits for it. `EMULATOR_RUN=screens tools/run-emulator.sh` runs the same ones in the
+walk takes about 4 minutes. `SHARE=1/2` and `SHARE=2/2` in front run one half each, as two of GitHub's machines do, and `SHARE=few` the
+important ones, as for a draft. Most scripts start from a library that `make-read-library` prepares: when 01 or 02 leave something else,
+the walk fails and says what to change there. Put something long in a script of its own, so that no other script waits for it.
+`EMULATOR_RUN=screens tools/run-emulator.sh` runs the same ones in the
 emulator, and `EMULATOR_SCRIPTS` chooses some. `app/src/script.hpp` lists the steps. A script's comments prepare its run:
 
 `12-big` opens a list of 18,000 manga and a manga with 5,000 chapters, and fails if an answer keeps the interface busy.
@@ -43,6 +46,8 @@ emulator, and `EMULATOR_SCRIPTS` chooses some. `app/src/script.hpp` lists the st
 | Comment | Means |
 |---|---|
 | `# after 02-reading` | Goes on with a copy of what that script left. Without it the data start empty |
+| `# also for drafts` | One of the few that a draft pull request runs |
+| `# alone` | Runs with nothing beside it, because it measures how smooth the app is |
 | `# offline`, `# slow` | No network, or 5 seconds for each answer |
 | `# library 1000` | So many invented manga in the library |
 | `# from 0.1` | A library as version 0.1 left it |
