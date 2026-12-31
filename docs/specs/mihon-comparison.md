@@ -57,7 +57,7 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Downloads, reading offline | Yes | No | Done (#8, #9) |
 | Download ahead while reading, remove after reading | Yes | No | Done, off unless chosen (#8) |
 | Categories | Yes | No | The library, and several manga at once: done. When a manga is added, and settings: #14 |
-| Backups | Yes | Yes, both ways, but the settings of sources | The rest: #15 (0.3) |
+| Backups | Yes | Yes, both ways, without Mihon's app settings | Done (#15) |
 | Automatic backups | Every 12 hours, keeps 4 | The same, while the app is open | Done (#31) |
 | Mark several chapters | Yes | One, or all before it | Done (#11) |
 | Leave out groups | Yes | No | 0.3 |

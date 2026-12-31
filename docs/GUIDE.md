@@ -131,7 +131,7 @@ in `switch/asobiyomi/backups`, as `asobiyomi_auto_` and the date. They are in th
 4. Install the extensions that the app names. The manga are there already, but only their extension can open them.
 
 The other way: press **X** on that screen, copy the new file to the phone, and choose "Restore backup" in Mihon. A backup shows everything you
-read, so be careful with whom you share it.
+read, and has the settings of your sources, also passwords that you entered there. Be careful with whom you share it.
 
 ## When something goes wrong
 

@@ -254,3 +254,66 @@ fn what_is_refused_changes_nothing() {
     assert_eq!(error(Value::Null), "not_found");
     assert_eq!(after(app).1, "");
 }
+
+fn settings_of(source: &Value, values: Vec<(&str, Setting)>) -> SourceSettings {
+    SourceSettings { key: format!("source_{source}"), values: values.into_iter().map(|(k, v)| (k.into(), v)).collect() }
+}
+
+/// The value the extension itself has for one of its settings.
+fn value(app: &App, source: &Value, key: &str) -> Value {
+    let list = app.ok("preferences", json!({ "source": source }))["preferences"].clone();
+    list.as_array().unwrap().iter().find(|p| p["key"] == key).unwrap()["value"].clone()
+}
+
+/// MangaDex has settings of all kinds that a user can change. Numbers are only what an extension notes for itself.
+#[test]
+fn settings_of_sources_come_and_go() {
+    let (app, _) = opened("backup-settings", DEX);
+    let sources = app.ok("sources", json!({}))["sources"].clone();
+    let source = sources.as_array().unwrap().iter().find(|s| s["language"] == "en").unwrap()["id"].clone();
+    app.ok("set_preference", json!({ "source": source, "key": "dataSaverV5_en", "value": true }));
+    app.ok("set_preference", json!({ "source": source, "key": "thumbnailQuality_en", "value": ".256.jpg" }));
+    let ours = |app: &App| made(app).1.source_settings.into_iter().find(|s| s.key == format!("source_{source}")).unwrap();
+    let has = |s: &SourceSettings, key: &str, value: Setting| assert!(s.values.contains(&(key.into(), value)), "{key}: {s:?}");
+    has(&ours(&app), "dataSaverV5_en", Setting::Switch(true));
+    has(&ours(&app), "thumbnailQuality_en", Setting::Text(".256.jpg".into()));
+
+    let numbers = [("whole", Setting::Int(5)), ("long", Setting::Long(5)), ("point", Setting::Float(0.1))];
+    let mut values = vec![("dataSaverV5_en", Setting::Switch(false)), ("thumbnailQuality_en", Setting::Int(3))];
+    values.extend(numbers.clone());
+    let other = SourceSettings { key: "source_77".into(), values: vec![("a".into(), Setting::Long(1))] };
+    let all = Others { source_settings: vec![settings_of(&source, values), other.clone()], ..Default::default() };
+    put(&app, "settings.tachibk", &file(&[one(vec![])], &all));
+    finished(&app, "restore", json!({ "file": "settings.tachibk" }));
+    // The open extension has them at once. One of another kind is left out.
+    assert_eq!(value(&app, &source, "dataSaverV5_en"), false);
+    assert_eq!(value(&app, &source, "thumbnailQuality_en"), ".256.jpg");
+    // Through the extension, which stores all of them anew, numbers stay what they were.
+    app.ok("set_preference", json!({ "source": source, "key": "dataSaverV5_en", "value": true }));
+    let app = app.restart();
+    let back = ours(&app);
+    has(&back, "dataSaverV5_en", Setting::Switch(true));
+    for (key, number) in numbers {
+        has(&back, key, number);
+    }
+    assert!(made(&app).1.source_settings.contains(&other), "those without an extension are kept");
+}
+
+#[test]
+fn settings_wait_for_their_extension() {
+    let (app, _) = opened("backup-settings-wait", DEX);
+    let sources = app.ok("sources", json!({}))["sources"].clone();
+    let source = sources.as_array().unwrap().iter().find(|s| s["language"] == "en").unwrap()["id"].clone();
+    app.ok("remove_extension", json!({ "package": DEX }));
+    let all = Others { source_settings: vec![settings_of(&source, vec![("dataSaverV5_en", Setting::Switch(true))])], ..Default::default() };
+    put(&app, "settings.tachibk", &file(&[one(vec![])], &all));
+    finished(&app, "restore", json!({ "file": "settings.tachibk" }));
+    assert_eq!(made(&app).1.source_settings, all.source_settings);
+    assert_eq!(app.install(DEX)["event"], "done");
+    assert_eq!(value(&app, &source, "dataSaverV5_en"), true);
+    // Used once: what the user changes afterwards stays, also through an update of the extension.
+    app.ok("set_preference", json!({ "source": source, "key": "dataSaverV5_en", "value": false }));
+    assert_eq!(app.install(DEX)["event"], "done");
+    assert_eq!(value(&app, &source, "dataSaverV5_en"), false);
+    assert_eq!(made(&app).1.source_settings.iter().filter(|s| s.key == all.source_settings[0].key).count(), 1);
+}

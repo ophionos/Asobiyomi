@@ -56,4 +56,5 @@ The behaviour to match is [Mihon](https://github.com/mihonapp/mihon)'s (Apache-2
   without sending it, and answered later. A limit of requests per second doesn't sleep meanwhile, and counts it once.
 - `vendor/dexvm/src/vm`: how long an extension paused by itself is counted (`pause`), and the members of a JSON object are matched
   without copying them, nor the names of a class's fields.
+- `vendor/dexvm-bridge/src/engine.rs` (`preference_json`): the numbers in an extension's settings keep their kind.
 - `vendor/dexvm-bridge/Cargo.toml`: paths, and no release profile.

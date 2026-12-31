@@ -12,7 +12,7 @@
   "when": "{}, {}",
   "progress": "{} of {} manga",
   "restore": "Restore this backup",
-  "restore_note": "Nothing you already have is removed.",
+  "restore_note": "Nothing you already have is removed. The settings of sources are taken from the backup.",
   "manga": "Manga",
   "categories": "Categories",
   "app_settings": "This backup also has Mihon's app settings. They are not used here.",

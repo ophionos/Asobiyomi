@@ -122,7 +122,7 @@ impl App {
     }
 
     /// Makes an extension's sources usable.
-    fn know(&mut self, e: &asobi_db::Extension) {
+    pub(crate) fn know(&mut self, e: &asobi_db::Extension) {
         self.sources.retain(|_, s| s.package != e.package);
         self.forget_answers();
         let list: Value = serde_json::from_str(&e.sources).unwrap_or_default();
@@ -471,6 +471,8 @@ impl App {
             l.save_extension(&row)
         })?;
         self.know(&row);
+        // It works without them too.
+        let _ = self.use_kept_settings();
         log::line(&format!("installed {} {}", row.package, row.version_name));
         Ok(())
     }
