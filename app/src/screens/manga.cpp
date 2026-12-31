@@ -4,9 +4,11 @@
 
 #include "../images.hpp"
 #include "../settings.hpp"
+#include "../ui/keeping.hpp"
 #include "downloads.hpp"
 #include "ui/TextFit.hpp"
 #include "reader.hpp"
+#include "source.hpp"
 
 using namespace brls::literals;
 
@@ -38,6 +40,17 @@ static brls::Label* text(float size, float top)
 static std::string fitted(brls::Label* label, const std::string& text, int lines, float width = BESIDE)
 {
     return snx::ui::fitLines(text, width, label->getFont(), label->getFontSize(), 1.35f, lines).text;
+}
+
+// A text that searches the source when it is chosen.
+static void searches(brls::Label* label, std::function<void()> run)
+{
+    label->setFocusable(true);
+    label->registerAction("manga/search_source"_i18n, brls::BUTTON_A, [run](brls::View*) {
+        run();
+        return true;
+    }, false, false, brls::SOUND_CLICK);
+    label->addGestureRecognizer(new brls::TapGestureRecognizer(label));
 }
 
 static brls::Button* wide(std::function<void()> run)
@@ -89,6 +102,9 @@ brls::View* MangaScreen::content()
     left->addView(genres = text(18, 16));
     left->addView(about = text(18, 10));
     genres->setTextColor(faint);
+    genres->setMinHeight(72); // for a finger
+    searches(people, [this] { choosePerson(); });
+    searches(genres, [this] { chooseGenre(); });
     // Focus on the text scrolls to it.
     about->setFocusable(true);
     left->setDefaultFocusedIndex(1);
@@ -111,7 +127,7 @@ brls::View* MangaScreen::content()
     right->addView(above);
     list = new List(List::Rows);
     list->onSelect = [this](size_t row) {
-        const size_t index = chapterOf[row];
+        const size_t index = rows.chapterOf[row];
         choosing ? pick(index) : openReader(manga["chapters"][index]["id"]);
     };
     place = new Switcher(list);
@@ -189,10 +205,27 @@ static std::string joined(const Json& list, const std::string& between)
 
 bool MangaScreen::complete(const Json& event)
 {
+    const bool rising = event.value("chapter_flags", int64_t(0)) & ASCENDING;
     for (const Json& chapter : event["chapters"])
     {
+        // A gap is before its chapter in reading order: below it, unless the first chapter is on top.
+        const int64_t skipped = chapter["skipped"];
+        const auto gap        = [&] {
+            if (skipped <= 0)
+                return;
+            Item note { words::amount("manga/missing", skipped) };
+            note.note = true;
+            coming.items.push_back(std::move(note));
+            coming.chapterOf.push_back(chapters.size());
+        };
+        if (rising)
+            gap();
+        coming.rowOf.push_back(coming.items.size());
+        coming.chapterOf.push_back(chapters.size());
+        coming.items.push_back(itemOf(chapter));
+        if (!rising)
+            gap();
         chapters.push_back(chapter);
-        items.push_back(itemOf(chapter));
     }
     return event.value("event", "") != "part";
 }
@@ -219,13 +252,13 @@ Item MangaScreen::itemOf(const Json& chapter) const
 std::optional<size_t> MangaScreen::current() const
 {
     const auto row = list->current();
-    return row && *row < chapterOf.size() ? std::optional(chapterOf[*row]) : std::nullopt;
+    return row && *row < rows.chapterOf.size() ? std::optional(rows.chapterOf[*row]) : std::nullopt;
 }
 
 void MangaScreen::showChapter(size_t index)
 {
-    if (index < rowOf.size())
-        list->change(rowOf[index], itemOf(manga["chapters"][index]));
+    if (index < rows.rowOf.size())
+        list->change(rows.rowOf[index], itemOf(manga["chapters"][index]));
 }
 
 void MangaScreen::downloads(const Json& event)
@@ -274,6 +307,7 @@ void MangaScreen::show(const Json& event)
         expected->setText(brls::getStr("manga/expected", words::day(manga["expected"])));
     expected->setVisibility(guessed ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
     genres->setText(joined(manga["genres"], ", "));
+    genres->setVisibility(manga["genres"].empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
     about->setText(fitted(about, manga["description"], 1000, TEXT));
 
     const bool favorite = manga["favorite"];
@@ -304,11 +338,12 @@ void MangaScreen::show(const Json& event)
 
 void MangaScreen::showChapters()
 {
-    std::vector<Item> items = std::exchange(this->items, {});
+    rows               = std::exchange(coming, {});
+    const size_t shown = rows.rowOf.size();
     const int64_t total = manga["total"];
     std::string words   = words::amount("manga/chapters", total);
-    if (static_cast<size_t>(total) > items.size())
-        words = brls::getStr("manga/filtered", items.size(), total);
+    if (static_cast<size_t>(total) > shown)
+        words = brls::getStr("manga/filtered", shown, total);
     const int64_t missing = manga["missing"];
     if (missing > 0)
         words = brls::getStr("manga/chapter_facts", words, words::amount("manga/missing", missing));
@@ -318,9 +353,9 @@ void MangaScreen::showChapters()
     count->setText(words);
     order->setText("\uE0E4 \uE0E5  " + (rising ? "manga/oldest_first"_i18n : "manga/newest_first"_i18n)); // L and R
     above->setVisibility(total > 0 ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
-    core::log("screen manga: " + std::to_string(items.size()) + " chapters" + (asking ? ", asking the source" : "")
+    core::log("screen manga: " + std::to_string(shown) + " chapters" + (asking ? ", asking the source" : "")
         + (rising ? ", oldest first" : ", newest first") + (missing > 0 ? ", " + std::to_string(missing) + " missing" : ""));
-    if (items.empty())
+    if (shown == 0)
     {
         list->set({});
         if (asking || (!asked && total == 0))
@@ -331,41 +366,17 @@ void MangaScreen::showChapters()
             place->status()->message("manga/no_chapters"_i18n, "");
         return;
     }
-    // A gap is before its chapter in reading order: below it, unless the first chapter is on top.
-    std::vector<Item> rows;
-    rows.reserve(items.size());
-    rowOf.clear();
-    chapterOf.clear();
-    for (size_t i = 0; i < items.size(); i++)
-    {
-        const int64_t skipped = manga["chapters"][i]["skipped"];
-        const auto gap        = [&] {
-            if (skipped <= 0)
-                return;
-            Item note { words::amount("manga/missing", skipped) };
-            note.note = true;
-            rows.push_back(std::move(note));
-            chapterOf.push_back(i);
-        };
-        if (rising)
-            gap();
-        rowOf.push_back(rows.size());
-        chapterOf.push_back(i);
-        rows.push_back(std::move(items[i]));
-        if (!rising)
-            gap();
-    }
-    if (rows.size() == list->size())
-        list->change(std::move(rows));
+    if (rows.items.size() == list->size())
+        list->change(std::move(rows.items));
     else
-        list->set(std::move(rows), true);
+        list->set(std::move(rows.items), true);
     if (!std::exchange(placed, true) && manga["next"].is_object())
     {
         // The first time, the list opens where the user is, if they have begun.
         const Json& chapters = manga["chapters"];
         for (size_t i = 0; manga["unread"] != manga["total"] && i < chapters.size(); i++)
             if (chapters[i]["id"] == manga["next"]["id"])
-                list->focusOn(rowOf[i]);
+                list->focusOn(rows.rowOf[i]);
     }
     place->showContent();
 }
@@ -384,23 +395,46 @@ void MangaScreen::read()
 
 void MangaScreen::favorite()
 {
+    if (manga.is_object())
+        keeping::turn(requests, id, manga, [this](bool) { load(false); });
+}
+
+// The source's own list of what fits: a genre, or someone's name.
+void MangaScreen::searchSource(const std::string& text, bool genre)
+{
+    requests.send({ { "request", "sources" } }, [this, text, genre](const Json& event) {
+        if (failed(event))
+            return complain(event);
+        for (const Json& source : event["sources"])
+            if (source["id"] == manga["source"])
+                return Screen::open(new SourceScreen(source, text, genre));
+        popups::message("errors/not_installed"_i18n);
+    });
+}
+
+void MangaScreen::choosePerson()
+{
     if (!manga.is_object())
         return;
-    const bool on     = !manga["favorite"].get<bool>();
-    const auto change = [this, on] {
-        requests.send({ { "request", "favorite" }, { "manga", id }, { "on", on } }, [this, on](const Json& event) {
-            if (failed(event))
-                return complain(event);
-            popups::message(on ? "manga/kept"_i18n : "manga/dropped"_i18n);
-            load(false);
-        });
-    };
-    if (on && !manga["others"].empty())
-        popups::ask(brls::getStr("manga/known_question", joined(manga["others"], ", ")), "manga/keep"_i18n, change);
-    else if (on)
-        change();
-    else
-        popups::ask("manga/drop_question"_i18n, "manga/drop"_i18n, change);
+    std::vector<popups::Choice> choices;
+    for (const char* who : { "author", "artist" })
+        if (const std::string name = manga[who]; !name.empty() && (choices.empty() || choices[0].label != name))
+            choices.push_back({ name, [this, name] { searchSource(name, false); } });
+    if (choices.size() == 1)
+        choices[0].run();
+    else if (!choices.empty())
+        popups::menu("manga/search_people"_i18n, choices);
+}
+
+void MangaScreen::chooseGenre()
+{
+    if (!manga.is_object())
+        return;
+    std::vector<popups::Choice> choices;
+    for (const std::string name : manga["genres"])
+        choices.push_back({ name, [this, name] { searchSource(name, true); } });
+    if (!choices.empty())
+        popups::menu("manga/search_genre"_i18n, choices);
 }
 
 void MangaScreen::mark(const std::vector<int64_t>& chapters, bool on)
