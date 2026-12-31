@@ -181,11 +181,24 @@ elif [ "$MODE" = screens ]; then
     source tools/script-wishes.sh
     EMULATOR_SCRIPTS="${EMULATOR_SCRIPTS:-$(grep -L '^# only on a PC' tests/screens/*.txt)}"
     taken=0 pictures=0
+    # As in test-screens.sh: "# after X" goes on with a copy of what X left, and a script without it starts on a card with only the store.
+    # The log stays, because it is checked as a whole.
+    LEFT="$WORK/left"
+    leave() { mkdir -p "$LEFT/$1" && cp -r "$CARD/." "$LEFT/$1/" && rm -f "$LEFT/$1/log.txt"; }
+    rm -rf "$LEFT/the-store" && leave the-store
     for script in $EMULATOR_SCRIPTS; do
+        name="$(basename "$script" .txt)"
+        before="$(sed -nE 's/^# after ([^ :]+).*/\1/p' "$script" | head -1)"
+        [ -d "$LEFT/${before:-the-store}" ] || { echo "WRONG $name: run $before first"; exit 1; }
+        find "$CARD" -mindepth 1 -maxdepth 1 ! -name log.txt -exec rm -rf {} +
+        cp -r "$LEFT/${before:-the-store}/." "$CARD/"
         tools/prepare-script.sh "$script" "$CARD" && chmod -R a+rwX "$CARD"
         # How long an answer keeps the interface busy says nothing here: an empty one takes up to 0.4 s.
         sed -i '/^never steps of an answer/d' "$CARD/script"
-        run_once "$(basename "$script" .txt)" no
+        run_once "$name" no
+        # Only what another script goes on with.
+        rm -rf "$LEFT/$name"
+        if grep -qE "^# after $name(:| |\$)" tests/screens/*.txt; then leave "$name"; fi
     done
 else
     run_once "$MODE" no
