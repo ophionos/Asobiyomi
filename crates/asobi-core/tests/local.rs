@@ -43,6 +43,16 @@ fn zipped(files: &[(&str, &[u8])], how: CompressionMethod) -> Vec<u8> {
     zip.finish().unwrap().into_inner()
 }
 
+fn pages(base: &Path, chapter: &str) -> Result<Vec<String>, asobi_core::Fail> {
+    local::Opened::new(base, chapter).map(|o| o.names().to_vec())
+}
+
+fn page(base: &Path, chapter: &str, name: &str) -> Result<Vec<u8>, asobi_core::Fail> {
+    let mut opened = local::Opened::new(base, chapter)?;
+    let index = opened.names().iter().position(|n| n == name).unwrap_or(usize::MAX);
+    opened.page(index)
+}
+
 fn code<T: std::fmt::Debug>(result: Result<T, asobi_core::Fail>) -> String {
     result.unwrap_err().code
 }
@@ -76,14 +86,14 @@ fn a_manga_of_folders_and_zips() {
     assert!(found.chapters.iter().all(|c| c.date_upload > 1_700_000_000_000));
     assert_eq!(found.unreadable, ["Chapter 4.cbz", "Chapter 3.cbr", "Book.epub"]);
 
-    assert_eq!(local::pages(&base, "Beta/Chapter 2").unwrap(), ["9.PNG", "10.png"]);
-    assert_eq!(local::page(&base, "Beta/Chapter 2", "10.png").unwrap(), b"ten");
-    assert_eq!(local::pages(&base, "Beta/Chapter 10.cbz").unwrap(), ["p/1.jpg", "p/2.jpg", "p/10.jpg"]);
-    assert_eq!(local::page(&base, "Beta/Chapter 10.cbz", "p/10.jpg").unwrap(), b"c");
-    assert_eq!(code(local::pages(&base, "Beta/Chapter 3.cbr")), "unreadable_file");
-    assert_eq!(code(local::pages(&base, "Beta/Book.epub")), "unreadable_file");
-    assert_eq!(code(local::pages(&base, "Beta/Chapter 99")), "not_found");
-    assert_eq!(code(local::page(&base, "Beta/Chapter 10.cbz", "p/11.jpg")), "not_found");
+    assert_eq!(pages(&base, "Beta/Chapter 2").unwrap(), ["9.PNG", "10.png"]);
+    assert_eq!(page(&base, "Beta/Chapter 2", "10.png").unwrap(), b"ten");
+    assert_eq!(pages(&base, "Beta/Chapter 10.cbz").unwrap(), ["p/1.jpg", "p/2.jpg", "p/10.jpg"]);
+    assert_eq!(page(&base, "Beta/Chapter 10.cbz", "p/10.jpg").unwrap(), b"c");
+    assert_eq!(code(pages(&base, "Beta/Chapter 3.cbr")), "unreadable_file");
+    assert_eq!(code(pages(&base, "Beta/Book.epub")), "unreadable_file");
+    assert_eq!(code(pages(&base, "Beta/Chapter 99")), "not_found");
+    assert_eq!(code(page(&base, "Beta/Chapter 10.cbz", "p/11.jpg")), "not_found");
     assert_eq!(local::cover(&base, "Beta").unwrap(), b"really a zip", "the first page of the first chapter");
 }
 
@@ -134,12 +144,12 @@ fn no_way_out_of_the_folder() {
         assert_eq!(code(local::chapters(&base, address, "")), "not_found", "{address}");
     }
     for address in ["../secret", "M/../../secret/chapter", "../secret/chapter", "M/..", "M/", "/c", "M", "M/c/1.png"] {
-        assert_eq!(code(local::pages(&base, address)), "not_found", "{address}");
+        assert_eq!(code(pages(&base, address)), "not_found", "{address}");
     }
     for name in ["../1.png", "../../../secret/chapter/1.png", &format!("{outside}/chapter/1.png"), ""] {
-        assert_eq!(code(local::page(&base, "M/c", name)), "not_found", "{name}");
+        assert_eq!(code(page(&base, "M/c", name)), "not_found", "{name}");
     }
-    assert_eq!(local::page(&base, "M/c", "1.png").unwrap(), b"fine");
+    assert_eq!(page(&base, "M/c", "1.png").unwrap(), b"fine");
 }
 
 #[test]
@@ -150,7 +160,7 @@ fn damaged_and_dishonest_zips() {
     let zeros = vec![0; 100 << 20];
     f.zip("M/bomb.cbz", &[("1.png", &zeros)]);
     drop(zeros);
-    assert_eq!(code(local::page(&base, "M/bomb.cbz", "1.png")), "unreadable_file");
+    assert_eq!(code(page(&base, "M/bomb.cbz", "1.png")), "unreadable_file");
 
     let whole = zipped(&[("1.png", &[7; 300]), ("ComicInfo.xml", b"<ComicInfo><Title>T</Title></ComicInfo>")], CompressionMethod::Stored);
     let mut wrong = 0;
@@ -160,10 +170,10 @@ fn damaged_and_dishonest_zips() {
         f.file("M/x.cbz", &damaged);
         f.file("M/y.cbz", &whole[..at]);
         let _ = local::chapters(&base, "M", "");
-        for name in local::pages(&base, "M/x.cbz").unwrap_or_default() {
-            wrong += usize::from(local::page(&base, "M/x.cbz", &name).is_ok_and(|p| p != [7; 300]));
+        for name in pages(&base, "M/x.cbz").unwrap_or_default() {
+            wrong += usize::from(page(&base, "M/x.cbz", &name).is_ok_and(|p| p != [7; 300]));
         }
-        assert!(local::pages(&base, "M/y.cbz").is_err(), "cut at {at}");
+        assert!(pages(&base, "M/y.cbz").is_err(), "cut at {at}");
     }
     assert_eq!(wrong, 0, "a changed page is noticed by its checksum");
 }
@@ -174,13 +184,13 @@ fn damaged_and_dishonest_zips() {
 fn a_folder_of_your_own() {
     let base = PathBuf::from(std::env::var("LOCAL").unwrap());
     let base = Path::new(&base);
-    let (mut chapters, mut unreadable, mut pages) = (0, 0, 0);
+    let (mut chapters, mut unreadable, mut page_count) = (0, 0, 0);
     let started = std::time::Instant::now();
     for manga in local::manga(base).unwrap() {
         let found = local::chapters(base, &manga, &manga).unwrap();
         chapters += found.chapters.len();
         unreadable += found.unreadable.len();
-        pages += found.chapters.iter().map(|c| local::pages(base, &c.url).unwrap().len()).sum::<usize>();
+        page_count += found.chapters.iter().map(|c| pages(base, &c.url).unwrap().len()).sum::<usize>();
     }
-    println!("{chapters} chapters, {pages} pages, {unreadable} unreadable, in {:?}", started.elapsed());
+    println!("{chapters} chapters, {page_count} pages, {unreadable} unreadable, in {:?}", started.elapsed());
 }

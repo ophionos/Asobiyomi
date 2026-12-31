@@ -298,9 +298,10 @@ fn in_step(days: &[Day], interval: i64) -> Day {
     if days.iter().filter(|d| off(best, **d) == 0).count() * 5 >= days.len() * 3 { best } else { days[0] }
 }
 
-/// Completed, cancelled or on hiatus: nobody waits for a chapter on a certain day.
+/// Completed, cancelled or on hiatus: nobody waits for a chapter on a certain day. Nor for
+/// the reader's own files: their dates say when they were copied.
 fn goes_on(m: &Manga) -> bool {
-    !matches!(m.info.status, 2 | 5 | 6)
+    m.source != asobi_db::LOCAL && !matches!(m.info.status, 2 | 5 | 6)
 }
 
 /// A moment of the expected day, and one of the day of the last chapter.
