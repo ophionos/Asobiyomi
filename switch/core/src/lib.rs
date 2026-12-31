@@ -12,6 +12,7 @@ extern "C" {
     fn asobi_heap_total() -> usize;
     fn asobi_heap_used() -> usize;
     fn asobi_online() -> c_int;
+    fn asobi_address() -> u32;
     fn asobi_random(out: *mut c_void, length: usize);
 }
 
@@ -23,6 +24,7 @@ pub extern "C" fn asobi_switch_prepare() {
         memory_used: || unsafe { asobi_heap_used() },
         memory_total: || unsafe { asobi_heap_total() },
         online: Some(|| unsafe { asobi_online() } != 0),
+        address: || Some(unsafe { asobi_address() }.to_ne_bytes()).filter(|a| *a != [0; 4]),
     });
 }
 

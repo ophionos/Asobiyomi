@@ -100,3 +100,9 @@ int asobi_online(void) {
     if (R_FAILED(nifmGetInternetConnectionStatus(NULL, NULL, &status))) return 0;
     return status == NifmInternetConnectionStatus_Connected;
 }
+
+// Its address in the Wi-Fi, in the order it is written. 0: it has none.
+uint32_t asobi_address(void) {
+    u32 address = 0;
+    return R_SUCCEEDED(nifmGetCurrentIpAddress(&address)) ? address : 0;
+}

@@ -39,7 +39,7 @@ pub(crate) type Pages = Arc<Vec<Page>>;
 
 pub(crate) struct App {
     pub(crate) dir: PathBuf,
-    platform: Platform,
+    pub(crate) platform: Platform,
     pub(crate) host: MakeHost,
     pub(crate) workers: Workers,
     pub(crate) pool: Pool,
@@ -127,6 +127,7 @@ pub(crate) fn run(inbox: Receiver<Message>, to_self: Sender<Message>, news: Send
     app.loads.stop();
     app.update.stop();
     app.tracking.stop.store(true, std::sync::atomic::Ordering::Relaxed);
+    app.close_door();
     app.workers.close();
     app.loads.pool.close();
     app.pool.close();

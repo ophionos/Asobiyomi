@@ -15,7 +15,7 @@
 //! extensions.rs, reading.rs, moving.rs, categories.rs, backups.rs, downloads.rs, updates.rs and tracking/mod.rs list the rest.
 //!
 //! Any request can end in `error` with a code in `error`, and sometimes `detail`: words from an extension or a site. Codes:
-//! `bad_request`, `unknown_request`, `busy`, `cancelled`, `no_thread`, `storage`, `no_library`, `not_found`, `not_a_backup`, `old_backup`, `not_logged_in`, `login_ended`; from the network
+//! `bad_request`, `unknown_request`, `busy`, `cancelled`, `no_thread`, `storage`, `no_library`, `not_found`, `not_a_backup`, `old_backup`, `not_logged_in`, `login_ended`, `no_wifi`, `no_door`; from the network
 //! `offline`, `no_such_site`, `certificate`, `clock`, `timeout`, `connection`, `too_large`, `bad_address`, `http` (`detail` is
 //! the status) and `browser`; from extensions `source`, `memory`, `not_installed`, `extension_broken`; and those in extensions.rs and
 //! categories.rs.
@@ -33,6 +33,7 @@ mod categories;
 mod chapter_file;
 mod chapter_names;
 mod diagnostics;
+mod door;
 mod downloads;
 mod expected;
 mod extensions;
@@ -81,11 +82,13 @@ pub struct Platform {
     pub memory_total: fn() -> usize,
     /// Whether there is an internet connection, where the system says so.
     pub online: Option<fn() -> bool>,
+    /// Where others in the same network find this device, or None without a network.
+    pub address: fn() -> Option<[u8; 4]>,
 }
 
 impl Default for Platform {
     fn default() -> Self {
-        Platform { name: "PC", memory_used: || 0, memory_total: || 0, online: None }
+        Platform { name: "PC", memory_used: || 0, memory_total: || 0, online: None, address: || Some([127, 0, 0, 1]) }
     }
 }
 

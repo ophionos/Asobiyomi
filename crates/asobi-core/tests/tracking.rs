@@ -4,6 +4,7 @@ mod app;
 use app::*;
 use asobi_testsites::tracking::{put, TOKEN};
 use serde_json::{json, Value};
+use std::io::{Read, Write};
 use std::time::{Duration, Instant};
 
 /// The user's list at the invented AniList.
@@ -129,4 +130,60 @@ fn what_is_read_goes_into_the_list() {
 
     let log = std::fs::read_to_string(app.dir.join("log.txt")).unwrap_or_default();
     assert!(!log.contains(TOKEN), "a login is in the log");
+}
+
+/// As a browser asks. The whole answer.
+fn visit(address: &str, method: &str, body: &str) -> String {
+    let (host, path) = address.split_once('/').unwrap();
+    let mut phone = std::net::TcpStream::connect(host).unwrap();
+    // In two pieces, as they may come.
+    write!(phone, "{method} /{path} HTTP/1.1\r\nHost: {host}\r\ncontent-length: {}\r\n\r\n", body.len()).unwrap();
+    std::thread::sleep(Duration::from_millis(50));
+    let _ = phone.write_all(body.as_bytes());
+    let mut answer = String::new();
+    let _ = phone.read_to_string(&mut answer);
+    answer
+}
+
+fn closes(address: &str) {
+    let started = Instant::now();
+    while std::net::TcpStream::connect(address.split_once('/').unwrap().0).is_ok() {
+        assert!(started.elapsed() < Duration::from_secs(5), "it stays open");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+#[test]
+fn a_phone_logs_in() {
+    let app = App::new("door");
+    let words = json!({ "title": "Log in <now>", "open": "Open", "paste": "Paste", "button": "Send", "sent": "Look at the console" });
+    let ask = || app.core.request(&json!({ "request": "track_door", "service": "anilist", "words": words }).to_string());
+    let id = ask();
+    let door = app.wait(id);
+    assert_eq!(door["event"], "door", "{door}");
+    let address = door["address"].as_str().unwrap();
+    // One that says nothing holds up nobody.
+    let _silent = std::net::TcpStream::connect(address.split_once('/').unwrap().0).unwrap();
+    let page = visit(address, "GET", "");
+    assert!(page.starts_with("HTTP/1.1 200") && page.contains("Log in &lt;now&gt;") && page.contains("anilist.co/api/v2/oauth/authorize"), "{page}");
+    let other = format!("{}/12345", address.split_once('/').unwrap().0);
+    assert!(visit(&other, "GET", "").starts_with("HTTP/1.1 404"));
+    assert!(visit(&other, "POST", &format!("login={TOKEN}")).starts_with("HTTP/1.1 404"));
+
+    assert!(visit(address, "POST", "login=+").contains("<form"), "nothing was pasted: the form again");
+    assert!(visit(address, "POST", "login=wrong").contains("Look at the console"));
+    let refused = app.wait(id);
+    assert_eq!((&refused["event"], &refused["error"]), (&json!("refused"), &json!("login_ended")));
+    visit(address, "POST", &format!("login=https%3A%2F%2Fanilist.co%2Fapi%2Fv2%2Foauth%2Fpin%23access_token%3D{TOKEN}%26expires_in%3D9%0D%0A"));
+    let done = app.wait(id);
+    assert_eq!((&done["event"], &done["user"]), (&json!("done"), &json!("Reader")));
+    closes(address);
+
+    // The screen was left, or another one was opened instead.
+    let (first, second) = (ask(), ask());
+    let address = app.wait(second)["address"].as_str().unwrap().to_string();
+    app.core.cancel(first);
+    app.core.cancel(second);
+    closes(&address);
+    assert!(!std::fs::read_to_string(app.dir.join("log.txt")).unwrap_or_default().contains(TOKEN));
 }

@@ -4,6 +4,7 @@
 //! |---|---|
 //! | `trackers` | `trackers`: a list of `service`, `name`, `user` (null: not logged in), `ended`: the service no longer accepts the login, `waiting`: how many manga it wasn't told about yet, `login`: the address of the page to log in |
 //! | `track_login` with `service`, `token` | `done` with `user` |
+//! | `track_door` with `service` and `words` (`title`, `open`, `paste`, `button`, `sent`): a page for a phone in the same Wi-Fi, until someone has logged in there or this is cancelled | `door` with `address`, to be typed on the phone; `refused` with `error` for each login that is no good; `done` with `user` |
 //! | `track_logout` with `service`: the links stay | `done` |
 //! | `track_find` with `service`, `query` | `found`: a list of `id`, `title`, `cover`, `kind`, `year`, `chapters` (0: nobody knows) |
 //! | `tracks` with `manga`, perhaps `refresh`: ask the services | `tracks`: a list of `service`, `name`, `title`, `url`, `total`, `status`, `read`, `score` (of 100), `waiting` |
@@ -12,11 +13,12 @@
 //! | `untrack` with `manga`, `service`, perhaps `there`: takes it out of the list at the service too | `tracks` |
 //!
 //! A `status` is `reading`, `completed`, `on_hold`, `dropped`, `planned` or `rereading`.
-//! Errors of their own: `not_logged_in`, `login_ended`.
+//! Errors of their own: `not_logged_in`, `login_ended`, `no_wifi`, `no_door`.
 
 mod anilist;
 
 use crate::app::{read_json, replace_file, App};
+use crate::door::Door;
 use crate::limits::{TRACKING_BUSY, TRACKING_WAIT};
 use crate::network::Stop;
 use crate::{log, Fail, Reply};
@@ -24,6 +26,7 @@ use asobi_db::{now_ms, Pending, Track};
 use asobi_engine::{Host, HttpRequest};
 use serde_json::{json, Value};
 use std::path::Path;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -151,6 +154,15 @@ impl Ask<'_> {
     }
 }
 
+/// The login in what someone copied: the login alone, or the address of the page that they were sent to.
+fn token_in(text: &str) -> String {
+    let text: String = text.split_whitespace().collect();
+    match text.split_once("access_token=") {
+        Some((_, rest)) => rest.split('&').next().unwrap_or_default().into(),
+        None => text,
+    }
+}
+
 fn whole(v: &Value) -> i64 {
     v.as_i64().or_else(|| v.as_f64().map(|f| f as i64)).unwrap_or(0)
 }
@@ -187,6 +199,8 @@ pub(crate) struct Tracking {
     pub stop: Stop,
     /// Not before this.
     until: Option<Instant>,
+    /// The page for a phone. One at a time.
+    door: Option<Door>,
 }
 
 impl Tracking {
@@ -253,7 +267,7 @@ impl App {
                 self.show_tracks(reply, manga, r["refresh"] == true);
                 return None;
             }
-            "track_login" | "track_logout" | "track_find" | "track" | "track_set" | "untrack" => Service::named(&r["service"]),
+            "track_login" | "track_door" | "track_logout" | "track_find" | "track" | "track_set" | "untrack" => Service::named(&r["service"]),
             _ => return Some(reply),
         };
         let service = match result {
@@ -265,6 +279,7 @@ impl App {
         };
         match name {
             "track_login" => self.track_login(reply, service, r["token"].as_str().unwrap_or_default().trim().to_string()),
+            "track_door" => self.track_door(reply, service, &r["words"]),
             "track_logout" => {
                 let saved = self.set_account(service, Value::Null);
                 reply.end("done", saved.map(|()| json!({})));
@@ -349,9 +364,49 @@ impl App {
         Ok(json!({ "trackers": SERVICES.iter().map(one).collect::<Vec<_>>() }))
     }
 
+    fn track_door(&mut self, reply: Reply, service: Service, words: &Value) {
+        self.close_door();
+        let Some(address) = (self.platform.address)() else { return reply.error("no_wifi") };
+        let reply = Arc::new(reply);
+        let (back, answer) = (self.back.clone(), reply.clone());
+        let pasted = move |text: String| {
+            let answer = answer.clone();
+            back.run(move |app| app.track_pasted(answer, service, &text));
+        };
+        let open = Door::open(address, service.login(), words, reply.clone(), pasted);
+        match open {
+            Ok(door) => self.tracking.door = Some(door),
+            Err(fail) => reply.fail(&fail),
+        }
+    }
+
+    pub(crate) fn close_door(&mut self) {
+        self.tracking.door = None;
+    }
+
+    /// Someone pasted a login on their phone.
+    fn track_pasted(&mut self, reply: Arc<Reply>, service: Service, text: &str) {
+        if reply.cancelled() {
+            return;
+        }
+        self.check_login(reply.stop.clone(), service, token_in(text), move |app, done| match done {
+            Ok(facts) => {
+                if let Some(door) = &app.tracking.door {
+                    door.end();
+                }
+                reply.send("done", facts);
+            }
+            Err(fail) => reply.send("refused", json!({ "error": fail.code, "detail": fail.detail })),
+        });
+    }
+
     fn track_login(&mut self, reply: Reply, service: Service, token: String) {
+        self.check_login(reply.stop.clone(), service, token, move |_, done| reply.end("done", done));
+    }
+
+    fn check_login(&mut self, stop: Stop, service: Service, token: String, then: impl FnOnce(&mut App, Result<Value, Fail>) + Send + 'static) {
         let back = self.back.clone();
-        self.pool.run(reply.stop.clone(), move |host| {
+        self.pool.run(stop, move |host| {
             let user = service.user(&mut Ask { host, token: token.clone() });
             back.run(move |app| {
                 let done = user.and_then(|user| {
@@ -359,7 +414,7 @@ impl App {
                     Ok(json!({ "user": user.name }))
                 });
                 log::line(&format!("{}: {}", service.name(), if done.is_ok() { "logged in" } else { "not logged in" }));
-                reply.end("done", done);
+                then(app, done);
                 app.tracking.until = None;
                 app.send_tracks();
             });
@@ -589,6 +644,13 @@ mod tests {
         assert_eq!(day(0), (1970, 1, 1));
         for (date, ms) in [((2000, 2, 29), 951_782_400_000), ((2026, 12, 31), 1_798_675_200_000), ((1969, 12, 31), -DAY)] {
             assert_eq!((from_day(date.0, date.1, date.2), day(ms), day(ms + DAY - 1)), (ms, date, date));
+        }
+    }
+
+    #[test]
+    fn what_was_copied() {
+        for text in ["abc.def", " abc.\n def ", "https://anilist.co/api/v2/oauth/pin#access_token=abc.def&token_type=Bearer"] {
+            assert_eq!(token_in(text), "abc.def");
         }
     }
 

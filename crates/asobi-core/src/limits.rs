@@ -35,6 +35,9 @@ pub const DOWNLOAD_AGAIN: [u64; 2] = [2, 6];
 /// Without a network, downloads try again after this.
 pub const DOWNLOADS_WAIT: std::time::Duration = std::time::Duration::from_secs(60);
 
+/// The page for a phone (door.rs) needs little: it only passes on what was sent.
+pub const DOOR_STACK: usize = 128 << 10;
+
 /// Without a network, tracking services are told after this.
 pub const TRACKING_WAIT: std::time::Duration = std::time::Duration::from_secs(5 * 60);
 /// The same when a service has a problem, or says that it was asked too often. AniList then wants a minute.
