@@ -32,7 +32,7 @@ void MoveSourcesScreen::load()
     requests.send({ { "request", "library_sources" } }, [this](const Json& event) {
         if (failed(event))
             return place->status()->error("move", event, [this] { load(); });
-        sources = event["sources"];
+        sources = words::sources(event);
         std::vector<Item> items;
         for (const Json& source : sources)
         {

@@ -213,7 +213,7 @@ void LibraryTab::empty()
         return place->status()->message("categories/none_here"_i18n, "categories/none_here_hint"_i18n);
     // What to do next depends on how far the user is.
     requests.send({ { "request", "sources" } }, [this](const Json& event) {
-        if (!failed(event) && !event["sources"].empty())
+        if (!failed(event) && !std::all_of(event["sources"].begin(), event["sources"].end(), words::isEmpty))
             return place->status()->message("library/empty"_i18n, "library/empty_hint"_i18n, "library/to_browse"_i18n,
                 [] { MainScreen::go(MainScreen::Browse); });
         requests.send({ { "request", "stores" } }, [this](const Json& event) {
