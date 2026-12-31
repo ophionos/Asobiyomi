@@ -100,6 +100,7 @@ class CoverGrid : public brls::ScrollingFrame {
     void release(GridCell* cell);  // unbind it, take it out of the content, into the pool
     void releaseAll();
     bool hasFocus() const;         // the focus is on one of the cells
+    float offsetFor(std::size_t index) const;  // the scroll position with the item's row in the middle
     void scrollTo(std::size_t index);
     void measure();                // the layout for this width and these metrics
 

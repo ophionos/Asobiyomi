@@ -41,6 +41,7 @@ mod pool;
 mod reading;
 pub mod signature;
 pub mod stores;
+mod titles;
 mod updates;
 mod workers;
 

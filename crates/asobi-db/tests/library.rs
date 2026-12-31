@@ -118,11 +118,14 @@ fn progress_and_history() {
     // One row for each manga: its last chapter.
     assert_eq!(h.iter().map(|h| (h.manga, h.chapter)).collect::<Vec<_>>(), [(ids[0], a[0].id), (ids[1], b[1].id)]);
     assert_eq!(l.history(h[0].read_at, 10).unwrap().len(), 1, "the next part of the list");
+    l.set_favorite(ids[0], true).unwrap();
+    assert_eq!(l.library().unwrap()[0].last_read, Some(a[0].info.name.clone()));
     let done = l.chapter(a[1].id).unwrap().unwrap();
     assert!(done.read && done.last_page == 0);
     l.save_progress(a[1].id, 4, false, 10).unwrap();
     assert!(l.chapter(a[1].id).unwrap().unwrap().read, "reading again doesn't make it unread");
     l.forget_history(Some(ids[0])).unwrap();
+    assert_eq!(l.library().unwrap()[0].last_read, None);
     assert_eq!(l.history(i64::MAX, 10).unwrap().len(), 1);
     assert!(l.chapter(a[1].id).unwrap().unwrap().read);
 }

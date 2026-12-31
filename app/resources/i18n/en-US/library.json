@@ -10,6 +10,8 @@
   "only_started": "Started",
   "only_bookmarked": "With bookmarks",
   "only_completed": "Completed by its author",
+  "last_read": "Last read: {}",
+  "not_started": "Not started",
   "none_fit": "No manga in your library fits what you chose to show",
   "sort_title": "By title",
   "sort_added": "Added last",

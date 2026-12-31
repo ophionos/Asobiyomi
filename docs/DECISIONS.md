@@ -200,3 +200,7 @@ don't concern us. While something is fetched, the console doesn't fall asleep by
 **D49. Two settings for how manga are shown, as in Mihon.** (2026-12-31) Compact grid, comfortable grid or list: one choice for the library, one
 shared by all sources. Mihon keeps them apart too. It starts with the compact grid; we start with the comfortable one, which was the only
 one until now, so an update changes nobody's screen. The search in all sources keeps its rows, because Mihon gives no choice there either.
+
+**D50. One accent color, and it is the blue.** (2026-12-31, owner asked for one; the color is our choice) borealis marks what is chosen in blue and the
+focus in cyan, or mint and cyan in the dark, and our tags had a third color. Now the open tab, the focus, the main button and the unread count
+share one: a strong blue on light, a pale one on dark, so that both can be read. Neutral tags ("In library") stay dark. The logo keeps its yellow (D40).
