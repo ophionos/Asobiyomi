@@ -61,7 +61,7 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Mark several chapters | Yes | One, or all before it | Done (#11) |
 | Leave out groups | Yes | No | 0.3 |
 | Warn when a manga is already there from another source | Yes | No | Done (#11) |
-| Move to another source | One, or many at once | No | One (#19), the rest is under way |
+| Move to another source | One, or many at once | No | Done (#19): one after the other, also when the extension is gone |
 | Notes, own cover, statistics | Yes | No | Later, when someone asks |
 | Local files | Yes | No | #16 |
 | Several manga at once: read, download, remove | Yes | No | Done (#47); their categories: #14 |

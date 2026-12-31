@@ -1,0 +1,72 @@
+# after 03-sources: the extension of the library's manga is removed, and its manga move from the list of that source. The first stays there too.
+# library 2
+wait screen library: 3
+repeat 4 press down
+wait screen extensions
+press right
+press Y
+wait question: Remove
+sleep 500
+press right
+press A
+wait screen extensions
+sleep 800
+press left
+press up
+wait screen browse
+press right
+sleep 500
+press -
+wait menu: More
+sleep 500
+repeat 5 press down
+picture menu
+press A
+wait screen move: 1 sources
+sleep 500
+picture sources
+press A
+wait screen move: 3 manga
+sleep 1500
+picture manga
+press down
+press A
+wait screen search
+sleep 3000
+type title
+press X
+wait screen search
+sleep 3000
+picture results
+# The first source's own row, then all its results.
+press A
+wait screen source
+sleep 1500
+press A
+wait question: Move to
+sleep 600
+picture question
+press right
+press A
+wait message: Both are in your library
+wait screen move: 3 manga
+sleep 800
+press down
+press A
+wait screen search
+sleep 3000
+press down
+press A
+wait question: Move to
+sleep 600
+press up
+press A
+wait message: Moved to the new source
+wait screen move: 2 manga
+sleep 800
+picture one-left
+press B
+wait screen move: 
+sleep 800
+picture sources-after
+quit
