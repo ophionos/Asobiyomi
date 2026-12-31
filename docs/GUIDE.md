@@ -135,6 +135,7 @@ Deleting the folder removes everything.
 | Message or problem | Try |
 |---|---|
 | The source needs your username and password | Open the source, press − (More), then "Source settings". Enter them there |
+| A site no longer lets you in, or a login went wrong | **Extensions**: open the extension's menu with A, then "Delete cookies". **Settings > Delete all cookies** does it for all sites |
 | The site wants you to log in with a browser | The app can't do this yet. Use another source, or a manga there that needs no account |
 | The site wants to check your browser | The app can't do this yet. Use another source |
 | A new chapter or manga is missing | The app asks a site again only after a while: a day for a manga, up to an hour for a list. In a manga or a source press − (More), then "Refresh" |

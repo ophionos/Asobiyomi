@@ -260,7 +260,7 @@ impl App {
         });
     }
 
-    fn save_cookies(&mut self) {
+    pub(crate) fn save_cookies(&mut self) {
         let now = asobi_engine::save_cookies();
         if now != self.cookies {
             match replace_file(&self.dir.join("cookies.json"), now.as_bytes()) {

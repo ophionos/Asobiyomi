@@ -88,8 +88,8 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Search in all sources: pinned ones, or only those with results | Yes | All of them | Done (#50) |
 | Search by a genre or author from a manga's page | Yes | No | Done (#50) |
 | Incognito mode | For the app, or for single extensions | No | Done for the app (#51) |
-| Light or dark, black, colours, how dates look | Settings | Light or dark as the console | #58 |
-| Delete the cookies of an extension | Yes | No | #59 |
+| Light or dark, black, colours, how dates look | Settings | Light or dark as the console | Done, without other colours (#58, D50) |
+| Delete the cookies of an extension | Yes | No | Done (#59) |
 | Log in and pass checks in a browser | Yes | No | Left out (README.md) |
 | DNS over HTTPS, own user agent | Yes | No | When someone asks |
 | App lock, widgets, notifications, updates in the background | Yes | - | Never: not on a Switch, or the console does it |
