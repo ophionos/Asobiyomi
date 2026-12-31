@@ -24,6 +24,9 @@ class MangaScreen : public Screen
     void show(const Json& event);
     void showChapters();
     void favorite();
+    void choosePerson();
+    void chooseGenre();
+    void searchSource(const std::string& text, bool genre);
     void read();
     void markMenu();
     void mark(const std::vector<int64_t>& chapters, bool on);

@@ -36,6 +36,10 @@ press up
 wait screen browse
 press right
 press -
+wait menu
+sleep 500
+repeat 2 press down
+press A
 wait choices
 picture languages
 press B
@@ -55,6 +59,7 @@ picture filters
 press B
 press -
 picture source-menu
+press down
 press A
 wait screen source settings
 sleep 500

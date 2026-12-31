@@ -1,0 +1,78 @@
+# after 03-sources: into the library from a list, sources that are hidden or left out of a search, and a genre and an author that search.
+wait screen library: 1
+repeat 3 press down
+wait screen browse
+press right
+# The second source in the list. Added from its list, without opening the manga, and taken out again.
+repeat 2 press down
+press A
+wait screen source
+sleep 1500
+press right
+press -
+wait menu
+sleep 500
+picture source-keep
+press A
+wait message: Added to your library
+sleep 800
+picture source-added
+press -
+wait menu
+sleep 500
+press A
+wait question: Remove this manga
+sleep 500
+press right
+press A
+wait message: Removed from your library
+press -
+wait menu
+sleep 500
+press A
+wait message: Added to your library
+# A genre: this source has a filter with that name.
+press A
+wait screen manga
+wait screen manga: 300 chapters
+sleep 1000
+press left
+repeat 2 press down
+sleep 500
+picture genres
+press A
+wait menu: Search the source for a genre
+sleep 500
+picture genres-menu
+press A
+wait a genre: with a filter
+wait screen source
+sleep 1500
+picture genre-found
+press B
+sleep 500
+press B
+sleep 500
+press B
+wait screen browse
+# An author and an artist: both are offered.
+sleep 500
+press down
+press A
+wait screen source
+sleep 1500
+press A
+wait screen manga: 300 chapters
+sleep 1000
+press up
+sleep 500
+picture people
+press A
+wait menu: Search the source for
+sleep 500
+picture people-menu
+press A
+wait screen source
+sleep 1500
+picture author-found
+quit
