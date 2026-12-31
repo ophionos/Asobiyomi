@@ -5,7 +5,7 @@ repeat 5 press down
 wait screen settings
 press right
 # The row above how often, counted from the end.
-repeat 50 press down
+repeat 80 press down
 repeat 7 press up
 sleep 500
 picture row

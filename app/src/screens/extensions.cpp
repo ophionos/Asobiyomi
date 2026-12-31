@@ -168,9 +168,10 @@ void ExtensionsTab::select(size_t index)
         if (failed(event))
             return complain(event);
         std::vector<popups::Choice> choices;
+        // Many languages at once: only those that are shown. One of the nine is for local files.
         for (const Json& source : event["sources"])
         {
-            if (source["package"] != e["package"] || (event["sources"].size() > 8 && !settings::showsLanguage(source["language"])))
+            if (source["package"] != e["package"] || (event["sources"].size() > 9 && !settings::showsLanguage(source["language"])))
                 continue;
             const std::string name = brls::getStr("extensions/source", source["name"].get<std::string>(), words::language(source["language"]));
             choices.push_back({ name, [source] { Screen::open(new SourceScreen(source)); } });

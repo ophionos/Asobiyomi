@@ -22,7 +22,7 @@
 //!
 //! `manga` holds what is stored about it, its `chapters` in the order to show them, and `next`: the chapter to continue with. `missing`:
 //! how many chapters the source left out, and `skipped` in a chapter: how many of them before it (missing.rs). Both only where the order
-//! goes by number or source, and not with the setting `hide_missing`. `expected`: a
+//! goes by number or source, and not with the setting `hide_missing`. `unreadable`: names of files that can't be opened. `expected`: a
 //! moment of the day on which the next one is likely to come (expected.rs), or null. `old`: a visit should ask the source. `others`: sources from which the library has a manga of the same title.
 //!
 //! With `parts`, long lists of manga (`browse`) and chapters (`manga`, `flags`) come as several events `part`, and what is left in
@@ -34,6 +34,7 @@ use crate::cache::{key, Cache};
 use crate::downloads::ids;
 use crate::kept_lists::{send_list, Which};
 use crate::limits::{HISTORY, LIST_PART, MANGA_OLD};
+use crate::local::SOURCE;
 use crate::network::{get, spent, Stop};
 use crate::page_loads::Place;
 use crate::{chapter_names, lock, log, missing, titles, Fail, Reply};
@@ -63,7 +64,8 @@ const HOW_SHOWN: i64 = 0x37F;
 /// What the library can be narrowed down to: only those that fit, or only those that don't.
 type Fits = fn(&LibraryEntry) -> bool;
 const FILTERS: &[(&str, Fits)] = &[
-    ("downloaded", |e| e.downloaded > 0),
+    // Files on the card are as good as downloaded.
+    ("downloaded", |e| e.downloaded > 0 || e.manga.source == SOURCE),
     ("unread", |e| e.manga.unread > 0),
     ("started", started),
     ("bookmarked", |e| e.bookmarked),
@@ -98,7 +100,7 @@ fn stored(m: asobi_engine::Manga) -> MangaInfo {
     }
 }
 
-fn for_source(m: &MangaInfo) -> asobi_engine::Manga {
+pub(crate) fn for_source(m: &MangaInfo) -> asobi_engine::Manga {
     let m = m.clone();
     asobi_engine::Manga {
         url: m.url,
@@ -125,7 +127,7 @@ fn stored_chapter(c: asobi_engine::Chapter, title: &str) -> ChapterInfo {
     }
 }
 
-fn chapter_for_source(c: &ChapterInfo) -> asobi_engine::Chapter {
+pub(crate) fn chapter_for_source(c: &ChapterInfo) -> asobi_engine::Chapter {
     let c = c.clone();
     asobi_engine::Chapter {
         url: c.url,
@@ -159,6 +161,11 @@ fn shown(c: &Chapter, flags: i64) -> bool {
         || flags & NOT_BOOKMARKED != 0 && c.bookmark)
 }
 
+/// Which of the user's filters for chapters mean something here: whether they are downloaded doesn't for files on the card.
+fn filters(m: &Manga) -> i64 {
+    if m.source == SOURCE { m.chapter_flags & !(ONLY_DOWNLOADED | NOT_DOWNLOADED) } else { m.chapter_flags }
+}
+
 fn genres(m: &Manga) -> Vec<&str> {
     m.info.genre.split(',').map(str::trim).filter(|g| !g.is_empty()).collect()
 }
@@ -171,11 +178,12 @@ pub(crate) fn ask_for_update(extension: Result<&Extension, &Error>, m: &Manga) -
 /// Whether a visit should ask the source: when something is missing, or after a day. The console's clock may have been set back.
 pub(crate) fn is_old(m: &Manga, now: i64) -> bool {
     let age = now - m.asked_at;
-    !m.initialized || m.chapters == 0 || !(0..MANGA_OLD.as_millis() as i64).contains(&age)
+    // Files are looked at each time: there is no site to be spared.
+    m.source == SOURCE || !m.initialized || m.chapters == 0 || !(0..MANGA_OLD.as_millis() as i64).contains(&age)
 }
 
 /// In parts if the interface can take them: it draws between two of them.
-fn send_manga(reply: &Reply, facts: Result<Value, Fail>, parts: bool) {
+pub(crate) fn send_manga(reply: &Reply, facts: Result<Value, Fail>, parts: bool) {
     let mut facts = match facts {
         Ok(facts) => facts,
         Err(fail) => return reply.fail(&fail),
@@ -290,7 +298,9 @@ impl App {
         let id = |key: &str| r[key].as_i64().unwrap_or_default();
         let done = |result: Result<(), Fail>, reply: &Reply| reply.end("done", result.map(|()| json!({})));
         match name {
+            "browse" if id("source") == SOURCE => self.browse_local(reply, r),
             "browse" => self.browse(reply, r),
+            "filters" if id("source") == SOURCE => reply.send("filters", json!({ "filters": [] })),
             "filters" => {
                 let source = id("source");
                 match self.package_of(source) {
@@ -341,8 +351,13 @@ impl App {
                 done(marked.and_then(|()| if on { self.marked_as_read(&chapters, &manga) } else { Ok(()) }), &reply);
             }
             "bookmark" => done(self.library(|l| l.set_bookmark(&ids(&r["chapters"]), r["on"] == true)), &reply),
-            "reading_ended" => done(self.reading_ended(), &reply),
+            "reading_ended" => {
+                self.local.close(&self.pool);
+                done(self.reading_ended(), &reply);
+            }
             "ahead" => match self.stored_chapter(id("chapter")) {
+                // They are on the card.
+                Ok((_, manga)) if manga.source == SOURCE => reply.send("done", json!({})),
                 Ok((chapter, manga)) => {
                     let place = self.place(&chapter, &manga);
                     self.ahead(reply, place, id("from").max(0) as usize, id("count").max(0) as usize);
@@ -466,15 +481,14 @@ impl App {
         if same.is_empty() { Ok(()) } else { self.library(|l| l.set_read(&same, true)) }
     }
 
-    fn manga_facts(&mut self, id: i64) -> Result<Value, Fail> {
+    pub(crate) fn manga_facts(&mut self, id: i64) -> Result<Value, Fail> {
         let m = self.stored_manga(id)?;
-        let known = self.library(|l| l.source_name(m.source))?;
-        let (source, language) = known.unwrap_or_default();
+        let (source, language) = self.name_of(m.source)?;
         // Where else the library has it from. Only of interest before it is added.
         let mut others = Vec::new();
         if m.favorite_at.is_none() {
             for (_, source) in self.library(|l| l.same_title(id))? {
-                others.push(self.library(|l| l.source_name(source))?.unwrap_or_default().0);
+                others.push(self.name_of(source)?.0);
             }
         }
         let flags = m.chapter_flags;
@@ -488,7 +502,7 @@ impl App {
         for (c, gap) in chapters.iter().zip(gaps) {
             // A gap before a hidden chapter is told at the next one.
             skipped += gap;
-            if shown(c, flags) {
+            if shown(c, filters(&m)) {
                 let mut c = chapter_json(c);
                 c["skipped"] = std::mem::take(&mut skipped).into();
                 list.push(c);
@@ -498,19 +512,32 @@ impl App {
             list.reverse();
         }
         Ok(json!({ "id": id, "source": m.source, "source_name": source, "language": language,
-            "installed": self.sources.contains_key(&m.source), "title": m.info.title, "author": m.info.author,
+            "installed": m.source == SOURCE || self.sources.contains_key(&m.source), "unreadable": self.local.unreadable(id), "title": m.info.title, "author": m.info.author,
             "artist": m.info.artist, "description": plain_text(&m.info.description), "genres": genres(&m), "status": m.info.status,
             "favorite": m.favorite_at.is_some(), "complete": m.initialized, "old": is_old(&m, now_ms()), "total": m.chapters, "unread": m.unread,
             "missing": if says_missing { missing::in_all(&chapters) } else { 0 }, "downloads": downloads, "chapter_flags": flags, "reader_flags": m.reader_flags, "chapters": list, "next": next,
             "expected": self.expected(&m, &chapters), "others": others }))
     }
 
+    /// A source's name and language. Files on the card have none: what they are called is up to the interface.
+    pub(crate) fn name_of(&mut self, source: i64) -> Result<(String, String), Fail> {
+        if source == SOURCE { Ok(Default::default()) } else { Ok(self.library(|l| l.source_name(source))?.unwrap_or_default()) }
+    }
+
     fn refresh(&mut self, reply: Reply, id: i64, parts: bool) {
-        let found = self.stored_manga(id).and_then(|m| Ok((self.package_of(m.source)?, m)));
+        let found = self.stored_manga(id).and_then(|m| {
+            if m.source == SOURCE {
+                return Ok((String::new(), m));
+            }
+            Ok((self.package_of(m.source)?, m))
+        });
         let (package, manga) = match found {
             Ok(found) => found,
             Err(fail) => return reply.fail(&fail),
         };
+        if manga.source == SOURCE {
+            return self.refresh_local(reply, manga, parts);
+        }
         let back = self.back.clone();
         let mut steps = Steps::start();
         self.workers.run(&package, reply.stop.clone(), move |extension| {
@@ -610,7 +637,7 @@ impl App {
             let mut all = whole.clone();
             // As in Mihon: hidden ones are left out unless the user wants them.
             let (read, hidden) = (self.is_on("skip_read"), self.settings["values"]["skip_hidden"] != false);
-            all.retain(|c| c.id == id || !(read && c.read || hidden && !shown(c, m.chapter_flags)));
+            all.retain(|c| c.id == id || !(read && c.read || hidden && !shown(c, filters(&m))));
             let at = all.iter().position(|c| c.id == id).unwrap_or_default();
             let languages = self.languages();
             let beside = |forward| step(&all, at, forward, &languages).map(|i| &all[i]);
@@ -624,7 +651,8 @@ impl App {
             };
             let (previous, next) = (beside(false), beside(true));
             let facts = json!({ "chapter": after(&c, previous), "previous": previous.map(chapter_json), "next": next.map(|n| after(n, Some(&c))),
-                "manga": { "id": m.id, "title": m.info.title, "genres": genres(&m), "reader_flags": m.reader_flags }, "online": self.online() });
+                "manga": { "id": m.id, "title": m.info.title, "genres": genres(&m), "reader_flags": m.reader_flags },
+                "online": m.source == SOURCE || self.online() });
             Ok((self.library(|l| l.download(id))?, c, m, facts))
         });
         let (download, chapter, manga, mut facts) = match found {
@@ -643,6 +671,9 @@ impl App {
                     app.pages(reply, id);
                 });
             });
+        }
+        if manga.source == SOURCE {
+            return self.local_pages(reply, chapter.info.url, facts);
         }
         let package = match self.package_of(manga.source) {
             Ok(package) => package,
@@ -681,12 +712,14 @@ impl App {
         let fresh = r["fresh"] == true;
         match r["kind"].as_str() {
             Some("cover") => match self.stored_manga(r["manga"].as_i64().unwrap_or_default()) {
+                Ok(manga) if manga.source == SOURCE => self.local_cover(reply, manga.info.url),
                 Ok(manga) => self.cover(reply, manga, fresh),
                 Err(fail) => reply.fail(&fail),
             },
             Some("page") => {
                 let index = r["index"].as_u64().unwrap_or_default() as usize;
                 match self.stored_chapter(r["chapter"].as_i64().unwrap_or_default()) {
+                    Ok((chapter, manga)) if manga.source == SOURCE => self.local_page(reply, chapter.info.url, index, fresh),
                     Ok((chapter, manga)) => {
                         let place = self.place(&chapter, &manga);
                         self.page(reply, place, index, fresh);

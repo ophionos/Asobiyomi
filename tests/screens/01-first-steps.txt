@@ -62,7 +62,7 @@ press down
 wait screen settings
 picture settings
 press right
-repeat 40 press down
+repeat 80 press down
 picture settings-end
 press A
 wait screen notices
