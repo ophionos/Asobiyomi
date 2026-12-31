@@ -16,6 +16,6 @@ mkdir -p "$OUT"
     -march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE -D__SWITCH__ -I"$DEVKITPRO/libnx/include" \
     "$HERE/main.c" "$HERE/server.c" -o "$NAME.elf" \
     -specs="$DEVKITPRO/libnx/switch.specs" -L"$DEVKITPRO/libnx/lib" -Wl,--gc-sections -lnx
-"$DEVKITPRO/tools/bin/nacptool" --create "Asobiyomi browser test" "Asobiyomi" "1" "$NAME.nacp"
+"$DEVKITPRO/tools/bin/nacptool" --create "Asobiyomi browser test" "Asobiyomi" "2" "$NAME.nacp"
 "$DEVKITPRO/tools/bin/elf2nro" "$NAME.elf" "$NAME.nro" --icon="$DEVKITPRO/libnx/default_icon.jpg" --nacp="$NAME.nacp"
 ls -l "$NAME.nro"

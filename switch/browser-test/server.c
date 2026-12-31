@@ -1,3 +1,4 @@
+#define _GNU_SOURCE
 #include "server.h"
 
 #include <arpa/inet.h>
@@ -65,10 +66,14 @@ typedef struct {
     "input,button,a{font-size:32px;padding:12px;margin:8px 0;display:inline-block}</style></head><body>"                     \
     "<h1>" title "</h1>" body "</body></html>"
 
+// Empty in the form, so that someone has to type it: user and password are there already.
+#define WORD "manga"
+
 static const char FORM[] = PAGE("Test login",
     "<p>An invented site. Nothing you type leaves this console.</p>"
     "<form method=\"post\" action=\"login\"><input name=\"user\" value=\"test\"><br>"
-    "<input name=\"password\" type=\"password\" value=\"test\"><br><button>Log in</button></form>");
+    "<input name=\"password\" type=\"password\" value=\"test\"><br>"
+    "<label>Type the word <b>" WORD "</b> here:<br><input name=\"word\" autocomplete=\"off\"></label><br><button>Log in</button></form>");
 static const char WELCOME[] = PAGE("You are logged in",
     "<p>The site got both of its cookies back.</p><p><a href=\"finished\">Back to the app</a></p>");
 static const char FINISHED[] = PAGE("Finished", "<p>You can close this page now, and go on in the app.</p>");
@@ -178,6 +183,8 @@ static void serve(int socket, const char *text) {
     if (strstr(cookies, "asobi_")) seen.cookie_leaked = true;
     if (!strcmp(page, "form")) seen.form_shown = true;
     if (a.location) seen.logged_in = true;
+    // Keyboards like to begin with a capital, and to add a space.
+    if (a.location && strcasestr(strstr(text, "\r\n\r\n"), "word=" WORD)) seen.typed = true;
     if (!strcmp(page, "welcome") && a.status == 200) seen.welcome_shown = true;
     if (!strcmp(page, "finished")) seen.finished = true;
     if (!strncmp(page, "script?", 7) && a.status == 200) seen.script_called = true;
