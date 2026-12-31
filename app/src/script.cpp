@@ -76,6 +76,10 @@ static void findCutLabels(brls::View* view, const std::string& picture)
         const std::string words = label->getFullText();
         if (words.rfind("⟦", 0) != 0)
             return;
+        // In a row or cell that takes the focus, a long text scrolls while it has it.
+        for (brls::View* around = view->getParent(); around; around = around->getParent())
+            if (around->isFocusable() && !dynamic_cast<brls::Button*>(around))
+                return;
         NVGcontext* vg = brls::Application::getNVGContext();
         float line[4], box[4];
         nvgSave(vg);

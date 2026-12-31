@@ -177,6 +177,8 @@ SettingsTab::~SettingsTab()
 static brls::View* languageCell()
 {
     std::vector<std::string> codes = language::all(), names;
+    // The made-up one is for tests, and chosen from outside.
+    codes.erase(std::remove(codes.begin(), codes.end(), "qps"), codes.end());
     if (codes.size() < 2)
         return nullptr;
     std::vector<std::pair<std::string, std::string>> named;

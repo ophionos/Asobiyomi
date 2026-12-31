@@ -7,6 +7,7 @@
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <map>
 #ifdef __SWITCH__
 #include <switch.h>
 #endif
@@ -16,6 +17,7 @@
 #include "../settings.hpp"
 #include "../ui/page_slider.hpp"
 #include "screen.hpp"
+#include "ui/TextFit.hpp"
 #include "ui/reader/ReaderModel.hpp"
 #include "ui/reader/ReaderView.hpp"
 #include "ui/reader/StripCanvas.hpp"
@@ -304,6 +306,8 @@ class ReaderScreen : public brls::Activity
     brls::Box* bottomRows[2] = {};
     brls::Button* turnScreen = nullptr;
     brls::Button* mark       = nullptr;
+    void fitButtons();
+    std::map<brls::Button*, float> buttonFonts;
     brls::Button* beside[2]  = {}; // the chapter to the left, and to the right
     std::vector<brls::Button*> buttons;
 
@@ -790,6 +794,7 @@ void ReaderScreen::updateBars()
                         : (next ? "reader/next_chapter"_i18n : "reader/previous_chapter"_i18n)));
             b->setAlpha(of(next) ? 1.0f : 0.35f); // borealis draws a disabled button like any other
         }
+        fitButtons();
     }
     if (!menu && isInside(brls::Application::getCurrentFocus(), bottom))
         brls::Application::giveFocus(view);
@@ -815,6 +820,28 @@ void ReaderScreen::look()
         canvas->setTextColor(color);
 }
 
+static constexpr float buttonWidth(bool upright) { return upright ? 162 : 200; }
+static constexpr float chapterButtonWidth(bool upright) { return upright ? 162 : 240; }
+
+// Smaller letters where a language has longer words: a button can't take two lines.
+void ReaderScreen::fitButtons()
+{
+    static const float usual = brls::Application::getStyle()["brls/button/text_size"];
+    const bool upright       = math::isPortrait(view->orientation());
+    const auto fit           = [this](brls::Button* button, float width) {
+        float size = usual;
+        while (size > 11 && snx::ui::textWidth(button->getText(), brls::Application::getDefaultFont(), size) > width - 16)
+            size -= 1;
+        // Setting it lays out the whole screen.
+        if (float& now = buttonFonts.try_emplace(button, usual).first->second; now != size)
+            button->setFontSize(now = size);
+    };
+    for (brls::Button* button : buttons)
+        fit(button, buttonWidth(upright));
+    for (brls::Button* button : beside)
+        fit(button, chapterButtonWidth(upright));
+}
+
 void ReaderScreen::layout()
 {
     const math::SizeF screen = view->readerScreen();
@@ -833,14 +860,15 @@ void ReaderScreen::layout()
     for (brls::Label* label : { name, book })
         label->setWidth(screen.width - 2 * side);
     for (brls::Button* b : buttons)
-        b->setWidth(upright ? 162 : 200);
-    const float chapterWidth = upright ? 162 : 240;
+        b->setWidth(buttonWidth(upright));
+    const float chapterWidth = chapterButtonWidth(upright);
     for (brls::Button* b : beside)
         b->setWidth(chapterWidth);
     for (brls::Box* row : bottomRows)
         row->setWidth(screen.width - 2 * side);
     slideBox->setWidth(screen.width - 2 * side - 2 * chapterWidth - 40);
     slider->setWidth(screen.width - 2 * side - 2 * chapterWidth - 40);
+    fitButtons();
 }
 
 // How the console is held, and whether it is in the dock, can change at any time.

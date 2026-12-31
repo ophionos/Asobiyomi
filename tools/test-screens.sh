@@ -82,11 +82,15 @@ run() {
     local result=0
     ASOBI_XVFB=1 dbus-run-session -- xvfb-run -a -n "$2" -s "-screen 0 1280x720x24" tools/test-screens.sh "$script" > "$state/$name.said" 2>&1 || result=1
     echo >&9
-    if [ $result = 0 ] && [ -d "$OUT/prepared/$name" ]; then tools/check-prepared.py "$OUT/prepared/$name" "$data" || result=1; fi
+    if [ $result = 0 ] && [ -d "$OUT/prepared/$name" ] && [ -z "${LONG:-}" ]; then tools/check-prepared.py "$OUT/prepared/$name" "$data" || result=1; fi
     cat "$state/$name.said"
     return $result
 }
 
+# Its finger knows only where the English buttons are.
+if [ -n "${LONG:-}" ]; then
+    for script in "$@"; do shift; [[ "$script" == *10-touch* ]] || set -- "$@" "$script"; done
+fi
 for script in "$@"; do touch "$state/$(basename "$script" .txt).asked"; done
 number=100 all=() failed=0
 start() {
@@ -101,5 +105,5 @@ for script in "$@"; do
     if ! grep -q '^# alone' "$script"; then start "$script"; all+=($!); fi
 done
 for one in "${all[@]}"; do wait "$one" || failed=1; done
-[ -z "${LONG:-}" ] || { grep -rhoE "cut off in .*" "$OUT"/data/*/log.txt || true; } | sort -t: -k2 -u
+[ -z "${LONG:-}" ] || { grep -rhoE "cut off in .*" "$OUT"/data/*/log.txt || true; } | awk -F⟦ '!seen[$2]++'
 exit $failed
