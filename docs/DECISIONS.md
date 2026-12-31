@@ -196,3 +196,7 @@ chapter gets its name. One chapter is fetched at a time, its pages several at on
 space that was allowed is used up (5 GB unless chosen), downloads stop and say so: nothing that was downloaded is ever removed by
 itself, unless the setting for chapters that were read is on. The pictures are stored without compression, so the holes known in `zip` (D38) still
 don't concern us. While something is fetched, the console doesn't fall asleep by itself.
+
+**D49. + always asks before it closes the app.** (2026-12-31, the owner) borealis can close the app at once with + on every screen, and 0.1 did,
+even in the middle of a page. One slip ended reading, and stopped downloads until the next start. Now one question stands before it everywhere,
+also over menus and other questions, and Cancel is chosen first. B on the first screen asks the same one.

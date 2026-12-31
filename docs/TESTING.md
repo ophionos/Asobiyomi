@@ -24,7 +24,7 @@ misbehaves.
 ## The desktop app
 
 `tools/build-desktop.sh` builds the same app for Linux, and `tools/test-desktop.sh` starts it on a virtual screen, reads the
-text in a picture of it, closes it, and starts it 20 times. GitHub does both for a pull request that touches the app or the core, and keeps the pictures.
+text in a picture of it, closes it with + and Exit, and starts it 20 times. GitHub does both for a pull request that touches the app or the core, and keeps the pictures.
 
 To use it: `cd build/desktop && ./asobiyomi`. Arrows, Enter and Escape work, and the keys `=` `-` `X` `Y` are the buttons
 + − X Y, and `Q` `E` `1` `3` are L R ZL ZR. It writes in `asobiyomi-data` there, or in the folder named by `ASOBIYOMI_DIR`. It uses your real network.

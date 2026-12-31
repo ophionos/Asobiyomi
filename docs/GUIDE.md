@@ -21,7 +21,7 @@ Nothing in the list? Under **−** choose the languages you read.
 
 ## Buttons
 
-The bar at the bottom shows what each button does. B goes back, + closes the app, − opens more. By touch, tap the same things. In a long
+The bar at the bottom shows what each button does. B goes back, + closes the app after a question, − opens more. By touch, tap the same things. In a long
 list, ZL and ZR go a screenful up or down.
 
 While reading:

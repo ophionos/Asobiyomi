@@ -46,7 +46,7 @@ jobs:
       - run: tools/fetch-fixtures.sh
       - name: The diagnostics
         run: tools/run-emulator.sh built/asobiyomi.nro built/asobiyomi.elf
-      - name: The first screen, and 20 starts, each closed with +
+      - name: The first screen, and 20 starts, each closed with + and Exit
         if: success() || failure()
         env:
           EMULATOR_RUN: starts
