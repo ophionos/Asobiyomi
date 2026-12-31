@@ -86,7 +86,7 @@ fn event(app: &App, id: u64) -> Value {
 fn begin(app: &App, source: &Value) -> (u64, Browser, String) {
     let id = app.core.request(&json!({ "request": "login", "source": source, "done": "Done" }).to_string());
     let e = event(app, id);
-    assert_eq!(e["event"], "address", "{e}");
+    assert_eq!(e["event"], "part", "{e}");
     let url = e["url"].as_str().unwrap().to_string();
     let host = url.strip_prefix("http://").unwrap().split('/').next().unwrap().to_string();
     assert!(host.starts_with("127.0.0.1:"), "{host}");

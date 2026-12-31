@@ -3,7 +3,7 @@
 //!
 //! | Request | Events |
 //! |---|---|
-//! | `login` with `source`, and `done`: the words of the button that ends it | `address` with `url`, then `done` with `cookies`: how many came |
+//! | `login` with `source`, and `done`: the words of the button that ends it | `part` with `url`, where the browser must go, then `done` with `cookies`: how many came |
 //!
 //! The relay runs until that button is pressed or the request is cancelled. Then the cookies are kept too: the user may just close the
 //! browser. Nothing here writes an address, a cookie or what was typed to the log.
@@ -19,7 +19,7 @@ use serde_json::{json, Value};
 use std::hash::{BuildHasher, Hasher};
 use std::io::{ErrorKind, Read, Write};
 use std::net::{Ipv4Addr, TcpListener, TcpStream};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, Receiver};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
@@ -31,6 +31,10 @@ const OURS: &str = "/.asobi/";
 const KEY: &str = "asobi_relay";
 /// A connection that never says anything is dropped after this, and a request must be complete after it.
 const PATIENCE: Duration = Duration::from_secs(20);
+
+/// For whoever shows the browser and can't take events meanwhile (`asobi_login_state`): 0 before the browser has asked for anything,
+/// 1 while it is used, 2 after the end.
+pub static STATE: AtomicI32 = AtomicI32::new(2);
 
 pub(crate) struct Running {
     stop: Stop,
@@ -79,11 +83,13 @@ impl App {
         let url = format!("{}{OURS}start/{}", relay.local, relay.key);
         *lock(&relay.start) = path;
         let stop = reply.stop.clone();
+        STATE.store(0, Ordering::Relaxed);
         let (host, back) = (self.host.clone(), self.back.clone());
         let thread = std::thread::Builder::new().name("login".into()).stack_size(POOL_STACK).spawn(move || {
             log::line("login: the site's pages are ready for a browser");
-            reply.send("address", json!({ "url": url }));
+            reply.send("part", json!({ "url": url }));
             relay.run(&listener, &host, &reply.stop);
+            STATE.store(2, Ordering::Relaxed);
             let (cookies, problem) = (relay.cookies.load(Ordering::Relaxed), lock(&relay.problem).take());
             log::line(&format!("login: ended with {cookies} cookies"));
             back.run(move |app| {
@@ -268,6 +274,7 @@ impl Relay {
 
     fn answer(&self, asked: &Asked, host: &mut dyn Host) -> Answer {
         if asked.path.strip_prefix(OURS).and_then(|p| p.strip_prefix("start/")) == Some(&self.key) {
+            STATE.store(1, Ordering::Relaxed);
             let mut answer = Answer::to(&lock(&self.start));
             answer.headers.push(("Set-Cookie".into(), format!("{KEY}={}; Path=/; HttpOnly; SameSite=Lax", self.key)));
             return answer;

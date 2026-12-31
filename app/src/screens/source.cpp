@@ -5,6 +5,7 @@
 #include "../images.hpp"
 #include "../settings.hpp"
 #include "../ui/keeping.hpp"
+#include "../ui/login.hpp"
 #include "../ui/views.hpp"
 #include "filters.hpp"
 #include "manga.hpp"
@@ -163,6 +164,15 @@ void SourceScreen::load(bool fresh)
     running = requests.send(request, [this](const Json& event) { show(event); });
 }
 
+void SourceScreen::offerLogin(const Json& event)
+{
+    place->status()->message("login/needed"_i18n, event.value("detail", ""), "login/open"_i18n, [this] {
+        place->status()->loading();
+        login::open(requests, source["id"], [this] { start(mode, true); });
+    });
+    place->status()->also("status/retry"_i18n, [this] { start(mode); });
+}
+
 Item SourceScreen::item(size_t index) const
 {
     Item item { titles[index] };
@@ -179,7 +189,12 @@ void SourceScreen::show(const Json& event)
     if (failed(event))
     {
         if (ids.empty())
-            return place->status()->error("source", event, [this] { start(mode); });
+        {
+            place->status()->error("source", event, [this] { start(mode); });
+            if (event.value("error", "") == "login" && login::offered())
+                offerLogin(event);
+            return;
+        }
         // What is there stays. Scrolling asks again.
         return complain(event);
     }
