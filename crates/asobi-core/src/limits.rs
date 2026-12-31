@@ -39,3 +39,6 @@ pub const PAGE_LISTS: usize = 20;
 pub const HISTORY: usize = 100;
 /// One manga of a backup with its chapters, and all the rest of it together. 10,000 chapters are about 3 MB.
 pub const BACKUP_PART: u64 = 32 * MB as u64;
+/// One page of a chapter on the card, and what a file says about a manga.
+pub const LOCAL_PAGE: u64 = 64 * MB as u64;
+pub const LOCAL_ABOUT: u64 = MB as u64;

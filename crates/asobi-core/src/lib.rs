@@ -31,6 +31,7 @@ pub mod ffi;
 mod following;
 mod last_run;
 mod limits;
+pub mod local;
 pub mod log;
 mod network;
 mod pool;
