@@ -1,0 +1,122 @@
+# after 04-every-source: the numbers on the tabs, the filter of the updates, and search and remove in the history and the extensions.
+# behind 2
+# newer
+wait screen library: 4
+wait on the tabs: 0 new chapters, 0 updates
+press right
+press -
+wait menu: More
+sleep 500
+press A
+wait message: 8 new chapters
+wait on the tabs: 8 new chapters, 0 updates
+sleep 500
+picture new-on-the-tab
+# Walking past the list doesn't count as looking at it.
+press left
+press down
+press down
+wait screen history: 
+sleep 2500
+never on the tabs: 0 new
+press up
+wait on the tabs: 0 new chapters
+sleep 500
+picture seen
+# Nothing was started. The empty list says why it is empty, and leads out.
+press right
+press -
+wait menu: More
+sleep 500
+repeat 2 press down
+press A
+sleep 800
+repeat 2 press down
+press A
+sleep 300
+picture filters
+press B
+wait screen new chapters: 0
+sleep 800
+picture none-fit
+press A
+wait screen new chapters: 9
+sleep 500
+# One is read, and the filter leaves it out.
+press -
+wait menu: More
+sleep 500
+press A
+wait screen new chapters: 9
+sleep 500
+press -
+wait menu: More
+sleep 500
+repeat 2 press down
+press A
+sleep 800
+press down
+press A
+sleep 300
+press B
+wait screen new chapters: 8
+sleep 800
+picture unread-only
+press left
+press down
+wait screen history: 5
+press right
+type dex
+press X
+wait screen history: 2
+sleep 800
+picture history-found
+# One chapter less: the one read before it is there instead.
+press -
+wait menu: More
+sleep 500
+picture history-menu
+press A
+wait screen history: 2
+sleep 800
+picture one-chapter-less
+# All of the manga, behind a question.
+press -
+wait menu: More
+sleep 500
+press down
+press A
+wait question
+sleep 500
+press right
+press A
+wait screen history: 0
+sleep 500
+picture nothing-found
+press A
+wait screen history: 4
+sleep 500
+press left
+press down
+press down
+wait screen extensions
+press right
+press -
+sleep 500
+press A
+wait on the tabs: 0 new chapters, 4 updates
+sleep 4500
+picture updates-on-the-tab
+type pill
+press X
+wait screen extensions: 2 rows
+sleep 500
+press Y
+wait question
+sleep 500
+press right
+press A
+wait on the tabs: 0 new chapters, 3 updates
+sleep 800
+picture one-removed
+quit

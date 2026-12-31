@@ -79,7 +79,7 @@ press left
 press down
 wait screen extensions
 press right
-press X
+press Y
 sleep 600
 picture remove
 press right

@@ -10,8 +10,8 @@
 //! | `read` with `chapters` (ids), `on` | `done` |
 //! | `bookmark` with `chapters` (ids), `on` | `done` |
 //! | `library` with `sort`: `title`, `added`, `read` or `unread`, `down`, `query`, and perhaps `category` (categories.rs), `downloaded`, `unread`, `started`, `bookmarked`, `completed`: true for only those, false for only the others | `library`: a list of `id`, `title`, `unread`, `last_read` (a chapter's name, or null), `started`; `total`: how many there are without `query` and the filters |
-//! | `history` with `before` | `history`: a list, newest first; `more` |
-//! | `forget` with `manga`, or none for all | `done` |
+//! | `history` with `before`, and perhaps `query`: words in the manga's title | `history`: a list, newest first; `more` |
+//! | `forget` with `chapter`, or `manga`, or none for all | `done` |
 //! | `pages` with `chapter` | `pages` with `count`, and `chapter`, `previous`, `next`, `manga`, `online` |
 //! | `progress` with `chapter`, `page`, `finished`, `seconds` | `done` |
 //! | `reading_ended`: the reader was closed | `done` |
@@ -323,7 +323,8 @@ impl App {
             }
             "history" => {
                 let before = r["before"].as_i64().unwrap_or(i64::MAX);
-                let list = self.library(|l| l.history(before, HISTORY));
+                let query = r["query"].as_str().unwrap_or_default().trim().to_lowercase();
+                let list = self.library(|l| l.history(before, HISTORY, |h| h.title.to_lowercase().contains(&query)));
                 reply.end("history", list.map(|list| {
                     let more = list.len() == HISTORY;
                     let list: Value = (list.iter())
@@ -335,7 +336,13 @@ impl App {
                     json!({ "history": list, "more": more })
                 }));
             }
-            "forget" => done(self.library(|l| l.forget_history(r["manga"].as_i64())), &reply),
+            "forget" => {
+                let forgotten = self.library(|l| match r["chapter"].as_i64() {
+                    Some(chapter) => l.forget_reading(chapter),
+                    None => l.forget_history(r["manga"].as_i64()),
+                });
+                done(forgotten, &reply);
+            }
             "pages" => self.pages(reply, id("chapter")),
             "progress" => {
                 let (page, seconds) = (id("page"), id("seconds"));

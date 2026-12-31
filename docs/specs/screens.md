@@ -6,16 +6,22 @@ B always goes back, + asks whether to close the app, - opens the screen's menu. 
 | Screen | Shows | Main actions |
 |---|---|---|
 | Library | Covers in a grid, unread count | A open, X search, Y sort, − update, filter, downloads |
-| Updates | New chapters, grouped by day | A read, X look for more, Y the manga, − what failed |
-| History | Last read first, grouped by day | A continue, X remove |
+| Updates | New chapters, grouped by day | A read, X look for more, Y the manga, − filter, what failed |
+| History | Last read first, grouped by day | A continue, X search, Y the manga, − remove a chapter or a manga |
 | Browse | Installed sources, by language | A open, X search all, Y pin |
 | Source | Popular, Latest, Search with filters | A open, X search, Y filter, L and R switch list |
 | Manga | Cover, details, chapters | A read, X library, Y one or several chapters, L or R turn their order, − download, sort, filter |
 | Downloads | What waits, and what is on the card | A what to do with it, X stop and go on, − all of them |
 | Reader | One page, two pages, or a long strip | L and R turn, ZL and ZR zoom, Y rotate |
-| Extensions | Installed, updates, available | A install or update, X remove |
+| Extensions | Installed, updates, available | A install or update, X search, Y remove |
 | Source settings | What the extension offers | as the extension defines |
 | Settings | Stores, reader, storage, about | A change |
+
+X searches on every tab that can search, and never removes anything.
+
+The tabs "Updates" and "Extensions" carry a number: chapters found since the list was last looked at that aren't read, and extensions with an
+update. Looking at the list means 1.5 seconds: walking past it with the controller opens it too. No site or store is asked for the numbers;
+they come from what the last check found.
 
 The library and the lists of a source show manga as a compact grid, a comfortable grid or a list (− > View, D49).
 In the library, the list also names the chapter that was read last. Titles are sorted with their numbers by value: 2 comes before 10.

@@ -50,6 +50,10 @@ list. The library has its own choice, and all sources share another. Both stay a
 
 **Updates > X** asks the sources of all manga in your library. What they found is in the same list, newest first. A setting does this at each
 start of the app. Manga that are completed are left out, unless you choose otherwise. If some could not be asked, **−** says which, and why.
+There is a filter under **−** too, for chapters that are unread, started, downloaded or bookmarked.
+
+The number beside **Updates** says how many chapters were found since you last looked at the list, and the one beside **Extensions** how many
+of them have an update. In the history, **X** searches and **−** removes one chapter, or all of a manga.
 
 ## Downloads and reading without a connection
 

@@ -27,10 +27,13 @@ class MainScreen : public brls::Activity
     static void go(Name tab);
     // What the open tab shows has changed.
     static void refreshTab();
+    // The numbers on the tabs may have changed.
+    static void count();
 
   private:
     void addTabs();
     void hear();
+    void showCount(Name tab, int count);
 
     bool coreRuns;
     std::function<void()> ready;
@@ -39,6 +42,7 @@ class MainScreen : public brls::Activity
     brls::TabFrame* tabs = nullptr;
     StatusView* status   = nullptr;
     Tab* tab             = nullptr;
+    std::map<Name, brls::Label*> numbers;
     // What goes on behind the screens.
     std::unique_ptr<core::News> downloads, update;
     std::string stuck;

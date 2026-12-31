@@ -17,10 +17,13 @@ class HistoryTab : public Tab
 
     void load();
     void show(const Json& event);
-    void forget();
+    void search();
+    // A chapter, a manga, or all.
+    void forget(Json what);
     void menu();
 
     std::vector<Entry> entries;
+    std::string query;
     int64_t day  = 0;
     bool more    = false;
     bool loading = false;
