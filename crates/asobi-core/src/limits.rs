@@ -76,3 +76,9 @@ pub const APP_FILE: u64 = 128 * MB as u64;
 /// A restore gives the core's thread so much at once. In between, it does other things.
 pub const RESTORE_MANGA: usize = 100;
 pub const RESTORE_CHAPTERS: usize = 5000;
+/// The app makes a backup by itself when the last one is so old, unless the user chose something else, and keeps so many. As Mihon.
+pub const BACKUP_HOURS: i64 = 12;
+pub const BACKUPS_KEPT: usize = 4;
+/// It looks whether it is time for one so long after the start, when the first screens are there, and then again and again.
+pub const BACKUP_FIRST_LOOK: std::time::Duration = std::time::Duration::from_secs(60);
+pub const BACKUP_LOOK: std::time::Duration = std::time::Duration::from_secs(10 * 60);

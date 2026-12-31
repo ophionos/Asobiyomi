@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "core/RuntimeProfile.hpp"
+#include "image/Animation.hpp"
 #include "image/Caches.hpp"
 #include "image/Decode.hpp"
 #include "image/DecodedImage.hpp"
@@ -68,6 +69,9 @@ class ImageLoader {
 
     // The decoded image if it is in memory right now, else nullptr.
     ImagePtr cached(const std::string& url, core::ImageSize box, ImageKind kind);
+
+    // For an animated page while it is on screen, else nothing. It must be gone before the loader is.
+    std::unique_ptr<Player> play(const ImagePtr& image);
 
     // Once a frame.
     void poll();

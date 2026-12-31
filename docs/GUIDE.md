@@ -131,6 +131,9 @@ You can also copy a new `asobiyomi.nro` over the old one yourself.
 Everything is in `switch/asobiyomi` on the SD card. The library is `library.db`: copy it while the app is closed to keep a backup.
 Deleting the folder removes everything.
 
+The app also backs up the library by itself while it is open, every 12 hours unless you choose otherwise in **Settings > Backups**. The last 4 are
+in `switch/asobiyomi/backups`, as `asobiyomi_auto_` and the date. They are in the format of Mihon. Older ones are deleted, but never a file that you put there.
+
 ## When something goes wrong
 
 | Message or problem | Try |

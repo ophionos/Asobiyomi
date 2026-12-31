@@ -6,9 +6,10 @@
 
 namespace snx::image {
 
-DecodedImage::DecodedImage(RgbaImage image, int maxTextureSide, ImageFormat format, core::ImageSize sourceSize, bool content)
+DecodedImage::DecodedImage(RgbaImage image, int maxTextureSide, ImageFormat format, core::ImageSize sourceSize, bool content,
+                           std::shared_ptr<const std::string> animation)
     : image_(std::move(image)), tiles_(core::planTiles(image_.size, maxTextureSide)), format_(format),
-      sourceSize_(sourceSize) {
+      sourceSize_(sourceSize), animation_(std::move(animation)) {
     content_ = content ? findContent(image_) : core::TileRect{0, 0, image_.size.width, image_.size.height};
 }
 
@@ -80,7 +81,8 @@ core::TileRect findContent(const RgbaImage& image) {
 }
 
 std::uint64_t DecodedImage::bytes() const {
-    return image_.pixels.size() + tiles_.size() * sizeof(core::TileRect) + sizeof(DecodedImage);
+    return image_.pixels.size() + tiles_.size() * sizeof(core::TileRect) + sizeof(DecodedImage) +
+           (animation_ ? animation_->size() : 0);
 }
 
 const std::uint8_t* DecodedImage::tilePixels(std::size_t index, std::vector<std::uint8_t>& scratch) const {

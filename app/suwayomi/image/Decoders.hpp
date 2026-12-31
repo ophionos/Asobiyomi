@@ -1,8 +1,10 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <string_view>
 
+#include "image/Animation.hpp"
 #include "image/Decode.hpp"
 
 // Inside the image module only: one header reader and one decoder per format. decodeImage() (Decode.cpp) checks the header
@@ -25,7 +27,7 @@ ImageResultOf<RgbaImage> decodePng(std::string_view bytes, const net::CancelToke
 ImageResultOf<ImageHeader> webpHeader(std::string_view bytes);
 ImageResultOf<RgbaImage> decodeWebp(std::string_view bytes, core::ImageSize output, const net::CancelToken& cancel);
 
-// GIF: the first frame only, drawn on the GIF's canvas (our own small decoder, GifDecoder.cpp). Full size only.
+// GIF: the first frame, drawn on the GIF's canvas (our own small decoder, GifDecoder.cpp). Full size only.
 ImageResultOf<ImageHeader> gifHeader(std::string_view bytes);
 ImageResultOf<RgbaImage> decodeGif(std::string_view bytes, const net::CancelToken& cancel);
 
@@ -36,6 +38,12 @@ ImageResultOf<RgbaImage> decodeAvif(std::string_view bytes, const net::CancelTok
 // JPEG XL (libjxl). Full size only; of an animation the first picture. maxMemory caps libjxl's own buffers together with the pixels.
 ImageResultOf<ImageHeader> jxlHeader(std::string_view bytes);
 ImageResultOf<RgbaImage> decodeJxl(std::string_view bytes, std::uint64_t maxMemory, const net::CancelToken& cancel);
+
+// All pictures of an animation. Nothing if it can't be opened.
+std::unique_ptr<Frames> gifFrames(std::string_view bytes);
+std::unique_ptr<Frames> webpFrames(std::string_view bytes);
+std::unique_ptr<Frames> avifFrames(std::string_view bytes);
+std::unique_ptr<Frames> jxlFrames(std::string_view bytes, std::uint64_t maxMemory);
 
 // How often decoders look at the cancel token: every this many rows.
 inline constexpr int kCancelCheckRows = 32;
