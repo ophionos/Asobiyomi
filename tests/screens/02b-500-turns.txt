@@ -22,6 +22,15 @@ sleep 1500
 repeat 500 press L
 sleep 1000
 picture after-500-turns
+# A strip again: in the emulator all scripts share their data, and later ones expect it.
+press -
+press down
+press A
+sleep 500
+press down
+press A
+wait reader: strip
+sleep 500
 press B
 wait screen manga
 quit
