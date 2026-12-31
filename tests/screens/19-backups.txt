@@ -6,7 +6,7 @@ wait screen settings
 press right
 # The row above how often, counted from the end.
 repeat 50 press down
-repeat 6 press up
+repeat 7 press up
 sleep 500
 picture row
 press A
@@ -35,7 +35,7 @@ picture two
 press B
 press left
 repeat 5 press up
-wait screen library: 4
+wait screen library: 3
 sleep 800
 picture library
 quit

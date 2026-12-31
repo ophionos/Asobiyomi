@@ -70,7 +70,7 @@ Over a game an app has about 3.2 GB; from the Album about 260 MB. First budgets,
   JSON or base64.
 - `asobi_request(json) -> id`, `asobi_cancel(id)`, and `asobi_next_event()`, which the interface calls once a frame.
 - `crates/asobi-core/src/lib.rs` lists the requests and their events. A request can send several events; the last one is never a
-  `line` or a `part`. Events with the number 0 come from the core itself: how downloads and an update of the library go on
+  `line`, a `part` or a `progress`. Events with the number 0 come from the core itself: how downloads and an update of the library go on
   (`core::News`). Long lists come in parts of 250, and the interface stops taking answers after 6 ms of a frame. In C++, a screen owns a `core::Requests`: when the screen goes, its requests are cancelled.
 - A panic in Rust ends the app. So the core returns errors, and only a bug panics.
 

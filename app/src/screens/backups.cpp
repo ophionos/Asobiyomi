@@ -68,7 +68,10 @@ void BackupsScreen::load()
         backups = event["backups"];
         std::vector<Item> items;
         for (const Json& backup : backups)
-            items.push_back(row(when(backup), words::size(backup["bytes"]), backup["file"]));
+        {
+            const uint64_t bytes = backup["bytes"];
+            items.push_back(row(when(backup), bytes < 1 << 20 ? "" : words::size(bytes), backup["file"]));
+        }
         core::log("screen backups: " + std::to_string(items.size()));
         if (items.empty())
             return place->status()->message("backups/empty"_i18n, "backups/empty_hint"_i18n, "backups/make"_i18n, [this] { make(); });
