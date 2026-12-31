@@ -3,7 +3,7 @@
 # makes each answer take 5 seconds ("# slow 300": 300 ms), "# backup-look 300" makes an automatic backup so soon, "# library 1000" fills the library, "# behind 2" adds every manga that was
 # opened to the library and takes its two newest chapters away, "# weekly" adds them too and lets their chapters come once a week, "# nothing kept" removes the pages that other scripts
 # left, "# from 0.1" puts a library of version 0.1 there, "# crashed" and "# crashed often" pretend that the last run or runs did, "# awkward" puts awkward
-# content on the test site, "# local files" manga on the card, "# gone: path" deletes a file or folder, "# big" very much of it, "# newer" newer extensions in the store. Used by test-screens.sh and run-emulator.sh.
+# content on the test site, "# local files" manga on the card, "# gone: path" deletes a file or folder, "# big" very much of it, "# newer" newer extensions in the store, "# login" lets one site ask for a login. Used by test-screens.sh and run-emulator.sh.
 # Usage: tools/prepare-script.sh script folder
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -16,6 +16,7 @@ done
 if grep -qE '^# (slow|offline|awkward|big)' "$1" && [ -d "$2/cache/pages" ]; then
     { grep -rlZ '^{"at":' "$2/cache/pages" || true; } | xargs -0r rm -f
 fi
+if grep -q '^# login' "$1"; then touch "$2/login" "$2/test-sites/login"; else rm -f "$2/login" "$2/test-sites/login"; fi
 if grep -q '^# from 0.1' "$1"; then tools/make-old-library.py "$2"; fi
 if grep -q '^# nothing kept' "$1"; then rm -rf "$2/cache/pages"; fi
 if grep -q '^# awkward' "$1"; then python3 tools/make-awkward-sites.py "$2/test-sites" ${ASOBI_PAGES:+"$ASOBI_PAGES"}; fi

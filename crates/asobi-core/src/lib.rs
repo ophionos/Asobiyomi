@@ -12,7 +12,7 @@
 //! | `incognito`, perhaps with `on`: `progress` writes nothing, and the log has no names | `incognito` with `on` |
 //! | `space`; `clear_cache` | `space` with bytes of `covers` and `pages`; `done` |
 //!
-//! extensions.rs, reading.rs, moving.rs, categories.rs, backups.rs, automatic_backups.rs, downloads.rs and updates.rs list the rest.
+//! extensions.rs, login.rs, reading.rs, moving.rs, categories.rs, backups.rs, automatic_backups.rs, downloads.rs and updates.rs list the rest.
 //! local_source.rs answers some of them for the reader's own files.
 //!
 //! Any request can end in `error` with a code in `error`, and sometimes `detail`: words from an extension or a site. Codes:
@@ -47,6 +47,7 @@ mod limits;
 pub mod local;
 mod local_source;
 pub mod log;
+mod login;
 mod missing;
 mod moving;
 mod network;
