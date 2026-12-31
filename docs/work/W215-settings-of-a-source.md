@@ -1,6 +1,6 @@
 # W215 Settings of a source
 
-Status: todo · Size: M · Needs: W207, W208 · Who: AI
+Status: done · Size: M · Needs: W207, W208 · Who: AI
 
 ## Goal
 
@@ -17,7 +17,7 @@ Change what an extension lets the user change (language, quality, login).
 
 ## Done when
 
-- [ ] MangaDex's settings can be changed, and are still there after a restart.
+- [x] MangaDex's settings can be changed, and are still there after a restart.
 
 ## Good to know
 
@@ -25,4 +25,9 @@ Change what an extension lets the user change (language, quality, login).
 
 ## Result
 
-(Fill in at the end: what was done, how it was tested, what was not.)
+Done on 2026-12-30.
+
+- Switches, lists, multiple choice and text, stored for each extension and given back when it opens.
+- `tests/screens/03-sources.txt` changes MangaDex's cover quality, `04-every-source.txt` finds it changed after a restart.
+
+Not tested: a login.

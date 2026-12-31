@@ -1,6 +1,6 @@
 name: Emulator
 
-# Runs the test app in the Ryubing emulator, on the last successful build of asobiyomi-test.nro from this branch. Runs
+# Runs the app in the Ryubing emulator, on the last successful build of asobiyomi.nro from this branch. Runs
 # after each Switch build, by hand, or for a commit with [emulator] in its message.
 on:
   push:
@@ -18,9 +18,11 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
-      contains(github.event.head_commit.message, '[emulator]')
+      contains(github.event.head_commit.message, '[emulator]') ||
+      contains(github.event.head_commit.message, '[kills]') ||
+      contains(github.event.head_commit.message, '[live]')
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
         with:
@@ -32,15 +34,50 @@ jobs:
           GH_REPO: ${{ github.repository }}
           BRANCH: ${{ github.event.workflow_run.head_branch || github.ref_name }}
         run: |
-          id=$(gh api "repos/$GH_REPO/actions/artifacts?name=asobiyomi-test&per_page=50" \
+          id=$(gh api "repos/$GH_REPO/actions/artifacts?name=asobiyomi&per_page=50" \
             --jq "[.artifacts[] | select(.workflow_run.head_branch == \"$BRANCH\" and .expired == false)][0].workflow_run.id")
-          gh run download "$id" --name asobiyomi-test --dir built
-          gh run download "$id" --name asobiyomi-test-elf --dir built
-          sha256sum built/asobiyomi-test.nro
+          gh run download "$id" --name asobiyomi --dir built
+          gh run download "$id" --name asobiyomi-elf --dir built
+          sha256sum built/asobiyomi.nro
       - name: Tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xvfb mesa-vulkan-drivers libgl1-mesa-dri python3-pil llvm-18 libicu74 libpulse0
+          sudo apt-get install -y --no-install-recommends xvfb xdotool imagemagick tesseract-ocr tesseract-ocr-eng mesa-vulkan-drivers libgl1-mesa-dri python3-pil llvm-18 libicu74 libpulse0
       - run: tools/fetch-fixtures.sh
-      - name: Run it
-        run: tools/run-emulator.sh built/asobiyomi-test.nro built/asobiyomi-test.elf
+      - name: The diagnostics
+        run: tools/run-emulator.sh built/asobiyomi.nro built/asobiyomi.elf
+      - name: The first screen, and 20 starts, each closed with +
+        if: success() || failure()
+        env:
+          EMULATOR_RUN: starts
+          EMULATOR_LIMIT: 60
+        run: |
+          mkdir -p .emulator-starts && cp -r .emulator/app .emulator-starts/
+          EMULATOR_DIR="$PWD/.emulator-starts" tools/run-emulator.sh built/asobiyomi.nro built/asobiyomi.elf
+      - name: HTTPS, against a server on this machine
+        if: success() || failure()
+        env:
+          EMULATOR_RUN: network
+        run: |
+          mkdir -p .emulator-net && cp -r .emulator/app .emulator-net/
+          EMULATOR_DIR="$PWD/.emulator-net" tools/run-emulator.sh built/asobiyomi.nro built/asobiyomi.elf
+      - name: The four real sites
+        if: (success() || failure()) && contains(github.event.head_commit.message, '[live]')
+        env:
+          EMULATOR_RUN: live
+        run: EMULATOR_DIR="$PWD/.emulator-net" tools/run-emulator.sh built/asobiyomi.nro built/asobiyomi.elf
+      - name: 200 kills while writing
+        if: (success() || failure()) && contains(github.event.head_commit.message, '[kills]')
+        env:
+          EMULATOR_RUN: kills
+        run: EMULATOR_DIR="$PWD/.emulator-net" tools/run-emulator.sh built/asobiyomi.nro built/asobiyomi.elf
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-pictures
+          path: |
+            .emulator/screen-*.png
+            .emulator-starts/screen-*.png
+            .emulator-net/screen-*.png
+          include-hidden-files: true
+          retention-days: 14

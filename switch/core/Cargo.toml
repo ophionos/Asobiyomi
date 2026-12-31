@@ -1,0 +1,27 @@
+[package]
+name = "asobi-switch"
+version = "0.0.1"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "The core as one static library for the Switch, with what the console does differently"
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+asobi-core = { path = "../../crates/asobi-core" }
+# Only for the error type of the random source.
+getrandom = "0.4"
+
+# Its own workspace: another target, another toolchain.
+[workspace]
+
+[profile.release]
+opt-level = 3
+panic = "abort"
+debug = 1
+
+# The Switch's C types (../env.sh creates this folder).
+[patch.crates-io]
+libc = { path = "../.build/libc" }

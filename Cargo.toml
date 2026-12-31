@@ -1,8 +1,8 @@
-# The PC side: the engine and its tests. The Switch app (switch/app) has its own workspace, because it builds for
+# The PC side: the core, the engine and their tests. The Switch's side (switch/core) has its own workspace, because it builds for
 # another target with its own toolchain.
 [workspace]
 resolver = "2"
-members = ["crates/asobi-engine", "crates/asobi-testsites"]
+members = ["crates/asobi-core", "crates/asobi-db", "crates/asobi-net", "crates/asobi-engine", "crates/asobi-testsites"]
 exclude = ["vendor", "switch"]
 
 [profile.release]

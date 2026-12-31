@@ -52,3 +52,86 @@ listed in PLAN.md with a stand-in, work items keep within fixed budgets, and W21
 
 **D16. Labels in JSON files, one folder for each language.** (2026-12-30, owner) English first. borealis reads this format itself, so
 no other library is needed. The core sends codes, never sentences. See docs/specs/languages.md.
+
+**D17. C++ has the `main`, and borealis draws with deko3d.** (2026-12-30) borealis expects to own the program, and linking the
+core into it worked at the first try. borealis is xfangfang's version at a fixed commit, downloaded by CMake. deko3d and OpenGL
+both work in the emulator. deko3d is the Switch's own way, and its file is 12 MB instead of 18 MB. OpenGL stays as a build option
+(`ASOBI_OPENGL=ON`) until W218 has shown deko3d on a console.
+
+**D18. The exception code is changed after linking.** (2026-12-30) GCC 15 puts instructions for newer processors into C++'s
+exception code. The console skips them; Ryubing 1.4.0 stops with an error. `switch/patch-unwinder.py` replaces them with
+instructions that do nothing. Remove it when the emulator knows them.
+
+**D19. None of Nintendo's fonts in our files.** (2026-12-30) borealis's demo carries two. We copy only named files from it. On the
+console the app uses the system's own font; on a PC, and in an emulator without firmware, Noto Sans. `check-nro.py` looks for
+Nintendo's.
+
+**D20. borealis without its two GPL files.** (2026-12-30) borealis is under Apache-2.0, but its pop-up messages
+(`notification_manager`) are under the GPL. The build deletes both files after the download, uses an empty stand-in from
+`app/replacements`, and stops if another file in borealis's own code names the GPL. Our messages come with W208.
+
+**D21. SQLite with our own file code, and a second file for changes.** (2026-12-30) The Switch has no file locks and no mapped
+files. So SQLite gets a small file layer of ours, and only the core's thread opens the database. A change first goes to the end of a
+second file (`library.db-wal`), each part with a checksum, and counts as saved when the card has confirmed it. Both 200 kills in the
+emulator and 3,000 simulated power cuts left it whole. The card's own faults are the rest: W218.
+
+**D22. Our own curl, with our own certificates.** (2026-12-30) devkitPro's curl is from 2020 and asks the console's system for
+certificates, so HTTPS would depend on the firmware and couldn't be tested in the emulator. We build a current curl with devkitPro's
+mbedTLS, and bring Mozilla's list along. The price: a new list needs a new version of the app.
+
+**D23. One thread for each open extension.** (2026-12-30) Two or three shared threads were planned. But then a site that never
+answers would hold up any other extension on its thread. With its own thread it holds up nobody, its memory can be counted, and
+closing it gives everything back. At most four are open.
+
+**D24. A test script presses the buttons.** (2026-12-30) A file `script` in the app's folder presses, touches, types, waits for lines in
+the log and asks for pictures. The same scripts walk through every screen on a PC and in the emulator. So "it works" can be repeated.
+
+**D25. Actions are in the bar at the bottom.** (2026-12-30) As on the console's own screens: what a button does is written there, and
+can be tapped. − opens the rest. No icons to guess.
+
+**D26. One setting for how the console is held.** (2026-12-30) suwayomi-nx has one for pages and another for strips. Ours is the same
+for both: people hold the console the way they hold it. Direction and fit can be chosen for one manga (`reader_flags`: bits 0-1
+direction, 2-4 fit, 0 means "as in the settings").
+
+**D27. libwebp from its authors.** (2026-12-30) devkitPro's version is from before the fix of CVE-2023-4863, and our images come from
+strangers.
+
+**D28. Unscrambled pages stay PNG.** (2026-12-30) Handing over bare pixels would save about 4 of 14 ms, and take about four times the
+space on the card.
+
+**D29. A moment before a thread's memory is freed.** (2026-12-30) In Ryubing an ended thread sometimes runs a little longer, and the
+emulator crashed when its stack was already gone. `nx.c` waits 10 ms before. On a console it isn't needed and does no harm.
+
+**D30. Each thread keeps a few free blocks of memory.** (2026-12-30) The Switch's C library has one lock for all memory. Four
+extensions at work together, as in a search in all sources, waited for it most of the time: 50 seconds in the emulator, and 6 when they
+took turns. With small blocks taken 32 at a time (`crates/asobi-engine/src/memory.rs`) they need 9 together. A thread keeps 1 MB at
+most and gives it back when it ends. Taking turns was the other choice, but the interface needs that lock as well.
+
+**D31. dexvm follows an extension's redirects, not curl.** (2026-12-30) A login often sets its cookie on the step that leads elsewhere,
+and the next address wants it. curl showed us only the last step, so that cookie was lost. dexvm goes step by step like OkHttp. Pictures
+and stores, which we fetch ourselves, still leave it to curl.
+
+**D32. A chapter comes once, in a language the user chose.** (2026-12-30) MangaDex lists a chapter for each language and each group, up
+to nine times in what we saw. "Start reading" opened a Ukrainian one, and the next chapter was the same one in Indonesian. Now the next
+chapter is the next number, from the same group if it made it, else in the same language, else in a chosen one. The list still shows
+all of them. Mihon has a setting for this that is off; we need none until someone misses it.
+
+**D33. Our own mbedTLS, for TLS 1.3.** (2026-12-31) devkitPro's mbedTLS is 2.28, which ends at TLS 1.2. MangaDex refuses everything below
+TLS 1.3, which the first run on a console showed. We build 3.6, the version with long support, which speaks both
+(`switch/mbedtls.sh`). This changes D22's "with devkitPro's mbedTLS". Of its two licences we use Apache-2.0.
+
+**D34. AVIF with libavif and dav1d.** (2026-12-31) More and more sites send AVIF. libavif comes from its authors, because devkitPro's is
+from 2023 and our images come from strangers; dav1d, the part that does the work, is devkitPro's 1.5.0. It makes the app 0.8 MB larger.
+A full page must be decoded at full size, unlike JPEG and WebP.
+
+**D35. Our own fonts behind the console's.** (2026-12-31) The console's fonts have Latin, Japanese, Chinese and Korean letters. Signs,
+emoji and Thai showed as boxes. Fonts of the Noto family fill that in, for 1.5 MB. The console's own still come first.
+
+**D36. Only defects before 0.1.** (2026-12-31, the owner) Refinements of the screens wait for 0.2, or this version never ends. The owner
+goes on using it and reports what fails; the planned week of daily use is dropped.
+
+**D37. Extensions are cleaned up in the middle of a request too.** (2026-12-31) dexvm threw away unused objects only between requests.
+Coomer's site sends its whole catalogue at once, and four million objects piled up until the console had no memory left. Now it also
+cleans up while a request runs. Native code in dexvm holds objects that nobody else sees, so whatever was there when such code
+calls the extension stays, except for the parts that say what they hold (JSON and coroutines, `run_open`). An extension that still needs more than
+half of all memory gets an error, and the app goes on.

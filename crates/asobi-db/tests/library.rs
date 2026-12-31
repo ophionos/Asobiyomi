@@ -1,0 +1,201 @@
+use asobi_db::*;
+use std::path::PathBuf;
+use std::time::Instant;
+
+fn folder(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("asobi-db-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn new(name: &str) -> Library {
+    let (library, opened) = Library::open(&folder(name).join("library.db")).unwrap();
+    assert_eq!(opened, Opened::Normally);
+    library
+}
+
+fn info(url: &str, title: &str) -> MangaInfo {
+    MangaInfo { url: url.into(), title: title.into(), memo: Some("{\"a\": 1}".into()), ..Default::default() }
+}
+
+fn ch(url: &str, number: f64) -> ChapterInfo {
+    ChapterInfo {
+        url: url.into(),
+        name: format!("Chapter {number}"),
+        scanlators: String::new(),
+        number,
+        date_upload: 5,
+        memo: Some(format!("memo {url}")),
+    }
+}
+
+#[test]
+fn addresses_and_memos_are_kept_exactly() {
+    let mut l = new("exact");
+    let odd = "/manga/%E3%81%82?x=1#fragment  ";
+    let m = &l.remember(-5, &[info(odd, "A")]).unwrap()[0];
+    assert_eq!((m.source, m.info.url.as_str(), m.info.memo.as_deref()), (-5, odd, Some("{\"a\": 1}")));
+    // The same address at another source is another manga.
+    assert_ne!(l.remember(6, &[info(odd, "A")]).unwrap()[0].id, m.id);
+}
+
+#[test]
+fn a_list_does_not_overwrite_details() {
+    let mut l = new("details");
+    let id = l.remember(1, &[info("/a", "Short")]).unwrap()[0].id;
+    assert_eq!(l.remember(1, &[info("/a", "Other")]).unwrap()[0].info.title, "Other");
+    l.set_favorite(id, true).unwrap();
+    let mut full = info("/ignored", "Full title");
+    full.description = "Text".into();
+    full.cover = "c.jpg".into();
+    l.set_details(id, &full).unwrap();
+    let m = l.remember(1, &[info("/a", "Short")]).unwrap().remove(0);
+    assert_eq!((m.info.title.as_str(), m.info.description.as_str(), m.info.url.as_str()), ("Full title", "Text", "/a"));
+    full.cover.clear();
+    l.set_details(id, &full).unwrap();
+    let m = l.manga(id).unwrap().unwrap();
+    assert_eq!(m.info.cover, "c.jpg");
+    assert!(m.initialized && m.favorite_at.is_some(), "a refresh leaves user_ columns alone");
+}
+
+#[test]
+fn a_new_chapter_list_keeps_what_the_user_did() {
+    let mut l = new("merge");
+    let id = l.remember(1, &[info("/a", "A")]).unwrap()[0].id;
+    let first = [ch("/3", 3.0), ch("/2", 2.0), ch("/1", 1.0), ch("/x", -1.0)];
+    assert_eq!(l.merge_chapters(id, &first).unwrap(), Merged { added: 4, removed: 0, moved: 0 });
+    let c = l.chapters(id).unwrap();
+    assert_eq!(c.iter().map(|c| c.info.url.as_str()).collect::<Vec<_>>(), ["/3", "/2", "/1", "/x"]);
+    assert_eq!(c[0].info.memo.as_deref(), Some("memo /3"));
+    let fetched = c[2].date_fetch;
+    assert!(fetched > 0);
+    l.set_read(&[c[2].id, c[3].id], true).unwrap();
+    l.set_bookmark(c[2].id, true).unwrap();
+    l.save_progress(c[1].id, 7, false, 1000).unwrap();
+    l.save_progress(c[2].id, 0, true, 1000).unwrap();
+    assert_eq!(l.manga(id).unwrap().unwrap().unread, 2);
+
+    // 1 moved to another address, 2 has a new name, x is gone and has no number to go by, 4 is new.
+    let mut two = ch("/2", 2.0);
+    two.name = "New name".into();
+    let second = [ch("/4", 4.0), ch("/3", 3.0), two, ch("/one", 1.0), ch("/y", -1.0), ch("/4", 4.0)];
+    assert_eq!(l.merge_chapters(id, &second).unwrap(), Merged { added: 3, removed: 2, moved: 1 });
+    let c = l.chapters(id).unwrap();
+    assert_eq!(c.iter().map(|c| c.info.url.as_str()).collect::<Vec<_>>(), ["/4", "/3", "/2", "/one", "/y"]);
+    assert_eq!((c[2].info.name.as_str(), c[2].last_page, c[2].read), ("New name", 7, false));
+    assert!(c[3].read && c[3].bookmark && c[3].date_fetch == fetched);
+    assert!(!c[4].read && !c[0].read);
+    let m = l.manga(id).unwrap().unwrap();
+    assert_eq!((m.chapters, m.unread), (5, 4));
+    assert_eq!(l.history(i64::MAX, 10).unwrap()[0].chapter, c[3].id, "history follows the moved chapter");
+
+    // A broken site.
+    assert_eq!(l.merge_chapters(id, &[]).unwrap(), Merged::default());
+    assert_eq!(l.chapters(id).unwrap().len(), 5);
+}
+
+#[test]
+fn progress_and_history() {
+    let mut l = new("history");
+    let ids: Vec<i64> = l.remember(1, &[info("/a", "A"), info("/b", "B")]).unwrap().iter().map(|m| m.id).collect();
+    for id in &ids {
+        l.merge_chapters(*id, &[ch("/2", 2.0), ch("/1", 1.0)]).unwrap();
+    }
+    let (a, b) = (l.chapters(ids[0]).unwrap(), l.chapters(ids[1]).unwrap());
+    let mut read = |chapter: i64, page, finished| {
+        l.save_progress(chapter, page, finished, 10).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(3));
+    };
+    read(a[1].id, 3, false);
+    read(b[1].id, 1, false);
+    read(a[1].id, 9, true);
+    read(a[0].id, 2, false);
+    let h = l.history(i64::MAX, 10).unwrap();
+    // One row for each manga: its last chapter.
+    assert_eq!(h.iter().map(|h| (h.manga, h.chapter)).collect::<Vec<_>>(), [(ids[0], a[0].id), (ids[1], b[1].id)]);
+    assert_eq!(l.history(h[0].read_at, 10).unwrap().len(), 1, "the next part of the list");
+    let done = l.chapter(a[1].id).unwrap().unwrap();
+    assert!(done.read && done.last_page == 0);
+    l.save_progress(a[1].id, 4, false, 10).unwrap();
+    assert!(l.chapter(a[1].id).unwrap().unwrap().read, "reading again doesn't make it unread");
+    l.forget_history(Some(ids[0])).unwrap();
+    assert_eq!(l.history(i64::MAX, 10).unwrap().len(), 1);
+    assert!(l.chapter(a[1].id).unwrap().unwrap().read);
+}
+
+#[test]
+fn the_library_and_its_order() {
+    let mut l = new("library");
+    let ids: Vec<i64> =
+        l.remember(1, &[info("/b", "beta"), info("/a", "Alpha"), info("/c", "gamma")]).unwrap().iter().map(|m| m.id).collect();
+    l.set_favorite(ids[0], true).unwrap();
+    l.set_favorite(ids[1], true).unwrap();
+    let titles: Vec<String> = l.library().unwrap().into_iter().map(|e| e.manga.info.title).collect();
+    assert_eq!(titles, ["Alpha", "beta"]);
+    l.set_favorite(ids[1], false).unwrap();
+    assert_eq!(l.library().unwrap().len(), 1);
+}
+
+#[test]
+fn stores_and_extensions() {
+    let mut l = new("stores");
+    let mut store = Store { index_url: "https://store.example/index.pb".into(), name: "S".into(), ..Default::default() };
+    l.save_store(&store).unwrap();
+    store.name = "T".into();
+    l.save_store(&store).unwrap();
+    assert_eq!(l.stores().unwrap(), [store.clone()]);
+    let mut e = Extension { package: "a.b".into(), name: "E".into(), version_code: 1, sources: "[]".into(), ..Default::default() };
+    l.save_extension(&e).unwrap();
+    l.save_preferences("a.b", "{\"x\":1}").unwrap();
+    e.version_code = 2;
+    l.save_extension(&e).unwrap();
+    let found = l.extensions().unwrap().remove(0);
+    assert_eq!((found.version_code, found.preferences.as_str()), (2, "{\"x\":1}"), "an update keeps the settings");
+    l.remember_source(7, "Source", "en").unwrap();
+    l.remember(7, &[info("/a", "A")]).unwrap();
+    l.remove_extension("a.b").unwrap();
+    l.remove_store(&store.index_url).unwrap();
+    assert_eq!(l.source_name(7).unwrap(), Some(("Source".into(), "en".into())));
+}
+
+#[test]
+fn a_broken_file_is_put_aside() {
+    let path = folder("broken").join("library.db");
+    std::fs::write(&path, b"this is not a database, but it is long enough to be looked at".repeat(50)).unwrap();
+    let (library, opened) = Library::open(&path).unwrap();
+    let Opened::PutAside(aside) = opened else { panic!("{opened:?}") };
+    assert!(std::fs::read(aside).unwrap().starts_with(b"this is not"));
+    assert!(library.library().unwrap().is_empty());
+    drop(library);
+    assert_eq!(Library::open(&path).unwrap().1, Opened::Normally);
+}
+
+#[test]
+fn five_thousand_manga() {
+    let mut l = new("large");
+    let list: Vec<_> = (0..5000)
+        .map(|i| MangaInfo { description: "Text ".repeat(100), ..info(&format!("/{i}"), &format!("Title {}", i * 7919 % 5000)) })
+        .collect();
+    let chapters: Vec<_> = (0..100).map(|i| ch(&format!("/{i}"), i as f64)).collect();
+    for m in l.remember(1, &list).unwrap() {
+        l.merge_chapters(m.id, &chapters).unwrap();
+        l.set_favorite(m.id, true).unwrap();
+        if m.id % 10 == 0 {
+            let c = l.chapters(m.id).unwrap();
+            l.save_progress(c[3].id, 1, true, 1).unwrap();
+        }
+    }
+    l.library().unwrap();
+    let started = Instant::now();
+    let all = l.library().unwrap();
+    let took = started.elapsed();
+    println!("library of {} with 500,000 chapters: {took:?}", all.len());
+    assert_eq!((all.len(), all[0].manga.chapters), (5000, 100));
+    if !cfg!(debug_assertions) {
+        assert!(took.as_millis() < 50, "{took:?}");
+    }
+    let started = Instant::now();
+    assert_eq!(l.merge_chapters(1, &chapters).unwrap(), Merged::default());
+    println!("a chapter list without news: {:?}", started.elapsed());
+}

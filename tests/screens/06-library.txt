@@ -1,0 +1,37 @@
+# after 02-reading
+# library 1000
+wait screen library: 1001
+press right
+sleep 2000
+picture top
+frames
+repeat 125 press down
+frames library
+sleep 500
+frames
+repeat 125 press up
+frames library-again
+sleep 2000
+picture bottom
+repeat 3 press ZR
+sleep 1000
+picture three-screens-down
+repeat 3 press ZL
+press left
+press down
+wait list closed
+wait screen history
+sleep 500
+press up
+wait screen library
+sleep 500
+press right
+sleep 1500
+press Y
+picture sort
+press B
+type manga 77
+press X
+sleep 1500
+picture found
+quit

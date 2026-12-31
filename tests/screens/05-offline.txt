@@ -1,0 +1,40 @@
+# after 02-reading
+# offline
+wait screen library
+sleep 1500
+picture library
+press right
+press A
+wait screen manga: 500 chapters
+sleep 2500
+picture manga
+frames
+repeat 1 press right
+repeat 120 press down
+frames chapters
+picture chapters
+press B
+wait screen library
+press left
+press down
+wait screen history
+sleep 500
+picture history
+press right
+press A
+sleep 2500
+picture reader
+press B
+sleep 800
+press left
+press down
+wait screen browse
+press right
+press A
+sleep 2500
+picture source
+press A
+wait source: error
+sleep 500
+picture source-again
+quit

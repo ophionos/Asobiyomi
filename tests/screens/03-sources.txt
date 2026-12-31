@@ -1,0 +1,64 @@
+# after 02-reading: the other extensions, search in all of them, filters, and the settings of a source.
+wait screen library: 1
+press down
+press down
+press down
+wait screen extensions
+press right
+press -
+picture extensions-menu
+press B
+press down
+press A
+wait is ready
+sleep 800
+press down
+press A
+wait is ready
+sleep 800
+press -
+press down
+press A
+wait choices
+sleep 500
+repeat 19 press down
+press A
+press B
+wait screen extensions
+sleep 500
+repeat 4 press down
+press A
+wait is ready
+picture all-four
+press left
+press up
+wait screen browse
+press right
+press -
+wait choices
+picture languages
+press B
+type dex
+press X
+wait screen search
+sleep 4000
+picture search-all
+press B
+sleep 500
+press A
+wait screen source
+sleep 1500
+press Y
+wait screen filters
+picture filters
+press B
+press -
+picture source-menu
+press A
+wait screen source settings
+sleep 500
+press A
+press down
+press A
+wait source settings: saved
+quit

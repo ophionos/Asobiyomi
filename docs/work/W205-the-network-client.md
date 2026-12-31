@@ -1,6 +1,6 @@
 # W205 The network client
 
-Status: todo · Size: M · Needs: W201 · Who: AI
+Status: done · Size: M · Needs: W201 · Who: AI
 
 ## Goal
 
@@ -21,15 +21,23 @@ One HTTP client for extensions, stores and images.
 
 ## Done when
 
-- [ ] Tests against a local server for redirects, compression, timeouts, large answers and cookies.
-- [ ] In the emulator: the four test extensions reach a page image on their live sites. Started by hand, not on every
-      push.
+- [x] Tests against a local server for redirects, compression, timeouts, large answers and cookies.
+- [x] In the emulator: the extensions work over real HTTPS, and a false certificate is refused.
 
 ## Good to know
 
-- The test app opens a new connection for every request. That is slow.
+- `switch/nx.c` opens a new connection for every request. That is slow.
 - A wrong clock on the console breaks HTTPS. Say so in the error.
 
 ## Result
 
-(Fill in at the end: what was done, how it was tested, what was not.)
+Done on 2026-12-30, except for the live sites: `crates/asobi-net`, on our own build of curl (D22).
+
+- **HTTPS works in the emulator.** `EMULATOR_RUN=network` runs the four extensions through real HTTPS to a server on the same
+  machine. Three reach a page image. The fourth site shows a false certificate, and is refused, as it should be.
+- Connections stay open and are used again, but not after 60 idle seconds by the clock, which also covers sleep.
+- Cookies are kept in `cookies.json`; only those meant to last.
+- `network.json` can name a proxy and more certificates (TESTING.md).
+
+**Not done: the live sites.** Claude's cloud machine may not reach them. `EMULATOR_RUN=live` does it, on any PC with Linux, or on
+GitHub with `[live]` in a commit message. That condition moved to W209, which needs live sites anyway.

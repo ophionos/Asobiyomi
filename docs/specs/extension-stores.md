@@ -26,12 +26,13 @@ New format, protobuf field numbers:
 1. Refuse a library version other than 1.6, the one Mihon supports now. dexvm runs 1.4 as well, but stores no longer publish it.
 2. Download the APK to a temporary file, at most 20 MB.
 3. **Check the signature.** The APK's signing certificate must have the SHA-256 that the store names as its signing key. dexvm
-   doesn't check this, and an extension is code from the internet. No match: delete the file and say why.
+   doesn't check this, and an extension is code from the internet. No match: delete the file and say why. The same check runs
+   each time it opens.
 4. Open it with the engine and compare package and version with the list.
 5. Move it to `extensions/<package>.apk`, then write the database.
 
 An update must have the same signing key as the installed version. An extension copied to the SD card by hand is listed as
-**not trusted** and stays closed until the user allows it.
+**not trusted** and stays closed until the user allows it. Only the offline tests in the diagnostics open it before, without the real network.
 
 ## What an extension can do
 

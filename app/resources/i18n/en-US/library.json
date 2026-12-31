@@ -1,0 +1,20 @@
+{
+  "search": "Search",
+  "sort": "Sort",
+  "sort_title": "By title",
+  "sort_added": "Added last",
+  "sort_read": "Read last",
+  "sort_unread": "Most unread",
+  "turn_around": "The other way round",
+  "nothing_found": "Nothing found for “{}”",
+  "show_all": "Show all",
+  "empty": "Your library is empty",
+  "empty_hint": "Find a manga in Browse and add it with X.",
+  "to_browse": "Go to Browse",
+  "no_extensions": "No extensions yet",
+  "no_extensions_hint": "Extensions connect the app to sites with manga. Install one first.",
+  "to_extensions": "Go to Extensions",
+  "welcome": "Welcome to Asobiyomi",
+  "welcome_hint": "The app comes without any manga or sources.\nAdd the address of an extension store you trust, then install extensions from it.",
+  "add_store": "Add a store"
+}

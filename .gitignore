@@ -1,8 +1,10 @@
 /target
 /fixtures
 /switch/.build
-/switch/app/target
+/switch/core/target
 *.nro
 *.nacp
 *.elf
-/.emulator
+/.emulator*
+/build
+/survey/

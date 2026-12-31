@@ -48,7 +48,9 @@ FLAGS="-march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE -D__SWITCH__ 
 export CC_aarch64_nintendo_switch_newlib="$A64-gcc"
 export AR_aarch64_nintendo_switch_newlib="$A64-ar"
 export CFLAGS_aarch64_nintendo_switch_newlib="$FLAGS"
-# getrandom doesn't know this target: src/nx.rs gives it the system's random source. Frame pointers make Atmosphère's
+# SQLite without its own file code and temporary files: crates/asobi-db/src/vfs.rs has the file code (D21).
+export LIBSQLITE3_FLAGS="-DSQLITE_OS_OTHER=1 -DSQLITE_TEMP_STORE=3 -DSQLITE_OMIT_LOAD_EXTENSION"
+# getrandom doesn't know this target: core/src/lib.rs gives it the system's random source. Frame pointers make Atmosphère's
 # crash reports readable.
 export CARGO_TARGET_AARCH64_NINTENDO_SWITCH_NEWLIB_RUSTFLAGS='--cfg getrandom_backend="custom" -C target-cpu=cortex-a57 -C force-frame-pointers=yes'
 BUILD_STD="-Zbuild-std=std,panic_abort -Zjson-target-spec --target $ROOT/switch/aarch64-nintendo-switch-newlib.json"

@@ -1,0 +1,72 @@
+# The way of a new user: add a store, install, find a manga, keep it. Run by tools/test-screens.sh.
+wait screen library: 0
+sleep 600
+picture welcome
+press right
+type https://store.example/repo.json
+press A
+wait screen stores: 0
+picture stores-empty
+press A
+wait screen stores: 1
+picture stores
+press B
+wait screen library
+press left
+press down
+press down
+press down
+wait screen extensions
+picture extensions
+press right
+press A
+wait is ready
+picture extension-installed
+press left
+press up
+wait screen browse
+press right
+picture browse
+press A
+wait screen source
+sleep 1500
+picture source
+press A
+wait screen manga
+wait screen manga: 500 chapters
+sleep 1000
+picture manga
+press X
+wait screen manga
+press Y
+picture manga-mark
+press B
+press B
+sleep 500
+picture source-kept
+press B
+press left
+press up
+press up
+wait screen library: 1
+sleep 800
+picture library
+press down
+press down
+press down
+press down
+wait screen settings
+picture settings
+press right
+repeat 40 press down
+picture settings-end
+press A
+wait screen notices
+press A
+sleep 800
+repeat 12 press down
+sleep 500
+picture notice
+press B
+press B
+quit

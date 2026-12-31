@@ -1,0 +1,121 @@
+//! Which chapter comes next. Sites list a chapter once for each translation and each group; a reader wants it once, in a language
+//! they read, and from the same people as before if they made it (D32). The language is a tag in front of the group: "[en] Group".
+
+use asobi_db::Chapter;
+
+/// The languages the user chose, for sources in several languages.
+pub(crate) struct Languages(pub(crate) Vec<String>);
+
+impl Languages {
+    fn has(&self, language: &str) -> bool {
+        let base = language.split(['-', '_']).next().unwrap_or_default();
+        self.0.iter().any(|l| l == language || l == base)
+    }
+
+    /// In a language the user reads, or in no known one.
+    fn fits(&self, c: &Chapter) -> bool {
+        language(c).is_none_or(|l| self.has(l))
+    }
+}
+
+fn language(c: &Chapter) -> Option<&str> {
+    let (tag, _) = c.info.scanlators.strip_prefix('[')?.split_once(']')?;
+    let known = (2..=7).contains(&tag.len()) && tag.bytes().all(|b| b.is_ascii_alphabetic() || b == b'-' || b == b'_');
+    (known && tag.bytes().take(2).all(|b| b.is_ascii_lowercase())).then_some(tag)
+}
+
+/// The same chapter by others. By the same people it is a second part.
+fn copies(a: &Chapter, b: &Chapter) -> bool {
+    a.info.number >= 0.0 && a.info.number == b.info.number && a.info.scanlators != b.info.scanlators
+}
+
+/// The one after `at`, or before it. `chapters` are in reading order.
+pub(crate) fn step(chapters: &[Chapter], at: usize, forward: bool, languages: &Languages) -> Option<usize> {
+    let from = &chapters[at];
+    let ahead: Vec<usize> = if forward { (at + 1..chapters.len()).collect() } else { (0..at).rev().collect() };
+    let usable = |c: &Chapter| language(c) == language(from) || languages.fits(c);
+    // Only copies right beside it: a second season may count from 1 again.
+    let mut ahead = ahead.into_iter().skip_while(|&i| copies(from, &chapters[i])).skip_while(|&i| !usable(&chapters[i])).peekable();
+    let first = *ahead.peek()?;
+    let same = ahead.take_while(|&i| i == first || copies(&chapters[first], &chapters[i])).filter(|&i| usable(&chapters[i]));
+    // The first of the best.
+    same.min_by_key(|&i| {
+        let c = &chapters[i];
+        (c.info.scanlators != from.info.scanlators, language(c) != language(from))
+    })
+}
+
+/// The chapter to continue with: the one last opened if it isn't finished, else the first unread one after what was read last, else
+/// an earlier one that was left out.
+pub(crate) fn next_chapter<'a>(chapters: &'a [Chapter], languages: &Languages) -> Option<&'a Chapter> {
+    let Some(last) = chapters.iter().rposition(|c| c.read || c.last_page > 0) else {
+        return chapters.iter().find(|c| languages.fits(c)).or(chapters.first());
+    };
+    let mut at = last;
+    while chapters[at].read {
+        match step(chapters, at, true, languages) {
+            Some(next) => at = next,
+            None => {
+                let read = |c: &Chapter| chapters.iter().any(|r| r.read && copies(r, c));
+                let usable = |c: &Chapter| language(c) == language(&chapters[last]) || languages.fits(c);
+                return chapters[..last].iter().find(|c| !c.read && usable(c) && !read(c));
+            }
+        }
+    }
+    Some(&chapters[at])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use asobi_db::ChapterInfo;
+
+    fn list(chapters: &[(f64, &str, bool)]) -> Vec<Chapter> {
+        let one = |(i, (number, by, read)): (usize, &(f64, &str, bool))| {
+            let info = ChapterInfo {
+                url: i.to_string(), name: String::new(), scanlators: by.to_string(), number: *number, date_upload: 0, memo: None,
+            };
+            Chapter { id: i as i64, manga: 1, info, order: i as i64, read: *read, bookmark: false, last_page: 0, date_fetch: 0 }
+        };
+        chapters.iter().enumerate().map(one).collect()
+    }
+    fn english() -> Languages {
+        Languages(vec!["all".into(), "en".into()])
+    }
+    fn next(chapters: &[(f64, &str, bool)]) -> Option<i64> {
+        next_chapter(&list(chapters), &english()).map(|c| c.id)
+    }
+
+    #[test]
+    fn a_translated_chapter_comes_once() {
+        let all = list(&[(132.0, "[uk] P", false), (1.0, "[id] T", false), (1.0, "[en] A", false), (1.0, "[en] B", false),
+            (2.0, "[id] T", false), (2.0, "[en] B", false), (2.0, "[en] A", false), (3.0, "[uk] P", false), (4.0, "[en] C", false)]);
+        let go = |at, forward| step(&all, at, forward, &english());
+        assert_eq!(next_chapter(&all, &english()).map(|c| c.id), Some(2), "the first in English");
+        assert_eq!(go(2, true), Some(6), "the same group");
+        assert_eq!(go(3, true), Some(5), "the same group");
+        assert_eq!(go(6, true), Some(8), "none in English");
+        assert_eq!(go(8, false), Some(6), "back over the one that is missing");
+        assert_eq!(go(5, false), Some(3));
+        assert_eq!(go(8, true), None);
+        assert_eq!(go(1, true), Some(4), "opened in another language, it stays there");
+    }
+
+    #[test]
+    fn parts_and_seasons_are_not_copies() {
+        let all = list(&[(1.0, "A", false), (1.0, "A", false), (2.0, "", false), (1.0, "B", false), (-1.0, "C", false), (-1.0, "D", false)]);
+        for at in 0..5 {
+            assert_eq!(step(&all, at, true, &english()), Some(at + 1));
+        }
+    }
+
+    #[test]
+    fn where_to_continue() {
+        assert_eq!(next(&[(1.0, "[en] A", true), (1.0, "[en] B", false), (2.0, "[en] B", false)]), Some(2));
+        assert_eq!(next(&[(1.0, "[en] A", true), (1.0, "[id] B", false)]), None, "all read");
+        assert_eq!(next(&[(1.0, "A", false), (2.0, "A", true)]), Some(0), "only an earlier one is left");
+        assert_eq!(next(&[(1.0, "[fr] A", false), (2.0, "[fr] A", false)]), Some(0), "nothing in a chosen language");
+        assert_eq!(next(&[(1.0, "[Solo] A", false)]), Some(0), "not a language");
+        assert_eq!(next(&[]), None);
+    }
+}

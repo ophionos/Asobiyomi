@@ -8,15 +8,16 @@ A version that others can use.
 
 ## Do
 
-- Fix what W218 finds.
-- Crash handling: a readable report, and a safe start after a crash.
-- The Album: work with less memory, or say clearly how to start the app.
-- User guide, licences of everything included, a check of the name.
+- Fix what W218 finds: defects only. Refinements go to 0.2, W300 (D36).
+- Set the version in `crates/asobi-core/Cargo.toml` to 0.1.0, build, then `tools/release.sh 0.1.0`. It makes the zip for the SD card,
+  and keeps the `.elf` that turns crash addresses into function names.
+- A check of the name. (Crash handling, the Album, the guide, the licences and the packing are done: W219.)
 - A first review of the Rust and C++ by an experienced developer.
+- A separate review of `crates/asobi-core/src/signature.rs` by someone who didn't write it (from W207).
 
 ## Done when
 
-- [ ] Every row of PLAN.md's stage 2 works on the owner's console for a week.
+- [ ] Every row of PLAN.md's stage 2 works on the owner's console. No fixed week of use (D36).
 
 ## Good to know
 

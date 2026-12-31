@@ -31,6 +31,8 @@ pub fn answer(url: &str, body: &[u8]) -> Option<(&'static [u8], &'static str)> {
         else { return None }
     } else if has("cdn-ak-img.shonenjumpplus") {
         file!("scrambled.jpg")
+    } else if has("cdn-img.shonenjumpplus") {
+        file!("plain.jpg")
     } else if has("shonenjumpplus.com") {
         if has("/graphql") {
             if contains(body, b"searchSeries") { file!("sj_search.json") } else { file!("sj_series.json") }
@@ -38,7 +40,7 @@ pub fn answer(url: &str, body: &[u8]) -> Option<(&'static [u8], &'static str)> {
             if has("offset=0") { file!("sj_products.json") } else { return None }
         } else if has("/episode/") { file!("sj_episode.html") }
         else { file!("sj_list.html") }
-    } else if has("cdn.example") || has("node.mangadex") || has("uploads.mangadex") {
+    } else if has("cdn.example") || has("//x.example") || has("node.mangadex") || has("uploads.mangadex") {
         file!("plain.jpg")
     } else {
         return None;

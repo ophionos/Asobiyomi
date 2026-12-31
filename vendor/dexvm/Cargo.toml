@@ -219,6 +219,15 @@ features = ["preserve_order"]
 [dependencies.sha1]
 version = "0.11.0"
 
+[dependencies.sha3]
+version = "0.12.0"
+
+[dependencies.blake2]
+version = "0.11.0"
+
+[dependencies.ripemd]
+version = "0.2.0"
+
 [dependencies.sha2]
 version = "0.11.0"
 

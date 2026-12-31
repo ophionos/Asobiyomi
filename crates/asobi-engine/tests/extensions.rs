@@ -59,6 +59,30 @@ fn a_lost_network_is_an_error_not_a_crash() {
     assert!(e.message.starts_with("popular: ") && e.message.contains("no route to host"), "{e}");
 }
 
+/// Every address first leads to itself with "?seen" behind it, and wants the cookie from that step back.
+#[test]
+fn cookies_from_a_redirect_are_kept_and_sent() {
+    struct Gate;
+    impl Host for Gate {
+        fn http(&mut self, r: &HttpRequest) -> Result<HttpResponse, String> {
+            let cookie = r.headers.iter().any(|(k, v)| k.eq_ignore_ascii_case("cookie") && v.contains("gate=open"));
+            match r.url.strip_suffix("?seen=1") {
+                Some(url) if cookie => TestSites.http(&HttpRequest { url: url.into(), ..r.clone() }),
+                Some(_) => Ok(HttpResponse { status: 403, ..Default::default() }),
+                None => Ok(HttpResponse {
+                    status: 302,
+                    headers: vec![("Set-Cookie".into(), "gate=open; Path=/".into()), ("Location".into(), format!("{}?seen=1", r.url))],
+                    ..Default::default()
+                }),
+            }
+        }
+    }
+    set_host(Box::new(Gate));
+    let extension = Extension::open(&fixture("en.mangapill-v1.6.1"), "Mozilla/5.0").unwrap();
+    let source = extension.sources().unwrap()[0].id;
+    assert_eq!(extension.popular(source, 1).unwrap().manga.len(), 60);
+}
+
 #[test]
 fn a_file_that_is_no_extension_is_refused() {
     set_host(Box::new(TestSites));

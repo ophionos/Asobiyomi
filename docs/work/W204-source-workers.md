@@ -1,6 +1,6 @@
 # W204 Source workers
 
-Status: todo · Size: M · Needs: W201 · Who: AI
+Status: done · Size: M · Needs: W201 · Who: AI
 
 ## Goal
 
@@ -19,9 +19,9 @@ Extensions run beside each other without freezing the app or filling the memory.
 
 ## Done when
 
-- [ ] Test: one site that never answers doesn't delay another.
-- [ ] Test: cancelling returns within 100 ms.
-- [ ] The endurance test passes with a 256 MB image cache in memory at the same time.
+- [x] Test: one site that never answers doesn't delay another.
+- [x] Test: cancelling returns within 100 ms.
+- [x] The endurance test passes with a 256 MB image cache in memory at the same time.
 
 ## Good to know
 
@@ -31,4 +31,12 @@ Extensions run beside each other without freezing the app or filling the memory.
 
 ## Result
 
-(Fill in at the end: what was done, how it was tested, what was not.)
+Done on 2026-12-30: `crates/asobi-core/src/workers.rs`. Each open extension has a thread of its own, at most four at once (D23).
+
+- A cancelled request ends at once. The thread behind it stops waiting for the network within 50 ms; an extension that is busy
+  computing finishes its step first, and its answer is thrown away.
+- Memory is counted for each thread. An extension cleans up after 48 MB of new memory, whatever the rest of the app holds.
+- The endurance test now holds 256 MB beside it. In the emulator it stayed level (see TESTING.md for how to run it).
+- On the Switch, new threads now go to the second and third core. Before, all of them shared the first one with the interface.
+
+Not tested: real cores and real memory. Ryubing accepts the change of core but says nothing about its effect.

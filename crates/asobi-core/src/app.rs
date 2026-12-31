@@ -1,0 +1,346 @@
+//! The core's thread. It owns the library, and hands slow work to other threads, so that it can always answer.
+
+use crate::cache::Cache;
+use crate::last_run::{LastRun, HEALTHY};
+use crate::limits::{covers_and_pages, LITTLE_MEMORY, ON_CARD};
+use crate::network::{MakeHost, Real, Stop, TestSites};
+use crate::pool::Pool;
+use crate::stores::Offer;
+use crate::workers::Workers;
+use crate::{diagnostics, log, Fail, Platform, Reply, VERSION};
+use asobi_db::{Library, Opened};
+use asobi_engine::Page;
+use serde_json::{json, Value};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
+use std::time::Instant;
+
+/// Work for the core's thread, such as writing down what another thread found out.
+pub(crate) type Then = Box<dyn FnOnce(&mut App) + Send>;
+
+pub(crate) enum Message {
+    Request(Reply, String),
+    Then(Then),
+    Quit,
+}
+
+/// A chapter's pages, as the extension gave them.
+pub(crate) type Pages = Arc<Vec<Page>>;
+
+pub(crate) struct App {
+    pub(crate) dir: PathBuf,
+    platform: Platform,
+    pub(crate) host: MakeHost,
+    pub(crate) workers: Workers,
+    pub(crate) pool: Pool,
+    pub(crate) back: Back,
+    test: Option<JoinHandle<()>>,
+    /// What cookies.json holds.
+    cookies: String,
+    library: Option<Library>,
+    /// How opening the library went, for the interface: `ok`, `put_aside`, `newer` or `failed`.
+    library_state: &'static str,
+    last_run: LastRun,
+    pub(crate) covers: Cache,
+    pub(crate) pages_on_card: Cache,
+    pub(crate) settings: Value,
+    /// Installed sources, by id.
+    pub(crate) sources: HashMap<i64, crate::extensions::Source>,
+    /// What each store offered last.
+    pub(crate) offers: Vec<(String, Vec<Offer>)>,
+    /// The pages of the chapters opened last, newest at the end.
+    pub(crate) pages: Vec<(i64, Pages)>,
+    /// The headers each source wants for its covers.
+    pub(crate) headers: Arc<Mutex<HashMap<i64, Vec<(String, String)>>>>,
+}
+
+/// The way for other threads to have something done on the core's thread.
+#[derive(Clone)]
+pub(crate) struct Back(Sender<Message>);
+
+impl Back {
+    pub fn run(&self, then: impl FnOnce(&mut App) + Send + 'static) {
+        // Fails only when the core is closing.
+        let _ = self.0.send(Message::Then(Box::new(then)));
+    }
+}
+
+pub(crate) fn run(inbox: Receiver<Message>, to_self: Sender<Message>, dir: &Path, platform: Platform) {
+    let mut app = App::new(dir, platform, Back(to_self));
+    // Once: after a while without a crash.
+    let mut healthy = Some(Instant::now() + HEALTHY);
+    loop {
+        let message = match healthy {
+            Some(at) => match inbox.recv_timeout(at.saturating_duration_since(Instant::now())) {
+                Ok(message) => message,
+                Err(RecvTimeoutError::Timeout) => {
+                    app.last_run.healthy();
+                    healthy = None;
+                    continue;
+                }
+                Err(RecvTimeoutError::Disconnected) => break,
+            },
+            None => match inbox.recv() {
+                Ok(message) => message,
+                Err(_) => break,
+            },
+        };
+        match message {
+            Message::Request(reply, text) => app.request(reply, &text),
+            Message::Then(then) => then(&mut app),
+            Message::Quit => break,
+        }
+    }
+    app.workers.close();
+    app.pool.close();
+    // What those had to say before they ended, such as a finished installation.
+    for message in inbox.try_iter() {
+        if let Message::Then(then) = message {
+            then(&mut app);
+        }
+    }
+    if let Some(test) = app.test.take() {
+        let _ = test.join();
+    }
+    app.save_cookies();
+    app.last_run.ended();
+}
+
+/// `network.json`, which the user may write: `{"proxy": "http://...", "certificates": "a PEM file beside it"}`.
+fn set_up_network(dir: &Path, online: Option<fn() -> bool>) {
+    let file: Value =
+        std::fs::read_to_string(dir.join("network.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    let certificates = file["certificates"].as_str().and_then(|name| std::fs::read_to_string(dir.join(name)).ok());
+    asobi_net::setup(asobi_net::Settings {
+        proxy: file["proxy"].as_str().map(String::from),
+        certificates: certificates.unwrap_or_default(),
+        online,
+    });
+}
+
+/// Bytes that covers and pages may take on the card.
+fn room_on_card(settings: &Value) -> u64 {
+    settings["values"]["card_megabytes"].as_u64().filter(|m| *m >= 100).map_or(ON_CARD, |m| m.saturating_mul(1 << 20))
+}
+
+impl App {
+    fn new(dir: &Path, platform: Platform, back: Back) -> App {
+        // First: it may clear what is stored.
+        let last_run = LastRun::read(dir);
+        for file in ["cookies.json", "settings.json", "stores.json"] {
+            finish_replacing(&dir.join(file));
+        }
+        set_up_network(dir, platform.online);
+        let cookies = std::fs::read_to_string(dir.join("cookies.json")).unwrap_or_default();
+        asobi_engine::load_cookies(&cookies);
+        // For tests of the whole app: invented answers instead of the network.
+        let test_sites = dir.join("test-sites");
+        let host: MakeHost = if test_sites.exists() {
+            Arc::new(move || Box::new(TestSites { store: test_sites.clone() }))
+        } else {
+            Arc::new(|| Box::<Real>::default())
+        };
+        let (library, library_state) = open_library(&dir.join("library.db"));
+        let cache = dir.join("cache");
+        let settings = read_json(&dir.join("settings.json"));
+        let (covers, pages) = covers_and_pages(room_on_card(&settings));
+        let mut app = App {
+            dir: dir.into(),
+            platform,
+            workers: Workers::new(host.clone(), (platform.memory_total)()),
+            pool: Pool::new(&host),
+            back,
+            host,
+            test: None,
+            cookies,
+            library,
+            library_state,
+            last_run,
+            covers: Cache::new(&cache.join("covers"), covers),
+            pages_on_card: Cache::new(&cache.join("pages"), pages),
+            settings,
+            sources: HashMap::new(),
+            offers: Vec::new(),
+            pages: Vec::new(),
+            headers: Arc::default(),
+        };
+        app.load_extensions();
+        app
+    }
+
+    /// Runs something on the library. A failure is written to the log; the interface hears that storage failed.
+    pub(crate) fn library<T>(&mut self, what: impl FnOnce(&mut Library) -> asobi_db::Result<T>) -> Result<T, Fail> {
+        let library = self.library.as_mut().ok_or_else(|| Fail::new("no_library"))?;
+        what(library).map_err(|e| {
+            log::line(&format!("FAILED library: {e}"));
+            Fail::new("storage")
+        })
+    }
+
+    /// Fetches one address on a thread of the pool.
+    pub(crate) fn fetch_with(
+        &self,
+        stop: Stop,
+        work: impl FnOnce(&mut dyn FnMut(&str) -> Result<Vec<u8>, Fail>) + Send + 'static,
+    ) {
+        self.pool.run(stop, move |host| {
+            work(&mut |address| crate::network::get(host, address, Vec::new()));
+        });
+    }
+
+    fn save_cookies(&mut self) {
+        let now = asobi_engine::save_cookies();
+        if now != self.cookies {
+            match replace_file(&self.dir.join("cookies.json"), now.as_bytes()) {
+                Ok(()) => self.cookies = now,
+                Err(e) => log::line(&format!("cookies not saved: {e}")),
+            }
+        }
+    }
+
+    fn request(&mut self, reply: Reply, text: &str) {
+        let request: Value = serde_json::from_str(text).unwrap_or_default();
+        match request["request"].as_str() {
+            Some("ping") => {
+                log::line("ping answered");
+                reply.send("pong", json!({ "version": VERSION, "library": self.library_state, "last_run": self.last_run.state,
+                    "little_memory": (1..LITTLE_MEMORY).contains(&(self.platform.memory_total)()) }));
+            }
+            Some("diagnostics") => self.diagnostics(reply, &request),
+            // The app goes to the background, where the console may end it without asking.
+            Some("pause") => {
+                self.save_cookies();
+                reply.send("done", json!({}));
+            }
+            Some("settings") => reply.send("settings", json!({ "settings": self.settings["values"] })),
+            Some("reset_settings") => {
+                self.settings = Value::Null;
+                self.set(reply, &json!({}));
+            }
+            Some("set") => self.set(reply, &request["values"]),
+            Some("space") => {
+                let (covers, pages) = (self.covers.clone(), self.pages_on_card.clone());
+                let room = covers_and_pages(room_on_card(&self.settings));
+                self.pool.run(reply.stop.clone(), move |_| {
+                    // A limit that was set a moment ago may not have been reached yet.
+                    covers.set_limit(room.0);
+                    pages.set_limit(room.1);
+                    reply.send("space", json!({ "covers": covers.used(), "pages": pages.used() }));
+                });
+            }
+            Some("clear_cache") => {
+                let (covers, pages) = (self.covers.clone(), self.pages_on_card.clone());
+                self.pool.run(reply.stop.clone(), move |_| {
+                    covers.clear();
+                    pages.clear();
+                    reply.send("done", json!({}));
+                });
+            }
+            Some(name) => {
+                if let Some(reply) = self.extension_request(name, reply, &request) {
+                    if let Some(reply) = self.reading_request(name, reply, &request) {
+                        reply.error("unknown_request");
+                    }
+                }
+            }
+            None => reply.error("bad_request"),
+        }
+    }
+
+    /// The interface's settings. The core keeps them; it reads only `languages` (reading.rs) and `card_megabytes`.
+    fn set(&mut self, reply: Reply, values: &Value) {
+        let Some(values) = values.as_object() else { return reply.error("bad_request") };
+        let room = room_on_card(&self.settings);
+        if !self.settings["values"].is_object() {
+            self.settings = json!({ "version": 1, "values": {} });
+        }
+        for (key, value) in values {
+            self.settings["values"][key] = value.clone();
+        }
+        // After a reset as well.
+        let now = room_on_card(&self.settings);
+        if now != room || values.is_empty() {
+            let (covers, pages) = (self.covers.clone(), self.pages_on_card.clone());
+            self.pool.run(Stop::default(), move |_| {
+                let room = covers_and_pages(now);
+                covers.set_limit(room.0);
+                pages.set_limit(room.1);
+            });
+        }
+        match replace_file(&self.dir.join("settings.json"), self.settings.to_string().as_bytes()) {
+            Ok(()) => reply.send("done", json!({})),
+            Err(e) => {
+                log::line(&format!("settings not saved: {e}"));
+                reply.error("storage");
+            }
+        }
+    }
+
+    fn diagnostics(&mut self, reply: Reply, request: &Value) {
+        let Some(which) = request["test"].as_str().and_then(diagnostics::Test::named) else {
+            return reply.error("bad_request");
+        };
+        // One at a time: they measure memory.
+        if self.test.as_ref().is_some_and(|t| !t.is_finished()) {
+            return reply.error("busy");
+        }
+        if let Some(ended) = self.test.take() {
+            let _ = ended.join();
+        }
+        // `every`: also the files that the user hasn't allowed. For tests that are started by a file on the card.
+        let allowed = (request["every"] != true)
+            .then(|| self.library(|l| l.extensions()).unwrap_or_default().into_iter().map(|e| e.file).collect());
+        self.test = diagnostics::start(which, reply, self.dir.clone(), self.platform, self.host.clone(), allowed);
+    }
+}
+
+fn open_library(path: &Path) -> (Option<Library>, &'static str) {
+    match Library::open(path) {
+        Ok((library, Opened::Normally)) => (Some(library), "ok"),
+        Ok((library, Opened::PutAside(aside))) => {
+            log::line(&format!("FAILED the library was damaged. It is {} now, and a new one was made", aside.display()));
+            (Some(library), "put_aside")
+        }
+        Err(e) => {
+            log::line(&format!("FAILED the library doesn't open: {e}"));
+            (None, if e.to_string().contains("newer app") { "newer" } else { "failed" })
+        }
+    }
+}
+
+pub(crate) fn read_json(path: &Path) -> Value {
+    std::fs::read(path).ok().and_then(|t| serde_json::from_slice(&t).ok()).unwrap_or_default()
+}
+
+fn beside(path: &Path) -> PathBuf {
+    let mut new = path.as_os_str().to_owned();
+    new.push(".new");
+    new.into()
+}
+
+/// Puts a new file in its place if the app ended after the old one was gone. The new one was complete then. Without an old one
+/// before it may not be, so ask only for files whose content is checked when they are read.
+pub(crate) fn finish_replacing(path: &Path) {
+    let new = beside(path);
+    if !path.exists() && new.exists() {
+        log::line(&format!("{} was being replaced when the app ended: {:?}", path.display(), std::fs::rename(&new, path)));
+    }
+}
+
+/// Writes a file so that a crash leaves either the old one or the new one, the new one perhaps for [`finish_replacing`].
+pub(crate) fn replace_file(path: &Path, content: &[u8]) -> std::io::Result<()> {
+    let new = beside(path);
+    let mut file = std::fs::File::create(&new)?;
+    std::io::Write::write_all(&mut file, content)?;
+    file.sync_all()?;
+    drop(file);
+    // The console's rename doesn't replace a file.
+    #[cfg(target_os = "horizon")]
+    if path.exists() {
+        std::fs::remove_file(path)?;
+    }
+    std::fs::rename(&new, path)
+}

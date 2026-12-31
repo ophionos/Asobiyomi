@@ -12,6 +12,9 @@
 use super::*;
 use crate::vm::object::JsonConfig;
 
+pub(crate) mod decoder;
+pub(crate) mod encoder;
+
 fn serialization_err(vm: &mut Vm, message: impl Into<String>) -> NatErr {
     let class = "Lkotlinx/serialization/SerializationException;";
     NatErr::Throw(vm.throwable_of(class, message))
@@ -165,7 +168,7 @@ impl<'a> Parser<'a> {
         self.skip_ws();
         if self.peek() == Some(b'}') {
             self.i += 1;
-            return Ok(JsonVal::Object(out));
+            return Ok(JsonVal::Object(out.into()));
         }
         loop {
             self.skip_ws();
@@ -185,7 +188,7 @@ impl<'a> Parser<'a> {
                 other => return Err(format!("expected , or }} at byte {} got {other:?}", self.i)),
             }
         }
-        Ok(JsonVal::Object(out))
+        Ok(JsonVal::Object(out.into()))
     }
 
     fn array(&mut self) -> Result<JsonVal, String> {
@@ -194,7 +197,7 @@ impl<'a> Parser<'a> {
         self.skip_ws();
         if self.peek() == Some(b']') {
             self.i += 1;
-            return Ok(JsonVal::Array(out));
+            return Ok(JsonVal::Array(out.into()));
         }
         loop {
             self.skip_ws();
@@ -211,7 +214,7 @@ impl<'a> Parser<'a> {
                 other => return Err(format!("expected , or ] at byte {} got {other:?}", self.i)),
             }
         }
-        Ok(JsonVal::Array(out))
+        Ok(JsonVal::Array(out.into()))
     }
 
     fn string(&mut self) -> Result<String, String> {
@@ -485,7 +488,7 @@ fn json_object_init(vm: &mut Vm, args: &[JValue]) -> R {
     let Some(JValue::Obj(this)) = args.first().copied() else {
         return Err(npe(vm));
     };
-    vm.arena.objects[this as usize].native = Some(Native::Json(JsonVal::Object(entries)));
+    vm.arena.objects[this as usize].native = Some(Native::Json(JsonVal::Object(entries.into())));
     Ok(JValue::Null)
 }
 
@@ -504,7 +507,7 @@ fn json_object_builder_init(vm: &mut Vm, args: &[JValue]) -> R {
     let Some(JValue::Obj(this)) = args.first().copied() else {
         return Err(npe(vm));
     };
-    vm.arena.objects[this as usize].native = Some(Native::Json(JsonVal::Object(Vec::new())));
+    vm.arena.objects[this as usize].native = Some(Native::Json(JsonVal::Object(Vec::new().into())));
     Ok(JValue::Null)
 }
 
@@ -524,6 +527,7 @@ fn json_object_builder_put(vm: &mut Vm, args: &[JValue]) -> R {
     };
     let previous = match payload_mut(vm, args[0]) {
         Some(Native::Json(JsonVal::Object(entries))) => {
+            let entries = std::sync::Arc::make_mut(entries);
             if let Some((_, old)) = entries.iter_mut().find(|(name, _)| name == &key) {
                 Some(std::mem::replace(old, value))
             } else {
@@ -601,7 +605,7 @@ fn json_array_init(vm: &mut Vm, args: &[JValue]) -> R {
     let Some(JValue::Obj(this)) = args.first().copied() else {
         return Err(npe(vm));
     };
-    vm.arena.objects[this as usize].native = Some(Native::Json(JsonVal::Array(values)));
+    vm.arena.objects[this as usize].native = Some(Native::Json(JsonVal::Array(values.into())));
     Ok(JValue::Null)
 }
 
@@ -630,7 +634,7 @@ fn json_array_iterator(vm: &mut Vm, args: &[JValue]) -> R {
         _ => return Err(npe(vm)),
     };
     let mut nodes = Vec::with_capacity(values.len());
-    for value in values {
+    for value in std::sync::Arc::unwrap_or_clone(values) {
         nodes.push(alloc_json_node(vm, &value)?);
     }
     let list = list_alloc(vm, nodes)?;
@@ -944,7 +948,7 @@ fn descriptor_get_element_descriptor(vm: &mut Vm, args: &[JValue]) -> R {
     let source = match payload(vm, owner) {
         Some(Native::ArrayListSerializer { child }) => Source::Serializer(*child),
         Some(Native::LinkedHashMapSerializer { key, value }) => {
-            Source::Serializer(if idx == 0 { *key } else { *value })
+            Source::Serializer(if idx % 2 == 0 { *key } else { *value })
         }
         Some(Native::TupleSerializer(children)) => children
             .get(idx.max(0) as usize)
@@ -1098,7 +1102,7 @@ fn json_equal(a: &JsonVal, b: &JsonVal) -> bool {
                 })
         }
         (JsonVal::Array(a), JsonVal::Array(b)) => {
-            a.len() == b.len() && a.iter().zip(b).all(|(a, b)| json_equal(a, b))
+            a.len() == b.len() && a.iter().zip(b.iter()).all(|(a, b)| json_equal(a, b))
         }
         (a, b) => a == b,
     }
@@ -1155,10 +1159,10 @@ fn descriptor_false(_vm: &mut Vm, _args: &[JValue]) -> R {
     Ok(JValue::Int(0))
 }
 
-fn object_members(vm: &Vm, element: JValue) -> Vec<(String, JsonVal)> {
+fn object_members(vm: &Vm, element: JValue) -> std::sync::Arc<Vec<(String, JsonVal)>> {
     match payload(vm, element) {
         Some(Native::Json(JsonVal::Object(m))) => m.clone(),
-        _ => Vec::new(),
+        _ => Default::default(),
     }
 }
 
@@ -1463,6 +1467,19 @@ fn run_serializer(
     module: Option<JValue>,
     config: JsonConfig,
 ) -> R {
+    // Others may be cleaned up while the extension's code runs, see `run_open`.
+    pinned(vm, &[serializer, element, module.unwrap_or(JValue::Null)], |vm| {
+        run_pinned_serializer(vm, serializer, element, module, config)
+    })
+}
+
+fn run_pinned_serializer(
+    vm: &mut Vm,
+    serializer: JValue,
+    element: JValue,
+    module: Option<JValue>,
+    config: JsonConfig,
+) -> R {
     enum HostKind {
         Nullable(JValue),
         Element,
@@ -1511,9 +1528,11 @@ fn run_serializer(
                 );
             }
             let mut out = Vec::with_capacity(items.len());
-            for item in &items {
+            for item in items.iter() {
                 let node = alloc_json_node(vm, item)?;
-                out.push(run_serializer(vm, child, node, module, config)?);
+                let value = run_serializer(vm, child, node, module, config)?;
+                pin(vm, value);
+                out.push(value);
             }
             alloc(vm, "Ljava/util/ArrayList;", Native::List(out))
         }
@@ -1577,6 +1596,10 @@ fn run_serializer_encode(
     let kind = match payload(vm, serializer) {
         Some(Native::NullableSerializer { inner }) => EncodeKind::Nullable(*inner),
         Some(Native::JsonElementSerializer) => EncodeKind::Element,
+        Some(Native::EnumSerializer { values, names }) => {
+            let index = values.iter().position(|v| *v == value);
+            return Ok(JsonVal::Str(index.and_then(|i| names.get(i)).cloned().unwrap_or_default()));
+        }
         Some(Native::PrimitiveSerializer(kind)) => EncodeKind::Primitive(*kind),
         Some(Native::ArrayListSerializer { child }) => EncodeKind::List(*child),
         Some(Native::ReferenceArraySerializer { child, .. }) => EncodeKind::RefArray(*child),
@@ -1621,7 +1644,7 @@ fn run_serializer_encode(
             for value in values {
                 encoded.push(run_serializer_encode(vm, child, value, config)?);
             }
-            return Ok(JsonVal::Array(encoded));
+            return Ok(JsonVal::Array(encoded.into()));
         }
         EncodeKind::RefArray(child) => {
             let values = match payload(vm, value) {
@@ -1632,7 +1655,7 @@ fn run_serializer_encode(
             for value in values {
                 encoded.push(run_serializer_encode(vm, child, value, config)?);
             }
-            return Ok(JsonVal::Array(encoded));
+            return Ok(JsonVal::Array(encoded.into()));
         }
         EncodeKind::Tuple(children) => {
             let values = match payload(vm, value) {
@@ -1649,7 +1672,7 @@ fn run_serializer_encode(
                 };
                 encoded.push((name.to_string(), value));
             }
-            return Ok(JsonVal::Object(encoded));
+            return Ok(JsonVal::Object(encoded.into()));
         }
         // wasm: encode Map<K, V> -> JsonObject for toJsonElement() / encodeToJsonElement() / encodeToString().
         EncodeKind::Map(key_ser, val_ser) => {
@@ -1694,7 +1717,7 @@ fn run_serializer_encode(
                 let v_val = run_serializer_encode(vm, val_ser, v, config)?;
                 encoded.push((k_str, v_val));
             }
-            return Ok(JsonVal::Object(encoded));
+            return Ok(JsonVal::Object(encoded.into()));
         }
         EncodeKind::Guest => {}
     }
@@ -2354,6 +2377,7 @@ fn sealed_serializer_init(vm: &mut Vm, args: &[JValue]) -> R {
     }
     vm.arena.objects[args[0].as_obj() as usize].native = Some(Native::SealedSerializer {
         name,
+        base: args[2],
         classes,
         serializers,
         discriminator,
@@ -2398,6 +2422,7 @@ fn sealed_serializer_descriptor(vm: &mut Vm, args: &[JValue]) -> R {
 fn sealed_serializer_deserialize(vm: &mut Vm, args: &[JValue]) -> R {
     let Some(Native::SealedSerializer {
         name,
+        base: base_class,
         serializers,
         discriminator,
         ..
@@ -2406,6 +2431,7 @@ fn sealed_serializer_deserialize(vm: &mut Vm, args: &[JValue]) -> R {
         return Err(npe(vm));
     };
     let base = name.clone();
+    let base_class = *base_class;
     let serializers = serializers.clone();
     let key = discriminator.clone().unwrap_or_else(|| "type".into());
     let (element, module, config) = match payload(vm, args[1]) {
@@ -2421,8 +2447,13 @@ fn sealed_serializer_deserialize(vm: &mut Vm, args: &[JValue]) -> R {
         return Err(decoding_err(vm, format!("Expected JsonObject for {base}")));
     };
     let kind = members.iter().position(|(name, _)| *name == key);
-    let kind = kind.map(|index| jsonval_to_string(&members.remove(index).1));
+    let kind = kind.map(|index| jsonval_to_string(&std::sync::Arc::make_mut(&mut members).remove(index).1));
+    // A kind that is not one of the class's own: the Json's module may know it, or have a default for it.
     let Some(kind) = kind else {
+        if let Some(serializer) = registered_serializer(vm, module, base_class, None)? {
+            let node = alloc_json_node(vm, &JsonVal::Object(members))?;
+            return run_serializer(vm, serializer, node, module, config);
+        }
         let message = format!("Class discriminator was missing and no default serializers were registered in the polymorphic scope of '{base}'");
         return Err(decoding_err(vm, message));
     };
@@ -2431,6 +2462,10 @@ fn sealed_serializer_deserialize(vm: &mut Vm, args: &[JValue]) -> R {
             let node = alloc_json_node(vm, &JsonVal::Object(members))?;
             return run_serializer(vm, serializer, node, module, config);
         }
+    }
+    if let Some(serializer) = registered_serializer(vm, module, base_class, Some(&kind))? {
+        let node = alloc_json_node(vm, &JsonVal::Object(members))?;
+        return run_serializer(vm, serializer, node, module, config);
     }
     let message = format!("Serializer for subclass '{kind}' is not found in the polymorphic scope of '{base}'");
     Err(decoding_err(vm, message))
@@ -2442,6 +2477,7 @@ fn sealed_serializer_serialize(vm: &mut Vm, args: &[JValue]) -> R {
         classes,
         serializers,
         discriminator,
+        ..
     }) = payload(vm, args[0])
     else {
         return Err(npe(vm));
@@ -2458,7 +2494,7 @@ fn sealed_serializer_serialize(vm: &mut Vm, args: &[JValue]) -> R {
         let kind = serializer_descriptor_name(vm, serializer)?;
         let mut value = run_serializer_encode(vm, serializer, args[2], config)?;
         if let JsonVal::Object(members) = &mut value {
-            members.insert(0, (key, JsonVal::Str(kind)));
+            std::sync::Arc::make_mut(members).insert(0, (key, JsonVal::Str(kind)));
         }
         return encoder_set_value(vm, args[1], value);
     }
@@ -2473,6 +2509,7 @@ fn object_serializer_init(vm: &mut Vm, args: &[JValue]) -> R {
     let name = jstr(vm, args[1])?;
     vm.arena.objects[args[0].as_obj() as usize].native = Some(Native::SealedSerializer {
         name,
+        base: args[2],
         classes: vec![args[2]],
         serializers: Vec::new(),
         discriminator: None,
@@ -2507,7 +2544,7 @@ fn object_serializer_deserialize(vm: &mut Vm, args: &[JValue]) -> R {
 }
 
 fn object_serializer_serialize(vm: &mut Vm, args: &[JValue]) -> R {
-    encoder_set_value(vm, args[1], JsonVal::Object(Vec::new()))
+    encoder_set_value(vm, args[1], JsonVal::Object(Vec::new().into()))
 }
 
 /// Top-level `Decoder.decodeString()`.
@@ -2677,7 +2714,7 @@ pub(crate) fn enc_end_structure(vm: &mut Vm, args: &[JValue]) -> R {
         | Some(Native::JsonEncoderWithConfig {
             value, elements, ..
         }) => {
-            *value = Some(JsonVal::Object(std::mem::take(elements)));
+            *value = Some(JsonVal::Object(std::mem::take(elements).into()));
             true
         }
         _ => false,
@@ -3232,7 +3269,11 @@ fn tuple_serializer_deserialize(vm: &mut Vm, args: &[JValue]) -> R {
             config,
             ..
         }) => (*element, *module, *config),
-        _ => return Err(uoe(vm, "tuple serializers only support JSON")),
+        _ => {
+            let mut parts = decoder::parts(vm, args[0], args[1], &children)?;
+            parts.sort_by_key(|(index, _)| *index);
+            return tuple(vm, &parts.into_iter().map(|(_, value)| value).collect::<Vec<_>>());
+        }
     };
     let members = object_members(vm, element);
     let mut values = Vec::with_capacity(children.len());
@@ -3247,7 +3288,30 @@ fn tuple_serializer_deserialize(vm: &mut Vm, args: &[JValue]) -> R {
         };
         values.push(value);
     }
-    match values[..] {
+    tuple(vm, &values)
+}
+
+fn tuple_descriptor(vm: &mut Vm, args: &[JValue]) -> R {
+    let Some(Native::TupleSerializer(children)) = payload(vm, args[0]) else {
+        return Err(npe(vm));
+    };
+    let count = children.len();
+    alloc(
+        vm,
+        "Lkotlinx/serialization/internal/PluginGeneratedSerialDescriptor;",
+        Native::SerialDescriptor {
+            name: if count == 2 { "kotlin.Pair" } else { "kotlin.Triple" }.into(),
+            elements: TUPLE_MEMBERS[..count].iter().map(|name| (*name).into()).collect(),
+            element_annotations: vec![Vec::new(); count],
+            optional: Vec::new(),
+            kind_desc: "Lkotlinx/serialization/descriptors/StructureKind$CLASS;",
+            owner: args[0],
+        },
+    )
+}
+
+fn tuple(vm: &mut Vm, values: &[JValue]) -> R {
+    match *values {
         [a, b] => alloc(vm, "Lkotlin/Pair;", Native::Pair(a, b)),
         [a, b, c] => alloc(vm, "Lkotlin/Triple;", Native::Triple(a, b, c)),
         _ => Err(npe(vm)),
@@ -3517,6 +3581,39 @@ fn serializer_descriptor_name(vm: &mut Vm, serializer: JValue) -> Result<String,
     Ok(descriptor_name(vm, desc))
 }
 
+/// What a module has for a kind of `base`: the subclass of that name, else what its default says.
+fn registered_serializer(
+    vm: &mut Vm,
+    module: Option<JValue>,
+    base: JValue,
+    kind: Option<&str>,
+) -> Result<Option<JValue>, NatErr> {
+    let polys = match module.and_then(|module| payload(vm, module)) {
+        Some(Native::SerializersModule { polys }) => polys.clone(),
+        _ => return Ok(None),
+    };
+    let mut fallback = None;
+    for (_, subclasses, default) in polys.into_iter().filter(|poly| poly.0 == base) {
+        fallback = default.or(fallback);
+        if let Some(kind) = kind {
+            for (_, serializer) in subclasses {
+                if serializer_descriptor_name(vm, serializer)? == kind {
+                    return Ok(Some(serializer));
+                }
+            }
+        }
+    }
+    let Some(fallback) = fallback else {
+        return Ok(None);
+    };
+    let kind = match kind {
+        Some(kind) => new_str(vm, kind),
+        None => JValue::Null,
+    };
+    let serializer = invoke_function1(vm, fallback, kind)?;
+    Ok(Some(serializer).filter(|s| !s.is_null_ref()))
+}
+
 /// `PolymorphicSerializer.deserialize(decoder)` — reads the "type"
 /// discriminator and dispatches to the subtype serializer registered in the
 /// Json's SerializersModule.
@@ -3552,47 +3649,14 @@ fn polymorphic_deserialize(vm: &mut Vm, args: &[JValue]) -> R {
             }),
         _ => None,
     };
-    let Some(discriminator) = discriminator else {
-        return Err(decoding_err(vm, "Class discriminator was missing"));
-    };
-    let Some(module) = module else {
-        let message = format!("Serializer for subclass '{discriminator}' is not found");
+    let Some(serializer) = registered_serializer(vm, module, base, discriminator.as_deref())? else {
+        let message = match discriminator {
+            Some(kind) => format!("Serializer for subclass '{kind}' is not found"),
+            None => "Class discriminator was missing".into(),
+        };
         return Err(decoding_err(vm, message));
     };
-    let polys = match payload(vm, module) {
-        Some(Native::SerializersModule { polys }) => polys.clone(),
-        _ => Vec::new(),
-    };
-    let mut found = None;
-    let mut fallback = None;
-    let mut candidates = Vec::new();
-    for (poly_base, subs, default) in polys {
-        if poly_base == base {
-            fallback = default;
-            for (kclass, serializer) in subs {
-                let name = serializer_descriptor_name(vm, serializer)?;
-                candidates.push(name.clone());
-                if name == discriminator {
-                    found = Some((kclass, serializer));
-                    break;
-                }
-            }
-        }
-    }
-    let serializer = if let Some((_, serializer)) = found {
-        serializer
-    } else {
-        let Some(default) = fallback else {
-            let message = format!(
-                "Serializer for subclass '{discriminator}' is not found (candidates: {})",
-                candidates.join(",")
-            );
-            return Err(decoding_err(vm, message));
-        };
-        let key = new_str(vm, &discriminator);
-        invoke_function1(vm, default, key)?
-    };
-    run_serializer(vm, serializer, element, Some(module), config)
+    run_serializer(vm, serializer, element, module, config)
 }
 
 /// Reads a JsonBuilder's current (module, config) state.
@@ -3890,32 +3954,6 @@ fn json_element_serializer_serialize(vm: &mut Vm, args: &[JValue]) -> R {
     Ok(JValue::Null)
 }
 
-/// wasm: `EnumSerializer.serialize(encoder, value)` — writes the enum's serial
-/// name as a string, mirroring `deserialize`.
-fn enum_serializer_serialize(vm: &mut Vm, args: &[JValue]) -> R {
-    let (values, names) = match payload(vm, args[0]) {
-        Some(Native::EnumSerializer { values, names }) => (values.clone(), names.clone()),
-        _ => return Err(npe(vm)),
-    };
-    let value = args.get(2).copied().unwrap_or(JValue::Null);
-    let idx = values.iter().position(|v| match (v, value) {
-        (JValue::Obj(a), JValue::Obj(b)) => *a == b,
-        (a, b) => *a == b,
-    });
-    let name = idx
-        .and_then(|i| names.get(i).cloned())
-        .unwrap_or_default();
-    let name_obj = new_str(vm, &name);
-    inv_virt(
-        vm,
-        args[1],
-        "encodeString",
-        "(Ljava/lang/String;)V",
-        &[name_obj],
-    )?;
-    Ok(JValue::Null)
-}
-
 fn enum_serializer_deserialize(vm: &mut Vm, args: &[JValue]) -> R {
     let (values, names) = match payload(vm, args[0]) {
         Some(Native::EnumSerializer { values, names }) => (values.clone(), names.clone()),
@@ -3923,7 +3961,7 @@ fn enum_serializer_deserialize(vm: &mut Vm, args: &[JValue]) -> R {
     };
     let element = match payload(vm, args[1]) {
         Some(Native::JsonDecoder { element, .. }) => *element,
-        _ => return Err(npe(vm)),
+        _ => return decoder::enumeration(vm, args[0], args[1], &values),
     };
     let value = match payload(vm, element) {
         Some(Native::Json(JsonVal::Str(s))) => s.clone(),
@@ -3951,16 +3989,31 @@ fn decode_map(
     module: Option<JValue>,
     config: JsonConfig,
 ) -> R {
+    pinned(vm, &[key_ser, value_ser, element, module.unwrap_or(JValue::Null)], |vm| {
+        decode_pinned_map(vm, key_ser, value_ser, element, module, config)
+    })
+}
+
+fn decode_pinned_map(
+    vm: &mut Vm,
+    key_ser: JValue,
+    value_ser: JValue,
+    element: JValue,
+    module: Option<JValue>,
+    config: JsonConfig,
+) -> R {
     let entries = match payload(vm, element) {
         Some(Native::Json(JsonVal::Object(entries))) => entries.clone(),
         _ => return Err(decoding_err(vm, "Expected JSON object for map serializer")),
     };
     let mut out = Vec::with_capacity(entries.len());
-    for (key, val) in &entries {
+    for (key, val) in entries.iter() {
         let key_node = alloc_json_node(vm, &JsonVal::Str(key.clone()))?;
         let kobj = run_serializer(vm, key_ser, key_node, module, config)?;
+        pin(vm, kobj);
         let node = alloc_json_node(vm, val)?;
         let v = run_serializer(vm, value_ser, node, module, config)?;
+        pin(vm, v);
         if crate::vm::trace_enabled() {
             let vc = match v {
                 JValue::Obj(o) => vm
@@ -4003,7 +4056,7 @@ fn linked_hash_map_deserialize(vm: &mut Vm, args: &[JValue]) -> R {
             config,
             ..
         }) => (*element, *module, *config),
-        _ => return Err(npe(vm)),
+        _ => return decoder::map(vm, args[0], args[1], key_ser, value_ser),
     };
     decode_map(vm, key_ser, value_ser, element, module, config)
 }
@@ -4011,12 +4064,6 @@ fn linked_hash_map_deserialize(vm: &mut Vm, args: &[JValue]) -> R {
 /// `LinkedHashMapSerializer.serialize(encoder, value)` — encodes a Map into
 /// the encoder's JSON object slot.
 // wasm:
-fn linked_hash_map_serialize(vm: &mut Vm, args: &[JValue]) -> R {
-    let config = encoder_config(vm, args[1]);
-    let encoded = run_serializer_encode(vm, args[0], args[2], config)?;
-    encoder_set_value(vm, args[1], encoded)
-}
-
 fn linked_hash_map_descriptor(vm: &mut Vm, args: &[JValue]) -> R {
     alloc(
         vm,
@@ -4147,7 +4194,7 @@ fn json_array_builder_init(vm: &mut Vm, args: &[JValue]) -> R {
     let Some(JValue::Obj(this)) = args.first().copied() else {
         return Err(npe(vm));
     };
-    vm.arena.objects[this as usize].native = Some(Native::Json(JsonVal::Array(Vec::new())));
+    vm.arena.objects[this as usize].native = Some(Native::Json(JsonVal::Array(Vec::new().into())));
     Ok(JValue::Null)
 }
 
@@ -4158,7 +4205,7 @@ fn json_array_builder_add(vm: &mut Vm, args: &[JValue]) -> R {
         _ => return Err(iae(vm, "JsonArrayBuilder value is not a JsonElement")),
     };
     match payload_mut(vm, args[0]) {
-        Some(Native::Json(JsonVal::Array(values))) => values.push(element),
+        Some(Native::Json(JsonVal::Array(values))) => std::sync::Arc::make_mut(values).push(element),
         _ => return Err(npe(vm)),
     }
     Ok(JValue::Int(1))
@@ -4197,7 +4244,7 @@ fn json_array_add_json_object(vm: &mut Vm, args: &[JValue]) -> R {
     let builder = alloc(
         vm,
         "Lkotlinx/serialization/json/JsonObjectBuilder;",
-        Native::Json(JsonVal::Object(Vec::new())),
+        Native::Json(JsonVal::Object(Vec::new().into())),
     )?;
     invoke_function1(vm, args[1], builder)?;
     let object = json_object_builder_build(vm, &[builder])?;
@@ -4210,7 +4257,7 @@ fn json_builder_put_json_object(vm: &mut Vm, args: &[JValue]) -> R {
     let builder = alloc(
         vm,
         "Lkotlinx/serialization/json/JsonObjectBuilder;",
-        Native::Json(JsonVal::Object(Vec::new())),
+        Native::Json(JsonVal::Object(Vec::new().into())),
     )?;
     invoke_function1(vm, args[2], builder)?;
     let object = json_object_builder_build(vm, &[builder])?;
@@ -4223,7 +4270,7 @@ fn json_builder_put_json_array(vm: &mut Vm, args: &[JValue]) -> R {
     let builder = alloc(
         vm,
         "Lkotlinx/serialization/json/JsonArrayBuilder;",
-        Native::Json(JsonVal::Array(Vec::new())),
+        Native::Json(JsonVal::Array(Vec::new().into())),
     )?;
     invoke_function1(vm, args[2], builder)?;
     let array = json_array_builder_build(vm, &[builder])?;
@@ -4338,7 +4385,7 @@ fn json_object_entry_set(vm: &mut Vm, args: &[JValue]) -> R {
         _ => return Err(npe(vm)),
     };
     let mut map_entries = Vec::with_capacity(entries.len());
-    for (key, value) in entries {
+    for (key, value) in std::sync::Arc::unwrap_or_clone(entries) {
         map_entries.push((new_str(vm, &key), alloc_json_node(vm, &value)?));
     }
     let map = alloc(vm, "Ljava/util/HashMap;", Native::Map(map_entries.clone()))?;
@@ -4544,14 +4591,14 @@ pub(crate) const SERIALIZATION_TABLE: &[NativeEntry] = &[
         "decodeFromJsonElement",
         "(Lkotlinx/serialization/DeserializationStrategy;Lkotlinx/serialization/json/JsonElement;)Ljava/lang/Object;",
         true,
-        json_decode_from_json_element
+        open!(json_decode_from_json_element)
     ),
     ne!(
         "Lkotlinx/serialization/json/Json;",
         "decodeFromString",
         "(Lkotlinx/serialization/DeserializationStrategy;Ljava/lang/String;)Ljava/lang/Object;",
         true,
-        json_decode_from_string
+        open!(json_decode_from_string)
     ),
     ne!(
         "Lkotlinx/serialization/json/Json;",
@@ -4579,7 +4626,7 @@ pub(crate) const SERIALIZATION_TABLE: &[NativeEntry] = &[
         "decodeFromBufferedSource",
         "(Lkotlinx/serialization/json/Json;Lkotlinx/serialization/DeserializationStrategy;Lokio/BufferedSource;)Ljava/lang/Object;",
         false,
-        okio_decode_from_buffered_source
+        open!(okio_decode_from_buffered_source)
     ),
     ne!(
         "Lkotlinx/serialization/json/okio/OkioStreamsKt;",
@@ -4817,14 +4864,14 @@ pub(crate) const SERIALIZATION_TABLE: &[NativeEntry] = &[
         "decodeSerializableElement",
         "(Lkotlinx/serialization/descriptors/SerialDescriptor;ILkotlinx/serialization/DeserializationStrategy;Ljava/lang/Object;)Ljava/lang/Object;",
         true,
-        dec_decode_serializable_element
+        open!(dec_decode_serializable_element)
     ),
     ne!(
         "Lkotlinx/serialization/json/internal/StreamingJsonDecoder;",
         "decodeNullableSerializableElement",
         "(Lkotlinx/serialization/descriptors/SerialDescriptor;ILkotlinx/serialization/DeserializationStrategy;Ljava/lang/Object;)Ljava/lang/Object;",
         true,
-        dec_decode_nullable_serializable_element
+        open!(dec_decode_nullable_serializable_element)
     ),
     ne!(
         "Lkotlinx/serialization/json/internal/StreamingJsonDecoder;",
@@ -4954,7 +5001,6 @@ pub(crate) const SERIALIZATION_TABLE: &[NativeEntry] = &[
     ),
     ne!("Lkotlinx/serialization/internal/LinkedHashMapSerializer;", "<init>", "(Lkotlinx/serialization/KSerializer;Lkotlinx/serialization/KSerializer;)V", true, linked_hash_map_init),
     ne!("Lkotlinx/serialization/internal/LinkedHashMapSerializer;", "deserialize", "(Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;", true, linked_hash_map_deserialize),
-    ne!("Lkotlinx/serialization/internal/LinkedHashMapSerializer;", "serialize", "(Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V", true, linked_hash_map_serialize),
     ne!("Lkotlinx/serialization/internal/StringSerializer;", "deserialize", "(Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;", true, primitive_serializer_deserialize),
     ne!("Lkotlinx/serialization/internal/IntSerializer;", "deserialize", "(Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;", true, primitive_serializer_deserialize),
     ne!("Lkotlinx/serialization/internal/LongSerializer;", "deserialize", "(Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;", true, primitive_serializer_deserialize),
@@ -4975,6 +5021,9 @@ pub(crate) const SERIALIZATION_TABLE: &[NativeEntry] = &[
     ne!("Lkotlinx/serialization/json/JsonTransformingSerializer;", "transformSerialize", "(Lkotlinx/serialization/json/JsonElement;)Lkotlinx/serialization/json/JsonElement;", true, json_transforming_identity),
     ne!("Lkotlinx/serialization/json/JsonTransformingSerializer;", "getDescriptor", "()Lkotlinx/serialization/descriptors/SerialDescriptor;", true, json_transforming_descriptor),
     ne!("Lkotlinx/serialization/internal/PairSerializer;", "<init>", "(Lkotlinx/serialization/KSerializer;Lkotlinx/serialization/KSerializer;)V", true, tuple_serializer_init),
+    ne!("Lkotlinx/serialization/internal/PairSerializer;", "getDescriptor", "()Lkotlinx/serialization/descriptors/SerialDescriptor;", true, tuple_descriptor),
+    ne!("Lkotlinx/serialization/internal/TripleSerializer;", "getDescriptor", "()Lkotlinx/serialization/descriptors/SerialDescriptor;", true, tuple_descriptor),
+    ne!("Lkotlinx/serialization/internal/ReferenceArraySerializer;", "getDescriptor", "()Lkotlinx/serialization/descriptors/SerialDescriptor;", true, array_list_serializer_descriptor),
     ne!("Lkotlinx/serialization/internal/PairSerializer;", "deserialize", "(Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;", true, tuple_serializer_deserialize),
     ne!("Lkotlinx/serialization/internal/TripleSerializer;", "<init>", "(Lkotlinx/serialization/KSerializer;Lkotlinx/serialization/KSerializer;Lkotlinx/serialization/KSerializer;)V", true, tuple_serializer_init),
     ne!("Lkotlinx/serialization/internal/TripleSerializer;", "deserialize", "(Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;", true, tuple_serializer_deserialize),
@@ -4996,10 +5045,12 @@ pub(crate) const SERIALIZATION_TABLE: &[NativeEntry] = &[
     ne!("Lkotlinx/serialization/json/JsonBuilder;", "setPrettyPrint", "(Z)V", true, json_builder_set_pretty_print),
     ne!("Lkotlinx/serialization/json/JsonBuilder;", "setAllowTrailingComma", "(Z)V", true, json_builder_set_allow_trailing_comma),
     ne!("Lkotlinx/serialization/json/JsonBuilder;", "setUseArrayPolymorphism", "(Z)V", true, json_builder_set_use_array_polymorphism),
-    ne!("Lkotlinx/serialization/json/JsonBuilder;", "getSerializersModule", "()Lkotlinx/serialization/modules/SerializersModule;", true, serializers_module_alloc),
-    ne!("Lkotlinx/serialization/json/JvmStreamsKt;", "decodeFromStream", "(Lkotlinx/serialization/json/Json;Lkotlinx/serialization/DeserializationStrategy;Ljava/io/InputStream;)Ljava/lang/Object;", false, jvm_streams_decode),
+    ne!("Lkotlinx/serialization/json/JsonBuilder;", "getSerializersModule", "()Lkotlinx/serialization/modules/SerializersModule;", true, json_get_serializers_module),
+    ne!("Lkotlinx/serialization/json/JvmStreamsKt;", "decodeFromStream", "(Lkotlinx/serialization/json/Json;Lkotlinx/serialization/DeserializationStrategy;Ljava/io/InputStream;)Ljava/lang/Object;", false, open!(jvm_streams_decode)),
     ne!("Lkotlinx/serialization/descriptors/SerialDescriptorsKt;", "PrimitiveSerialDescriptor", "(Ljava/lang/String;Lkotlinx/serialization/descriptors/PrimitiveKind;)Lkotlinx/serialization/descriptors/SerialDescriptor;", false, primitive_serial_descriptor),
     ne!("Lkotlinx/serialization/descriptors/SerialDescriptorsKt;", "buildClassSerialDescriptor$default", "(Ljava/lang/String;[Lkotlinx/serialization/descriptors/SerialDescriptor;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lkotlinx/serialization/descriptors/SerialDescriptor;", false, build_class_descriptor_default),
+    #[cfg(test)]
+    ne!("Lkotlin/jvm/internal/FunctionReferenceImpl;", "invoke", "(Ljava/lang/Object;)Ljava/lang/Object;", true, tests::any_kind),
     ne!("Lkotlinx/serialization/SealedClassSerializer;", "<init>", "(Ljava/lang/String;Lkotlin/reflect/KClass;[Lkotlin/reflect/KClass;[Lkotlinx/serialization/KSerializer;[Ljava/lang/annotation/Annotation;)V", true, sealed_serializer_init),
     ne!("Lkotlinx/serialization/SealedClassSerializer;", "getDescriptor", "()Lkotlinx/serialization/descriptors/SerialDescriptor;", true, sealed_serializer_descriptor),
     ne!("Lkotlinx/serialization/SealedClassSerializer;", "deserialize", "(Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;", true, sealed_serializer_deserialize),
@@ -5025,7 +5076,6 @@ pub(crate) const SERIALIZATION_TABLE: &[NativeEntry] = &[
     ne!("Lkotlinx/serialization/json/JsonPrimitiveSerializer;", "deserialize", "(Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;", true, json_element_serializer_deserialize),
     ne!("Lkotlinx/serialization/json/JsonPrimitiveSerializer;", "serialize", "(Lkotlinx/serialization/encoding/Encoder;Lkotlinx/serialization/json/JsonPrimitive;)V", true, json_element_serializer_serialize),
     ne!("Lkotlinx/serialization/json/JsonPrimitiveSerializer;", "serialize", "(Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V", true, json_element_serializer_serialize),
-    ne!("Lkotlinx/serialization/internal/EnumSerializer;", "serialize", "(Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V", true, enum_serializer_serialize),
     ne!("Lkotlinx/serialization/internal/EnumSerializer;", "deserialize", "(Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;", true, enum_serializer_deserialize),
     ne!("Lkotlinx/serialization/internal/EnumSerializer;", "getDescriptor", "()Lkotlinx/serialization/descriptors/SerialDescriptor;", true, enum_serializer_descriptor),
     ne!("Lkotlinx/serialization/internal/EnumsKt;", "createAnnotatedEnumSerializer", "(Ljava/lang/String;[Ljava/lang/Enum;[Ljava/lang/String;[[Ljava/lang/annotation/Annotation;[Ljava/lang/annotation/Annotation;)Lkotlinx/serialization/KSerializer;", false, enum_serializer_create),
@@ -5105,7 +5155,6 @@ pub(crate) const SERIALIZATION_TABLE: &[NativeEntry] = &[
     ne!("Lkotlinx/serialization/encoding/AbstractDecoder;", "decodeStringElement", "(Lkotlinx/serialization/descriptors/SerialDescriptor;I)Ljava/lang/String;", true, abstract_decoder_decode_string_elem),
     ne!("Lkotlinx/serialization/encoding/AbstractDecoder;", "decodeSerializableElement", "(Lkotlinx/serialization/descriptors/SerialDescriptor;ILkotlinx/serialization/DeserializationStrategy;Ljava/lang/Object;)Ljava/lang/Object;", true, abstract_decoder_decode_serializable_elem),
     ne!("Lkotlinx/serialization/encoding/AbstractDecoder;", "decodeNullableSerializableElement", "(Lkotlinx/serialization/descriptors/SerialDescriptor;ILkotlinx/serialization/DeserializationStrategy;Ljava/lang/Object;)Ljava/lang/Object;", true, abstract_decoder_decode_nullable_serializable_elem),
-    ne!("Lkotlinx/serialization/encoding/AbstractEncoder;", "<init>", "()V", true, abstract_decoder_init),
 ];
 
 // wasm: AbstractDecoder default implementations per kotlinx.serialization.encoding.AbstractDecoder.
@@ -5224,6 +5273,43 @@ mod tests {
         assert_eq!(iter_has_next(vm, &[iterator]).unwrap(), JValue::Int(1));
     }
 
+    /// The default of the test below: every kind is read as plain JSON.
+    pub(super) fn any_kind(vm: &mut Vm, _args: &[JValue]) -> R {
+        alloc(vm, "Lkotlinx/serialization/KSerializer;", Native::JsonElementSerializer)
+    }
+
+    #[test]
+    fn a_sealed_class_falls_back_on_the_modules_default() {
+        let mut vm = Vm::new(Vec::new(), Box::new(Vec::new())).unwrap();
+        let vm = &mut vm;
+        let class = vm.ensure_class_by_desc("Lkotlinx/serialization/KSerializer;").unwrap();
+        let base = vm.class_obj(class).unwrap();
+        let sealed = Native::SealedSerializer {
+            name: "EntityDto".into(),
+            base,
+            classes: Vec::new(),
+            serializers: Vec::new(),
+            discriminator: None,
+        };
+        let sealed = alloc(vm, "Lkotlinx/serialization/SealedClassSerializer;", sealed).unwrap();
+        let default = alloc(vm, "Lkotlin/jvm/internal/FunctionReferenceImpl;", Native::Opaque).unwrap();
+        for (json, known) in [(r#"{"type":"creator","id":"7"}"#, true), (r#"{"id":"7"}"#, true), (r#"{"id":"7"}"#, false)] {
+            let polys = vec![(base, Vec::new(), Some(default).filter(|_| known))];
+            let desc = "Lkotlinx/serialization/modules/SerializersModule;";
+            let module = alloc(vm, desc, Native::SerializersModule { polys }).unwrap();
+            let format = alloc(vm, "Lkotlinx/serialization/json/Json;", Native::Opaque).unwrap();
+            let text = new_str(vm, json);
+            let element = json_parse_to_element(vm, &[format, text]).unwrap();
+            let config = crate::vm::object::JsonConfig::default();
+            let read = run_serializer(vm, sealed, element, Some(module), config);
+            assert_eq!(read.is_ok(), known, "{json}");
+            if let Ok(read) = read {
+                let left = vec![("id".to_string(), JsonVal::Str("7".into()))];
+                assert!(matches!(payload(vm, read), Some(Native::Json(JsonVal::Object(o))) if *o == left.into()));
+            }
+        }
+    }
+
     #[test]
     fn generated_dex_serializer_encodes_through_host_runtime() {
         let apk =
@@ -5262,7 +5348,7 @@ mod tests {
             JsonVal::Object(vec![
                 ("name".into(), JsonVal::Str("Action".into())),
                 ("id".into(), JsonVal::Str("1".into())),
-            ])
+            ].into())
         );
     }
 }

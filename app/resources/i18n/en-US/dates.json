@@ -1,0 +1,7 @@
+{
+  "today": "Today",
+  "yesterday": "Yesterday",
+  "date": "%Y-%m-%d",
+  "time": "%H:%M",
+  "megabytes": "{} MB"
+}

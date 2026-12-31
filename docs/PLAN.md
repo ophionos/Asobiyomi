@@ -55,6 +55,6 @@ the engine would change (D3).
 
 ## Left out
 
-- Getting past Cloudflare checks, and anything else that needs a full browser. About 3 to 4 % of extensions open one.
+- Getting past Cloudflare checks, logging in "via WebView" (seen by the owner in W218), and anything else that needs a full browser. About 3 to 4 % of extensions open one.
 - Updates while the app is closed
 - Any built-in source or repository address

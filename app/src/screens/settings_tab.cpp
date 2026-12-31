@@ -1,0 +1,176 @@
+#include "settings_tab.hpp"
+
+#include <algorithm>
+#include <fstream>
+#include <iterator>
+
+#include "../settings.hpp"
+#include "diagnostics.hpp"
+#include "source.hpp"
+#include "stores.hpp"
+
+using namespace brls::literals;
+
+static std::string readAll(const std::string& file)
+{
+    std::ifstream in(file);
+    return { std::istreambuf_iterator<char>(in), {} };
+}
+
+// A long text, such as the licences.
+class TextScreen : public Screen
+{
+  public:
+    TextScreen(const std::string& title, std::string text)
+        : Screen(title)
+        , all(std::move(text))
+    {
+    }
+    brls::View* content() override
+    {
+        brls::Box* box;
+        brls::ScrollingFrame* scroll = column(box);
+        // One label for each part, and for ten lines of a long part, so that the focus can walk down.
+        for (size_t from = 0; from < all.size();)
+        {
+            const size_t part = std::min(all.find("\n\n", from), all.size());
+            size_t end        = from;
+            for (int line = 0; line < 10 && end < part; ++line)
+                end = std::min(all.find('\n', end + 1), part);
+            auto* label      = new brls::Label();
+            label->setText(all.substr(from, end - from));
+            label->setFontSize(18);
+            label->setMarginBottom(end == part ? 16 : 8);
+            label->setFocusable(true);
+            box->addView(label);
+            from = end + (end == part ? 2 : 1);
+        }
+        return scroll;
+    }
+
+  private:
+    std::string all;
+};
+
+// The notices of the libraries, one row each. tools/notices.py writes the file.
+class NoticesScreen : public Screen
+{
+  public:
+    NoticesScreen()
+        : Screen("settings/notices"_i18n)
+    {
+    }
+    brls::View* content() override
+    {
+        const std::string all = readAll(BRLS_ASSET("notices.txt"));
+        std::vector<Item> items;
+        for (size_t from = 0; from < all.size();)
+        {
+            const size_t end = std::min(all.find('\f', from), all.size());
+            sections.push_back(all.substr(from, end - from));
+            items.push_back({ .title = sections.back().substr(0, sections.back().find('\n')) });
+            from = end + 1;
+        }
+        auto* list = new List(List::Rows);
+        list->set(std::move(items));
+        list->onSelect = [this](size_t i) { Screen::open(new TextScreen("settings/notices"_i18n, sections[i])); };
+        core::log("screen notices: " + std::to_string(sections.size()));
+        return list;
+    }
+
+  private:
+    std::vector<std::string> sections;
+};
+
+// A setting with several values, stored as the number of the one chosen.
+static brls::View* choice(const std::string& key, const std::vector<std::string>& values, int otherwise)
+{
+    std::vector<std::string> labels;
+    for (const std::string& value : values)
+        labels.push_back(brls::getStr("settings/" + key + "/" + value));
+    auto* cell = new brls::SelectorCell();
+    cell->init(brls::getStr("settings/" + key + "/title"), labels, std::clamp(settings::get(key, otherwise).get<int>(), 0, static_cast<int>(values.size()) - 1),
+        [key](int which) { settings::set(key, which); });
+    cell->setMinHeight(72);
+    return cell;
+}
+
+static brls::View* toggle(const std::string& key, bool otherwise)
+{
+    auto* cell = new brls::BooleanCell();
+    cell->init(brls::getStr("settings/" + key), settings::get(key, otherwise), [key](bool on) { settings::set(key, on); });
+    cell->setMinHeight(72);
+    return cell;
+}
+
+// How much covers and pages may take. The core reads this one.
+static brls::View* roomOnCard(std::function<void()> changed)
+{
+    static const std::vector<int> MEGABYTES = { 500, 1000, 2000, 5000 };
+    const std::vector<std::string> labels   = { "settings/card/half"_i18n, "settings/card/one"_i18n, "settings/card/two"_i18n, "settings/card/five"_i18n };
+    const auto now = std::find(MEGABYTES.begin(), MEGABYTES.end(), settings::get("card_megabytes", 1000).get<int>());
+    auto* cell     = new brls::SelectorCell();
+    cell->init("settings/card/title"_i18n, labels, now == MEGABYTES.end() ? 1 : now - MEGABYTES.begin(), [changed](int which) {
+        settings::set("card_megabytes", MEGABYTES[which]);
+        changed();
+    });
+    cell->setMinHeight(72);
+    return cell;
+}
+
+SettingsTab::SettingsTab()
+{
+    addView(column(box));
+
+    box->addView(heading("settings/sources"_i18n));
+    box->addView(cell("stores/title"_i18n, "", [] { Screen::open(new StoresScreen()); }));
+    box->addView(cell("browse/languages"_i18n, "", [this] { chooseLanguages(requests, [] {}); }));
+    box->addView(toggle("adult", true));
+
+    box->addView(heading("settings/reader"_i18n));
+    box->addView(choice("reader_direction", { "left_to_right", "right_to_left", "vertical" }, 1));
+    box->addView(choice("reader_fit", { "screen", "width", "height", "original" }, 0));
+    box->addView(choice("reader_split", { "portrait", "always", "never" }, 0));
+    box->addView(choice("reader_zoom_on_turn", { "reset", "keep" }, 0));
+    box->addView(choice("reader_background", { "black", "gray", "white" }, 0));
+    box->addView(toggle("reader_page_number", true));
+    box->addView(toggle("reader_auto_strip", true));
+    box->addView(choice("reader_strip_width", { "half", "three_quarters", "full" }, 0));
+
+    box->addView(heading("settings/storage"_i18n));
+    box->addView(roomOnCard([this] { space(); }));
+    box->addView(used = cell("settings/cache"_i18n, "", [this] {
+        popups::ask("settings/clear_question"_i18n, "settings/clear"_i18n, [this] {
+            requests.send({ { "request", "clear_cache" } }, [this](const Json& event) {
+                complain(event);
+                space();
+            });
+        });
+    }));
+
+    box->addView(heading("settings/about"_i18n));
+    requests.send({ { "request", "ping" } }, [this](const Json& event) {
+        box->addView(cell("settings/version"_i18n, event.value("version", ""), [] {
+            // Hidden: nothing says so (docs/TESTING.md).
+            brls::Application::pushActivity(new DiagnosticsScreen());
+        }));
+        box->addView(cell("settings/licences"_i18n, "", [] { Screen::open(new TextScreen("settings/licences"_i18n, readAll(BRLS_ASSET("licences.txt")))); }));
+        box->addView(cell("settings/notices"_i18n, "", [] { Screen::open(new NoticesScreen()); }));
+        auto* note = new brls::Label();
+        note->setText("settings/note"_i18n);
+        note->setFontSize(18);
+        note->setTextColor(brls::Application::getTheme()["asobi/faint"]);
+        note->setMargins(16, 16, 0, 16);
+        box->addView(note);
+    });
+    space();
+    core::log("screen settings");
+}
+
+void SettingsTab::space()
+{
+    requests.send({ { "request", "space" } }, [this](const Json& event) {
+        if (!failed(event))
+            used->setDetailText(words::size(event["covers"].get<uint64_t>() + event["pages"].get<uint64_t>()));
+    });
+}

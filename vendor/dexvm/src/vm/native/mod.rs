@@ -406,12 +406,15 @@ pub(crate) fn native_tables() -> Vec<&'static [NativeEntry]> {
     out.push(okhttp::MULTIPART_TABLE);
     #[cfg(feature = "okhttp")]
     out.push(okio::OKIO_TABLE);
+    #[cfg(feature = "okhttp")]
+    out.extend(okio::buffer::TABLES);
     #[cfg(feature = "jsoup")]
     out.push(jsoup::JSOUP_TABLE);
     #[cfg(feature = "android")]
     out.push(android::ANDROID_TABLE);
     #[cfg(feature = "android")]
     out.push(android::graphics::GRAPHICS_TABLE);
+    out.push(android::drawing::DRAWING_TABLE);
     #[cfg(feature = "android")]
     out.push(android::webview::WEBVIEW_TABLE);
     #[cfg(feature = "android")]
@@ -420,6 +423,14 @@ pub(crate) fn native_tables() -> Vec<&'static [NativeEntry]> {
     out.push(keiyoushi::KEIYOUSHI_TABLE);
     #[cfg(feature = "tachiyomi")]
     out.push(serialization::SERIALIZATION_TABLE);
+    #[cfg(feature = "tachiyomi")]
+    out.extend(serialization::encoder::TABLES);
+    #[cfg(all(test, feature = "tachiyomi"))]
+    out.push(serialization::encoder::tests::TABLE);
+    #[cfg(feature = "tachiyomi")]
+    out.push(serialization::decoder::TABLE);
+    #[cfg(all(test, feature = "tachiyomi"))]
+    out.push(serialization::decoder::tests::TABLE);
     #[cfg(feature = "tachiyomi")]
     out.push(proto::PROTO_TABLE);
     #[cfg(feature = "tachiyomi")]
@@ -639,7 +650,11 @@ pub(crate) fn default_native_for(vm: &mut Vm, id: u32) -> Option<Native> {
             "Ljava/lang/Boolean;" => Some(Native::BoolBox(false)),
             "Ljava/lang/Float;" => Some(Native::FloatBox(0.0)),
             "Ljava/lang/Double;" => Some(Native::DoubleBox(0.0)),
-            "Ljava/util/ArrayList;" | "Ljava/util/concurrent/CopyOnWriteArrayList;" => {
+            "Ljava/util/ArrayList;"
+            | "Ljava/util/ArrayDeque;"
+            | "Ljava/util/LinkedList;"
+            | "Lkotlin/collections/ArrayDeque;"
+            | "Ljava/util/concurrent/CopyOnWriteArrayList;" => {
                 Some(Native::List(Vec::new()))
             }
             "Lkotlinx/serialization/internal/PluginGeneratedSerialDescriptor;" => {
@@ -664,7 +679,6 @@ pub(crate) fn default_native_for(vm: &mut Vm, id: u32) -> Option<Native> {
                     elements: Vec::new(),
                 })
             }
-            "Ljava/util/ArrayDeque;" => Some(Native::ArrayDeque(Vec::new())),
             "Ljava/lang/ThreadLocal;" | "Ljava/util/concurrent/atomic/AtomicReference;" => {
                 Some(Native::Lazy(JValue::Null))
             }
@@ -1050,6 +1064,38 @@ fn fmt_float(v: f64, scientific: String) -> String {
 }
 
 /// Virtual call helper for natives (extra args appended after the receiver).
+/// For natives that may run the extension's code for long: with this, what was made before them can be cleaned up while they run.
+/// Such a native keeps in `vm.pins` every object that it uses after a call; its arguments are there already. Only for the tables of
+/// natives: Rust code that calls the native itself may hold objects of its own.
+pub(crate) fn run_open(vm: &mut Vm, args: &[JValue], native: crate::vm::NativeFn) -> R {
+    vm.keep_until = vm.callers_keep_until;
+    vm.closed_native = false;
+    pinned(vm, args, |vm| native(vm, args))
+}
+
+/// Keeps `held`, and what `run` adds to `vm.pins`, until `run` has ended.
+pub(crate) fn pinned<T>(vm: &mut Vm, held: &[JValue], run: impl FnOnce(&mut Vm) -> T) -> T {
+    let before = vm.pins.len();
+    held.iter().for_each(|v| pin(vm, *v));
+    let result = run(vm);
+    vm.pins.truncate(before);
+    result
+}
+
+pub(crate) fn pin(vm: &mut Vm, value: JValue) {
+    if let JValue::Obj(id) = value {
+        vm.pins.push(id);
+    }
+}
+
+/// A native that lets others be cleaned up ([`run_open`]), for a table.
+macro_rules! open {
+    ($native:path) => {
+        |vm, args| $crate::vm::native::run_open(vm, args, $native)
+    };
+}
+pub(crate) use open;
+
 pub(crate) fn inv_virt(
     vm: &mut Vm,
     recv: JValue,

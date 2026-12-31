@@ -1411,7 +1411,7 @@ pub(super) fn mapskt_get_value(vm: &mut Vm, args: &[JValue]) -> R {
     if let Some(Native::Json(crate::vm::object::JsonVal::Object(entries))) = payload(vm, args[0]) {
         let entries = entries.clone();
         let needle = jstr(vm, args[1])?;
-        for (k, v) in entries {
+        for (k, v) in std::sync::Arc::unwrap_or_clone(entries) {
             if k == needle {
                 return crate::vm::native::serialization::alloc_json_node(vm, &v);
             }
@@ -1516,138 +1516,6 @@ pub(super) fn mapskt_sorted_map_of(vm: &mut Vm, args: &[JValue]) -> R {
     }
     sort_entries(vm, &mut entries)?;
     alloc(vm, "Ljava/util/TreeMap;", Native::Map(entries))
-}
-
-// kotlin.collections.ArrayDeque audit-gap bridges
-// ---------------------------------------------------------------------------
-
-pub(super) fn arraydeque_init(vm: &mut Vm, args: &[JValue]) -> R {
-    // wasm: DEX `const/4 0` encodes null as Int(0); use is_null_ref().
-    let items = if args.len() > 1 && !args[1].is_null_ref() {
-        coll_elems(vm, args[1]).unwrap_or_default()
-    } else {
-        Vec::new()
-    };
-    let JValue::Obj(id) = args[0] else {
-        return Err(npe(vm));
-    };
-    vm.arena.objects[id as usize].native = Some(Native::ArrayDeque(items));
-    Ok(JValue::Null)
-}
-pub(super) fn arraydeque_first_or_null(vm: &mut Vm, args: &[JValue]) -> R {
-    let Some(Native::ArrayDeque(items)) = payload(vm, args[0]) else {
-        return Err(npe(vm));
-    };
-    Ok(items.first().copied().unwrap_or(JValue::Null))
-}
-pub(super) fn arraydeque_first(vm: &mut Vm, args: &[JValue]) -> R {
-    let Some(Native::ArrayDeque(items)) = payload(vm, args[0]) else {
-        return Err(npe(vm));
-    };
-    items.first().copied().ok_or_else(|| no_such_elem(vm))
-}
-pub(super) fn arraydeque_last(vm: &mut Vm, args: &[JValue]) -> R {
-    let Some(Native::ArrayDeque(items)) = payload(vm, args[0]) else {
-        return Err(npe(vm));
-    };
-    items.last().copied().ok_or_else(|| no_such_elem(vm))
-}
-pub(super) fn arraydeque_set(vm: &mut Vm, args: &[JValue]) -> R {
-    let i = int_of(vm, args[1]);
-    let value = args[2];
-    let Some(Native::ArrayDeque(items)) = payload_mut(vm, args[0]) else {
-        return Err(npe(vm));
-    };
-    match items.get_mut(i as usize) {
-        Some(slot) => {
-            let old = *slot;
-            *slot = value;
-            Ok(old)
-        }
-        None => Err(ioobe(vm, i)),
-    }
-}
-pub(super) fn arraydeque_is_empty(vm: &mut Vm, args: &[JValue]) -> R {
-    let Some(Native::ArrayDeque(items)) = payload(vm, args[0]) else {
-        return Err(npe(vm));
-    };
-    Ok(JValue::Int(i32::from(items.is_empty())))
-}
-
-pub(super) fn arraydeque_size(vm: &mut Vm, args: &[JValue]) -> R {
-    let Some(Native::ArrayDeque(items)) = payload(vm, args[0]) else {
-        return Err(npe(vm));
-    };
-    Ok(JValue::Int(items.len() as i32))
-}
-
-pub(super) fn arraydeque_add_all(vm: &mut Vm, args: &[JValue]) -> R {
-    let extra = coll_elems(vm, args[1])?;
-    let Some(Native::ArrayDeque(items)) = payload_mut(vm, args[0]) else {
-        return Err(npe(vm));
-    };
-    let before = items.len();
-    items.extend(extra);
-    Ok(JValue::Int(i32::from(items.len() > before)))
-}
-
-pub(super) fn arraydeque_add_last(vm: &mut Vm, args: &[JValue]) -> R {
-    let Some(Native::ArrayDeque(items)) = payload_mut(vm, args[0]) else {
-        return Err(npe(vm));
-    };
-    items.push(args[1]);
-    Ok(JValue::Null)
-}
-
-pub(super) fn arraydeque_add(vm: &mut Vm, args: &[JValue]) -> R {
-    let Some(Native::ArrayDeque(items)) = payload_mut(vm, args[0]) else {
-        return Err(npe(vm));
-    };
-    items.push(args[1]);
-    Ok(JValue::Int(1))
-}
-
-pub(super) fn arraydeque_add_first(vm: &mut Vm, args: &[JValue]) -> R {
-    let Some(Native::ArrayDeque(items)) = payload_mut(vm, args[0]) else {
-        return Err(npe(vm));
-    };
-    items.insert(0, args[1]);
-    Ok(JValue::Null)
-}
-
-pub(super) fn arraydeque_remove_first(vm: &mut Vm, args: &[JValue]) -> R {
-    let Some(Native::ArrayDeque(items)) = payload_mut(vm, args[0]) else {
-        return Err(npe(vm));
-    };
-    if items.is_empty() {
-        return Err(no_such_elem(vm));
-    }
-    Ok(items.remove(0))
-}
-
-pub(super) fn arraydeque_remove_last(vm: &mut Vm, args: &[JValue]) -> R {
-    let Some(Native::ArrayDeque(items)) = payload_mut(vm, args[0]) else {
-        return Err(npe(vm));
-    };
-    match items.pop() {
-        Some(v) => Ok(v),
-        None => Err(no_such_elem(vm)),
-    }
-}
-
-pub(super) fn arraydeque_clear(vm: &mut Vm, args: &[JValue]) -> R {
-    let Some(Native::ArrayDeque(items)) = payload_mut(vm, args[0]) else {
-        return Err(npe(vm));
-    };
-    items.clear();
-    Ok(JValue::Null)
-}
-
-pub(super) fn arraydeque_last_or_null(vm: &mut Vm, args: &[JValue]) -> R {
-    let Some(Native::ArrayDeque(items)) = payload(vm, args[0]) else {
-        return Err(npe(vm));
-    };
-    Ok(items.last().copied().unwrap_or(JValue::Null))
 }
 
 /// The elements of any array, primitives as raw values.
@@ -2043,21 +1911,4 @@ pub(crate) const TABLE: &[NativeEntry] = &[
     ne!("Lkotlin/collections/MapsKt;", "toSortedMap", "(Ljava/util/Map;)Ljava/util/SortedMap;", false, mapskt_to_sorted_map),
     ne!("Lkotlin/collections/MapsKt;", "linkedMapOf", "([Lkotlin/Pair;)Ljava/util/LinkedHashMap;", false, mapskt_map_of),
     ne!("Lkotlin/collections/MapsKt;", "hashMapOf", "([Lkotlin/Pair;)Ljava/util/HashMap;", false, mapskt_map_of),
-    ne!("Lkotlin/collections/ArrayDeque;", "<init>", "()V", true, arraydeque_init),
-    ne!("Lkotlin/collections/ArrayDeque;", "<init>", "(I)V", true, arraydeque_init),
-    ne!("Lkotlin/collections/ArrayDeque;", "<init>", "(Ljava/util/Collection;)V", true, arraydeque_init),
-    ne!("Lkotlin/collections/ArrayDeque;", "firstOrNull", "()Ljava/lang/Object;", true, arraydeque_first_or_null),
-    ne!("Lkotlin/collections/ArrayDeque;", "first", "()Ljava/lang/Object;", true, arraydeque_first),
-    ne!("Lkotlin/collections/ArrayDeque;", "last", "()Ljava/lang/Object;", true, arraydeque_last),
-    ne!("Lkotlin/collections/ArrayDeque;", "set", "(ILjava/lang/Object;)Ljava/lang/Object;", true, arraydeque_set),
-    ne!("Lkotlin/collections/ArrayDeque;", "isEmpty", "()Z", true, arraydeque_is_empty),
-    ne!("Lkotlin/collections/ArrayDeque;", "size", "()I", true, arraydeque_size),
-    ne!("Lkotlin/collections/ArrayDeque;", "addAll", "(Ljava/util/Collection;)Z", true, arraydeque_add_all),
-    ne!("Lkotlin/collections/ArrayDeque;", "addLast", "(Ljava/lang/Object;)V", true, arraydeque_add_last),
-    ne!("Lkotlin/collections/ArrayDeque;", "add", "(Ljava/lang/Object;)Z", true, arraydeque_add),
-    ne!("Lkotlin/collections/ArrayDeque;", "addFirst", "(Ljava/lang/Object;)V", true, arraydeque_add_first),
-    ne!("Lkotlin/collections/ArrayDeque;", "removeFirst", "()Ljava/lang/Object;", true, arraydeque_remove_first),
-    ne!("Lkotlin/collections/ArrayDeque;", "removeLast", "()Ljava/lang/Object;", true, arraydeque_remove_last),
-    ne!("Lkotlin/collections/ArrayDeque;", "clear", "()V", true, arraydeque_clear),
-    ne!("Lkotlin/collections/ArrayDeque;", "lastOrNull", "()Ljava/lang/Object;", true, arraydeque_last_or_null),
 ];

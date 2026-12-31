@@ -1,6 +1,6 @@
 # W206 Extension stores
 
-Status: todo · Size: M · Needs: W203, W205 · Who: AI
+Status: done · Size: M · Needs: W203, W205 · Who: AI
 
 ## Goal
 
@@ -17,7 +17,7 @@ The user adds a store and sees its extensions.
 
 ## Done when
 
-- [ ] Tests with invented stores in every format, and with damaged ones.
+- [x] Tests with invented stores in every format, and with damaged ones.
 
 ## Good to know
 
@@ -25,4 +25,11 @@ The user adds a store and sees its extensions.
 
 ## Result
 
-(Fill in at the end: what was done, how it was tested, what was not.)
+Done on 2026-12-30 in the core: `crates/asobi-core/src/stores.rs` and `extensions.rs`. Every format in the spec is read, checked
+against Mihon's own code. The tests cut invented stores off at every byte and change every byte: always an error, never a crash.
+
+- A store without a proper signing key is refused, because nothing from it could be installed.
+- The lists are kept in `stores.json`, so that the screen has something to show without a network.
+- Extensions made for an older Mihon are listed as `too_old`, not hidden: otherwise people would search for them.
+
+The screen comes with W209. Not tested: a real store, on purpose (CLAUDE.md).

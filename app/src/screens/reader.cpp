@@ -1,0 +1,1103 @@
+// Reading a chapter: pages, or one long strip. What it shows and when is in suwayomi/ui/reader, which knows neither borealis nor
+// our core; here are the buttons, the messages and the settings. Adapted from suwayomi-nx's ReaderActivity.
+#include "reader.hpp"
+
+#include <malloc.h>
+
+#include <chrono>
+#include <cmath>
+#ifdef __SWITCH__
+#include <switch.h>
+#endif
+
+#include "../images.hpp"
+#include "../script.hpp"
+#include "../settings.hpp"
+#include "screen.hpp"
+#include "ui/reader/ReaderModel.hpp"
+#include "ui/reader/ReaderView.hpp"
+#include "ui/reader/StripCanvas.hpp"
+#include "ui/reader/StripModel.hpp"
+
+using namespace brls::literals;
+using namespace snx::ui;
+namespace math = snx::core;
+using math::Arrow;
+using math::PageFit;
+using math::ReadingDirection;
+
+namespace
+{
+
+constexpr int64_t ZOOM_SETTLES  = 150; // ms without a change before a zoomed page is decoded again, sharper
+constexpr int64_t FIRST_REPEAT  = 250;
+constexpr int64_t NEXT_REPEAT   = 100;
+constexpr float DEAD_ZONE       = 0.15f;
+const brls::ControllerButton DPAD[] = { brls::BUTTON_UP, brls::BUTTON_DOWN, brls::BUTTON_LEFT, brls::BUTTON_RIGHT };
+
+int64_t now()
+{
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+bool isDown(brls::ControllerButton button)
+{
+    return brls::Application::getControllerState().buttons[button] || script::holds(button);
+}
+
+bool handheld()
+{
+#ifdef __SWITCH__
+    return appletGetOperationMode() == AppletOperationMode_Handheld;
+#else
+    return true;
+#endif
+}
+
+size_t megabytesUsed()
+{
+#ifdef __SWITCH__
+    return mallinfo().uordblks / 1048576;
+#else
+    const auto info = mallinfo2();
+    return (info.uordblks + info.hblkhd) / 1048576;
+#endif
+}
+
+// How one manga is read, if not as the settings say: the core keeps it as a number.
+struct Own
+{
+    int64_t flags = 0;
+    int direction() const { return static_cast<int>(flags & 3) - 1; } // -1: none
+    int fit() const { return static_cast<int>(flags >> 2 & 7) - 1; }
+    void setDirection(ReadingDirection d) { flags = (flags & ~int64_t(3)) | (static_cast<int>(d) + 1); }
+    void setFit(PageFit f) { flags = (flags & ~int64_t(7 << 2)) | int64_t(static_cast<int>(f) + 1) << 2; }
+};
+
+class FromCore : public Backend
+{
+  public:
+    Json manga;
+
+    void pages(std::int64_t chapter, snx::net::CancelToken cancel, std::function<void(const ChapterPages&, const ReaderError&)> done) override
+    {
+        const uint64_t id = requests.send({ { "request", "pages" }, { "chapter", chapter } }, [this, cancel, done](const Json& event) {
+            if (cancel.cancelled())
+                return;
+            ChapterPages list;
+            if (event.value("event", "") != "pages")
+                return done(list, { event.value("error", "source"), event.value("detail", "") });
+            manga        = event["manga"];
+            list.chapter = *read(event["chapter"]);
+            list.previous = read(event["previous"]);
+            list.next     = read(event["next"]);
+            list.count    = event["count"];
+            done(list, {});
+        });
+        if (id == 0)
+            brls::sync([cancel, done] {
+                if (!cancel.cancelled())
+                    done({}, { "no_library", "" });
+            });
+    }
+    std::string pageName(std::int64_t chapter, int index) override { return images::page(chapter, index); }
+    void save(const Progress& p) override
+    {
+        core::log(fmt::format("progress: chapter {} page {}{}", p.chapter, p.page, p.finished ? ", finished" : ""));
+        // It saves while closing.
+        core::lasting().send({ { "request", "progress" }, { "chapter", p.chapter }, { "page", p.page }, { "finished", p.finished },
+                         { "seconds", p.milliseconds / 1000 } },
+            complain);
+    }
+
+  private:
+    static std::optional<Chapter> read(const Json& json)
+    {
+        if (json.is_null())
+            return std::nullopt;
+        return Chapter { json["id"], json["name"], json["read"], json["page"] };
+    }
+
+    core::Requests requests;
+};
+
+words::Problem problem(const ReaderError& error)
+{
+    return words::problem({ { "error", error.code }, { "detail", error.detail } });
+}
+
+words::Problem problem(const snx::image::ImageError& error)
+{
+    using Kind = snx::image::ImageErrorKind;
+    switch (error.kind)
+    {
+        case Kind::Network:
+            return problem(ReaderError { error.message, error.detail });
+        case Kind::TooLarge:
+            return { "reader/page_too_large"_i18n, "" };
+        case Kind::Unsupported:
+            return { "reader/page_unknown"_i18n, "" };
+        case Kind::Corrupt:
+            return { "reader/page_damaged"_i18n, "" };
+        default:
+            return { "reader/no_memory"_i18n, "" };
+    }
+}
+
+std::string whole(const words::Problem& what)
+{
+    return what.detail.empty() ? what.title : what.title + "\n" + what.detail;
+}
+
+NVGcolor colorOf(math::ReaderBackground background)
+{
+    const int grey[] = { 0, 72, 255 };
+    const int g      = grey[static_cast<int>(background)];
+    return nvgRGB(g, g, g);
+}
+
+brls::Label* text(float size)
+{
+    auto* label = new brls::Label();
+    label->setFontSize(size);
+    label->setTextColor(nvgRGB(235, 235, 235));
+    label->setAutoAnimate(false);
+    return label;
+}
+
+void setShown(brls::View* view, bool shown)
+{
+    view->setVisibility(shown ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
+}
+
+class ReaderScreen : public brls::Activity
+{
+  public:
+    explicit ReaderScreen(int64_t chapter)
+        : first(chapter)
+        , reader(settings::reader())
+    {
+    }
+    ~ReaderScreen() override;
+
+    brls::View* createContentView() override;
+    void onContentAvailable() override;
+    void onResume() override { brls::Application::giveFocus(view); }
+
+  private:
+    struct Hold
+    {
+        bool down = false, turned = false;
+        int64_t repeat = 0;
+    };
+
+    void ask();
+    void begin(int64_t chapter, int page);
+    void startStrip(int64_t chapter, int page, const char* why);
+    void stopStrip();
+    void checkShape();
+    void changed();
+    void updateMessage();
+    void updateBars();
+    void look();
+    void layout();
+    void followScreen();
+    void turn(math::Side side) { if (!strip && model) step(math::pageStep(side, model->direction())); }
+    void step(int by);
+    void retry();
+    void close();
+    void rotate();
+    void settingsMenu();
+    void goToPage();
+    void keep();
+    void poll();
+    void pollPages(float seconds);
+    void pollStrip(float seconds);
+    void pollStick(float seconds);
+    void press(Arrow pressed, bool fresh, Hold& hold);
+    void zoom(int by);
+    void sharpen();
+    void drawn();
+    bool inUse() const { return !closing && isInside(brls::Application::getCurrentFocus(), view); }
+    math::PointF stick() const;
+    ReadingDirection direction() const { return own.direction() < 0 ? reader.direction : static_cast<ReadingDirection>(own.direction()); }
+    PageFit fit() const { return own.fit() < 0 ? reader.fit : static_cast<PageFit>(own.fit()); }
+    const Chapter& chapter() const { return strip ? strip->chapter() : model->chapter(); }
+    std::vector<std::string> stripText(int item);
+    brls::Button* button(const std::string& label, std::function<void()> run);
+    template <typename T>
+    void choose(const std::string& name, const std::vector<std::string>& values, T now, std::function<void(T)> chosen);
+
+    int64_t first;
+    math::ReaderSettings reader;
+    Own own;
+    FromCore backend;
+    snx::net::CancelToken opening;
+    ReaderError openError;
+    std::unique_ptr<ReaderModel> model;
+    std::unique_ptr<StripModel> strip;
+    std::unique_ptr<StripCanvas> canvas;
+
+    ReaderView* view       = nullptr;
+    brls::Box* message     = nullptr;
+    brls::Label* title     = nullptr;
+    brls::Label* detail    = nullptr;
+    brls::Button* again    = nullptr;
+    brls::Box* number      = nullptr;
+    brls::Label* numberText = nullptr;
+    brls::Box* top         = nullptr;
+    brls::Label* name      = nullptr;
+    brls::Label* book      = nullptr;
+    brls::Box* bottom      = nullptr;
+    brls::Label* where     = nullptr;
+    brls::Button* turnScreen = nullptr;
+    std::vector<brls::Button*> buttons;
+
+    bool menu = false, closing = false, shapeChecked = false, inHand = true;
+    Hold holds[4];
+    int64_t lastFrame = -1;
+    bool pushing = false, stickTurned = false, panning = false, edgeLeft = false, edgeRight = false;
+    unsigned seenZoom = 0, usedZoom = 0;
+    int64_t zoomSeen = 0;
+    // The strip: held buttons ([0] along it, [1] sideways, when zoomed), and how long its view has stood still.
+    int held[2]       = { 0, 0 };
+    int64_t heldSince[2] = { 0, 0 };
+    bool scrolling[2] = { false, false };
+    bool stickScrolls = false;
+    std::string stripView;
+    int64_t stripViewSince = 0;
+    // For the log: turns, and the longest between a press and the frame that shows a page that was ready.
+    int64_t turnedAt = -1;
+    bool turnedReady = false;
+    int turns = 0, readyTurns = 0;
+    int64_t slowest = 0;
+    int stripFrames = 0, mostUploads = 0;
+    std::string logged;
+    brls::Event<bool>::Subscription focusChange;
+};
+
+ReaderScreen::~ReaderScreen()
+{
+    brls::Application::getWindowFocusChangedEvent()->unsubscribe(focusChange);
+    opening.cancel();
+    view->onTap      = nullptr;
+    view->onSwipe    = nullptr;
+    view->onFrame    = nullptr;
+    view->onDrawn    = nullptr;
+    view->onStripTap = nullptr;
+    view->setStrip(nullptr);
+    brls::Application::getPlatform()->disableScreenDimming(false);
+}
+
+brls::Button* ReaderScreen::button(const std::string& label, std::function<void()> run)
+{
+    auto* made = new brls::Button();
+    made->setText(label);
+    made->setHeight(72);
+    made->registerClickAction([run](brls::View*) {
+        brls::sync(run); // it may close this screen
+        return true;
+    });
+    // Turned sideways, the view finds touched buttons itself.
+    view->addButton(made, run);
+    return made;
+}
+
+brls::View* ReaderScreen::createContentView()
+{
+    view = new ReaderView(images::textures());
+    view->setWidth(brls::Application::contentWidth);
+    view->setHeight(brls::Application::contentHeight);
+    view->setMaxZoom(images::profile().maxZoom);
+    brls::Box* overlay = view->overlay();
+
+    message = new brls::Box(brls::Axis::COLUMN);
+    message->setAlignItems(brls::AlignItems::CENTER);
+    title  = text(26);
+    detail = text(20);
+    for (brls::Label* label : { title, detail })
+    {
+        label->setHorizontalAlign(brls::HorizontalAlign::CENTER);
+        message->addView(label);
+    }
+    detail->setMarginTop(14);
+    again = button("status/retry"_i18n, [this] { retry(); });
+    again->setWidth(220);
+    again->setMarginTop(28);
+    message->addView(again);
+    overlay->addView(message);
+
+    const auto place = [overlay](brls::Box* box, bool atTop) {
+        box->setPositionType(brls::PositionType::ABSOLUTE);
+        box->setPositionLeft(0);
+        atTop ? box->setPositionTop(0) : box->setPositionBottom(0);
+        overlay->addView(box);
+    };
+    number = new brls::Box(brls::Axis::ROW);
+    number->setJustifyContent(brls::JustifyContent::CENTER);
+    number->setPaddingBottom(10);
+    auto* pill = new brls::Box(brls::Axis::ROW);
+    pill->setBackgroundColor(nvgRGBA(16, 16, 16, 180));
+    pill->setCornerRadius(12);
+    pill->setPadding(4, 14, 4, 14);
+    numberText = text(18);
+    pill->addView(numberText);
+    number->addView(pill);
+    place(number, false);
+
+    const NVGcolor bar = nvgRGBA(16, 16, 16, 225);
+    top                = new brls::Box(brls::Axis::ROW);
+    top->setHeight(72);
+    top->setAlignItems(brls::AlignItems::CENTER);
+    top->setBackgroundColor(bar);
+    auto* names = new brls::Box(brls::Axis::COLUMN);
+    names->addView(name = text(22));
+    names->addView(book = text(18));
+    for (brls::Label* label : { name, book })
+        label->setSingleLine(true);
+    book->setTextColor(nvgRGB(175, 175, 182));
+    top->addView(names);
+    place(top, true);
+
+    bottom = new brls::Box(brls::Axis::ROW);
+    bottom->setHeight(96);
+    bottom->setAlignItems(brls::AlignItems::CENTER);
+    bottom->setJustifyContent(brls::JustifyContent::SPACE_BETWEEN);
+    bottom->setBackgroundColor(bar);
+    buttons    = { button("reader/close"_i18n, [this] { close(); }), button("reader/rotate"_i18n, [this] { rotate(); }),
+           button("reader/settings_button"_i18n, [this] { settingsMenu(); }) };
+    turnScreen = buttons[1];
+    where      = text(22);
+    bottom->addView(buttons[0]);
+    bottom->addView(where);
+    bottom->addView(buttons[1]);
+    bottom->addView(buttons[2]);
+    place(bottom, false);
+    return view;
+}
+
+void ReaderScreen::onContentAvailable()
+{
+    const auto action = [this](brls::ControllerButton which, std::function<void()> run, bool repeats = false) {
+        view->registerAction(
+            "", which, [run](brls::View*) {
+                run();
+                return true;
+            },
+            true, repeats);
+    };
+    // The D-pad and the sticks are read once a frame (poll). Taken here, they don't move the focus.
+    for (const auto which : { brls::BUTTON_NAV_LEFT, brls::BUTTON_NAV_RIGHT, brls::BUTTON_NAV_UP, brls::BUTTON_NAV_DOWN })
+        action(which, [] {}, true);
+    action(brls::BUTTON_LB, [this] { turn(math::Side::Left); });
+    action(brls::BUTTON_RB, [this] { turn(math::Side::Right); });
+    action(brls::BUTTON_RT, [this] { zoom(1); }, true);
+    action(brls::BUTTON_LT, [this] { zoom(-1); }, true);
+    const auto toggle = [this] {
+        menu = !menu;
+        updateBars();
+    };
+    action(brls::BUTTON_A, toggle);
+    action(brls::BUTTON_X, [this] { retry(); });
+    action(brls::BUTTON_Y, [this] { rotate(); });
+    action(brls::BUTTON_BACK, [this] { settingsMenu(); });
+    action(brls::BUTTON_B, [this, toggle] { menu ? toggle() : close(); });
+
+    view->onTap = [this, toggle](math::TapArea area) {
+        if (menu || area == math::TapArea::Middle)
+            return toggle();
+        turn(area == math::TapArea::Left ? math::Side::Left : math::Side::Right);
+    };
+    view->onSwipe    = [this](math::Side side) { turn(side); };
+    view->onStripTap = [this, toggle](math::StripTapArea area) {
+        if (menu || area == math::StripTapArea::Middle)
+            return toggle();
+        if (!strip->retryNearest())
+            canvas->glide(area == math::StripTapArea::Back ? -1 : 1);
+    };
+    view->onFrame = [this] { poll(); };
+    view->onDrawn = [this] { drawn(); };
+    view->setKeepZoomOnTurn(reader.zoomOnTurn == math::ZoomOnTurn::Keep);
+
+    brls::Application::getPlatform()->disableScreenDimming(true);
+    // HOME or sleep: save now.
+    focusChange = brls::Application::getWindowFocusChangedEvent()->subscribe([this](bool focused) {
+        if (focused)
+            return;
+        if (model)
+            model->saveNow();
+        if (strip)
+            strip->saveNow();
+    });
+    look();
+    view->setOrientation(view->orientation(), { brls::Application::contentWidth, brls::Application::contentHeight });
+    layout();
+    ask();
+}
+
+// The first answer says how this manga is read; only then it is known which of the two readers opens.
+void ReaderScreen::ask()
+{
+    openError = {};
+    updateMessage();
+    updateBars();
+    backend.pages(first, opening, [this](const ChapterPages& list, const ReaderError& error) {
+        openError = error;
+        if (error.code.empty())
+        {
+            own.flags = backend.manga["reader_flags"];
+            begin(first, list.chapter.read ? 0 : list.chapter.lastPage);
+            // Nothing on the screen says which buttons work. Once.
+            if (!settings::get("reader_told", false).get<bool>())
+            {
+                settings::set("reader_told", true);
+                popups::message("reader/how"_i18n);
+            }
+        }
+        updateMessage();
+    });
+}
+
+void ReaderScreen::begin(int64_t chapter, int page)
+{
+    ReaderOptions options = readerOptionsFrom(images::profile(), reader);
+    options.clock         = now;
+    model = std::make_unique<ReaderModel>(backend, images::loader(), direction(), fit(), options);
+    model->setListener([this] { changed(); });
+    followScreen();
+    const bool byItself = own.direction() < 0 && settings::get("reader_auto_strip", true).get<bool>();
+    shapeChecked        = !byItself;
+    if (direction() == ReadingDirection::Vertical)
+        startStrip(chapter, page, "chosen");
+    else if (byItself && math::looksLikeStrip(backend.manga["genres"].get<std::vector<std::string>>()))
+        startStrip(chapter, page, "tagged");
+    else
+        model->open(chapter, page);
+    changed();
+}
+
+// ---- The strip ----
+
+void ReaderScreen::startStrip(int64_t chapter, int page, const char* why)
+{
+    core::log(fmt::format("reader: a long strip ({})", why));
+    model->park();
+    StripOptions options = stripOptionsFrom(images::profile(), reader);
+    options.clock        = now;
+    strip                = std::make_unique<StripModel>(backend, images::loader(), options);
+    canvas               = std::make_unique<StripCanvas>(*strip, images::textures(), images::profile().webtoonTilesAround);
+    canvas->textFor      = [this](int item) { return stripText(item); };
+    view->setStrip(canvas.get());
+    own.setDirection(ReadingDirection::Vertical);
+    keep();
+    look();
+    strip->setListener([this] { changed(); });
+    followScreen();
+    strip->open(chapter, page);
+}
+
+void ReaderScreen::stopStrip()
+{
+    const int64_t chapter = strip->chapter().id;
+    const int page        = std::max(0, strip->page());
+    view->setStrip(nullptr);
+    canvas.reset();
+    strip.reset();
+    followScreen();
+    model->reopen(chapter, page);
+}
+
+// A first page much taller than wide: a webtoon that nobody tagged.
+void ReaderScreen::checkShape()
+{
+    if (shapeChecked || strip || model->state() != ReaderModel::State::Ready || !model->onPage())
+        return;
+    const ReaderPage& page = model->current();
+    if (page.state != ReaderPage::State::Ready && page.state != ReaderPage::State::Failed)
+        return;
+    shapeChecked = true;
+    if (page.image && math::isStripPage(page.image->sourceSize()))
+        startStrip(model->chapter().id, model->position(), "tall pages");
+}
+
+std::vector<std::string> ReaderScreen::stripText(int item)
+{
+    const auto nameOf = [this](int64_t id) {
+        const Chapter* chapter = strip->chapterById(id);
+        return chapter ? chapter->name : "";
+    };
+    const auto& place = strip->layout().item(item);
+    if (place.kind == math::StripItemKind::Page)
+    {
+        const words::Problem what = problem(strip->pageAt(item).error);
+        std::vector<std::string> lines { brls::getStr("reader/page_failed", place.page + 1), what.title };
+        if (!what.detail.empty())
+            lines.push_back(what.detail);
+        lines.push_back("reader/touch_to_retry"_i18n);
+        return lines;
+    }
+    const StripBand band = strip->band(item);
+    std::vector<std::string> lines;
+    lines.push_back(band.above ? brls::getStr("reader/finished", nameOf(band.above)) : "reader/no_previous"_i18n);
+    const std::string waited = nameOf(item == 0 ? band.above : band.below);
+    if (band.edge == StripBand::Edge::Loading)
+        lines.push_back(brls::getStr("reader/loading", waited));
+    else if (band.edge == StripBand::Edge::Failed)
+    {
+        lines.push_back(brls::getStr("reader/chapter_failed", waited));
+        lines.push_back(problem(band.error).title);
+        lines.push_back("reader/touch_to_retry"_i18n);
+    }
+    else
+        lines.push_back(band.below ? brls::getStr("reader/next", nameOf(band.below)) : "reader/no_next"_i18n);
+    return lines;
+}
+
+// ---- What is shown ----
+
+void ReaderScreen::changed()
+{
+    if (!model)
+        return;
+    checkShape();
+    if (!strip)
+    {
+        const bool ready = model->onPage() && model->state() == ReaderModel::State::Ready && model->current().state == ReaderPage::State::Ready;
+        // The key tells a sharper picture of the same page from a new page. Each half of a double page is one of its own.
+        std::string key = fmt::format("{}/{}/{}", model->chapter().id, model->position(), model->split() ? model->half() : -1);
+        view->showPage(ready ? model->shownImage() : nullptr, model->fit(), model->direction(), key, model->halfSide());
+    }
+    updateMessage();
+    updateBars();
+}
+
+void ReaderScreen::updateMessage()
+{
+    std::string head, body;
+    bool canRetry = false, waits = false;
+    const auto say = [&](const ReaderError& error, const std::string& chapter) {
+        const words::Problem what = problem(error);
+        head                      = brls::getStr("reader/chapter_failed", chapter);
+        body                      = whole(what);
+        canRetry                  = true;
+    };
+    if (!model)
+    {
+        waits = openError.code.empty();
+        if (!waits)
+        {
+            const words::Problem what = problem(openError);
+            head                      = what.title;
+            body                      = what.detail;
+            canRetry                  = true;
+        }
+    }
+    else if (strip)
+    {
+        waits = strip->state() == StripModel::State::Loading;
+        if (strip->state() == StripModel::State::Failed)
+            say(strip->error(), chapter().name);
+    }
+    else if (model->state() == ReaderModel::State::Loading)
+        waits = true;
+    else if (model->state() == ReaderModel::State::Failed)
+        say(model->error(), chapter().name);
+    else if (!model->onPage())
+    {
+        const bool atStart  = model->position() < 0;
+        const Chapter* then = atStart ? model->previousChapter() : model->nextChapter();
+        head                = brls::getStr(atStart ? "reader/start_of" : "reader/finished", chapter().name);
+        if (then)
+            body = brls::getStr(atStart ? "reader/previous" : "reader/next", then->name);
+        else
+            body = atStart ? "reader/no_previous"_i18n : "reader/no_next"_i18n;
+    }
+    else if (model->current().state == ReaderPage::State::Failed || view->textureRefused())
+    {
+        head     = brls::getStr("reader/page_failed", model->position() + 1);
+        body     = view->textureRefused() ? "reader/no_memory"_i18n : whole(problem(model->current().error));
+        canRetry = !view->textureRefused();
+    }
+    else
+        waits = model->current().state != ReaderPage::State::Ready;
+
+    if (!canRetry && brls::Application::getCurrentFocus() == again)
+        brls::Application::giveFocus(view);
+    setShown(message, !head.empty());
+    title->setText(head);
+    detail->setText(body);
+    setShown(detail, !body.empty());
+    setShown(again, canRetry);
+    view->setSpinner(waits);
+}
+
+void ReaderScreen::updateBars()
+{
+    std::string count;
+    if (strip && strip->page() >= 0)
+        count = brls::getStr("reader/page_of", strip->page() + 1, strip->pageCount());
+    else if (!strip && model && model->onPage())
+        count = brls::getStr("reader/page_of", model->position() + 1, model->pageCount());
+    if (model)
+    {
+        name->setText(chapter().name);
+        book->setText(backend.manga["title"]);
+    }
+    numberText->setText(count);
+    where->setText(count);
+    if (!menu && isInside(brls::Application::getCurrentFocus(), bottom))
+        brls::Application::giveFocus(view);
+    setShown(number, reader.showPageNumber && !menu && !count.empty());
+    setShown(top, menu);
+    setShown(bottom, menu);
+    setShown(turnScreen, inHand);
+    view->setDoubleTapWait(!menu);
+
+    // One line for each place, for the log and for test scripts.
+    std::string line = fmt::format("{}{} {}", strip ? "strip" : "page", menu ? " menu" : "", count);
+    if (model && !count.empty() && line != logged)
+        core::log("reader: " + (logged = line));
+}
+
+void ReaderScreen::look()
+{
+    view->setBackgroundColor(colorOf(reader.background));
+    const NVGcolor color = reader.background == math::ReaderBackground::White ? nvgRGB(30, 30, 30) : nvgRGB(235, 235, 235);
+    title->setTextColor(color);
+    detail->setTextColor(color);
+    if (canvas)
+        canvas->setTextColor(color);
+}
+
+void ReaderScreen::layout()
+{
+    const math::SizeF screen = view->readerScreen();
+    const bool upright       = math::isPortrait(view->orientation());
+    const float side         = upright ? 16 : 32;
+    const float width        = std::min(800.0f, screen.width - 80);
+    for (brls::View* v : std::initializer_list<brls::View*> { message, title, detail })
+        v->setWidth(width);
+    for (brls::Box* bar : { top, bottom })
+    {
+        bar->setWidth(screen.width);
+        bar->setPaddingLeft(side);
+        bar->setPaddingRight(side);
+    }
+    number->setWidth(screen.width);
+    for (brls::Label* label : { name, book })
+        label->setWidth(screen.width - 2 * side);
+    for (brls::Button* b : buttons)
+        b->setWidth(upright ? 168 : 200);
+}
+
+// How the console is held, and whether it is in the dock, can change at any time.
+void ReaderScreen::followScreen()
+{
+    inHand           = handheld();
+    const auto shown = math::effectiveOrientation(reader.orientation, inHand);
+    if (shown != view->orientation())
+    {
+        if (isInside(brls::Application::getCurrentFocus(), view))
+            brls::Application::giveFocus(view);
+        view->setOrientation(shown, { brls::Application::contentWidth, brls::Application::contentHeight });
+        layout();
+        updateBars();
+    }
+    const auto pixels = math::readerScreen(shown,
+        math::ImageSize { static_cast<int>(brls::Application::windowWidth), static_cast<int>(brls::Application::windowHeight) });
+    if (pixels.width <= 0 || pixels.height <= 0)
+        return;
+    if (strip)
+    {
+        const math::SizeF units = view->readerScreen();
+        strip->setScreen({ static_cast<int>(std::lround(units.width)), static_cast<int>(std::lround(units.height)) }, pixels, shown);
+    }
+    else if (model)
+        model->setScreen(pixels, shown);
+}
+
+// ---- What the user does ----
+
+void ReaderScreen::step(int by)
+{
+    const int64_t started = now();
+    if (!model->step(by))
+        return;
+    turnedAt    = started;
+    turnedReady = model->onPage() && model->current().state == ReaderPage::State::Ready;
+}
+
+void ReaderScreen::retry()
+{
+    brls::Application::giveFocus(view);
+    if (!model)
+    {
+        if (!openError.code.empty())
+            ask();
+    }
+    else if (strip)
+        strip->state() == StripModel::State::Failed ? strip->retry() : void(strip->retryNearest());
+    else
+    {
+        model->retry();
+        model->retryPage();
+    }
+}
+
+void ReaderScreen::close()
+{
+    if (closing)
+        return;
+    closing = true;
+    if (model)
+        model->saveNow();
+    if (strip)
+        strip->saveNow();
+    if (turns)
+        core::log(fmt::format("reader: {} turns, {} to pages that were ready, {} ms at most", turns, readyTurns, slowest));
+    if (stripFrames)
+        core::log(fmt::format("reader: {} frames of the strip, {} tiles uploaded in one at most", stripFrames, mostUploads));
+    core::log(fmt::format("reader closed, {} MB in use, {} MB of pictures", megabytesUsed(), images::textures().used() / 1048576));
+    brls::Application::popActivity();
+}
+
+void ReaderScreen::rotate()
+{
+    if (!inHand)
+        return;
+    reader.orientation = math::quickRotate(reader.orientation, reader.lastPortrait);
+    if (math::isPortrait(reader.orientation))
+        reader.lastPortrait = reader.orientation;
+    settings::set("reader_orientation", static_cast<int>(reader.orientation));
+    settings::set("reader_last_portrait", static_cast<int>(reader.lastPortrait));
+    followScreen();
+}
+
+void ReaderScreen::keep()
+{
+    core::lasting().send({ { "request", "flags" }, { "manga", backend.manga["id"] }, { "reader", own.flags } }, complain);
+}
+
+template <typename T>
+void ReaderScreen::choose(const std::string& name, const std::vector<std::string>& values, T now, std::function<void(T)> chosen)
+{
+    std::vector<std::string> labels;
+    for (const std::string& value : values)
+        labels.push_back(brls::getStr("settings/" + name + "/" + value));
+    popups::choose(brls::getStr("settings/" + name + "/title"), labels, static_cast<int>(now), [this, name, chosen](int which) {
+        chosen(static_cast<T>(which));
+        changed();
+    });
+}
+
+void ReaderScreen::goToPage()
+{
+    const int count = strip ? strip->pageCount() : model->pageCount();
+    std::vector<std::string> pages;
+    for (int i = 1; i <= count; i++)
+        pages.push_back(std::to_string(i));
+    // Before the first page and behind the last one there are screens too.
+    const int now = std::clamp(strip ? strip->page() : model->position(), 0, count - 1);
+    popups::choose("reader/go_to_page"_i18n, pages, now, [this](int page) {
+        strip ? strip->goTo(page) : void(model->step(page - model->position()));
+    });
+}
+
+void ReaderScreen::settingsMenu()
+{
+    if (!model)
+        return;
+    brls::Application::giveFocus(view);
+    std::vector<popups::Choice> choices;
+    const auto labelOf = [](const std::string& name, const std::vector<std::string>& values, auto now) {
+        return brls::getStr("reader/setting", brls::getStr("settings/" + name + "/title"),
+            brls::getStr("settings/" + name + "/" + values[static_cast<size_t>(now)]));
+    };
+    if ((strip ? strip->pageCount() : model->pageCount()) > 1)
+        choices.push_back({ "reader/go_to_page"_i18n, [this] { goToPage(); } });
+    choices.push_back({ labelOf("reader_direction", { "left_to_right", "right_to_left", "vertical" }, direction()), [this] {
+        choose<ReadingDirection>("reader_direction", { "left_to_right", "right_to_left", "vertical" }, direction(), [this](ReadingDirection chosen) {
+            own.setDirection(chosen);
+            shapeChecked = true;
+            keep();
+            if (chosen == ReadingDirection::Vertical && !strip)
+                startStrip(model->chapter().id, std::clamp(model->position(), 0, std::max(0, model->pageCount() - 1)), "chosen");
+            else if (chosen != ReadingDirection::Vertical)
+            {
+                model->setDirection(chosen);
+                if (strip)
+                    stopStrip();
+            }
+        });
+    } });
+    if (strip)
+        choices.push_back({ labelOf("reader_strip_width", { "half", "three_quarters", "full" }, reader.stripWidth), [this] {
+            choose<math::StripWidth>("reader_strip_width", { "half", "three_quarters", "full" }, reader.stripWidth, [this](math::StripWidth chosen) {
+                settings::set("reader_strip_width", static_cast<int>(reader.stripWidth = chosen));
+                strip->setStripWidth(chosen);
+            });
+        } });
+    else
+    {
+        choices.push_back({ labelOf("reader_fit", { "screen", "width", "height", "original" }, fit()), [this] {
+            choose<PageFit>("reader_fit", { "screen", "width", "height", "original" }, fit(), [this](PageFit chosen) {
+                own.setFit(chosen);
+                keep();
+                model->setFit(chosen);
+            });
+        } });
+        choices.push_back({ labelOf("reader_split", { "portrait", "always", "never" }, reader.splitSpreads), [this] {
+            choose<math::SpreadSplit>("reader_split", { "portrait", "always", "never" }, reader.splitSpreads, [this](math::SpreadSplit chosen) {
+                settings::set("reader_split", static_cast<int>(reader.splitSpreads = chosen));
+                model->setSpreadSplit(chosen);
+            });
+        } });
+        choices.push_back({ labelOf("reader_zoom_on_turn", { "reset", "keep" }, reader.zoomOnTurn), [this] {
+            choose<math::ZoomOnTurn>("reader_zoom_on_turn", { "reset", "keep" }, reader.zoomOnTurn, [this](math::ZoomOnTurn chosen) {
+                settings::set("reader_zoom_on_turn", static_cast<int>(reader.zoomOnTurn = chosen));
+                view->setKeepZoomOnTurn(chosen == math::ZoomOnTurn::Keep);
+            });
+        } });
+    }
+    choices.push_back({ labelOf("reader_background", { "black", "gray", "white" }, reader.background), [this] {
+        choose<math::ReaderBackground>("reader_background", { "black", "gray", "white" }, reader.background, [this](math::ReaderBackground chosen) {
+            settings::set("reader_background", static_cast<int>(reader.background = chosen));
+            look();
+        });
+    } });
+    choices.push_back({ reader.showPageNumber ? "reader/hide_number"_i18n : "reader/show_number"_i18n, [this] {
+        settings::set("reader_page_number", reader.showPageNumber = !reader.showPageNumber);
+        updateBars();
+    } });
+    popups::menu("reader/settings"_i18n, std::move(choices));
+}
+
+// ---- Every frame ----
+
+void ReaderScreen::poll()
+{
+    const int64_t time  = now();
+    const float seconds = lastFrame < 0 ? 0 : static_cast<float>(std::min<int64_t>(time - lastFrame, 50)) / 1000;
+    lastFrame           = time;
+    followScreen();
+    if (!model)
+        return;
+    if (strip)
+    {
+        if (inUse())
+            pollStrip(seconds);
+        else
+            held[0] = held[1] = 0;
+        strip->onFrame();
+    }
+    else
+    {
+        if (inUse())
+            pollPages(seconds);
+        model->onFrame();
+    }
+    sharpen();
+}
+
+void ReaderScreen::pollPages(float seconds)
+{
+    const int64_t time = now();
+    for (int i = 0; i < 4; i++)
+    {
+        Hold& hold = holds[i];
+        if (!isDown(DPAD[i]))
+        {
+            hold = Hold {};
+            continue;
+        }
+        const bool fresh = !hold.down;
+        if (!fresh && time < hold.repeat)
+            continue;
+        hold.down   = true;
+        hold.repeat = time + (fresh ? FIRST_REPEAT : NEXT_REPEAT);
+        press(static_cast<Arrow>(i), fresh, hold);
+    }
+    pollStick(seconds);
+}
+
+// Zoomed, the D-pad moves over the page, and only a new press at its edge turns. Holding never turns more than one page.
+void ReaderScreen::press(Arrow pressed, bool fresh, Hold& hold)
+{
+    if (hold.turned)
+        return;
+    const Arrow arrow = math::readerArrow(view->orientation(), pressed);
+    const bool zoomed = math::isZoomed(view->zoom());
+    switch (math::arrowEffect(arrow, zoomed, view->canMove(arrow), fresh))
+    {
+        case math::ArrowEffect::Turn:
+            hold.turned = true;
+            turn(*math::arrowSide(arrow));
+            break;
+        case math::ArrowEffect::Move:
+            if (zoomed)
+                view->glideBy(math::arrowMove(arrow, view->readerScreen()));
+            else
+                view->scrollBy(view->readerScreen().height * (arrow == Arrow::Up ? -0.5f : 0.5f));
+            break;
+        case math::ArrowEffect::Nothing:
+            break;
+    }
+}
+
+// Either stick, whichever is pushed further.
+math::PointF ReaderScreen::stick() const
+{
+    const auto& state = brls::Application::getControllerState();
+    const math::PointF left { state.axes[brls::LEFT_X], state.axes[brls::LEFT_Y] };
+    const math::PointF right { state.axes[brls::RIGHT_X], state.axes[brls::RIGHT_Y] };
+    return math::readerStick(view->orientation(), std::hypot(left.x, left.y) >= std::hypot(right.x, right.y) ? left : right);
+}
+
+void ReaderScreen::pollStick(float seconds)
+{
+    const math::PointF push = stick();
+    if (std::hypot(push.x, push.y) <= DEAD_ZONE)
+    {
+        if (panning)
+            view->finishPan();
+        pushing = panning = stickTurned = false;
+        return;
+    }
+    if (stickTurned)
+        return;
+    if (!pushing)
+    {
+        pushing   = true;
+        edgeLeft  = !view->canMove(Arrow::Left);
+        edgeRight = !view->canMove(Arrow::Right);
+    }
+    const bool zoomed = math::isZoomed(view->zoom());
+    const auto arrow  = math::stickArrow(push);
+    const auto side   = arrow ? math::arrowSide(*arrow) : std::nullopt;
+    if (side && (!zoomed || (*side == math::Side::Left ? edgeLeft : edgeRight)))
+    {
+        stickTurned = true;
+        return turn(*side);
+    }
+    const math::PointF by = zoomed ? push : math::PointF { 0, push.y };
+    if (view->panBy(math::stickMove(by, view->readerScreen(), seconds, 0.6f, DEAD_ZONE)))
+        panning = true;
+}
+
+void ReaderScreen::pollStrip(float seconds)
+{
+    const int64_t time    = now();
+    const bool zoomed     = math::isZoomed(canvas->zoom());
+    const double height   = strip->layout().viewHeight();
+    const double width    = strip->units().width;
+    int wanted[2]         = { 0, 0 };
+    for (int i = 0; i < 4; i++)
+    {
+        if (!isDown(DPAD[i]))
+            continue;
+        const Arrow arrow = math::readerArrow(view->orientation(), static_cast<Arrow>(i));
+        if (arrow == Arrow::Up || arrow == Arrow::Down)
+            wanted[0] = arrow == Arrow::Up ? -1 : 1;
+        else if (zoomed)
+            wanted[1] = arrow == Arrow::Left ? -1 : 1;
+    }
+    if (isDown(brls::BUTTON_LB))
+        wanted[0] = -1;
+    if (isDown(brls::BUTTON_RB))
+        wanted[0] = 1;
+    for (int way = 0; way < 2; way++)
+    {
+        if (wanted[way] != held[way])
+        {
+            if (scrolling[way])
+                canvas->finishScroll();
+            scrolling[way] = false;
+            held[way]      = wanted[way];
+            heldSince[way] = time;
+            if (wanted[way])
+                way == 0 ? canvas->glide(wanted[way]) : canvas->glideSideways(wanted[way]);
+        }
+        else if (wanted[way] && time - heldSince[way] >= math::kStripHoldMs)
+        {
+            scrolling[way]  = true;
+            const double by = wanted[way] * math::stripHoldScroll(way == 0 ? height : width, seconds);
+            way == 0 ? canvas->scroll(by) : canvas->panBy(by);
+        }
+    }
+    const math::PointF push = stick();
+    const double dy         = math::stripStickScroll(push.y, height, seconds, DEAD_ZONE);
+    const double dx         = zoomed ? math::stripStickScroll(push.x, width, seconds, DEAD_ZONE) : 0.0;
+    if (dy != 0)
+        canvas->scroll(dy);
+    if (dx != 0)
+        canvas->panBy(dx);
+    if (stickScrolls && dy == 0 && dx == 0)
+        canvas->finishScroll();
+    stickScrolls = dy != 0 || dx != 0;
+}
+
+void ReaderScreen::zoom(int by)
+{
+    if (canvas)
+        canvas->zoomStep(by);
+    else if (view->hasPage())
+        view->zoomStep(by);
+}
+
+// Once zoom and place have stood still for a moment, what is on screen is decoded again for them.
+void ReaderScreen::sharpen()
+{
+    const int64_t time = now();
+    if (strip)
+    {
+        const std::string place = fmt::format("{:.3f}/{:.0f}/{:.0f}", canvas->zoom(), strip->layout().top(), canvas->left());
+        if (place != stripView)
+        {
+            stripView      = place;
+            stripViewSince = time;
+        }
+        const bool still = !view->pinching() && !canvas->moving() && !held[0] && !held[1] && !stickScrolls;
+        if (still && time - stripViewSince >= ZOOM_SETTLES)
+            strip->sharpenOnScreen();
+        return;
+    }
+    if (view->zoomRevision() != seenZoom)
+    {
+        seenZoom = view->zoomRevision();
+        zoomSeen = time;
+    }
+    if (seenZoom != usedZoom && !view->pinching() && time - zoomSeen >= ZOOM_SETTLES)
+    {
+        usedZoom = seenZoom;
+        model->setPageZoom(view->zoom());
+    }
+}
+
+void ReaderScreen::drawn()
+{
+    if (strip && canvas->ready())
+    {
+        // Whatever is on the screen when the strip opens has to be uploaded at once; that doesn't count.
+        if (++stripFrames > 60)
+            mostUploads = std::max(mostUploads, canvas->uploads());
+    }
+    if (turnedAt < 0)
+        return;
+    turns++;
+    if (turnedReady)
+    {
+        readyTurns++;
+        slowest = std::max(slowest, now() - turnedAt);
+    }
+    if (turns % 100 == 0)
+        core::log(fmt::format("reader: turn {}, {} MB in use", turns, megabytesUsed()));
+    turnedAt = -1;
+}
+
+} // namespace
+
+void openReader(int64_t chapter)
+{
+    core::log("read chapter " + std::to_string(chapter));
+    brls::Application::pushActivity(new ReaderScreen(chapter), brls::TransitionAnimation::NONE);
+}

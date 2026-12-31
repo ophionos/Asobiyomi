@@ -1,0 +1,15 @@
+{
+  "search_all": "Search all",
+  "languages": "Languages",
+  "adult": "18+",
+  "empty": "No sources yet",
+  "empty_hint": "Sources come with extensions.",
+  "other_languages": "All installed sources are in languages that are hidden.",
+  "results": "“{}” in all sources",
+  "searching": "Searching…",
+  "no_results": "Nothing found",
+  "found": {
+    "one": "{} result",
+    "other": "{} results"
+  }
+}

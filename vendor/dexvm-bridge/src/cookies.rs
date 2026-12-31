@@ -28,9 +28,14 @@ struct Cookie {
     expires: Option<i64>,
 }
 
-thread_local! {
-    static JAR: RefCell<Vec<Cookie>> = const { RefCell::new(Vec::new()) };
+/// Asobiyomi: one jar for all threads, because each extension runs on its own.
+struct Jar(std::sync::Mutex<RefCell<Vec<Cookie>>>);
+impl Jar {
+    fn with<T>(&self, f: impl FnOnce(&RefCell<Vec<Cookie>>) -> T) -> T {
+        f(&self.0.lock().unwrap_or_else(|e| e.into_inner()))
+    }
 }
+static JAR: Jar = Jar(std::sync::Mutex::new(RefCell::new(Vec::new())));
 
 fn now_secs() -> i64 {
     match SystemTime::now().duration_since(UNIX_EPOCH) {

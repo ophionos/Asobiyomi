@@ -1796,12 +1796,14 @@ pub static SHIM_CLASSES: &[ShimDef] = &[
     ),
     shim!(
         "Ljava/util/ArrayDeque;",
-        Some("Ljava/util/AbstractCollection;"),
-        &[
-            "Ljava/util/Deque;",
-            "Ljava/lang/Cloneable;",
-            "Ljava/io/Serializable;"
-        ],
+        Some("Ljava/util/ArrayList;"),
+        &["Ljava/util/Deque;"],
+        0
+    ),
+    shim!(
+        "Ljava/util/LinkedList;",
+        Some("Ljava/util/ArrayList;"),
+        &["Ljava/util/Deque;"],
         0
     ),
     shim!(
@@ -2443,6 +2445,20 @@ pub static SHIM_CLASSES: &[ShimDef] = &[
         ],
         ACC_ABSTRACT
     ),
+    #[cfg(all(test, feature = "tachiyomi"))]
+    shim!(
+        "Lkotlinx/serialization/encoding/TestEncoder;",
+        Some("Lkotlinx/serialization/encoding/AbstractEncoder;"),
+        &[],
+        0
+    ),
+    #[cfg(all(test, feature = "tachiyomi"))]
+    shim!(
+        "Lkotlinx/serialization/encoding/TestDecoder;",
+        Some("Lkotlinx/serialization/encoding/AbstractDecoder;"),
+        &[],
+        0
+    ),
     // wasm: kotlinx.serialization.protobuf annotations/enums (used by MANGA Plus).
     #[cfg(feature = "tachiyomi")]
     shim!(
@@ -2769,7 +2785,7 @@ pub static SHIM_CLASSES: &[ShimDef] = &[
     #[cfg(feature = "kotlin")]
     shim!(
         "Lkotlin/collections/ArrayDeque;",
-        Some("Ljava/lang/Object;"),
+        Some("Ljava/util/ArrayList;"),
         &[],
         0
     ),
@@ -3563,7 +3579,20 @@ pub static SHIM_CLASSES: &[ShimDef] = &[
         &[],
         0,
         [],
-        fields = [("inMutable", "Z")]
+        fields = [
+            ("inMutable", "Z"),
+            ("inJustDecodeBounds", "Z"),
+            ("inSampleSize", "I"),
+            ("inPreferredConfig", "Landroid/graphics/Bitmap$Config;"),
+            ("inScaled", "Z"),
+            ("inDither", "Z"),
+            ("inPremultiplied", "Z"),
+            ("inPreferQualityOverSpeed", "Z"),
+            ("inBitmap", "Landroid/graphics/Bitmap;"),
+            ("outWidth", "I"),
+            ("outHeight", "I"),
+            ("outMimeType", "Ljava/lang/String;"),
+        ]
     ),
     #[cfg(feature = "android")]
     shim!(
@@ -3603,7 +3632,27 @@ pub static SHIM_CLASSES: &[ShimDef] = &[
         "Landroid/graphics/Rect;",
         Some("Ljava/lang/Object;"),
         &[],
-        0
+        0,
+        [],
+        fields = [("left", "I"), ("top", "I"), ("right", "I"), ("bottom", "I")]
+    ),
+    #[cfg(feature = "android")]
+    shim!(
+        "Landroid/graphics/RectF;",
+        Some("Ljava/lang/Object;"),
+        &[],
+        0,
+        [],
+        fields = [("left", "F"), ("top", "F"), ("right", "F"), ("bottom", "F")]
+    ),
+    #[cfg(feature = "android")]
+    shim!(
+        "Landroid/graphics/Matrix;",
+        Some("Ljava/lang/Object;"),
+        &[],
+        0,
+        [],
+        fields = [("a", "F"), ("b", "F"), ("c", "F"), ("d", "F"), ("tx", "F"), ("ty", "F")]
     ),
     #[cfg(feature = "android")]
     shim!(
@@ -5877,12 +5926,6 @@ pub static SHIM_CLASSES: &[ShimDef] = &[
         &[],
         0
     ),
-    shim!(
-        "Landroid/content/res/Configuration;",
-        Some("Ljava/lang/Object;"),
-        &[],
-        0
-    ),
     shim!("Landroid/view/Window;", Some("Ljava/lang/Object;"), &[], 0),
     shim!(
         "Landroid/app/Dialog;",
@@ -5968,6 +6011,32 @@ pub static SHIM_CLASSES: &[ShimDef] = &[
             ("densityDpi", "I"),
             ("widthPixels", "I"),
             ("heightPixels", "I"),
+        ]
+    ),
+    shim!(
+        "Landroid/content/res/Configuration;",
+        Some("Ljava/lang/Object;"),
+        &[],
+        0,
+        [],
+        fields = [
+            ("fontScale", "F"),
+            ("locale", "Ljava/util/Locale;"),
+            ("densityDpi", "I"),
+            ("screenWidthDp", "I"),
+            ("screenHeightDp", "I"),
+            ("smallestScreenWidthDp", "I"),
+            ("orientation", "I"),
+            ("uiMode", "I"),
+            ("screenLayout", "I"),
+            ("touchscreen", "I"),
+            ("keyboard", "I"),
+            ("keyboardHidden", "I"),
+            ("hardKeyboardHidden", "I"),
+            ("navigation", "I"),
+            ("navigationHidden", "I"),
+            ("mcc", "I"),
+            ("mnc", "I"),
         ]
     ),
     shim!(

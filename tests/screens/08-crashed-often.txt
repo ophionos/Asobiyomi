@@ -1,0 +1,12 @@
+# after 02-reading
+# crashed often
+wait screen library: 1
+sleep 500
+picture told
+press right
+press A
+sleep 800
+press right
+press A
+wait screen manga: 500 chapters
+quit
