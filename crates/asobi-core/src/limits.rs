@@ -28,6 +28,13 @@ pub const POOL_STACK: usize = 512 << 10;
 /// Images on the SD card, unless the user chose something else.
 pub const ON_CARD: u64 = 1000 * MB as u64;
 
+/// Downloaded chapters, unless the user chose something else. Beside the images above.
+pub const DOWNLOADS: u64 = 5000 * MB as u64;
+/// A page of a download that failed is tried again after so many seconds, once for each.
+pub const DOWNLOAD_AGAIN: [u64; 2] = [2, 6];
+/// Without a network, downloads try again after this.
+pub const DOWNLOADS_WAIT: std::time::Duration = std::time::Duration::from_secs(60);
+
 /// How many bytes of covers and of pages, together `all`. Covers are small and needed without a network.
 pub fn covers_and_pages(all: u64) -> (u64, u64) {
     let covers = (all / 10 * 3).min(300 * MB as u64);
@@ -53,5 +60,9 @@ pub const LISTS_IN_MEMORY: usize = 10;
 pub const LIST_PART: usize = 250;
 /// A visit to a manga asks its source again after this.
 pub const MANGA_OLD: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
+/// After so many failures in a row of a site that doesn't answer, an update of the library gives up on it.
+pub const SITE_IS_GONE: usize = 3;
+/// New chapters sent at once.
+pub const NEW_CHAPTERS: usize = 100;
 /// History entries sent at once.
 pub const HISTORY: usize = 100;

@@ -1,7 +1,9 @@
 //! The library: SQLite in one file, as docs/specs/library.md describes it. The core's thread owns it; nothing else opens it.
 
+mod downloads;
 mod library;
 pub mod vfs;
+pub use downloads::*;
 pub use library::*;
 
 pub use rusqlite::Connection;
@@ -13,7 +15,7 @@ pub type Error = rusqlite::Error;
 pub type Result<T, E = Error> = std::result::Result<T, E>;
 
 /// Each step brings the tables from one version to the next. Never change one that was released: add another.
-pub(crate) const MIGRATIONS: &[&str] = &[include_str!("v1.sql"), include_str!("v2.sql")];
+pub(crate) const MIGRATIONS: &[&str] = &[include_str!("v1.sql"), include_str!("v2.sql"), include_str!("v3.sql")];
 
 /// What happened while opening, if the user should hear of it.
 #[derive(Debug, PartialEq)]

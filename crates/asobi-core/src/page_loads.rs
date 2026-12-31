@@ -7,6 +7,8 @@
 
 use crate::app::{App, Back, Pages};
 use crate::cache::key;
+use crate::chapter_file;
+use crate::downloads::{keep_page, Run};
 use crate::limits::{pages_at_once, PAGES_AT_FIRST, PAGE_LISTS, PAGE_LIST_OLD};
 use crate::network::{stopped, MakeHost, Stop};
 use crate::pool::Pool;
@@ -16,6 +18,7 @@ use crate::{log, Fail, Reply};
 use asobi_engine::{Error, HttpResponse, Page, Prepared};
 use serde_json::{json, Value};
 use std::collections::HashSet;
+use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -28,6 +31,13 @@ pub(crate) struct List {
     asked: Option<Instant>,
 }
 
+impl List {
+    /// From the source, since the app started.
+    pub fn is_new(&self) -> bool {
+        self.asked.is_some()
+    }
+}
+
 /// Which chapter, and who has it.
 #[derive(Clone)]
 pub(crate) struct Place {
@@ -37,6 +47,8 @@ pub(crate) struct Place {
     /// Its extension, or why there is none.
     pub package: Result<String, Fail>,
     pub settings: String,
+    /// It is downloaded.
+    pub file: Option<PathBuf>,
 }
 
 impl Place {
@@ -69,6 +81,8 @@ struct Job {
     state: State,
     /// It failed with an old list, and tries once more with a new one.
     again: bool,
+    /// For the chapter being downloaded. Someone may want to see it as well.
+    download: bool,
 }
 
 /// Pages to have on the card before someone wants them.
@@ -89,6 +103,8 @@ pub(crate) struct Loads {
     count: u64,
     jobs: Vec<Job>,
     ahead: Option<Ahead>,
+    /// The chapter being downloaded (downloads.rs).
+    pub download: Option<Run>,
     /// The number of the last request for that.
     last_ahead: u64,
     /// Pages that came since another chapter was asked for.
@@ -101,12 +117,13 @@ impl Loads {
     pub fn new(host: &MakeHost, memory: usize) -> Loads {
         let most = pages_at_once(memory);
         let pool = Pool::new(host, most);
-        Loads { pool, most, count: 0, jobs: Vec::new(), ahead: None, last_ahead: 0, came: (0, 0), whole: HashSet::new() }
+        Loads { pool, most, count: 0, jobs: Vec::new(), ahead: None, download: None, last_ahead: 0, came: (0, 0), whole: HashSet::new() }
     }
 
     pub fn stop(&mut self) {
         self.jobs.drain(..).for_each(|j| j.stop.store(true, Ordering::Relaxed));
         self.ahead = None;
+        self.download = None;
     }
 
     /// Stops what nobody wants any more.
@@ -114,11 +131,12 @@ impl Loads {
         if self.ahead.as_ref().is_some_and(|a| a.reply.as_ref().is_some_and(Reply::cancelled)) {
             self.ahead = None;
         }
-        let ahead = &self.ahead;
+        let (ahead, download) = (&self.ahead, &self.download);
         self.jobs.retain_mut(|j| {
             j.replies.retain(|r| !r.cancelled());
             let wanted = !j.replies.is_empty()
                 || j.state == State::Keeping
+                || j.download && download.as_ref().is_some_and(|d| d.place.chapter == j.place.chapter)
                 || ahead.as_ref().is_some_and(|a| a.place.chapter == j.place.chapter && a.all.contains(&j.index));
             if !wanted {
                 j.stop.store(true, Ordering::Relaxed);
@@ -143,30 +161,45 @@ impl Loads {
             self.jobs.iter().any(|j| j.place.chapter == chapter && j.state == State::Running { listing: true })
         };
         // One question for the list is enough.
-        let may_start = |j: &Job| j.state == State::Looking || j.state == State::Waiting && !listing(j.place.chapter);
+        let may_start = |j: &Job| {
+            (!j.download || !j.replies.is_empty()) && (j.state == State::Looking || j.state == State::Waiting && !listing(j.place.chapter))
+        };
         if let Some(next) = self.jobs.iter().position(may_start) {
             // In the order they were asked for: a later one waits until it is clear whether this one is on the card.
             return Some(next).filter(|at| self.jobs[*at].state == State::Waiting);
         }
         // One thread stays free for a page that someone wants to see.
-        let ahead = self.ahead.as_mut()?;
-        if running + 1 >= most || self.jobs.iter().any(|j| j.place.chapter == ahead.place.chapter && j.state == State::Running { listing: true }) {
+        if running + 1 >= most {
             return None;
         }
-        while !ahead.left.is_empty() {
+        let waits = self.ahead.as_ref().is_some_and(|a| listing(a.place.chapter));
+        while let Some(ahead) = self.ahead.as_mut().filter(|a| !waits && !a.left.is_empty()) {
             let index = ahead.left.remove(0);
             if !self.jobs.iter().any(|j| j.place.chapter == ahead.place.chapter && j.index == index) {
                 let place = ahead.place.clone();
                 return Some(self.add(place, index, None));
             }
         }
-        None
+        // Last, what is for later.
+        self.jobs.iter().position(|j| j.download && j.state == State::Waiting && !listing(j.place.chapter))
+    }
+
+    /// A page for the chapter being downloaded, as its place in `jobs`. First the card is asked: it may have been read.
+    fn next_download(&mut self) -> Option<usize> {
+        let download = self.download.as_ref()?;
+        if self.jobs.iter().filter(|j| j.download && j.state != State::Keeping).count() + 1 >= self.most {
+            return None;
+        }
+        let index = download.wants(|i| self.jobs.iter().any(|j| j.place.chapter == download.place.chapter && j.index == i))?;
+        let at = self.add(download.place.clone(), index, None);
+        (self.jobs[at].download, self.jobs[at].state) = (true, State::Looking);
+        Some(at)
     }
 
     fn add(&mut self, place: Place, index: usize, reply: Option<Reply>) -> usize {
         self.count += 1;
         let replies = reply.into_iter().collect();
-        self.jobs.push(Job { number: self.count, place, index, stop: Stop::default(), replies, state: State::Waiting, again: false });
+        self.jobs.push(Job { number: self.count, place, index, stop: Stop::default(), replies, state: State::Waiting, again: false, download: false });
         self.jobs.len() - 1
     }
 }
@@ -186,6 +219,9 @@ impl App {
         if self.lists.len() >= PAGE_LISTS {
             self.lists.remove(0);
         }
+        if let Some(download) = self.loads.download.as_mut().filter(|d| new && d.place.chapter == place.chapter) {
+            download.count = Some(pages.len());
+        }
         self.lists.push(List { chapter: place.chapter, pages: pages.clone(), asked: new.then(Instant::now) });
         if new {
             let (cache, key) = (self.pages_on_card.clone(), place.list_key());
@@ -204,6 +240,22 @@ impl App {
             self.forget_list(place.chapter);
             return self.load_page(reply, place, index, true);
         }
+        if let Some(file) = place.file.clone() {
+            let back = self.back.clone();
+            return self.pool.run(reply.stop.clone(), move |_| match chapter_file::page(&file, index) {
+                Ok(bytes) => reply.data("image", bytes),
+                Err(e) => {
+                    log::line(&format!("page {} of a downloaded chapter: {e}", index + 1));
+                    let gone = !file.exists();
+                    back.run(move |app| {
+                        if gone {
+                            app.download_is_gone(place.chapter);
+                        }
+                        app.load_page(reply, Place { file: None, ..place }, index, false);
+                    });
+                }
+            });
+        }
         self.load_page(reply, place, index, false);
     }
 
@@ -220,25 +272,37 @@ impl App {
         if loads.came.0 != place.chapter {
             loads.came = (place.chapter, 0);
         }
-        let key = place.page_key(index);
         let at = loads.add(place, index, Some(reply));
         if !fresh {
-            let job = &mut loads.jobs[at];
-            job.state = State::Looking;
-            let (number, cache, back) = (job.number, self.pages_on_card.clone(), self.back.clone());
-            self.pool.run(job.stop.clone(), move |_| {
-                let found = cache.get(&key);
-                back.run(move |app| app.page_looked(number, found));
-            });
+            self.look(at);
         }
         self.load_pages();
+    }
+
+    /// Whether the card has a page.
+    fn look(&mut self, at: usize) {
+        let job = &mut self.loads.jobs[at];
+        job.state = State::Looking;
+        let (number, key) = (job.number, job.place.page_key(job.index));
+        let (cache, back) = (self.pages_on_card.clone(), self.back.clone());
+        self.pool.run(job.stop.clone(), move |_| {
+            let found = cache.get(&key);
+            back.run(move |app| app.page_looked(number, found));
+        });
     }
 
     fn page_looked(&mut self, number: u64, found: Option<Vec<u8>>) {
         let Some(at) = self.loads.jobs.iter().position(|j| j.number == number) else { return };
         match found {
             Some(bytes) => {
-                let mut replies = self.loads.jobs.remove(at).replies;
+                if self.loads.jobs[at].download {
+                    self.keep_page_of(at, bytes.clone(), false);
+                }
+                let job = &mut self.loads.jobs[at];
+                let mut replies = std::mem::take(&mut job.replies);
+                if !job.download {
+                    self.loads.jobs.remove(at);
+                }
                 let last = replies.pop();
                 replies.iter().for_each(|r| r.data("image", bytes.clone()));
                 if let Some(last) = last {
@@ -250,8 +314,31 @@ impl App {
         self.load_pages();
     }
 
+    /// Writes a page that came to where it is wanted.
+    fn keep_page_of(&mut self, at: usize, bytes: Vec<u8>, cache: bool) {
+        let job = &mut self.loads.jobs[at];
+        job.state = State::Keeping;
+        let (number, chapter, index, key) = (job.number, job.place.chapter, job.index, job.place.page_key(job.index));
+        let part = self.loads.download.as_ref().filter(|d| job.download && d.place.chapter == chapter).map(|d| d.part(index));
+        let (cache, back) = (cache.then(|| self.pages_on_card.clone()), self.back.clone());
+        self.pool.run(Stop::default(), move |_| {
+            let written = keep_page(&bytes, cache.as_ref().map(|c| (c, key.as_str())), part.as_deref());
+            drop(bytes);
+            back.run(move |app| {
+                // First, or the page would be missing and be fetched again.
+                if let Some(written) = written {
+                    app.part_written(chapter, index, written);
+                }
+                app.page_kept(number);
+            });
+        });
+    }
+
     /// Loads `count` pages from `from` onto the card. Takes the place of the last such request.
     pub(crate) fn ahead(&mut self, reply: Reply, place: Place, from: usize, count: usize) {
+        if place.file.is_some() {
+            return reply.send("done", json!({}));
+        }
         let pages = self.list(place.chapter).map_or(0, |l| l.pages.len());
         let all: Vec<usize> = (from..pages.min(from.saturating_add(count))).collect();
         self.loads.last_ahead = reply.id;
@@ -278,6 +365,10 @@ impl App {
     /// Starts as many as may run at once.
     pub(crate) fn load_pages(&mut self) {
         self.loads.tidy();
+        self.list_download();
+        while let Some(at) = self.loads.next_download() {
+            self.look(at);
+        }
         while let Some(at) = self.loads.next() {
             let job = &self.loads.jobs[at];
             let package = match &job.place.package {
@@ -321,18 +412,13 @@ impl App {
         match result {
             Ok(bytes) => {
                 let job = &mut self.loads.jobs[at];
-                job.state = State::Keeping;
+                // What is only downloaded doesn't push others off the card.
+                let cache = !job.download || !job.replies.is_empty();
                 for reply in job.replies.drain(..) {
                     reply.data("image", bytes.clone());
                 }
                 self.loads.came.1 += usize::from(self.loads.came.0 == self.loads.jobs[at].place.chapter);
-                let (cache, back, key) = (self.pages_on_card.clone(), self.back.clone(), self.loads.jobs[at].place.page_key(self.loads.jobs[at].index));
-                self.pool.run(Stop::default(), move |_| {
-                    if let Err(e) = cache.put(&key, &bytes) {
-                        log::line(&format!("an image was not kept: {e}"));
-                    }
-                    back.run(move |app| app.page_kept(number));
-                });
+                self.keep_page_of(at, bytes, cache);
             }
             Err(fail) => {
                 let job = &self.loads.jobs[at];
@@ -346,6 +432,9 @@ impl App {
                     log::line(&format!("page {} not shown: {} {}", job.index + 1, fail.code, fail.detail));
                     let job = self.loads.jobs.remove(at);
                     job.replies.iter().for_each(|r| r.fail(&fail));
+                    if job.download {
+                        self.part_failed(chapter, &fail);
+                    }
                     // The others would hardly fare better. Turning a page tries the next ones.
                     if let Some(ahead) = self.loads.ahead.as_mut().filter(|a| a.place.chapter == chapter) {
                         ahead.failed.insert(job.index);

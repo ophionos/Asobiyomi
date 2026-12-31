@@ -8,16 +8,18 @@
 //! | `favorite` with `manga`, `on` | `done` |
 //! | `flags` with `manga`, and `chapters` or `reader`: Mihon's numbers | `manga` |
 //! | `read` with `chapters` (ids), `on` | `done` |
-//! | `library` with `sort`: `title`, `added`, `read` or `unread`, `down`, `query` | `library`: a list of `id`, `title`, `unread` |
+//! | `bookmark` with `chapters` (ids), `on` | `done` |
+//! | `library` with `sort`: `title`, `added`, `read` or `unread`, `down`, `query`, and perhaps `downloaded`, `unread`, `started`, `bookmarked`, `completed`: true for only those, false for only the others | `library`: a list of `id`, `title`, `unread` |
 //! | `history` with `before` | `history`: a list, newest first; `more` |
 //! | `forget` with `manga`, or none for all | `done` |
-//! | `pages` with `chapter` | `pages` with `count`, and `chapter`, `previous`, `next`, `manga` |
+//! | `pages` with `chapter` | `pages` with `count`, and `chapter`, `previous`, `next`, `manga`, `online` |
 //! | `progress` with `chapter`, `page`, `finished`, `seconds` | `done` |
+//! | `reading_ended`: the reader was closed | `done` |
 //! | `image` with `kind`: `cover` and `manga`; `page`, `chapter` and `index`; or `icon` and `package`. `fresh`: not from the card | `image` with data |
 //! | `ahead` with `chapter`, `from`, `count`: loads pages onto the card, in place of the last such request | `done` |
 //!
 //! `manga` holds what is stored about it, its `chapters` in the order to show them, and `next`: the chapter to continue with. `old`:
-//! a visit should ask the source.
+//! a visit should ask the source. `others`: sources from which the library has a manga of the same title.
 //!
 //! With `parts`, long lists of manga (`browse`) and chapters (`manga`, `flags`) come as several events `part`, and what is left in
 //! the last one, so that the interface can draw in between.
@@ -25,13 +27,14 @@
 use crate::following::{next_chapter, step, Languages};
 use crate::app::App;
 use crate::cache::{key, Cache};
+use crate::downloads::ids;
 use crate::kept_lists::{send_list, Which};
 use crate::limits::{HISTORY, LIST_PART, MANGA_OLD};
 use crate::network::{get, spent, Stop};
 use crate::page_loads::Place;
 use crate::{chapter_names, lock, log, Fail, Reply};
-use asobi_db::{now_ms, Chapter, ChapterInfo, Manga, MangaInfo};
-use asobi_engine::{Error, Page};
+use asobi_db::{now_ms, Chapter, DownloadState, ChapterInfo, LibraryEntry, Manga, MangaInfo, Merged};
+use asobi_engine::{Error, Extension, Page};
 use serde_json::{json, Value};
 use std::cmp::Ordering::Equal;
 use std::sync::Arc;
@@ -41,12 +44,25 @@ use std::time::{Duration, Instant};
 const ASCENDING: i64 = 0x1;
 const ONLY_UNREAD: i64 = 0x2;
 const ONLY_READ: i64 = 0x4;
+const ONLY_DOWNLOADED: i64 = 0x8;
+const NOT_DOWNLOADED: i64 = 0x10;
 const ONLY_BOOKMARKED: i64 = 0x20;
 const NOT_BOOKMARKED: i64 = 0x40;
 const SORT_BY: i64 = 0x300;
 const BY_NUMBER: i64 = 0x100;
 const BY_DATE: i64 = 0x200;
 const BY_NAME: i64 = 0x300;
+
+/// What the library can be narrowed down to: only those that fit, or only those that don't.
+type Fits = fn(&LibraryEntry) -> bool;
+const FILTERS: &[(&str, Fits)] = &[
+    ("downloaded", |e| e.downloaded),
+    ("unread", |e| e.manga.unread > 0),
+    ("started", |e| e.manga.unread < e.manga.chapters || e.last_read_at.is_some()),
+    ("bookmarked", |e| e.bookmarked),
+    ("completed", |e| e.manga.info.status == COMPLETED),
+];
+const COMPLETED: i64 = 2;
 
 fn stored(m: asobi_engine::Manga) -> MangaInfo {
     MangaInfo {
@@ -103,7 +119,7 @@ fn chapter_for_source(c: &ChapterInfo) -> asobi_engine::Chapter {
 }
 
 /// From the first chapter to the newest, whatever the user sorts by. `chapters` come in the source's order: newest first.
-fn in_reading_order(mut chapters: Vec<Chapter>, flags: i64) -> Vec<Chapter> {
+pub(crate) fn in_reading_order(mut chapters: Vec<Chapter>, flags: i64) -> Vec<Chapter> {
     chapters.reverse();
     match flags & SORT_BY {
         BY_NUMBER => chapters.sort_by(|a, b| a.info.number.partial_cmp(&b.info.number).unwrap_or(Equal)),
@@ -115,14 +131,22 @@ fn in_reading_order(mut chapters: Vec<Chapter>, flags: i64) -> Vec<Chapter> {
 }
 
 fn shown(c: &Chapter, flags: i64) -> bool {
+    let there = c.download == Some(DownloadState::There);
     !(flags & ONLY_UNREAD != 0 && c.read
         || flags & ONLY_READ != 0 && !c.read
+        || flags & ONLY_DOWNLOADED != 0 && !there
+        || flags & NOT_DOWNLOADED != 0 && there
         || flags & ONLY_BOOKMARKED != 0 && !c.bookmark
         || flags & NOT_BOOKMARKED != 0 && c.bookmark)
 }
 
 fn genres(m: &Manga) -> Vec<&str> {
     m.info.genre.split(',').map(str::trim).filter(|g| !g.is_empty()).collect()
+}
+
+/// A manga's details and chapters. On the extension's thread.
+pub(crate) fn ask_for_update(extension: Result<&Extension, &Error>, m: &Manga) -> Result<(asobi_engine::Manga, Vec<asobi_engine::Chapter>), Error> {
+    extension.map_err(Error::clone).and_then(|e| e.update(m.source, &for_source(&m.info)))
 }
 
 /// Whether a visit should ask the source: when something is missing, or after a day. The console's clock may have been set back.
@@ -150,7 +174,7 @@ fn send_manga(reply: &Reply, facts: Result<Value, Fail>, parts: bool) {
 
 fn chapter_json(c: &Chapter) -> Value {
     json!({ "id": c.id, "name": c.info.name, "number": c.info.number, "scanlators": c.info.scanlators, "date": c.info.date_upload,
-        "read": c.read, "bookmark": c.bookmark, "page": c.last_page })
+        "read": c.read, "bookmark": c.bookmark, "page": c.last_page, "download": c.download.map(crate::downloads::state) })
 }
 
 /// Fetches an image unless the card has it. `find` gets it from elsewhere and gives it to the function it is handed.
@@ -227,15 +251,15 @@ impl Keep {
 
 impl App {
     /// The extension that runs a source, or why there is none.
-    fn package_of(&self, source: i64) -> Result<String, Fail> {
+    pub(crate) fn package_of(&self, source: i64) -> Result<String, Fail> {
         self.sources.get(&source).map(|s| s.package.clone()).ok_or_else(|| Fail::new("not_installed"))
     }
 
-    fn stored_manga(&mut self, id: i64) -> Result<Manga, Fail> {
+    pub(crate) fn stored_manga(&mut self, id: i64) -> Result<Manga, Fail> {
         self.library(|l| l.manga(id))?.ok_or_else(|| Fail::new("not_found"))
     }
 
-    fn stored_chapter(&mut self, id: i64) -> Result<(Chapter, Manga), Fail> {
+    pub(crate) fn stored_chapter(&mut self, id: i64) -> Result<(Chapter, Manga), Fail> {
         let chapter = self.library(|l| l.chapter(id))?.ok_or_else(|| Fail::new("not_found"))?;
         let manga = self.stored_manga(chapter.manga)?;
         Ok((chapter, manga))
@@ -278,12 +302,13 @@ impl App {
                 send_manga(&reply, facts, r["parts"] == true);
             }
             "read" => {
-                let chapters: Vec<i64> = r["chapters"].as_array().into_iter().flatten().filter_map(Value::as_i64).collect();
-                done(self.library(|l| l.set_read(&chapters, r["on"] == true)), &reply);
+                done(self.library(|l| l.set_read(&ids(&r["chapters"]), r["on"] == true)), &reply);
             }
+            "bookmark" => done(self.library(|l| l.set_bookmark(&ids(&r["chapters"]), r["on"] == true)), &reply),
+            "reading_ended" => done(self.reading_ended(), &reply),
             "ahead" => match self.stored_chapter(id("chapter")) {
                 Ok((chapter, manga)) => {
-                    let place = self.place(chapter, &manga);
+                    let place = self.place(&chapter, &manga);
                     self.ahead(reply, place, id("from").max(0) as usize, id("count").max(0) as usize);
                 }
                 Err(fail) => reply.fail(&fail),
@@ -310,7 +335,10 @@ impl App {
             "pages" => self.pages(reply, id("chapter")),
             "progress" => {
                 let (page, seconds) = (id("page"), id("seconds"));
-                done(self.library(|l| l.save_progress(id("chapter"), page, r["finished"] == true, seconds * 1000)), &reply);
+                let (chapter, finished) = (id("chapter"), r["finished"] == true);
+                let saved = self.library(|l| l.save_progress(chapter, page, finished, seconds * 1000));
+                let saved = saved.and_then(|()| if finished { self.mark_copies(chapter) } else { Ok(()) });
+                done(saved.and_then(|()| self.download_while_reading(chapter, finished)), &reply);
             }
             "image" => self.image(reply, r),
             _ => return Some(reply),
@@ -373,16 +401,37 @@ impl App {
         });
     }
 
-    fn languages(&self) -> Languages {
+    pub(crate) fn languages(&self) -> Languages {
         let chosen = self.settings["values"]["languages"].as_array();
         let chosen: Vec<String> = chosen.into_iter().flatten().filter_map(|l| Some(l.as_str()?.to_string())).collect();
         Languages(if chosen.is_empty() { vec!["en".into()] } else { chosen })
+    }
+
+    /// If the user wants that: the same chapter by others is read as well.
+    fn mark_copies(&mut self, chapter: i64) -> Result<(), Fail> {
+        if !self.is_on("read_copies") {
+            return Ok(());
+        }
+        let (read, manga) = self.stored_chapter(chapter)?;
+        let number = read.info.number;
+        let same: Vec<i64> = (self.library(|l| l.chapters(manga.id))?.iter())
+            .filter(|c| number >= 0.0 && c.info.number == number && !c.read)
+            .map(|c| c.id)
+            .collect();
+        if same.is_empty() { Ok(()) } else { self.library(|l| l.set_read(&same, true)) }
     }
 
     fn manga_facts(&mut self, id: i64) -> Result<Value, Fail> {
         let m = self.stored_manga(id)?;
         let known = self.library(|l| l.source_name(m.source))?;
         let (source, language) = known.unwrap_or_default();
+        // Where else the library has it from. Only of interest before it is added.
+        let mut others = Vec::new();
+        if m.favorite_at.is_none() {
+            for (_, source) in self.library(|l| l.same_title(id))? {
+                others.push(self.library(|l| l.source_name(source))?.unwrap_or_default().0);
+            }
+        }
         let flags = m.chapter_flags;
         let chapters = in_reading_order(self.library(|l| l.chapters(id))?, flags);
         let next = next_chapter(&chapters, &self.languages()).map(|c| json!({ "id": c.id, "name": c.info.name, "page": c.last_page }));
@@ -394,7 +443,7 @@ impl App {
             "installed": self.sources.contains_key(&m.source), "title": m.info.title, "author": m.info.author,
             "artist": m.info.artist, "description": plain_text(&m.info.description), "genres": genres(&m), "status": m.info.status,
             "favorite": m.favorite_at.is_some(), "complete": m.initialized, "old": is_old(&m, now_ms()), "total": m.chapters, "unread": m.unread,
-            "chapter_flags": flags, "reader_flags": m.reader_flags, "chapters": list, "next": next }))
+            "chapter_flags": flags, "reader_flags": m.reader_flags, "chapters": list, "next": next, "others": others }))
     }
 
     fn refresh(&mut self, reply: Reply, id: i64, parts: bool) {
@@ -407,7 +456,7 @@ impl App {
         let mut steps = Steps::start();
         self.workers.run(&package, reply.stop.clone(), move |extension| {
             steps.extension_starts();
-            let update = extension.map_err(Error::clone).and_then(|e| e.update(manga.source, &for_source(&manga.info)));
+            let update = ask_for_update(extension, &manga);
             steps.extension_done();
             let (details, chapters) = match update {
                 Ok(update) => update,
@@ -415,18 +464,23 @@ impl App {
             };
             back.run(move |app| {
                 steps.library_starts();
-                let details = stored(details);
-                let title = if details.title.is_empty() { manga.info.title.clone() } else { details.title.clone() };
-                let chapters: Vec<_> = chapters.into_iter().map(|c| stored_chapter(c, &title)).collect();
-                let result = app.library(|l| {
-                    l.set_details(id, &details)?;
-                    l.merge_chapters(id, &chapters)
-                });
-                let facts = result.and_then(|_| app.manga_facts(id));
+                let count = chapters.len();
+                let facts = app.take_update(&manga, details, chapters).and_then(|_| app.manga_facts(id));
                 send_manga(&reply, facts, parts);
-                steps.log(&format!("a manga, {} chapters", chapters.len()));
+                steps.log(&format!("a manga, {count} chapters"));
             });
         });
+    }
+
+    /// Writes down what a source said about a manga.
+    pub(crate) fn take_update(&mut self, m: &Manga, details: asobi_engine::Manga, chapters: Vec<asobi_engine::Chapter>) -> Result<Merged, Fail> {
+        let details = stored(details);
+        let title = if details.title.is_empty() { &m.info.title } else { &details.title };
+        let chapters: Vec<_> = chapters.into_iter().map(|c| stored_chapter(c, title)).collect();
+        self.library(|l| {
+            l.set_details(m.id, &details)?;
+            l.merge_chapters(m.id, &chapters)
+        })
     }
 
     fn library_facts(&mut self, r: &Value) -> Result<Value, Fail> {
@@ -438,6 +492,11 @@ impl App {
                 let i = &e.manga.info;
                 [&i.title, &i.author, &i.artist, &i.genre].iter().any(|t| t.to_lowercase().contains(&query))
             });
+        }
+        for (filter, fits) in FILTERS {
+            if let Some(wanted) = r[*filter].as_bool() {
+                all.retain(|e| fits(e) == wanted);
+            }
         }
         match r["sort"].as_str() {
             Some("added") => all.sort_by_key(|e| std::cmp::Reverse(e.manga.favorite_at)),
@@ -455,23 +514,43 @@ impl App {
 
     fn pages(&mut self, reply: Reply, id: i64) {
         let found = self.stored_chapter(id).and_then(|(c, m)| {
-            let all = in_reading_order(self.library(|l| l.chapters(m.id))?, m.chapter_flags);
+            let mut all = in_reading_order(self.library(|l| l.chapters(m.id))?, m.chapter_flags);
+            // As in Mihon: hidden ones are left out unless the user wants them.
+            let (read, hidden) = (self.is_on("skip_read"), self.settings["values"]["skip_hidden"] != false);
+            all.retain(|c| c.id == id || !(read && c.read || hidden && !shown(c, m.chapter_flags)));
             let at = all.iter().position(|c| c.id == id).unwrap_or_default();
             let languages = self.languages();
             let beside = |forward| step(&all, at, forward, &languages).map(|i| chapter_json(&all[i]));
             let facts = json!({ "chapter": chapter_json(&c), "previous": beside(false), "next": beside(true),
-                "manga": { "id": m.id, "title": m.info.title, "genres": genres(&m), "reader_flags": m.reader_flags } });
-            Ok((self.package_of(m.source)?, c, m, facts))
+                "manga": { "id": m.id, "title": m.info.title, "genres": genres(&m), "reader_flags": m.reader_flags }, "online": self.online() });
+            Ok((self.library(|l| l.download(id))?, c, m, facts))
         });
-        let (package, chapter, manga, mut facts) = match found {
+        let (download, chapter, manga, mut facts) = match found {
             Ok(found) => found,
+            Err(fail) => return reply.fail(&fail),
+        };
+        if let Some(there) = download.filter(|d| d.state == DownloadState::There) {
+            let (file, back) = (self.downloads.folder.join(there.file), self.back.clone());
+            return self.pool.run(reply.stop.clone(), move |_| {
+                if file.exists() {
+                    facts["count"] = there.pages.into();
+                    return reply.send("pages", facts);
+                }
+                back.run(move |app| {
+                    app.download_is_gone(id);
+                    app.pages(reply, id);
+                });
+            });
+        }
+        let package = match self.package_of(manga.source) {
+            Ok(package) => package,
             Err(fail) => return reply.fail(&fail),
         };
         if let Some(list) = self.list(id) {
             facts["count"] = list.pages.len().into();
             return reply.send("pages", facts);
         }
-        let place = self.place(chapter, &manga);
+        let place = self.place(&chapter, &manga);
         let (workers, back, cache) = (self.workers.clone(), self.back.clone(), self.pages_on_card.clone());
         let (key, source, info) = (place.list_key(), place.source, place.info.clone());
         self.pool.run(reply.stop.clone(), move |_| {
@@ -507,7 +586,7 @@ impl App {
                 let index = r["index"].as_u64().unwrap_or_default() as usize;
                 match self.stored_chapter(r["chapter"].as_i64().unwrap_or_default()) {
                     Ok((chapter, manga)) => {
-                        let place = self.place(chapter, &manga);
+                        let place = self.place(&chapter, &manga);
                         self.page(reply, place, index, fresh);
                     }
                     Err(fail) => reply.fail(&fail),
@@ -563,10 +642,12 @@ impl App {
         });
     }
 
-    fn place(&self, c: Chapter, m: &Manga) -> Place {
+    pub(crate) fn place(&mut self, c: &Chapter, m: &Manga) -> Place {
         let package = self.package_of(m.source);
         let settings = package.as_ref().map(|p| self.workers.preferences(p)).unwrap_or_default();
-        Place { chapter: c.id, info: Arc::new(chapter_for_source(&c.info)), source: m.source, package, settings }
+        let there = c.download == Some(DownloadState::There);
+        let file = there.then(|| self.downloaded_file(c.id)).flatten();
+        Place { file, chapter: c.id, info: Arc::new(chapter_for_source(&c.info)), source: m.source, package, settings }
     }
 }
 
@@ -668,7 +749,7 @@ mod tests {
 
     fn chapter(id: i64, number: f64, read: bool, page: i64) -> Chapter {
         let info = ChapterInfo { url: id.to_string(), name: format!("c{id}"), scanlators: String::new(), number, date_upload: -id, memo: None };
-        Chapter { id, manga: 1, info, order: id, read, bookmark: false, last_page: page, date_fetch: 0 }
+        Chapter { id, manga: 1, info, order: id, read, bookmark: false, last_page: page, date_fetch: 0, download: None }
     }
 
     #[test]

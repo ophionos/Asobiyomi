@@ -1,123 +1,10 @@
 //! From adding a store to reading a page, through the same requests as the interface.
 
+mod app;
+use app::*;
 use asobi_core::{Core, Platform};
 use serde_json::{json, Value};
-use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
 use std::time::{Duration, Instant};
-
-struct App {
-    core: Core,
-    dir: PathBuf,
-}
-
-/// The invented store, made once.
-fn store() -> &'static Path {
-    static STORE: OnceLock<PathBuf> = OnceLock::new();
-    STORE.get_or_init(|| {
-        let to = std::env::temp_dir().join(format!("asobi-store-{}", std::process::id()));
-        let from = format!("{}/../../fixtures", env!("CARGO_MANIFEST_DIR"));
-        let status = std::process::Command::new(env!("CARGO"))
-            .args(["run", "--release", "-q", "-p", "asobi-core", "--example", "make-test-store", "--", &from])
-            .arg(&to)
-            .status();
-        assert!(status.unwrap().success(), "run tools/fetch-fixtures.sh first");
-        to
-    })
-}
-
-fn copy(from: &Path, to: &Path) {
-    std::fs::create_dir_all(to).unwrap();
-    for f in std::fs::read_dir(from).unwrap().map(|f| f.unwrap().path()) {
-        let target = to.join(f.file_name().unwrap());
-        if f.is_dir() { copy(&f, &target) } else { std::fs::copy(&f, &target).map(drop).unwrap() }
-    }
-}
-
-const ADDRESS: &str = "https://store.example/index.min.json";
-
-impl App {
-    fn new(name: &str) -> App {
-        let dir = std::env::temp_dir().join(format!("asobi-reading-{}-{name}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        copy(store(), &dir.join("test-sites"));
-        App { core: Core::start(&dir, Platform::default()).unwrap(), dir }
-    }
-
-    fn restart(self) -> App {
-        self.restart_after(|_| ())
-    }
-
-    /// With something done while the app doesn't run.
-    fn restart_after(self, change: impl FnOnce(&Path)) -> App {
-        let App { core, dir } = self;
-        drop(core);
-        change(&dir);
-        App { core: Core::start(&dir, Platform::default()).unwrap(), dir }
-    }
-
-    /// The last event of a request.
-    fn wait(&self, id: u64) -> Value {
-        let started = Instant::now();
-        loop {
-            while let Some(e) = self.core.next_event() {
-                let e: Value = serde_json::from_str(&e).unwrap();
-                if e["id"] == id {
-                    return e;
-                }
-            }
-            assert!(started.elapsed() < Duration::from_secs(60), "no event came");
-            std::thread::sleep(Duration::from_millis(1));
-        }
-    }
-
-    fn ask(&self, name: &str, mut facts: Value) -> Value {
-        facts["request"] = name.into();
-        self.wait(self.core.request(&facts.to_string()))
-    }
-
-    fn ok(&self, name: &str, facts: Value) -> Value {
-        let e = self.ask(name, facts);
-        assert_ne!(e["event"], "error", "{name}: {e}");
-        e
-    }
-
-    fn error(&self, name: &str, facts: Value) -> String {
-        let e = self.ask(name, facts);
-        assert_eq!(e["event"], "error", "{name}: {e}");
-        e["error"].as_str().unwrap().to_string()
-    }
-
-    fn image(&self, facts: Value) -> Vec<u8> {
-        let e = self.ok("image", facts);
-        let bytes = self.core.take_bytes(e["id"].as_u64().unwrap()).unwrap();
-        assert_eq!(e["bytes"], bytes.len());
-        bytes
-    }
-
-    fn install(&self, package: &str) -> Value {
-        self.ask("install", json!({ "package": package, "store": "https://store.example/repo.json" }))
-    }
-
-    fn state(&self, name: &str) -> String {
-        let list = self.ok("extensions", json!({}));
-        let list = list["extensions"].as_array().unwrap();
-        list.iter().find(|e| e["package"] == name || e["file"] == name).map_or("missing", |e| e["state"].as_str().unwrap()).into()
-    }
-
-    fn change_list(&self, change: impl FnOnce(&mut Value)) {
-        let file = self.dir.join("test-sites/index.min.json");
-        let mut list: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
-        change(&mut list);
-        std::fs::write(&file, list.to_string()).unwrap();
-        self.ok("extensions", json!({ "refresh": true }));
-    }
-}
-
-const DEX: &str = "eu.kanade.tachiyomi.extension.all.mangadex";
-const PILL: &str = "eu.kanade.tachiyomi.extension.en.mangapill";
-const SUSHI: &str = "eu.kanade.tachiyomi.extension.en.mangasushi";
-const JUMP: &str = "eu.kanade.tachiyomi.extension.ja.shonenjumpplus";
 
 #[test]
 fn from_a_store_to_a_page() {
@@ -408,45 +295,6 @@ fn other_settings_ask_for_a_page_again() {
 }
 
 /// An extension with the first chapter of its first manga: where to ask for pages.
-fn opened(name: &str, package: &str) -> (App, Value) {
-    let app = App::new(name);
-    app.ok("add_store", json!({ "url": ADDRESS }));
-    assert_eq!(app.install(package)["event"], "done");
-    let sources = app.ok("sources", json!({}))["sources"].clone();
-    let source = sources.as_array().unwrap().iter().find(|s| s["language"] == "en" || package == JUMP).unwrap()["id"].clone();
-    let manga = app.ok("browse", json!({ "source": source, "list": "popular" }))["manga"][0]["id"].clone();
-    let chapter = app.ok("manga", json!({ "id": manga, "refresh": true }))["next"]["id"].clone();
-    app.ok("pages", json!({ "chapter": chapter }));
-    (app, chapter)
-}
-
-impl App {
-    fn slow(&self, milliseconds: u32) {
-        std::fs::write(self.dir.join("test-sites/slow"), milliseconds.to_string()).unwrap();
-    }
-
-    fn page(&self, chapter: &Value, index: usize) -> u64 {
-        self.core.request(&json!({ "request": "image", "kind": "page", "chapter": chapter, "index": index }).to_string())
-    }
-
-    /// The last events of these requests, in the order they came.
-    fn all(&self, mut asked: Vec<u64>) -> Vec<Value> {
-        let (started, mut came) = (Instant::now(), Vec::new());
-        while !asked.is_empty() {
-            assert!(started.elapsed() < Duration::from_secs(60), "no event came for {asked:?}");
-            while let Some(e) = self.core.next_event() {
-                let e: Value = serde_json::from_str(&e).unwrap();
-                if let Some(at) = asked.iter().position(|id| e["id"] == *id) {
-                    asked.remove(at);
-                    came.push(e);
-                }
-            }
-            std::thread::sleep(Duration::from_millis(1));
-        }
-        came
-    }
-}
-
 /// One after the other they took 10.1 and 10.5 seconds (#6).
 #[test]
 fn twenty_pages_of_a_slow_site() {
@@ -536,14 +384,6 @@ fn big(name: &str) -> (App, Value) {
 
 impl App {
     /// The addresses that were asked for since the last time.
-    fn asked(&self) -> Vec<String> {
-        let file = self.dir.join("test-sites/asked");
-        let asked = std::fs::read_to_string(&file).unwrap_or_default();
-        std::fs::write(&file, "").unwrap();
-        asked.lines().map(String::from).collect()
-    }
-
-    /// Every event of a request.
     fn events(&self, facts: Value) -> Vec<Value> {
         let (id, started, mut events) = (self.core.request(&facts.to_string()), Instant::now(), Vec::new());
         while events.last().is_none_or(|e: &Value| e["event"] == "part") {
@@ -636,4 +476,51 @@ fn a_second_visit_asks_for_nothing_but_the_page() {
         assert_eq!(app.ok("browse", json!({ "source": source, "list": "popular", "page": 1 }))["manga"], first["manga"]);
         assert_eq!(app.asked().len(), asked, "{hours} hours");
     }
+}
+
+/// Small habits from Mihon (#11).
+#[test]
+fn chapters_are_skipped_and_marked_as_the_settings_say() {
+    let (app, chapter) = opened("habits", PILL);
+    let facts = app.ok("pages", json!({ "chapter": chapter }));
+    let (manga, second) = (facts["manga"]["id"].clone(), facts["next"]["id"].clone());
+    let third = app.ok("pages", json!({ "chapter": second }))["next"]["id"].clone();
+    let next = |app: &App| app.ok("pages", json!({ "chapter": chapter }))["next"]["id"].clone();
+    app.ok("read", json!({ "chapters": [second], "on": true }));
+    assert_eq!(next(&app), second);
+    app.ok("set", json!({ "values": { "skip_read": true } }));
+    assert_eq!(next(&app), third);
+    app.ok("set", json!({ "values": { "skip_read": false } }));
+    // 2: only unread ones are shown.
+    app.ok("flags", json!({ "manga": manga, "chapters": 2 }));
+    assert_eq!(next(&app), third);
+    app.ok("set", json!({ "values": { "skip_hidden": false } }));
+    assert_eq!(next(&app), second);
+
+    app.ok("bookmark", json!({ "chapters": [third], "on": true }));
+    let shown = app.ok("flags", json!({ "manga": manga, "chapters": 0x20 }))["chapters"].clone();
+    assert_eq!((shown.as_array().unwrap().len(), &shown[0]["id"]), (1, &third));
+    app.ok("favorite", json!({ "manga": manga, "on": true }));
+    let count = |filter: Value| app.ok("library", filter)["library"].as_array().unwrap().len();
+    assert_eq!((count(json!({ "bookmarked": true })), count(json!({ "bookmarked": false }))), (1, 0));
+    assert_eq!((count(json!({ "started": true, "unread": true })), count(json!({ "downloaded": true }))), (1, 0));
+
+    // The same chapter by someone else, and the same manga from another source.
+    let app = app.restart_after(|dir| {
+        let db = asobi_db::connect(&dir.join("library.db").to_string_lossy(), asobi_db::vfs::NAME).unwrap();
+        db.execute_batch(
+            "INSERT INTO chapter (manga_id, remote_url, remote_name, remote_scanlators, remote_number, remote_order)
+             SELECT manga_id, remote_url || '-copy', remote_name, 'Others', remote_number, remote_order FROM chapter WHERE user_bookmark <> 0;
+             INSERT INTO manga (source_id, remote_url, remote_title) SELECT 5, '/copy', upper(remote_title) FROM manga WHERE user_favorite_at IS NOT NULL;",
+        )
+        .unwrap();
+    });
+    let unread = |app: &App| app.ok("manga", json!({ "id": manga }))["unread"].as_i64().unwrap();
+    app.ok("set", json!({ "values": { "read_copies": true } }));
+    let before = unread(&app);
+    app.ok("progress", json!({ "chapter": third, "page": 39, "finished": true, "seconds": 1 }));
+    assert_eq!(unread(&app), before - 2);
+    let copy = (1..500).find(|id| app.ask("manga", json!({ "id": id }))["source"] == 5).unwrap();
+    assert_eq!(app.ok("manga", json!({ "id": copy }))["others"], json!(["MangaPill"]));
+    assert_eq!(app.ok("manga", json!({ "id": manga }))["others"], json!([]));
 }

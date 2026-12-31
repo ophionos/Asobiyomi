@@ -240,6 +240,10 @@ impl Client {
     /// Performs one request and waits. A read whose connection is lost is tried once more. `stop` is asked about 20 times a
     /// second.
     pub fn fetch(&mut self, request: &Request, stop: &dyn Fn() -> bool) -> Result<Response, Error> {
+        // The console knows without asking anyone. curl would look for each name first, and wait.
+        if SETTINGS.get().and_then(|s| s.online).is_some_and(|online| !online()) {
+            return Err(Error { kind: Kind::Offline, text: "no connection".into() });
+        }
         let result = self.once(request, stop, false);
         match &result {
             Err(e) if e.kind == Kind::Connection && matches!(request.method.as_str(), "" | "GET" | "HEAD") => {

@@ -1,6 +1,7 @@
 //! The core's thread. It owns the library, and hands slow work to other threads, so that it can always answer.
 
 use crate::cache::Cache;
+use crate::downloads::Downloads;
 use crate::kept_lists::KeptList;
 use crate::last_run::{LastRun, HEALTHY};
 use crate::limits::{covers_and_pages, LITTLE_MEMORY, ON_CARD, POOL_THREADS};
@@ -8,6 +9,7 @@ use crate::network::{MakeHost, Real, Stop, TestSites};
 use crate::page_loads::{List, Loads};
 use crate::pool::Pool;
 use crate::stores::Offer;
+use crate::updates::Update;
 use crate::workers::Workers;
 use crate::{diagnostics, log, Fail, Platform, Reply, VERSION};
 use asobi_db::{Library, Opened};
@@ -58,6 +60,12 @@ pub(crate) struct App {
     /// The pages of the chapters opened last, newest at the end.
     pub(crate) lists: Vec<List>,
     pub(crate) loads: Loads,
+    pub(crate) downloads: Downloads,
+    pub(crate) update: Update,
+    /// When to look again at what waits: a page to try once more, or the network.
+    pub(crate) wake: Option<Instant>,
+    /// For events that answer no request.
+    news: Sender<String>,
     /// Lists of manga, the last ones used at the end.
     pub(crate) kept_lists: Vec<KeptList>,
     /// The headers each source wants for its covers.
@@ -75,17 +83,24 @@ impl Back {
     }
 }
 
-pub(crate) fn run(inbox: Receiver<Message>, to_self: Sender<Message>, dir: &Path, platform: Platform) {
-    let mut app = App::new(dir, platform, Back(to_self));
+pub(crate) fn run(inbox: Receiver<Message>, to_self: Sender<Message>, news: Sender<String>, dir: &Path, platform: Platform) {
+    let mut app = App::new(dir, platform, Back(to_self), news);
     // Once: after a while without a crash.
     let mut healthy = Some(Instant::now() + HEALTHY);
     loop {
-        let message = match healthy {
+        let message = match [healthy, app.wake].into_iter().flatten().min() {
             Some(at) => match inbox.recv_timeout(at.saturating_duration_since(Instant::now())) {
                 Ok(message) => message,
                 Err(RecvTimeoutError::Timeout) => {
-                    app.last_run.healthy();
-                    healthy = None;
+                    let now = Instant::now();
+                    if healthy.is_some_and(|at| at <= now) {
+                        app.last_run.healthy();
+                        healthy = None;
+                    }
+                    if app.wake.is_some_and(|at| at <= now) {
+                        app.wake = None;
+                        app.download_on();
+                    }
                     continue;
                 }
                 Err(RecvTimeoutError::Disconnected) => break,
@@ -103,6 +118,7 @@ pub(crate) fn run(inbox: Receiver<Message>, to_self: Sender<Message>, dir: &Path
         }
     }
     app.loads.stop();
+    app.update.stop();
     app.workers.close();
     app.loads.pool.close();
     app.pool.close();
@@ -137,7 +153,7 @@ fn room_on_card(settings: &Value) -> u64 {
 }
 
 impl App {
-    fn new(dir: &Path, platform: Platform, back: Back) -> App {
+    fn new(dir: &Path, platform: Platform, back: Back, news: Sender<String>) -> App {
         // First: it may clear what is stored.
         let last_run = LastRun::read(dir);
         for file in ["cookies.json", "settings.json", "stores.json"] {
@@ -177,10 +193,37 @@ impl App {
             offers: Vec::new(),
             lists: Vec::new(),
             kept_lists: Vec::new(),
+            downloads: Downloads::new(dir),
+            update: Update::default(),
+            wake: None,
+            news,
             headers: Arc::default(),
         };
         app.load_extensions();
+        app.start_downloads();
         app
+    }
+
+    /// An event that answers no request.
+    pub(crate) fn tell(&self, event: &str, mut facts: Value) {
+        facts["id"] = 0.into();
+        facts["event"] = event.into();
+        let _ = self.news.send(facts.to_string());
+    }
+
+    /// Whether there is an internet connection, as far as the system says.
+    pub(crate) fn online(&self) -> bool {
+        let sites = self.dir.join("test-sites");
+        if sites.exists() { !sites.join("offline").exists() } else { self.platform.online.is_none_or(|online| online()) }
+    }
+
+    /// A setting's number, or what counts without one.
+    pub(crate) fn setting(&self, name: &str, otherwise: i64) -> i64 {
+        self.settings["values"][name].as_i64().unwrap_or(otherwise)
+    }
+
+    pub(crate) fn is_on(&self, name: &str) -> bool {
+        self.settings["values"][name] == true
     }
 
     /// Runs something on the library. A failure is written to the log; the interface hears that storage failed.
@@ -253,17 +296,19 @@ impl App {
                 });
             }
             Some(name) => {
-                if let Some(reply) = self.extension_request(name, reply, &request) {
-                    if let Some(reply) = self.reading_request(name, reply, &request) {
-                        reply.error("unknown_request");
-                    }
+                let left = (self.extension_request(name, reply, &request))
+                    .and_then(|reply| self.reading_request(name, reply, &request))
+                    .and_then(|reply| self.download_request(name, reply, &request))
+                    .and_then(|reply| self.update_request(name, reply, &request));
+                if let Some(reply) = left {
+                    reply.error("unknown_request");
                 }
             }
             None => reply.error("bad_request"),
         }
     }
 
-    /// The interface's settings. The core keeps them; it reads only `languages` (reading.rs) and `card_megabytes`.
+    /// The interface's settings. The core keeps them; it reads only some of them.
     fn set(&mut self, reply: Reply, values: &Value) {
         let Some(values) = values.as_object() else { return reply.error("bad_request") };
         let room = room_on_card(&self.settings);
@@ -283,6 +328,7 @@ impl App {
                 pages.set_limit(room.1);
             });
         }
+        self.download_on();
         match replace_file(&self.dir.join("settings.json"), self.settings.to_string().as_bytes()) {
             Ok(()) => reply.send("done", json!({})),
             Err(e) => {

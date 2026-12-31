@@ -1,4 +1,4 @@
-use crate::{now_ms, Result};
+use crate::{now_ms, DownloadState, Result};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use std::collections::HashMap;
 
@@ -74,12 +74,15 @@ pub struct Chapter {
     pub bookmark: bool,
     pub last_page: i64,
     pub date_fetch: i64,
+    pub download: Option<DownloadState>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct LibraryEntry {
     pub manga: Manga,
     pub last_read_at: Option<i64>,
+    pub bookmarked: bool,
+    pub downloaded: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -165,7 +168,8 @@ fn manga(r: &Row) -> Result<Manga> {
 }
 
 const CHAPTER: &str = "id, manga_id, remote_url, remote_name, remote_scanlators, remote_number, remote_date_upload, remote_memo, \
-    remote_order, user_read, user_bookmark, user_last_page_read, state_date_fetch";
+    remote_order, user_read, user_bookmark, user_last_page_read, state_date_fetch, \
+    (SELECT d.state FROM download d WHERE d.chapter_id = chapter.id)";
 
 fn chapter(r: &Row) -> Result<Chapter> {
     Ok(Chapter {
@@ -184,6 +188,7 @@ fn chapter(r: &Row) -> Result<Chapter> {
         bookmark: r.get(10)?,
         last_page: r.get(11)?,
         date_fetch: r.get(12)?,
+        download: r.get::<_, Option<i64>>(13)?.map(DownloadState::from),
     })
 }
 
@@ -273,10 +278,12 @@ impl Library {
         let columns = MANGA.replace("m.remote_description", "''");
         self.db
             .prepare_cached(&format!(
-                "SELECT {columns}, (SELECT max(read_at) FROM history h WHERE h.manga_id = m.id)
+                "SELECT {columns}, (SELECT max(read_at) FROM history h WHERE h.manga_id = m.id),
+                    EXISTS (SELECT 1 FROM chapter c WHERE c.manga_id = m.id AND c.user_bookmark <> 0),
+                    m.id IN (SELECT c.manga_id FROM download d JOIN chapter c ON c.id = d.chapter_id WHERE d.state = 2)
                  FROM manga m WHERE user_favorite_at IS NOT NULL ORDER BY remote_title COLLATE NOCASE, id"
             ))?
-            .query_map([], |r| Ok(LibraryEntry { manga: manga(r)?, last_read_at: r.get(19)? }))?
+            .query_map([], |r| Ok(LibraryEntry { manga: manga(r)?, last_read_at: r.get(19)?, bookmarked: r.get(20)?, downloaded: r.get(21)? }))?
             .collect()
     }
 
@@ -295,7 +302,7 @@ impl Library {
     }
 
     /// Brings the stored chapters in line with the source's new list. An empty list changes nothing: it is far more often a
-    /// broken site than a manga that lost every chapter.
+    /// broken site than a manga that lost every chapter. A downloaded chapter stays when the source no longer lists it.
     pub fn merge_chapters(&mut self, manga: i64, list: &[ChapterInfo]) -> Result<Merged> {
         let mut merged = Merged::default();
         if list.is_empty() {
@@ -303,6 +310,8 @@ impl Library {
         }
         let mut gone: HashMap<String, Chapter> = self.chapters(manga)?.into_iter().map(|c| (c.info.url.clone(), c)).collect();
         let now = now_ms();
+        // The first time, all of them are new, so none is.
+        let new_at = if gone.is_empty() { 0 } else { now };
         let change = self.db.transaction()?;
         {
             let mut update = change.prepare_cached(
@@ -311,8 +320,8 @@ impl Library {
             )?;
             let mut add = change.prepare_cached(
                 "INSERT INTO chapter (manga_id, remote_url, remote_name, remote_scanlators, remote_number, remote_date_upload,
-                    remote_order, remote_memo, state_date_fetch)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) ON CONFLICT DO NOTHING",
+                    remote_order, remote_memo, state_date_fetch, state_new_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10) ON CONFLICT DO NOTHING",
             )?;
             let mut new = Vec::new();
             for (order, c) in list.iter().enumerate() {
@@ -323,14 +332,15 @@ impl Library {
                         update.execute(params![old.id, c.name, c.scanlators, c.number, c.date_upload, order, c.memo])?;
                     }
                 } else if add.execute(params![
-                    manga, c.url, c.name, c.scanlators, c.number, c.date_upload, order, c.memo, now
+                    manga, c.url, c.name, c.scanlators, c.number, c.date_upload, order, c.memo, now, new_at
                 ])? == 1
                 {
                     merged.added += 1;
-                    new.push((change.last_insert_rowid(), c.number));
+                    new.push((change.last_insert_rowid(), c));
                 }
             }
-            for (id, number) in new {
+            for (id, c) in new {
+                let number = c.number;
                 // Several groups may have made the same chapter: any of them being read counts, as in Mihon.
                 let same: Vec<&Chapter> = gone.values().filter(|o| number >= 0.0 && o.info.number == number).collect();
                 if same.is_empty() {
@@ -338,7 +348,8 @@ impl Library {
                 }
                 merged.moved += 1;
                 change.execute(
-                    "UPDATE chapter SET user_read = ?2, user_bookmark = ?3, state_date_fetch = ?4 WHERE id = ?1",
+                    "UPDATE chapter SET user_read = ?2, user_bookmark = ?3, state_date_fetch = ?4,
+                        state_new_at = 0 WHERE id = ?1",
                     params![
                         id,
                         same.iter().any(|o| o.read),
@@ -349,10 +360,17 @@ impl Library {
                 for old in same {
                     // Keeps "last read" and "continue". Only one row for each chapter fits.
                     change.execute("UPDATE OR IGNORE history SET chapter_id = ?2 WHERE chapter_id = ?1", [old.id, id])?;
+                    // The same pictures at another address.
+                    if old.download == Some(DownloadState::There) && c.scanlators == old.info.scanlators {
+                        change.execute("UPDATE OR IGNORE download SET chapter_id = ?2 WHERE chapter_id = ?1", [old.id, id])?;
+                    }
                 }
             }
             for old in gone.values() {
-                merged.removed += change.execute("DELETE FROM chapter WHERE id = ?1", [old.id])?;
+                merged.removed += change.execute(
+                    "DELETE FROM chapter WHERE id = ?1 AND id NOT IN (SELECT chapter_id FROM download WHERE state = 2)",
+                    [old.id],
+                )?;
             }
         }
         change.commit()?;
@@ -368,8 +386,12 @@ impl Library {
         change.commit()
     }
 
-    pub fn set_bookmark(&self, chapter: i64, bookmark: bool) -> Result<()> {
-        self.db.execute("UPDATE chapter SET user_bookmark = ?2 WHERE id = ?1", params![chapter, bookmark]).map(drop)
+    pub fn set_bookmark(&mut self, chapters: &[i64], bookmark: bool) -> Result<()> {
+        let change = self.db.transaction()?;
+        for id in chapters {
+            change.prepare_cached("UPDATE chapter SET user_bookmark = ?2 WHERE id = ?1")?.execute(params![id, bookmark])?;
+        }
+        change.commit()
     }
 
     /// Where the reader is, and that it was read now. A chapter that was finished once stays read.
@@ -546,6 +568,7 @@ mod tests {
         let m = library.manga(1).unwrap().unwrap();
         assert_eq!((m.favorite_at, m.initialized, m.chapters, m.unread, m.asked_at), (Some(5), true, 2, 1, 0));
         assert!(library.chapters(1).unwrap()[0].read);
+        assert!(library.download_queue().unwrap().is_empty() && library.new_chapters((i64::MAX, 0), 9).unwrap().is_empty());
         assert_eq!(titles(&dir.join("library.db.bak")), 1);
         drop(library);
         std::fs::remove_dir_all(&dir).unwrap();
