@@ -6,6 +6,7 @@ use base64::Engine as _;
 use super::*;
 use crate::permission::{FilesystemPermission, Permission};
 
+pub(crate) mod drawing;
 pub(crate) mod graphics;
 pub(crate) mod webview;
 

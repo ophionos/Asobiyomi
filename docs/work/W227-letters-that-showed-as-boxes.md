@@ -1,6 +1,6 @@
 # W227 Letters that showed as boxes, and newer libraries
 
-Status: doing · Size: M · Needs: - · Who: AI, from what the owner saw on a console
+Status: done · Size: M · Needs: - · Who: AI, from what the owner saw on a console
 
 ## Goal
 
@@ -20,8 +20,8 @@ Text from a site shows as text. Libraries are up to date where that helps.
 
 ## Done when
 
-- [ ] A title with signs, emoji, Thai and invisible characters shows without a box, on a PC and in the emulator
-- [ ] The Switch app builds with the new curl, and reads three sites in the emulator
+- [x] A title with signs, emoji, Thai and invisible characters shows without a box, on a PC and in the emulator
+- [x] The Switch app builds with the new curl, and reads three sites in the emulator
 
 ## Good to know
 
@@ -36,4 +36,4 @@ Text from a site shows as text. Libraries are up to date where that helps.
 
 ## Result
 
-(Fill in at the end.)
+Done as described. The console's own fonts are not on this machine: which letters they lack, the log will say ("no letter for U+...").

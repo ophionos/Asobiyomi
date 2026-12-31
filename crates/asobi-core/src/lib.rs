@@ -110,6 +110,21 @@ fn wants_a_browser(message: &str) -> Option<&'static str> {
     (says(&["webview", "web view"])).then(|| if says(&["log in", "login", "log-in", "sign in"]) { "login" } else { "browser" })
 }
 
+/// Extensions with an account in their settings say so when it is missing.
+fn wants_an_account(message: &str) -> bool {
+    let message = message.to_lowercase();
+    ["password", "credentials"].iter().any(|w| message.contains(w))
+}
+
+/// What the extension's author wrote for people to read, without the kind of exception. Other kinds are mistakes in a program, where
+/// the kind says more than the words.
+fn own_words(message: &str) -> &str {
+    const FOR_PEOPLE: [&str; 5] = ["Exception", "RuntimeException", "IllegalStateException", "UnsupportedOperationException", "Error"];
+    let Some((kind, words)) = message.strip_prefix("uncaught java.").and_then(|rest| rest.split_once(": ")) else { return message };
+    let known = kind == "io.IOException" || kind.strip_prefix("lang.").is_some_and(|k| FOR_PEOPLE.contains(&k));
+    if known && !words.trim().is_empty() { words } else { message }
+}
+
 impl From<&asobi_engine::Error> for Fail {
     fn from(e: &asobi_engine::Error) -> Fail {
         if let Some((code, text)) = e.network.as_deref().and_then(|n| n.split_once(": ")) {
@@ -126,9 +141,14 @@ impl From<&asobi_engine::Error> for Fail {
             "file" | "load" | "signature" => "extension_broken",
             _ => "source",
         };
-        // What the extension's author wrote for people to read.
-        let words = e.message.strip_prefix("uncaught java.lang.Exception: ").unwrap_or(&e.message);
-        Fail { code: wants_a_browser(words).filter(|_| code == "source").unwrap_or(code).into(), detail: words.into() }
+        let words = own_words(&e.message);
+        let code = match wants_a_browser(words) {
+            _ if code != "source" => code,
+            Some(browser) => browser,
+            None if words != e.message && wants_an_account(words) => "account",
+            None => code,
+        };
+        Fail { code: code.into(), detail: words.into() }
     }
 }
 
@@ -288,6 +308,10 @@ mod tests {
         assert_eq!(fail("uncaught java.lang.Exception: Log in via WebView to read this book"), is("login", "Log in via WebView to read this book"));
         assert_eq!(fail("uncaught java.lang.Exception: Solve the captcha in WebView"), is("browser", "Solve the captcha in WebView"));
         assert_eq!(fail("uncaught java.lang.Exception: HTTP error 403"), is("http", "403"));
+        let empty = "Username or password cannot be empty";
+        assert_eq!(fail(&format!("uncaught java.io.IOException: {empty}")), is("account", empty));
+        assert_eq!(fail("uncaught java.lang.IllegalStateException: No chapters"), is("source", "No chapters"));
+        assert_eq!(fail("uncaught java.lang.Exception: "), is("source", "uncaught java.lang.Exception: "));
         assert_eq!(fail("uncaught java.lang.NullPointerException: x"), is("source", "uncaught java.lang.NullPointerException: x"));
     }
 }

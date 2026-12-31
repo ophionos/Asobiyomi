@@ -178,8 +178,10 @@ void ImageLoader::startFetches() {
 void ImageLoader::fetched(const JobPtr& job, Fetcher::Answer got) {
     jobs_.erase(job->url);
     if (!got.error.empty()) {
+        ImageError error = imageError(ImageErrorKind::Network, got.error, std::atoi(got.detail.c_str()));
+        error.detail     = got.detail;
         for (const Waiter& waiter : job->waiters) {
-            answer(waiter, imageError(ImageErrorKind::Network, got.error, std::atoi(got.detail.c_str())));
+            answer(waiter, error);
         }
         return;
     }

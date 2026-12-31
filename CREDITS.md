@@ -39,5 +39,6 @@ The behaviour to match is [Mihon](https://github.com/mihonapp/mihon)'s (Apache-2
   above a limit.
 - `vendor/dexvm/src/vm/native/android/graphics.rs`: parts of pictures are drawn row by row, without copying the pictures first.
 - `vendor/dexvm/src/vm/native/android/mod.rs` and `class.rs`: `Resources.getConfiguration`, which describes the device.
+- `vendor/dexvm/src/vm/native/android/drawing.rs`: rectangles with fields, matrices, cropping, scaling, parts of a picture, and small calls.
 - `vendor/dexvm/src/vm/native/java`: `MessageDigest` knows the checksums that Android and Bouncy Castle know, and `Mac` two more.
 - `vendor/dexvm-bridge/Cargo.toml`: paths, and no release profile.

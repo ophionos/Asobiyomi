@@ -412,6 +412,7 @@ pub(crate) fn native_tables() -> Vec<&'static [NativeEntry]> {
     out.push(android::ANDROID_TABLE);
     #[cfg(feature = "android")]
     out.push(android::graphics::GRAPHICS_TABLE);
+    out.push(android::drawing::DRAWING_TABLE);
     #[cfg(feature = "android")]
     out.push(android::webview::WEBVIEW_TABLE);
     #[cfg(feature = "android")]

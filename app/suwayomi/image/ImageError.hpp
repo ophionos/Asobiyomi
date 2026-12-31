@@ -28,13 +28,14 @@ struct ImageError {
     ImageErrorKind kind = ImageErrorKind::Corrupt;
     std::string message;  // plain words, one line, safe to log
     int httpStatus = 0;   // for Http
+    std::string detail {};  // what the site or the extension said, for people
 };
 
 template <typename T>
 using ImageResultOf = core::Result<T, ImageError>;
 
 inline ImageError imageError(ImageErrorKind kind, std::string message, int httpStatus = 0) {
-    return ImageError{kind, std::move(message), httpStatus};
+    return ImageError{kind, std::move(message), httpStatus, {}};
 }
 
 }  // namespace snx::image

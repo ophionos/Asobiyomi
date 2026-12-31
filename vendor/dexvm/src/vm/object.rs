@@ -736,7 +736,9 @@ pub enum Native {
     Canvas {
         bitmap: u32,
         transform: [f32; 6],
-        stack: Vec<[f32; 6]>,
+        /// Left, top, right, bottom in pixels: nothing is drawn outside.
+        clip: [i32; 4],
+        stack: Vec<([f32; 6], [i32; 4])>,
     },
     /// android.graphics.Paint drawing state.
     Paint {
@@ -744,20 +746,6 @@ pub enum Native {
         text_size: f32,
         stroke_width: f32,
         style: i32,
-    },
-    /// android.graphics.Rect (integer bounds).
-    Rect {
-        left: i32,
-        top: i32,
-        right: i32,
-        bottom: i32,
-    },
-    /// android.graphics.RectF (float bounds).
-    RectF {
-        left: f32,
-        top: f32,
-        right: f32,
-        bottom: f32,
     },
     /// org.json.JSONObject: insertion-ordered key/value pairs.
     JsonObj(Vec<(String, JValue)>),
@@ -1691,8 +1679,6 @@ impl Native {
             | Native::SharedPreferencesEditor { .. }
             | Native::Bitmap { .. }
             | Native::Paint { .. }
-            | Native::Rect { .. }
-            | Native::RectF { .. }
             | Native::File { .. }
             | Native::TimeZone(_)
             | Native::DateFormatter { .. }

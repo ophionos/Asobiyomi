@@ -126,22 +126,27 @@ words::Problem problem(const ReaderError& error)
     return words::problem({ { "error", error.code }, { "detail", error.detail } });
 }
 
-std::string problem(const snx::image::ImageError& error)
+words::Problem problem(const snx::image::ImageError& error)
 {
     using Kind = snx::image::ImageErrorKind;
     switch (error.kind)
     {
         case Kind::Network:
-            return problem(ReaderError { error.message, error.httpStatus ? std::to_string(error.httpStatus) : "" }).title;
+            return problem(ReaderError { error.message, error.detail });
         case Kind::TooLarge:
-            return "reader/page_too_large"_i18n;
+            return { "reader/page_too_large"_i18n, "" };
         case Kind::Unsupported:
-            return "reader/page_unknown"_i18n;
+            return { "reader/page_unknown"_i18n, "" };
         case Kind::Corrupt:
-            return "reader/page_damaged"_i18n;
+            return { "reader/page_damaged"_i18n, "" };
         default:
-            return "reader/no_memory"_i18n;
+            return { "reader/no_memory"_i18n, "" };
     }
+}
+
+std::string whole(const words::Problem& what)
+{
+    return what.detail.empty() ? what.title : what.title + "\n" + what.detail;
 }
 
 NVGcolor colorOf(math::ReaderBackground background)
@@ -523,7 +528,14 @@ std::vector<std::string> ReaderScreen::stripText(int item)
     };
     const auto& place = strip->layout().item(item);
     if (place.kind == math::StripItemKind::Page)
-        return { brls::getStr("reader/page_failed", place.page + 1), problem(strip->pageAt(item).error), "reader/touch_to_retry"_i18n };
+    {
+        const words::Problem what = problem(strip->pageAt(item).error);
+        std::vector<std::string> lines { brls::getStr("reader/page_failed", place.page + 1), what.title };
+        if (!what.detail.empty())
+            lines.push_back(what.detail);
+        lines.push_back("reader/touch_to_retry"_i18n);
+        return lines;
+    }
     const StripBand band = strip->band(item);
     std::vector<std::string> lines;
     lines.push_back(band.above ? brls::getStr("reader/finished", nameOf(band.above)) : "reader/no_previous"_i18n);
@@ -566,7 +578,7 @@ void ReaderScreen::updateMessage()
     const auto say = [&](const ReaderError& error, const std::string& chapter) {
         const words::Problem what = problem(error);
         head                      = brls::getStr("reader/chapter_failed", chapter);
-        body                      = what.detail.empty() ? what.title : what.title + "\n" + what.detail;
+        body                      = whole(what);
         canRetry                  = true;
     };
     if (!model)
@@ -603,7 +615,7 @@ void ReaderScreen::updateMessage()
     else if (model->current().state == ReaderPage::State::Failed || view->textureRefused())
     {
         head     = brls::getStr("reader/page_failed", model->position() + 1);
-        body     = view->textureRefused() ? "reader/no_memory"_i18n : problem(model->current().error);
+        body     = view->textureRefused() ? "reader/no_memory"_i18n : whole(problem(model->current().error));
         canRetry = !view->textureRefused();
     }
     else

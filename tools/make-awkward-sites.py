@@ -113,7 +113,7 @@ for i, (title, text, people, tags, kind, cover) in enumerate(MANGA):
         n = c['id']
         files = [f'{kind}-{p}.jpg' for p in range(len(SHAPES[kind]))]
         if 'broken' in (c['attributes']['title'] or ''):
-            files[2:6] = ['broken.jpg', 'gone.jpg', 'page.html', 'page.avif']
+            files[2:6] = ['broken.jpg', 'gone.jpg', 'lost.jpg', 'page.html', 'page.avif']
         answer(f'/at-home/server/{n}', f'home-{n}.json', {'result': 'ok', 'baseUrl': 'https://node.mangadex.example', 'chapter': {
             'hash': 'awkward', 'data': files, 'dataSaver': files}})
     answer(f'/manga/{ident(i)}', f'manga-{i}.json', {'result': 'ok', 'response': 'entity', 'data': m})
@@ -122,5 +122,6 @@ open(out + '/awkward/page.html', 'w').write('<!DOCTYPE html><html><body>Checking
 shutil.copy(os.path.dirname(__file__) + '/../app/suwayomi/tests/images/page.avif', out + '/awkward/page.avif')
 for name in sorted({f'{k}-{p}.jpg' for k in SHAPES for p in range(len(SHAPES[k]))} | {'broken.jpg', 'gone.jpg', 'page.html', 'page.avif'}):
     answer('/awkward/' + name, name)
+answer('/awkward/lost.jpg', 'error:connection: The site hung up in the middle of the picture, and said so at some length')
 answer('api.mangadex.org/manga?', 'list.json', collection(all_manga))
 json.dump(answers, open(out + '/answers.json', 'w'))

@@ -19,6 +19,7 @@
   "http": "The site answered with error {}.",
   "browser": "The site wants to check your browser first, which this app can't do yet.",
   "login": "The site wants you to log in with a browser, which this app can't do yet.",
+  "account": "This source needs your user name and password. Enter them on the source's page: More, then Settings of this source.",
   "source": "The extension reported a problem.",
   "not_installed": "The extension for this is not installed.",
   "extension_broken": "The extension could not be started.",

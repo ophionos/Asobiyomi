@@ -3563,7 +3563,20 @@ pub static SHIM_CLASSES: &[ShimDef] = &[
         &[],
         0,
         [],
-        fields = [("inMutable", "Z")]
+        fields = [
+            ("inMutable", "Z"),
+            ("inJustDecodeBounds", "Z"),
+            ("inSampleSize", "I"),
+            ("inPreferredConfig", "Landroid/graphics/Bitmap$Config;"),
+            ("inScaled", "Z"),
+            ("inDither", "Z"),
+            ("inPremultiplied", "Z"),
+            ("inPreferQualityOverSpeed", "Z"),
+            ("inBitmap", "Landroid/graphics/Bitmap;"),
+            ("outWidth", "I"),
+            ("outHeight", "I"),
+            ("outMimeType", "Ljava/lang/String;"),
+        ]
     ),
     #[cfg(feature = "android")]
     shim!(
@@ -3603,7 +3616,27 @@ pub static SHIM_CLASSES: &[ShimDef] = &[
         "Landroid/graphics/Rect;",
         Some("Ljava/lang/Object;"),
         &[],
-        0
+        0,
+        [],
+        fields = [("left", "I"), ("top", "I"), ("right", "I"), ("bottom", "I")]
+    ),
+    #[cfg(feature = "android")]
+    shim!(
+        "Landroid/graphics/RectF;",
+        Some("Ljava/lang/Object;"),
+        &[],
+        0,
+        [],
+        fields = [("left", "F"), ("top", "F"), ("right", "F"), ("bottom", "F")]
+    ),
+    #[cfg(feature = "android")]
+    shim!(
+        "Landroid/graphics/Matrix;",
+        Some("Ljava/lang/Object;"),
+        &[],
+        0,
+        [],
+        fields = [("a", "F"), ("b", "F"), ("c", "F"), ("d", "F"), ("tx", "F"), ("ty", "F")]
     ),
     #[cfg(feature = "android")]
     shim!(
