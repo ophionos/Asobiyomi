@@ -56,16 +56,37 @@ static brls::View* cellFor(const std::string& label, std::vector<int>& states, s
     return cell;
 }
 
-// A list of switches in a screen of its own. `Values`: what can be chosen for each, see `cellFor`.
+static brls::View* cellFor(const std::string& label, std::vector<Part>& parts, size_t i)
+{
+    auto* cell = new brls::DetailCell();
+    cell->setText(label);
+    const auto show = [cell, &parts, i] {
+        const Part part = parts[i];
+        cell->setDetailText(part == Part::All ? "hints/on"_i18n : part == Part::Some ? "categories/some"_i18n : "hints/off"_i18n);
+        cell->setDetailTextColor(brls::Application::getTheme()[part == Part::None ? "asobi/faint" : "brls/list/listItem_value_color"]);
+    };
+    show();
+    cell->registerClickAction([&parts, i, show, mixed = parts[i] == Part::Some](brls::View*) {
+        const Part part = parts[i];
+        parts[i]        = part == Part::Some ? Part::All : part == Part::All ? Part::None : mixed ? Part::Some : Part::All;
+        show();
+        return true;
+    });
+    return cell;
+}
+
+// A list of switches in a screen of its own. `Values`: what can be chosen for each, see `cellFor`. With `yes`, X takes
+// what was chosen and B doesn't; without it, B does.
 template <class Values>
 class ManyScreen : public brls::Activity
 {
   public:
-    ManyScreen(std::string title, std::vector<std::string> values, Values on, std::function<void(Values)> chosen)
+    ManyScreen(std::string title, std::vector<std::string> values, Values on, std::function<void(Values)> chosen, std::string yes = "")
         : title(std::move(title))
         , values(std::move(values))
         , on(std::move(on))
         , chosen(std::move(chosen))
+        , yes(std::move(yes))
     {
     }
 
@@ -86,9 +107,16 @@ class ManyScreen : public brls::Activity
 
     void onContentAvailable() override
     {
-        registerAction("hints/back"_i18n, brls::BUTTON_B, [this](brls::View*) {
+        const auto take = [this](brls::View*) {
             const auto done = [chosen = chosen, on = on] { chosen(on); };
             brls::Application::popActivity(brls::TransitionAnimation::FADE, done);
+            return true;
+        };
+        if (yes.empty())
+            return void(registerAction("hints/back"_i18n, brls::BUTTON_B, take));
+        registerAction(yes, brls::BUTTON_X, take);
+        registerAction("hints/cancel"_i18n, brls::BUTTON_B, [](brls::View*) {
+            brls::Application::popActivity();
             return true;
         });
     }
@@ -98,6 +126,7 @@ class ManyScreen : public brls::Activity
     std::vector<std::string> values;
     Values on;
     std::function<void(Values)> chosen;
+    std::string yes;
 };
 
 void chooseMany(const std::string& title, const std::vector<std::string>& values, std::vector<bool> on,
@@ -112,6 +141,13 @@ void chooseStates(const std::string& title, const std::vector<std::string>& valu
 {
     core::log("choices: " + incognito::named(title));
     brls::Application::pushActivity(new ManyScreen<std::vector<int>>(title, values, std::move(states), std::move(chosen)));
+}
+
+void chooseParts(const std::string& title, const std::vector<std::string>& values, std::vector<Part> parts, const std::string& yes,
+    std::function<void(std::vector<Part>)> chosen)
+{
+    core::log("choices: " + incognito::named(title));
+    brls::Application::pushActivity(new ManyScreen<std::vector<Part>>(title, values, std::move(parts), std::move(chosen), yes));
 }
 
 void ask(const std::string& question, const std::string& yes, std::function<void()> run)

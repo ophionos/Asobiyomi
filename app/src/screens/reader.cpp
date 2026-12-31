@@ -1090,6 +1090,12 @@ void ReaderScreen::settingsMenu()
         settings::set("reader_page_number", reader.showPageNumber = !reader.showPageNumber);
         updateBars();
     } });
+    choices.push_back({ reader.between ? "reader/seldom_between"_i18n : "reader/always_between"_i18n, [this] {
+        settings::set("reader_between", reader.between = !reader.between);
+        model->setBetween(reader.between);
+        if (strip)
+            strip->setBetween(reader.between);
+    } });
     popups::menu("reader/settings"_i18n, std::move(choices));
 }
 

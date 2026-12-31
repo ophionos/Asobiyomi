@@ -97,7 +97,10 @@ void DownloadsScreen::show(const Json& event)
         rows.push_back(one);
     }
     room = brls::getStr("downloads/room", words::size(event["bytes"]), words::size(event["limit"]));
-    core::log(fmt::format("screen downloads: {} wait, {} manga there", event["queue"].size(), event["there"].size()));
+    const int64_t next = event["queue"].empty() ? 0 : event["queue"][0]["manga"].get<int64_t>();
+    const int64_t before = std::exchange(first, next);
+    core::log(fmt::format("screen downloads: {} wait, {} manga there{}", event["queue"].size(), event["there"].size(),
+        before != 0 && next != 0 && before != next ? ", another one first" : ""));
     if (rows.empty())
     {
         list->set({});
@@ -153,16 +156,36 @@ void DownloadsScreen::select(size_t index)
                          [this, manga] { ask({ { "request", "remove_downloads" }, { "manga", manga } }); });
                  } } });
     const int64_t chapter = row["chapter"];
+    const auto move = [this](Json what, const char* to) {
+        what["request"] = "move_downloads";
+        what["to"]      = to;
+        ask(what);
+    };
+    const Json one = { { "chapters", { chapter } } }, all = { { "manga", manga } };
     popups::menu(row["name"],
-        { { row["state"] == "failed" ? "status/retry"_i18n : "downloads/first"_i18n, [this, chapter] { ask({ { "request", "download_first" }, { "chapter", chapter } }); } },
+        { { row["state"] == "failed" ? "status/retry"_i18n : "downloads/first"_i18n, [=] { move(one, "first"); } },
+            { "downloads/last"_i18n, [=] { move(one, "last"); } },
+            { "downloads/manga_first"_i18n, [=] { move(all, "first"); } },
+            { "downloads/manga_last"_i18n, [=] { move(all, "last"); } },
             { "downloads/cancel"_i18n, [this, chapter] { ask({ { "request", "cancel_downloads" }, { "chapters", { chapter } } }); } },
             { "downloads/open"_i18n, [manga] { Screen::open(new MangaScreen(manga)); } } });
+}
+
+void DownloadsScreen::sort()
+{
+    const auto by = [this](const char* what, bool down) {
+        return [this, what, down] { ask({ { "request", "sort_downloads" }, { "by", what }, { "down", down } }); };
+    };
+    popups::menu("downloads/sort"_i18n,
+        { { "downloads/sort_number"_i18n, by("number", false) }, { "downloads/sort_number_down"_i18n, by("number", true) },
+            { "downloads/sort_uploaded"_i18n, by("uploaded", false) }, { "downloads/sort_uploaded_down"_i18n, by("uploaded", true) } });
 }
 
 void DownloadsScreen::menu()
 {
     popups::menu("library/more"_i18n,
-        { { "downloads/retry"_i18n, [this] { ask({ { "request", "retry_downloads" } }); } },
+        { { "downloads/sort"_i18n, [this] { sort(); } },
+            { "downloads/retry"_i18n, [this] { ask({ { "request", "retry_downloads" } }); } },
             { "downloads/cancel_all"_i18n, [this] { ask({ { "request", "cancel_downloads" } }); } },
             { "downloads/remove_read"_i18n, [this] {
                  popups::ask("downloads/remove_read_question"_i18n, "hints/delete"_i18n,
