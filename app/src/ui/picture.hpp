@@ -13,7 +13,7 @@ class Picture : public brls::Box
     ~Picture() override;
     // A name from images.hpp. Empty: nothing.
     void show(const std::string& name);
-    // It is empty afterwards, because pictures are loaded for one size.
+    // With another size it is empty afterwards, because pictures are loaded for one size.
     void resize(float width, float height);
     // Once a frame: draws one of the pictures that are ready.
     static void poll();
