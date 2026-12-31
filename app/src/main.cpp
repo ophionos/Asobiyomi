@@ -192,6 +192,11 @@ int main(int, char**)
     core::log("interface closed");
     images::stop();
     settings::stop();
+#ifdef __SWITCH__
+    // Lets go of the app's own file, which the core replaces when an update waits.
+    romfsExit();
+#endif
     core::stop();
+    leaving::startNext();
     return EXIT_SUCCESS;
 }

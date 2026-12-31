@@ -13,7 +13,7 @@
 //! or fails keeps the parts that were done; restoring again does the rest and changes nothing else.
 
 use crate::app::{App, Back};
-use crate::backup::{self, summary, Others, Reader, Writer};
+use crate::backup::{self, summary, Others, Reader, Setting, SourceSettings, Writer};
 use crate::limits::{RESTORE_CHAPTERS, RESTORE_MANGA};
 use crate::network::Stop;
 use crate::{log, Fail, Reply};
@@ -30,6 +30,8 @@ const ENDINGS: &[&str] = &[".tachibk", ".proto.gz"];
 /// The name of one that is not finished.
 const UNFINISHED: &str = ".new";
 const ONLY_ONCE: &str = "ONLY_FETCH_ONCE";
+/// The name of the file that a source keeps its settings in, before its id.
+const FILE: &str = "source_";
 
 fn storage(e: std::io::Error) -> Fail {
     log::line(&format!("FAILED backup: {e}"));
@@ -246,7 +248,10 @@ impl App {
         let mut kept = Others::from_bytes(&kept).unwrap_or_default();
         let known: HashSet<String> = kept.source_settings.iter().map(|s| s.key.clone()).collect();
         // Not `app_settings`: they are Mihon's, and can hold passwords.
-        kept.source_settings.extend(others.source_settings.into_iter().filter(|s| !known.contains(&s.key)));
+        // Of those with an extension here, the backup's count, as in Mihon. The others wait for theirs (`use_kept_settings`).
+        let (now, later): (Vec<_>, Vec<_>) = others.source_settings.into_iter().partition(|s| self.source_of(s).is_some());
+        self.use_settings(&now)?;
+        kept.source_settings.extend(later.into_iter().filter(|s| !known.contains(&s.key)));
         if kept.rest.is_empty() {
             kept.rest = others.rest;
         }
@@ -265,21 +270,124 @@ impl App {
         })
     }
 
+    /// The source that these are for, if its extension is installed.
+    fn source_of(&self, s: &SourceSettings) -> Option<&crate::extensions::Source> {
+        self.sources.get(&s.key.strip_prefix(FILE)?.parse().ok()?)
+    }
+
+    /// Writes settings from a backup down for their extensions, which are opened anew with them.
+    fn use_settings(&mut self, all: &[SourceSettings]) -> Result<(), Fail> {
+        let mut packages: HashMap<String, Vec<&SourceSettings>> = HashMap::new();
+        for s in all {
+            if let Some(source) = self.source_of(s) {
+                packages.entry(source.package.clone()).or_default().push(s);
+            }
+        }
+        for mut e in self.library(|l| l.extensions())? {
+            let Some(settings) = packages.get(&e.package) else { continue };
+            let before = std::mem::take(&mut e.preferences);
+            e.preferences = with_settings(&before, settings);
+            if e.preferences != before {
+                self.library(|l| l.save_preferences(&e.package, &e.preferences))?;
+                self.know(&e);
+            }
+        }
+        Ok(())
+    }
+
+    /// An extension was just installed: what a backup had for its sources is used now.
+    pub(crate) fn use_kept_settings(&mut self) -> Result<(), Fail> {
+        let kept = self.library(|l| l.backup_leftovers())?;
+        let mut kept = Others::from_bytes(&kept).unwrap_or_default();
+        let (now, later): (Vec<_>, Vec<_>) = std::mem::take(&mut kept.source_settings).into_iter().partition(|s| self.source_of(s).is_some());
+        if now.is_empty() {
+            return Ok(());
+        }
+        self.use_settings(&now)?;
+        kept.source_settings = later;
+        let kept = kept.to_bytes();
+        self.library(|l| l.keep_backup_leftovers(&kept))
+    }
+
     /// The categories with their places, and everything else that a backup has besides manga.
     fn others_to_write(&mut self) -> Result<Others, Fail> {
         let (categories, stores, kept) = self.library(|l| Ok((l.categories()?, l.stores()?, l.backup_leftovers()?)))?;
         let mut others = Others::from_bytes(&kept).unwrap_or_default();
-        // Those of an installed extension may have changed here since.
-        others.source_settings.retain(|s| {
-            let id = s.key.strip_prefix("source_").and_then(|id| id.parse().ok());
-            id.is_none_or(|id: i64| !self.sources.contains_key(&id))
-        });
+        // Those of an installed extension come from here.
+        others.source_settings.retain(|s| self.source_of(s).is_none());
+        for e in self.library(|l| l.extensions())? {
+            let mut files = files_of(&e.preferences);
+            files.sort_keys();
+            for (key, values) in files {
+                let values: Vec<_> = values.as_object().into_iter().flatten().filter_map(|(k, v)| Some((k.clone(), setting(v)?))).collect();
+                let one = SourceSettings { key, values };
+                // Extensions can have other files. Mihon backs up only the one of each source.
+                if self.source_of(&one).is_some() && !one.values.is_empty() {
+                    others.source_settings.push(one);
+                }
+            }
+        }
         others.categories = (categories.into_iter().zip(0..))
             .map(|(c, order)| backup::Category { name: c.name, order, id: c.id, flags: c.flags })
             .collect();
         others.stores = stores;
         Ok(others)
     }
+}
+
+/// An extension's settings as they are stored: `{"source_1": {"key": value}}`.
+fn files_of(preferences: &str) -> serde_json::Map<String, Value> {
+    serde_json::from_str(preferences).unwrap_or_default()
+}
+
+/// From how the engine keeps it. A number without its kind is from before the kind was kept: nobody knows it, and an extension in Mihon
+/// fails with the wrong one.
+fn setting(v: &Value) -> Option<Setting> {
+    Some(match v {
+        Value::Bool(on) => Setting::Switch(*on),
+        Value::String(text) => Setting::Text(text.clone()),
+        Value::Array(all) => Setting::Texts(all.iter().filter_map(|t| t.as_str().map(String::from)).collect()),
+        Value::Object(number) => {
+            let (kind, n) = number.iter().next()?;
+            match kind.as_str() {
+                "int" => Setting::Int(n.as_i64()? as i32),
+                "long" => Setting::Long(n.as_i64()?),
+                "float" => Setting::Float(n.as_f64()? as f32),
+                _ => return None,
+            }
+        }
+        _ => return None,
+    })
+}
+
+fn setting_to_keep(s: &Setting) -> Value {
+    match s {
+        Setting::Switch(on) => json!(on),
+        Setting::Text(text) => json!(text),
+        Setting::Texts(all) => json!(all),
+        Setting::Int(n) => json!({ "int": n }),
+        Setting::Long(n) => json!({ "long": n }),
+        Setting::Float(n) => json!({ "float": n }),
+    }
+}
+
+/// The backup's win, unless the extension keeps another kind of value under that name now, as another version of it may.
+fn with_settings(preferences: &str, settings: &[&SourceSettings]) -> String {
+    let same_kind = |a: &Value, b: &Value| {
+        let number = |v: &Value| v.as_object().and_then(|o| o.keys().next().cloned());
+        std::mem::discriminant(a) == std::mem::discriminant(b) && number(a) == number(b) || a.is_number() && b.is_object()
+    };
+    let mut files = files_of(preferences);
+    for s in settings {
+        let file = files.entry(s.key.clone()).or_insert_with(|| json!({}));
+        for (key, value) in &s.values {
+            let value = setting_to_keep(value);
+            if file.get(key).is_none_or(|old| same_kind(old, &value)) {
+                file[key] = value;
+            }
+        }
+    }
+    Value::Object(files).to_string()
 }
 
 fn names(folder: &Path) -> std::io::Result<Vec<String>> {

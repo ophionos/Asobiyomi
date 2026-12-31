@@ -8,9 +8,11 @@ use crate::last_run::{LastRun, HEALTHY};
 use crate::local_source::Local;
 use crate::limits::{covers_and_pages, LITTLE_MEMORY, ON_CARD, POOL_THREADS};
 use crate::network::{MakeHost, Real, Stop, TestSites};
+use crate::own_file::OwnFile;
 use crate::page_loads::{List, Loads};
 use crate::pool::Pool;
 use crate::stores::Offer;
+use crate::tracking::{Tracking, ACCOUNTS};
 use crate::updates::Update;
 use crate::workers::Workers;
 use crate::{diagnostics, log, Fail, Platform, Reply, VERSION};
@@ -40,7 +42,7 @@ pub(crate) type Pages = Arc<Vec<Page>>;
 
 pub(crate) struct App {
     pub(crate) dir: PathBuf,
-    platform: Platform,
+    pub(crate) platform: Platform,
     pub(crate) host: MakeHost,
     pub(crate) workers: Workers,
     pub(crate) pool: Pool,
@@ -67,6 +69,8 @@ pub(crate) struct App {
     pub(crate) loads: Loads,
     pub(crate) downloads: Downloads,
     pub(crate) update: Update,
+    pub(crate) tracking: Tracking,
+    pub(crate) own: Option<OwnFile>,
     pub(crate) local: Local,
     /// Held a second time while a backup is made or restored.
     pub(crate) backup: Arc<()>,
@@ -104,11 +108,15 @@ pub(crate) fn run(inbox: Receiver<Message>, to_self: Sender<Message>, news: Send
                 let now = Instant::now();
                 if healthy.is_some_and(|at| at <= now) {
                     app.last_run.healthy();
+                    if let Some(own) = &app.own {
+                        own.healthy();
+                    }
                     healthy = None;
                 }
                 if app.wake.is_some_and(|at| at <= now) {
                     app.wake = None;
                     app.download_on();
+                    app.send_tracks();
                 }
                 if app.automatic.look <= now {
                     app.look_for_automatic_backup();
@@ -127,6 +135,8 @@ pub(crate) fn run(inbox: Receiver<Message>, to_self: Sender<Message>, news: Send
     app.end_login();
     app.loads.stop();
     app.update.stop();
+    app.tracking.stop.store(true, std::sync::atomic::Ordering::Relaxed);
+    app.close_door();
     app.automatic.stop();
     app.workers.close();
     app.loads.pool.close();
@@ -142,6 +152,9 @@ pub(crate) fn run(inbox: Receiver<Message>, to_self: Sender<Message>, news: Send
     }
     app.save_cookies();
     app.last_run.ended();
+    if let Some(own) = &app.own {
+        own.replace();
+    }
 }
 
 /// `network.json`, which the user may write: `{"proxy": "http://...", "certificates": "a PEM file beside it"}`.
@@ -166,7 +179,7 @@ impl App {
         log::leave_names_out(false);
         // First: it may clear what is stored.
         let last_run = LastRun::read(dir);
-        for file in ["cookies.json", "settings.json", "stores.json"] {
+        for file in ["cookies.json", "settings.json", "stores.json", ACCOUNTS] {
             finish_replacing(&dir.join(file));
         }
         set_up_network(dir, platform.online);
@@ -207,6 +220,8 @@ impl App {
             kept_lists: Vec::new(),
             downloads: Downloads::new(dir),
             update: Update::default(),
+            tracking: Tracking::new(dir),
+            own: OwnFile::of((platform.own_file)(), dir),
             local: Local::new(dir),
             backup: Arc::default(),
             automatic: Automatic::new(dir),
@@ -219,6 +234,7 @@ impl App {
         }
         app.load_extensions();
         app.start_downloads();
+        app.send_tracks();
         app
     }
 
@@ -233,6 +249,12 @@ impl App {
     pub(crate) fn online(&self) -> bool {
         let sites = self.dir.join("test-sites");
         if sites.exists() { !sites.join("offline").exists() } else { self.platform.online.is_none_or(|online| online()) }
+    }
+
+    /// Bytes that are free on the card, if the system says so.
+    pub(crate) fn free_space(&self) -> Option<u64> {
+        let test = std::fs::read_to_string(self.dir.join("test-sites/free")).ok().and_then(|t| t.trim().parse().ok());
+        test.or_else(self.platform.free_space)
     }
 
     /// A setting's number, or what counts without one.
@@ -331,7 +353,9 @@ impl App {
                     .and_then(|reply| self.automatic_backup_request(name, reply))
                     .and_then(|reply| self.download_request(name, reply, &request))
                     .and_then(|reply| self.update_request(name, reply, &request))
-                    .and_then(|reply| self.expected_request(name, reply));
+                    .and_then(|reply| self.tracking_request(name, reply, &request))
+                    .and_then(|reply| self.expected_request(name, reply))
+                    .and_then(|reply| self.own_file_request(name, reply));
                 if let Some(reply) = left {
                     reply.error("unknown_request");
                 }

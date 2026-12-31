@@ -106,5 +106,7 @@ inline void complain(const Json& event)
 
 // The settings' rows are borealis's cells in a column.
 brls::ScrollingFrame* column(brls::Box*& inside);
+// A long text, in pieces that can have the focus one after the other, so that it can be read with the buttons.
+void paragraphs(brls::Box* box, const std::string& text);
 brls::Header* heading(const std::string& text);
 brls::DetailCell* cell(const std::string& title, const std::string& detail, std::function<void()> run);

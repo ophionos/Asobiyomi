@@ -94,6 +94,16 @@ and the settings for this manga go along. **Keep both** leaves the old one in th
 For all manga of a source: **Browse > − > Move manga to another source**. It lists where your library comes from, extensions that are gone first. Choose a source,
 then one manga after the other.
 
+## Tracking
+
+If you keep a list at AniList, the app can mark in it what you read. **Settings > Tracking > Accounts** shows an address: open it on your phone, in the
+same Wi-Fi, and follow the two steps there. You enter your password only on AniList's own site. The way from your phone to the console is not
+encrypted, so do this in a Wi-Fi you trust.
+
+Then, on a manga's page: **− > Tracking**, and choose the manga at AniList. From then on each chapter you finish goes into your list. The app never
+takes chapters away by reading an older one. Choose the manga there again to change the status, the number of chapters or the score, or to unlink it.
+Without a connection it is sent later. In incognito mode nothing is sent.
+
 ## New chapters
 
 **Updates > X** asks the sources of all manga in your library. What they found is in the same list, newest first. A setting does this at each
@@ -130,6 +140,18 @@ title, author and more from a `ComicInfo.xml`, if there is one. RAR, 7z and EPUB
 
 The app never changes these files. But they are in the app's folder: **if you delete `switch/asobiyomi`, they are gone too.**
 
+## A new version of the app
+
+**Settings > Look for a new version** asks GitHub whether there is one, and shows what is new in it. **Update** fetches and checks it, and
+**Restart now** starts it. If you go back and read on instead, the update happens when you close the app. The app never looks by itself.
+Your library and settings stay as they are.
+
+If the new version doesn't start, open the one named `asobiyomi-before-update.nro` in the Homebrew Menu: it is the version you had. The
+menu calls both Asobiyomi and shows the version number beside the name. It disappears once the new one has run for 20 seconds. A
+version from before may not open a library that a newer one has already changed.
+
+You can also copy a new `asobiyomi.nro` over the old one yourself.
+
 ## Your data
 
 Everything is in `switch/asobiyomi` on the SD card. The library is `library.db`: copy it while the app is closed to keep a backup.
@@ -137,6 +159,16 @@ Deleting the folder removes everything, also your own files in `local`.
 
 The app also backs up the library by itself while it is open, every 12 hours unless you choose otherwise in **Settings > Backups**. The last 4 are
 in `switch/asobiyomi/backups`, as `asobiyomi_auto_` and the date. They are in the format of Mihon. Older ones are deleted, but never a file that you put there.
+
+**Your library from Mihon.** The app reads Mihon's own backups, and Mihon reads those made here.
+
+1. In Mihon: **More > Settings > Data and storage > Create backup**. It makes a file that ends in `.tachibk`.
+2. Copy the file to `switch/asobiyomi/backups` on the SD card, with a card reader, over USB or with an FTP app.
+3. Here: **Settings > Backups > Make or restore a backup**, choose the file, then "Restore this backup". Nothing you already have is removed.
+4. Install the extensions that the app names. The manga are there already, but only their extension can open them.
+
+The other way: press **X** on that screen, copy the new file to the phone, and choose "Restore backup" in Mihon. A backup shows everything you
+read, and has the settings of your sources, also passwords that you entered there. Be careful with whom you share it.
 
 ## When something goes wrong
 
@@ -150,6 +182,7 @@ in `switch/asobiyomi/backups`, as `asobiyomi_auto_` and the date. They are in th
 | Site errors | Wait, or look for an update of the extension |
 | Secure connections don't work | Set the console's date and time |
 | The app crashed | [Report it](https://github.com/ophionos/Asobiyomi/issues/new/choose), with `crash-last.txt` and `log.txt` from the app's folder. They name the extensions and manga you opened, and everyone can read a report: take out what you don't want to show |
+| An update was cut short, and Asobiyomi is missing in the Homebrew Menu | Open `asobiyomi-before-update.nro` there. It puts the new version in its place |
 | It crashes at every start | After two times it clears its stored pictures and offers to reset the settings. The library stays |
 
-Not there yet: backups from Mihon, tracking.
+Not there yet: tracking with other services than AniList.

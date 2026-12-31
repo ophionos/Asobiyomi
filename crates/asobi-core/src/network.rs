@@ -31,6 +31,22 @@ pub fn stopped() -> bool {
     STOP.with(|s| s.borrow().as_ref().is_some_and(|s| s.load(Ordering::Relaxed)))
 }
 
+thread_local! {
+    static ARRIVED: RefCell<Option<Box<dyn Fn(usize)>>> = const { RefCell::new(None) };
+}
+
+/// Runs `work`, and tells `arrived` about 20 times a second how many bytes of an answer this thread has.
+pub fn telling<T>(arrived: impl Fn(usize) + 'static, work: impl FnOnce() -> T) -> T {
+    ARRIVED.with(|a| *a.borrow_mut() = Some(Box::new(arrived)));
+    let result = work();
+    ARRIVED.with(|a| *a.borrow_mut() = None);
+    result
+}
+
+fn arrived(bytes: usize) {
+    ARRIVED.with(|a| a.borrow().iter().for_each(|tell| tell(bytes)));
+}
+
 /// What the network took of this thread's time.
 #[derive(Clone, Copy, Default)]
 pub struct Spent {
@@ -80,7 +96,11 @@ impl Host for Real {
             limit: 0,
             stay: !r.follow,
         };
-        let answer = self.0.fetch(&request, &stopped).map_err(|e| e.to_string())?;
+        let stop = |bytes| {
+            arrived(bytes);
+            stopped()
+        };
+        let answer = self.0.fetch_telling(&request, &stop).map_err(|e| e.to_string())?;
         if answer.asks_for_a_browser() {
             return Err(format!("browser: status {}", answer.status));
         }
@@ -190,8 +210,11 @@ impl Host for TestSites {
         }
         // The file may say how many milliseconds.
         if let Ok(slow) = std::fs::read_to_string(self.store.join("slow")) {
-            for _ in 0..slow.trim().parse().unwrap_or(5000) / 50 {
+            let times = slow.trim().parse().unwrap_or(5000) / 50;
+            let length = self.replaced(&r.url).and_then(Result::ok).map_or(0, |answer| answer.body.len());
+            for i in 0..times {
                 std::thread::sleep(std::time::Duration::from_millis(50));
+                arrived(length * i / times);
                 if stopped() {
                     return Err("cancelled: ".into());
                 }
@@ -208,6 +231,11 @@ impl Host for TestSites {
                 body: body.unwrap_or_default(),
                 final_url: r.url.clone(),
             });
+        }
+        let token = r.headers.iter().find(|(name, _)| name == "Authorization").map_or("", |(_, value)| value);
+        let list = self.store.join("list.json");
+        if let Some((status, body)) = asobi_testsites::tracking::answer(&r.url, token, r.body.as_deref().unwrap_or_default(), &list) {
+            return Ok(HttpResponse { status, body: body.into_bytes(), final_url: r.url.clone(), ..Default::default() });
         }
         if self.store.join("login").exists() {
             if let Some(answer) = wants_a_login(r) {

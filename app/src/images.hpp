@@ -23,6 +23,8 @@ const snx::core::RuntimeProfile& profile();
 std::string cover(int64_t manga);
 std::string page(int64_t chapter, int index);
 std::string icon(const std::string& package);
+// A cover that a tracking service showed, by its address.
+std::string listed(const std::string& address);
 
 // How long a page of 1000 x 1500 takes, as a line for the log.
 std::vector<std::string> timeDecoding();

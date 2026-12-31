@@ -223,7 +223,7 @@ void poll()
         tellCutLabels(rest);
         pause = std::chrono::milliseconds(2500);
     }
-    else if (verb == "tap" || verb == "swipe")
+    else if (verb == "tap" || verb == "swipe" || verb == "phone")
     {
         if (brls::Application::isInputBlocks())
             return;

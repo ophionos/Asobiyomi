@@ -21,7 +21,7 @@ while IFS= read -r file || [ -n "$file" ]; do
         crates/*|vendor/*|Cargo.toml|Cargo.lock|tools/fetch-fixtures.sh) core=true screens=true ;;
         app/suwayomi/*|app/text/*|app/resources/font/scripts/*) pictures=true screens=true ;;
         app/*|tests/screens/*|tools/build-desktop.sh|tools/test-desktop.sh|tools/test-screens.sh) screens=true ;;
-        tools/prepare-script.sh|tools/script-wishes.sh|tools/make-awkward-sites.py|tools/make-big-site.py|tools/make-old-library.py|tools/make-local-files.py) core=true screens=true ;;
+        tools/prepare-script.sh|tools/script-wishes.sh|tools/make-awkward-sites.py|tools/make-big-site.py|tools/make-release.py|tools/make-old-library.py|tools/make-local-files.py) core=true screens=true ;;
         tools/check-prepared.py|tools/share-scripts.py) screens=true ;;
         tools/test-core.sh) core=true ;;
         tools/test-cpp.sh) pictures=true ;;

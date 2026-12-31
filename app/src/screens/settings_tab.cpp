@@ -10,6 +10,8 @@
 #include "../look.hpp"
 #include "../settings.hpp"
 #include "../ui/categories.hpp"
+#include "app_update.hpp"
+#include "backups.hpp"
 #include "categories.hpp"
 #include "diagnostics.hpp"
 #include "downloads.hpp"
@@ -17,6 +19,7 @@
 #include "main_screen.hpp"
 #include "source.hpp"
 #include "stores.hpp"
+#include "tracking.hpp"
 #include "ui/TextFit.hpp"
 
 using namespace brls::literals;
@@ -40,21 +43,7 @@ class TextScreen : public Screen
     {
         brls::Box* box;
         brls::ScrollingFrame* scroll = column(box);
-        // One label for each part, and for ten lines of a long part, so that the focus can walk down.
-        for (size_t from = 0; from < all.size();)
-        {
-            const size_t part = std::min(all.find("\n\n", from), all.size());
-            size_t end        = from;
-            for (int line = 0; line < 10 && end < part; ++line)
-                end = std::min(all.find('\n', end + 1), part);
-            auto* label      = new brls::Label();
-            label->setText(all.substr(from, end - from));
-            label->setFontSize(18);
-            label->setMarginBottom(end == part ? 16 : 8);
-            label->setFocusable(true);
-            box->addView(label);
-            from = end + (end == part ? 2 : 1);
-        }
+        paragraphs(box, all);
         return scroll;
     }
 
@@ -270,6 +259,9 @@ SettingsTab::SettingsTab()
     for (brls::View* row : { static_cast<brls::View*>(forNew), static_cast<brls::View*>(checked), numbers })
         row->setVisibility(brls::Visibility::GONE);
 
+    box->addView(heading("tracking/title"_i18n));
+    box->addView(cell("tracking/accounts"_i18n, "", [] { Screen::open(new AccountsScreen()); }));
+
     box->addView(heading("downloads/title"_i18n));
     box->addView(downloads = cell("downloads/there"_i18n, "", [] { Screen::open(new DownloadsScreen()); }));
     box->addView(number("downloads_megabytes", { 1000, 2000, 5000, 10000, 20000, 50000 }, 5000, megabytes));
@@ -297,6 +289,7 @@ SettingsTab::SettingsTab()
     box->addView(toggle("dates_by_name", true));
 
     box->addView(heading("settings/backups"_i18n));
+    box->addView(cell("backups/open"_i18n, "", [] { Screen::open(new BackupsScreen()); }));
     box->addView(number("backup_hours", { 0, 6, 12, 24, 48, 168 }, 12, [](int hours) { return brls::getStr("settings/backup_every/" + std::to_string(hours)); }));
     box->addView(backups = note(""));
 
@@ -319,6 +312,7 @@ SettingsTab::SettingsTab()
             // Hidden: nothing says so (docs/TESTING.md).
             brls::Application::pushActivity(new DiagnosticsScreen());
         }));
+        box->addView(cell("app_update/title"_i18n, "", [] { Screen::open(new AppUpdateScreen()); }));
         box->addView(cell("settings/licences"_i18n, "", [] { Screen::open(new TextScreen("settings/licences"_i18n, readAll(BRLS_ASSET("licences.txt")))); }));
         box->addView(cell("settings/notices"_i18n, "", [] { Screen::open(new NoticesScreen()); }));
         box->addView(note("settings/note"_i18n));

@@ -1,7 +1,7 @@
 //! Moving a manga to another source: what the user did with its chapters goes to the chapters of another one.
 
 use crate::{now_ms, Chapter, Library, Result};
-use rusqlite::params;
+use rusqlite::{params, OptionalExtension};
 use std::collections::BTreeMap;
 
 /// What one chapter of the new source gets from those of the old one.
@@ -94,15 +94,23 @@ impl Library {
                     read_duration = max(read_duration, excluded.read_duration)",
             )?;
             let mut forget = change.prepare_cached("DELETE FROM history WHERE chapter_id = ?1")?;
+            let mut place = change.prepare_cached("SELECT id FROM history WHERE chapter_id = ?1")?;
+            let mut read = Vec::new();
             for c in all.iter().filter(|c| c.read || c.bookmark || !c.from.is_empty()) {
                 give.execute(params![c.chapter, c.read, c.bookmark])?;
                 for old in &c.from {
                     found.execute([c.chapter, *old])?;
                     if c.first {
                         page.execute([c.chapter, *old])?;
-                        history.execute([c.chapter, *old, to])?;
+                        let place: Option<i64> = place.query_row([old], |r| r.get(0)).optional()?;
+                        read.extend(place.map(|place| (place, c.chapter, *old)));
                     }
                 }
+            }
+            // In the order they were read: of two at the same time, the history takes the one written down last.
+            read.sort();
+            for (_, chapter, old) in read {
+                history.execute([chapter, old, to])?;
             }
             // Or it would be in the history twice.
             for old in all.iter().filter(|c| c.first && !both).flat_map(|c| &c.from) {
@@ -118,6 +126,16 @@ impl Library {
             change.execute("INSERT OR IGNORE INTO manga_category SELECT ?2, category_id FROM manga_category WHERE manga_id = ?1", [from, to])?;
             // Among them what a tracking service knows it as.
             change.execute("INSERT OR IGNORE INTO manga_leftovers SELECT ?2, bytes FROM manga_leftovers WHERE manga_id = ?1", [from, to])?;
+            // The user's list goes on with the new one.
+            let link = if both {
+                "INSERT OR IGNORE INTO manga_track (manga_id, service, remote_id, remote_entry, remote_title, remote_url, remote_total, user_status,
+                    user_read, user_score, user_started_at, user_finished_at, state_pending, remote_private)
+                 SELECT ?2, service, remote_id, remote_entry, remote_title, remote_url, remote_total, user_status, user_read, user_score,
+                    user_started_at, user_finished_at, state_pending, remote_private FROM manga_track WHERE manga_id = ?1"
+            } else {
+                "UPDATE OR IGNORE manga_track SET manga_id = ?2 WHERE manga_id = ?1"
+            };
+            change.execute(link, [from, to])?;
             if !both {
                 change.execute("UPDATE manga SET user_favorite_at = NULL WHERE id = ?1", [from])?;
             }

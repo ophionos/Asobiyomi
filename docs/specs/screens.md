@@ -11,13 +11,15 @@ B always goes back, + asks whether to close the app, - opens the screen's menu. 
 | Browse | Installed sources, by language, and local files | A open, X search all, Y pin, − hide a source, languages |
 | Source | Popular, Latest, Search with filters | A open, X search, Y filter, L and R switch list, − add to the library |
 | Search in all sources | A few results of each source | A open, − add to the library, only pinned sources, only those with results |
-| Manga | Cover, details, chapters | A read, X library, Y one or several chapters, L or R turn their order, A on the author or the genres searches the source, − download, sort, filter, categories, move to another source |
+| Manga | Cover, details, chapters | A read, X library, Y one or several chapters, L or R turn their order, A on the author or the genres searches the source, − download, sort, filter, categories, move to another source, tracking |
 | Downloads | What waits, and what is on the card | A what to do with it, X stop and go on, − sort, all of them |
 | Reader | One page, two pages, or a long strip | L and R turn, ZL and ZR zoom, Y rotate. A opens the menu: L and R another chapter, left and right the page slider, X bookmark |
 | Extensions | Installed, updates, available | A install or update, X search, Y remove |
 | Categories | Their names, in the user's order, and how many manga each has | A rename, move or delete, X add |
 | Source settings | What the extension offers | as the extension defines |
-| Settings | Stores, reader, storage, about | A change |
+| Tracking | A manga at each service: status, chapters, score | A change it, link or unlink it |
+| Backups | Those on the card, newest first; then what is in one, and which extensions are missing | A open, then restore, X make one |
+| Settings | Stores, reader, tracking, storage, about, a new version of the app | A change |
 
 The library's manga of one source are under **Browse > −**, to move them to another source one after the other.
 

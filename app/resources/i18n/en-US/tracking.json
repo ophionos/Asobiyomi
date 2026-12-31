@@ -1,0 +1,65 @@
+{
+  "title": "Tracking",
+  "accounts": "Accounts",
+  "note": "Chapters you finish here are marked in your list at these services. You choose which manga on each manga's page: −, then Tracking.",
+  "not_logged_in": "Not logged in",
+  "user": "Logged in as {}",
+  "ended": "Log in again",
+  "waiting": {
+    "one": "{} manga is not sent yet",
+    "other": "{} manga are not sent yet"
+  },
+  "log_out": "Log out",
+  "log_out_question": "Log out of {}? Your manga stay linked, and nothing changes in your list there.",
+  "logged_in": "Logged in to {} as {}",
+  "login": {
+    "title": "Log in to {}",
+    "address": "1. On your phone, in the same Wi-Fi as this console, open this address in the browser:",
+    "steps": "2. Follow the two steps on the page that opens there. {} asks for your password on its own site. This app never sees it.",
+    "wait": "Waiting for your phone…",
+    "refused": "That didn't work. Copy everything that {} shows, and try again."
+  },
+  "page": {
+    "title": "Log in to {} for Asobiyomi",
+    "open": "Log in to {}",
+    "paste": "Copy what {} shows afterwards, come back to this page, and paste it here:",
+    "button": "Send to the console",
+    "sent": "Sent. Look at your console. If it didn't work, go back and try again."
+  },
+  "not_linked": "Not linked",
+  "facts": "{} · {}",
+  "read": "Chapter {}",
+  "read_of": "Chapter {} of {}",
+  "score": "Score {}",
+  "not_sent": "Not sent yet",
+  "status": {
+    "title": "Status",
+    "reading": "Reading",
+    "completed": "Completed",
+    "on_hold": "On hold",
+    "dropped": "Dropped",
+    "planned": "Planned",
+    "rereading": "Reading again"
+  },
+  "set_read": "Chapters read",
+  "set_score": "Score",
+  "no_score": "No score",
+  "link_other": "Link to another manga",
+  "unlink": "Unlink",
+  "unlink_question": "Stop tracking this manga at {}?",
+  "keep_there": "Unlink only",
+  "remove_there": "Also remove from my list",
+  "search": "Search",
+  "results": "Link to: “{}”",
+  "none": "Nothing found",
+  "none_hint": "The title may be spelled in another way there.",
+  "linked": "Linked. What you read from now on goes into your list.",
+  "kinds": {
+    "manga": "Manga",
+    "one_shot": "One-shot"
+  },
+  "chapters": {
+    "one": "{} chapter",
+    "other": "{} chapters"
+  }
+}
