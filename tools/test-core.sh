@@ -20,6 +20,12 @@ for line in open(sys.argv[1]):
         kind = m["target"]["kind"][0]
         print(crate, name if kind == "test" else f"{name}({kind})", folder, m["executable"])
 P
+# The invented store, made once for all, by the program that was just built: each file would compile it again and wait for the others.
+maker="$(python3 -c '
+import json, sys
+print(next(m["executable"] for m in map(json.loads, open(sys.argv[1])) if m.get("executable") and m["target"]["name"] == "make-test-store"))' "$OUT/built.json")"
+"$maker" fixtures "$OUT/store" > "$OUT/store.txt" 2>&1 || { cat "$OUT/store.txt"; echo "WRONG run tools/fetch-fixtures.sh first"; exit 1; }
+export ASOBI_TEST_STORE="$OUT/store"
 [ -s "$OUT/list" ] || { echo "WRONG no tests were found"; exit 1; }
 
 # The tests of one file, and what they said when they have ended.
