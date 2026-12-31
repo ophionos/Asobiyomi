@@ -1,6 +1,6 @@
 //! Threads for what waits without needing an extension: covers, stores, and the SD card.
 
-use crate::limits::{POOL_STACK, POOL_THREADS};
+use crate::limits::POOL_STACK;
 use crate::network::{stop_with, MakeHost, Stop};
 use crate::{lock, log};
 use asobi_engine::{give_back, Host};
@@ -24,7 +24,7 @@ pub struct Pool {
 }
 
 impl Pool {
-    pub fn new(host: &MakeHost) -> Pool {
+    pub fn new(host: &MakeHost, count: usize) -> Pool {
         let shared: Arc<(Mutex<State>, Condvar)> = Arc::default();
         let start = |_| {
             let (shared, host) = (shared.clone(), host.clone());
@@ -40,8 +40,8 @@ impl Pool {
                 give_back();
             })
         };
-        let threads: Vec<_> = (0..POOL_THREADS).filter_map(|n| start(n).ok()).collect();
-        if threads.len() < POOL_THREADS {
+        let threads: Vec<_> = (0..count).filter_map(|n| start(n).ok()).collect();
+        if threads.len() < count {
             log::line(&format!("only {} threads in the pool", threads.len()));
         }
         Pool { shared, threads: Arc::new(Mutex::new(threads)) }

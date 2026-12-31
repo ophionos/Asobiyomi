@@ -60,6 +60,16 @@ pub fn set_memory_guard(used_bytes: fn() -> usize, limit: usize, most: usize) {
     dexvm_bridge::engine::MOST_BYTES.store(most, std::sync::atomic::Ordering::Relaxed);
 }
 
+fn answer_for_dexvm(response: HttpResponse) -> dexvm::keiyoushi::HttpResp {
+    dexvm::keiyoushi::HttpResp {
+        code: i32::from(response.status),
+        message: "OK".into(),
+        headers: response.headers,
+        body: Some(response.body),
+        final_url: response.final_url,
+    }
+}
+
 fn on_http(req: &dexvm::keiyoushi::HttpData) -> Result<dexvm::keiyoushi::HttpResp, String> {
     let request = HttpRequest {
         method: req.method.clone(),
@@ -71,14 +81,8 @@ fn on_http(req: &dexvm::keiyoushi::HttpData) -> Result<dexvm::keiyoushi::HttpRes
     let response = HOST.with(|h| match h.borrow_mut().as_mut() {
         Some(host) => host.http(&request),
         None => Err("no host is set on this thread".to_string()),
-    })?;
-    Ok(dexvm::keiyoushi::HttpResp {
-        code: i32::from(response.status),
-        message: "OK".into(),
-        headers: response.headers,
-        body: Some(response.body),
-        final_url: response.final_url,
-    })
+    });
+    response.map(answer_for_dexvm)
 }
 
 /// The cookies to send to an address, for pictures that the app fetches itself.
@@ -149,6 +153,11 @@ fn flag(v: &Value, key: &str) -> bool {
 
 fn memo(v: &Value) -> Option<String> {
     v.get("memo").and_then(Value::as_str).map(String::from)
+}
+
+fn pairs(list: &Value) -> Vec<(String, String)> {
+    let pair = |p: &Value| Some((p[0].as_str()?.to_string(), p[1].as_str()?.to_string()));
+    list.as_array().into_iter().flatten().filter_map(pair).collect()
 }
 
 fn malformed(what: &str) -> Error {
@@ -245,6 +254,27 @@ impl Chapter {
 pub struct Page {
     pub image_url: String,
     raw: Value,
+}
+
+impl Page {
+    /// To store it, and to get it back.
+    pub fn to_keep(&self) -> &Value {
+        &self.raw
+    }
+
+    pub fn kept(raw: Value) -> Page {
+        Page { image_url: text(&raw, "imageUrl"), raw }
+    }
+}
+
+/// A page whose picture can be fetched, see [`Extension::prepare_image`].
+#[derive(Clone, Debug)]
+pub struct Prepared {
+    page: Page,
+    /// Not 0: the extension's limit of requests per second is reached. Prepare the page again after so many milliseconds.
+    pub wait: u64,
+    /// What to fetch. None: only the extension can, with [`Extension::image`].
+    pub request: Option<HttpRequest>,
 }
 
 #[derive(Clone, Debug)]
@@ -366,7 +396,7 @@ impl Extension {
     pub fn pages(&self, source: i64, chapter: &Chapter) -> Result<Vec<Page>> {
         let v = self.call("pages", Some(source), json!({ "chapter": chapter.to_json() }))?;
         let pages = v.as_array().ok_or_else(|| malformed("pages"))?;
-        Ok(pages.iter().map(|p| Page { image_url: text(p, "imageUrl"), raw: p.clone() }).collect())
+        Ok(pages.iter().cloned().map(Page::kept).collect())
     }
 
     /// Fetches a page's image through the extension, which may unscramble or decrypt it.
@@ -378,11 +408,44 @@ impl Extension {
         Ok(Image { mime: text(&v, "mime"), bytes })
     }
 
+    /// The first of three steps, so that several pictures can be fetched at once: asks the extension what it would request for a
+    /// page, without sending it. Any thread may then fetch that, and [`Extension::finish_image`] does the rest.
+    pub fn prepare_image(&self, source: i64, page: &Page) -> Result<Prepared> {
+        let v = self.call("prepareImage", Some(source), json!({ "page": page.raw }))?;
+        let mut page = page.clone();
+        page.image_url = text(&v, "imageUrl");
+        page.raw["imageUrl"] = json!(page.image_url);
+        let request = v["request"].as_object().map(|r| HttpRequest {
+            method: "GET".into(),
+            url: r["url"].as_str().unwrap_or_default().into(),
+            headers: pairs(&r["headers"]),
+            body: None,
+            follow: false,
+        });
+        Ok(Prepared { page, wait: v["wait"].as_u64().unwrap_or_default(), request })
+    }
+
+    /// Gives the extension the answer to the prepared request, and returns the finished picture. The bool is false if the extension
+    /// asked for something else this time. The picture is right all the same, but preparing was of no use.
+    pub fn finish_image(&self, source: i64, prepared: &Prepared, answer: Result<HttpResponse, String>) -> Result<(Image, bool)> {
+        if let Some(request) = &prepared.request {
+            // Whoever fetched it counted it, and this thread will free it.
+            memory::take_over(answer.as_ref().map_or(0, |a| a.body.capacity()));
+            let url = request.url.clone();
+            dexvm_bridge::engine::give_answer(dexvm_bridge::engine::Ready { url, answer: answer.map(answer_for_dexvm) });
+        }
+        let image = self.image(source, &prepared.page);
+        let used = !dexvm_bridge::engine::answer_left();
+        image.map(|image| (image, used))
+    }
+
     /// The headers this source sends with every request. Covers need them too.
     pub fn headers(&self, source: i64) -> Result<Vec<(String, String)>> {
         let v = self.call("headers", Some(source), json!({}))?;
-        let pairs = v["headers"].as_array().ok_or_else(|| malformed("headers"))?;
-        Ok(pairs.iter().filter_map(|p| Some((p[0].as_str()?.to_string(), p[1].as_str()?.to_string()))).collect())
+        if !v["headers"].is_array() {
+            return Err(malformed("headers"));
+        }
+        Ok(pairs(&v["headers"]))
     }
 
     /// The source's settings in the order to show them.

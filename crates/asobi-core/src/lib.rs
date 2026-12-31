@@ -32,6 +32,7 @@ mod last_run;
 mod limits;
 pub mod log;
 mod network;
+mod page_loads;
 mod pool;
 mod reading;
 pub mod signature;
@@ -276,6 +277,7 @@ impl Core {
                 blobs.remove(&id);
             }
             let _ = self.event_sender.send(json!({ "id": id, "event": "error", "error": "cancelled" }).to_string());
+            let _ = self.messages.send(Message::Cancelled);
         }
     }
 

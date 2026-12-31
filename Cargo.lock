@@ -108,6 +108,7 @@ dependencies = [
  "dexvm-bridge",
  "image",
  "serde_json",
+ "zip",
 ]
 
 [[package]]

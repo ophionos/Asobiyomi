@@ -108,8 +108,9 @@ impl Host for TestSites {
         if stopped() {
             return Err("cancelled: ".into());
         }
-        if self.store.join("slow").exists() {
-            for _ in 0..100 {
+        // The file may say how many milliseconds.
+        if let Ok(slow) = std::fs::read_to_string(self.store.join("slow")) {
+            for _ in 0..slow.trim().parse().unwrap_or(5000) / 50 {
                 std::thread::sleep(std::time::Duration::from_millis(50));
                 if stopped() {
                     return Err("cancelled: ".into());

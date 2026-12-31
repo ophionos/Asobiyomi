@@ -139,7 +139,7 @@ impl App {
 
     /// What extensions said about pages and covers, which other settings or another version may change.
     fn forget_answers(&mut self) {
-        self.pages.clear();
+        self.lists.clear();
         lock(&self.headers).clear();
     }
 

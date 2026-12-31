@@ -1,6 +1,6 @@
 # W310 Several pages at a time
 
-Status: todo · Size: L · Needs: - · Who: AI, the owner tries it on the console
+Status: doing · Size: L · Needs: - · Who: AI, the owner tries it on the console
 
 ## Goal
 

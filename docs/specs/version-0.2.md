@@ -23,8 +23,8 @@ downloads, swap them: neither needs the other.
 ## Risks
 
 - **It is a lot.** If it takes too long, W311 stops after any of its points, and 0.2 is released with what is done.
-- **Several pages at a time (W310)** changes how extensions fetch pictures. It rests on an idea that nobody has tried yet. If it fails,
-  pages load as they do today.
+- **Several pages at a time (W310)** changes how extensions fetch pictures. It works with the four extensions of the tests. Others may
+  surprise us: then their pages load one by one, as before.
 - **The database changes for the first time** since people use it. A copy is made first and tests start from 0.1's version, but no update of
   a real library has been tried.
 - **An extension does one thing at a time.** Downloads, updates and reading from the same source wait for each other. Reading must go

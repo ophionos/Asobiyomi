@@ -4,6 +4,7 @@
 
 #include <malloc.h>
 
+#include <array>
 #include <chrono>
 #include <cmath>
 #ifdef __SWITCH__
@@ -101,6 +102,18 @@ class FromCore : public Backend
             });
     }
     std::string pageName(std::int64_t chapter, int index) override { return images::page(chapter, index); }
+    void ahead(std::int64_t chapter, int from, int count) override
+    {
+        const std::array<std::int64_t, 3> now { chapter, from, count };
+        if (now == wanted)
+            return;
+        wanted = now;
+        // The core lets it take the place of the last one, and what both want goes on loading.
+        if (count > 0)
+            loading = requests.send({ { "request", "ahead" }, { "chapter", chapter }, { "from", from }, { "count", count } }, [](const Json&) {});
+        else
+            requests.cancel(loading);
+    }
     void save(const Progress& p) override
     {
         core::log(fmt::format("progress: chapter {} page {}{}", p.chapter, p.page, p.finished ? ", finished" : ""));
@@ -119,6 +132,8 @@ class FromCore : public Backend
     }
 
     core::Requests requests;
+    std::array<std::int64_t, 3> wanted {};
+    uint64_t loading = 0;
 };
 
 words::Problem problem(const ReaderError& error)

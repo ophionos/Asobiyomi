@@ -135,3 +135,10 @@ Coomer's site sends its whole catalogue at once, and four million objects piled 
 cleans up while a request runs. Native code in dexvm holds objects that nobody else sees, so whatever was there when such code
 calls the extension stays, except for the parts that say what they hold (JSON and coroutines, `run_open`). An extension that still needs more than
 half of all memory gets an error, and the app goes on.
+
+**D38. A page is loaded in three steps.** (2026-12-31) An extension runs on one thread and waited there for each picture, so pages came
+one by one. Now it says what it would request (the call ends at that point, unnoticed by the extension's code), a thread of ours
+fetches it, and the extension runs again with the answer and finishes the picture. Its limit of requests per second counts the first run
+only. If the second run asks for another address, the picture comes from that one, and the source loads one by one from then on.
+Which page is next is decided in one place, `crates/asobi-core/src/page_loads.rs`. HTTP/2 stays out: each thread has its own connection, so
+it could only help with a shared one, and a trial with 20 comic pages varied more from run to run than between the two.

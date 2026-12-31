@@ -2,17 +2,13 @@
 
 The handoff note. Every session reads it first and updates it last. Keep it under 50 lines: overwrite, don't append.
 
-**Stage:** 2, first usable version. **Now:** W218, the first run on a real Switch (the owner). **Next:** W216, the release.
-
-**Only defects go into 0.1** (D36): refinements wait for W300. Everything planned for 0.1 is built.
+**Stage:** 2, first usable version. **0.1:** built, only defects go in (D36); W218, the run on a real Switch, and W216, the release, are open.
+**0.2:** has begun on its own branch, on top of 0.1. W310 is built. **Next:** W308.
 
 ## Last session (2026-12-30 and 31)
 
-- W208 to W215: every screen, the reader as pages and as a strip, library, history, settings of a source.
-- W217: unscrambling takes less than a third of the time. A survey tool tells which extensions of a store don't work.
-- W219: crash reports, a way out of crashes at every start, a warning from the Album, a user guide, the notices of all libraries, and
-  `tools/release.sh`, which packs a release.
-- W220: a review of all the code. 18 mistakes repaired, two of them crashes.
+- W310: a chapter's pages load several at a time (D38), 15 ahead onto the card, and a chapter opens again without asking the site.
+- W208 to W220: every screen, crash reports, the user guide, faster unscrambling, the release's packing, and a review of all the code.
 - W221: a second look at the screens: "Try again" nearly everywhere, and ZL and ZR leap through lists. W222: realistic content and MangaDex's real catalogue. A chapter comes once, in a language the user chose (D32).
 - W223: MangaDex accepts only TLS 1.3, and the Switch app ended at 1.2. The first finding on a console, repaired in 0.0.6 (D33).
 - W224 to W226, from what the owner found and asked for: AVIF, a web page in place of a picture, tabs in the title bar, a limit for the
@@ -24,6 +20,7 @@ The handoff note. Every session reads it first and updates it last. Keep it unde
 
 ## Not proven yet
 
+- W310 on a console: whether pages really come faster, five fetches at once over its Wi-Fi, and memory from the Album.
 - Most things on a real console (it starts, and installs an extension over HTTPS): speed, memory limits, sites, sleep, closing the app, drawing with deko3d, the system's own font,
   a real power cut, a real touch screen, the crash report, and whether threads on the other two cores help.
 - Live sites, except MangaDex's lists on a PC and in the emulator (not its pictures), and any extension except the four in the tests.

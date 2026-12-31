@@ -39,6 +39,7 @@ in `switch/` set up threads and system services.
 | Core | Takes requests, owns the database, sends events |
 | One for each open extension, at most 4 | Runs it |
 | Pool (4) | Covers, stores, files on the card |
+| Pages (5, from the Album 2) | Fetch pages for the extensions (D38) |
 | Image workers (2) | Decode and scale pages |
 
 Memory is asked for through `crates/asobi-engine/src/memory.rs` (D30). A thread calls `give_back` before it ends. A thread that has ended must be joined: the Switch frees its stack only then.
@@ -57,6 +58,7 @@ Over a game an app has about 3.2 GB; from the Album about 260 MB. First budgets,
 | Covers | 32 MB |
 | Each opened extension | cleans up after 48 MB more, also in the middle of a request (D37). Half of all memory at most |
 | Opened extensions kept at once | 4, the least used is closed |
+| Pages between their fetch and their extension | 5, from the Album 2, each as large as its file |
 
 ## Between C++ and Rust
 

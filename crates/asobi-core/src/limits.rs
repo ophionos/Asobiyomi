@@ -33,6 +33,14 @@ pub fn covers_and_pages(all: u64) -> (u64, u64) {
     let covers = (all / 10 * 3).min(300 * MB as u64);
     (covers, all - covers)
 }
+/// Pages fetched at once, each held in memory until its extension has finished it.
+pub fn pages_at_once(all: usize) -> usize {
+    if (1..LITTLE_MEMORY).contains(&all) { 2 } else { 5 }
+}
+/// So many of a chapter come before more are fetched at once than this.
+pub const PAGES_AT_FIRST: usize = 3;
+/// When a page fails, an older list than this may be to blame: some sources give addresses that end after a while.
+pub const PAGE_LIST_OLD: std::time::Duration = std::time::Duration::from_secs(5 * 60);
 /// Chapters whose list of pages stays in memory.
 pub const PAGE_LISTS: usize = 20;
 /// History entries sent at once.

@@ -10,19 +10,19 @@ console differ: a controller, a large screen, one program at a time, and an SD c
 
 | What | Mihon | We, in 0.1 | Plan |
 |---|---|---|---|
-| Pages fetched at once | 3, then up to 5, the page on screen first | **1 for each source** | W310 |
-| How far ahead | The whole chapter, then the next one | 3 pages, then 2 of the next chapter | W310 |
-| A chapter's list of pages | Kept on disk when the chapter closes | The last 20, until the app closes | W310 |
+| Pages fetched at once | 3, then up to 5, the page on screen first | 1 for each source | Done: the same as Mihon (W310) |
+| How far ahead | The whole chapter, then the next one | 3 pages, then 2 of the next chapter | Done: 15 pages, then 2 of the next chapter (W310) |
+| A chapter's list of pages | Kept on disk when the chapter closes | The last 20, until the app closes | Done: on the card, with the pages (W310) |
 | Answers of sites | 5 MB on disk | 8 MB in memory, until the extension closes | W308 |
 | A manga that was open before | Shows what is stored; asks the site only when told, or if something is missing | Shows what is stored, but **asks the site at each visit** | W308 |
 | Library updates | 5 sources at once, the one with the most manga first, one manga at a time in each | None yet | W303, with at most 4 |
 | Search in all sources | 5 at once | 4 at once | - |
 | Downloads | 5 sources and 5 pages at once | None yet | W301, after W310 |
 | Library's counts | Counted at each look | Kept up to date by the database (W203) | Ours should be faster |
-| HTTP/2 | Yes | No: curl is built without it | Measure in W310, then decide |
+| HTTP/2 | Yes | No: curl is built without it | Left out: a trial showed no clear gain (D38) |
 
-The first row matters most. An extension runs on one thread, and that thread also waits for the picture. With a site that takes one
-second for a page, 20 pages take 20 seconds here and about 5 in Mihon. This is arithmetic from the code, not a measurement.
+The first row matters most. With an invented site that takes half a second for a picture, 20 pages took 10.1 seconds in 0.1, and take 2.5
+now (on a PC).
 
 ## Reading
 

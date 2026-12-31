@@ -13,5 +13,6 @@ serde_json = { version = "1", features = ["preserve_order"] }
 base64 = "0.22"
 
 [dev-dependencies]
+zip = { version = "8.6", default-features = false, features = ["deflate-flate2"] }
 asobi-testsites = { path = "../asobi-testsites" }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }

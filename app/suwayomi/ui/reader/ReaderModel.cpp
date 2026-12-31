@@ -21,6 +21,7 @@ ReaderOptions readerOptionsFrom(const core::RuntimeProfile& profile, const core:
     ReaderOptions options;
     options.prefetchBehind = profile.prefetchBehind;
     options.prefetchAhead = profile.prefetchAhead;
+    options.pagesAheadOnCard = profile.pagesAheadOnCard;
     options.nextChapterPages = profile.nextChapterPrefetchPages;
     options.backgroundPrefetch = profile.backgroundPrefetch;
     options.maxZoom = profile.maxZoom;
@@ -111,6 +112,7 @@ void ReaderModel::retry() {
 
 void ReaderModel::park() {
     leaveChapter();
+    backend_.ahead(chapter_.id, 0, 0);
     nextCancel_.cancel();
     if (next_) {
         for (Slot& slot : next_->slots) {
@@ -312,6 +314,7 @@ void ReaderModel::updateWindow() {
             sharpenSpread(slot, chapter_.id, i, priority);  // e.g. a spread prefetched with the next chapter
         }
     }
+    backend_.ahead(chapter_.id, centre + 1, options_.pagesAheadOnCard);
     if (options_.backgroundPrefetch && options_.nextChapterPages > 0 &&
         core::nearChapterEnd(centre, count, options_.prefetchAhead) && !next_ && nextChapter() != nullptr) {
         requestNext();

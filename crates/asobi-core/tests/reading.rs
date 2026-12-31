@@ -400,3 +400,118 @@ fn other_settings_ask_for_a_page_again() {
     app.ok("set_preference", json!({ "source": source, "key": "dataSaverV5_en", "value": true }));
     assert_eq!(app.error("image", page), "offline");
 }
+
+/// An extension with the first chapter of its first manga: where to ask for pages.
+fn opened(name: &str, package: &str) -> (App, Value) {
+    let app = App::new(name);
+    app.ok("add_store", json!({ "url": ADDRESS }));
+    assert_eq!(app.install(package)["event"], "done");
+    let sources = app.ok("sources", json!({}))["sources"].clone();
+    let source = sources.as_array().unwrap().iter().find(|s| s["language"] == "en" || package == JUMP).unwrap()["id"].clone();
+    let manga = app.ok("browse", json!({ "source": source, "list": "popular" }))["manga"][0]["id"].clone();
+    let chapter = app.ok("manga", json!({ "id": manga, "refresh": true }))["next"]["id"].clone();
+    app.ok("pages", json!({ "chapter": chapter }));
+    (app, chapter)
+}
+
+impl App {
+    fn slow(&self, milliseconds: u32) {
+        std::fs::write(self.dir.join("test-sites/slow"), milliseconds.to_string()).unwrap();
+    }
+
+    fn page(&self, chapter: &Value, index: usize) -> u64 {
+        self.core.request(&json!({ "request": "image", "kind": "page", "chapter": chapter, "index": index }).to_string())
+    }
+
+    /// The last events of these requests, in the order they came.
+    fn all(&self, mut asked: Vec<u64>) -> Vec<Value> {
+        let (started, mut came) = (Instant::now(), Vec::new());
+        while !asked.is_empty() {
+            assert!(started.elapsed() < Duration::from_secs(60), "no event came for {asked:?}");
+            while let Some(e) = self.core.next_event() {
+                let e: Value = serde_json::from_str(&e).unwrap();
+                if let Some(at) = asked.iter().position(|id| e["id"] == *id) {
+                    asked.remove(at);
+                    came.push(e);
+                }
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        came
+    }
+}
+
+/// One after the other they took 10.1 and 10.5 seconds (W310).
+#[test]
+fn twenty_pages_of_a_slow_site() {
+    for package in [PILL, JUMP] {
+        let (app, chapter) = opened("twenty", package);
+        app.slow(500);
+        let started = Instant::now();
+        let asked: Vec<_> = (0..20).map(|i| app.page(&chapter, i)).collect();
+        let came = app.all(asked.clone());
+        let took = started.elapsed();
+        println!("20 pages of {package}, half a second each: {took:?}");
+        assert!(came.iter().all(|e| e["event"] == "image"), "{came:?}");
+        assert!(took < Duration::from_millis(3300), "{took:?}");
+        let first: Vec<_> = came[..3].iter().map(|e| e["id"].as_u64().unwrap()).collect();
+        assert!(asked[..3].iter().all(|id| first.contains(id)), "the first ones come first");
+    }
+}
+
+#[test]
+fn pages_wait_on_the_card_and_the_chapter_opens_without_the_site() {
+    let (app, chapter) = opened("ahead", JUMP);
+    app.slow(200);
+    let ahead = |from: usize| app.core.request(&json!({ "request": "ahead", "chapter": chapter, "from": from, "count": 8 }).to_string());
+    // The second takes the place of the first. A page that is on its way comes once, for both who want it.
+    let (first, second) = (ahead(0), ahead(2));
+    let now = app.page(&chapter, 3);
+    let came = app.all(vec![first, now, second]);
+    let ends: Vec<_> = came.iter().map(|e| e["error"].as_str().or(e["event"].as_str()).unwrap()).collect();
+    assert_eq!(ends, ["cancelled", "image", "done"], "{came:?}");
+    let pages: Vec<_> = (2..10).map(|i| app.image(json!({ "kind": "page", "chapter": chapter, "index": i }))).collect();
+    std::thread::sleep(Duration::from_millis(300));
+    std::fs::write(app.dir.join("test-sites/offline"), "").unwrap();
+    let app = app.restart();
+    assert_eq!(app.ok("pages", json!({ "chapter": chapter }))["count"], 40);
+    for (i, page) in pages.iter().enumerate() {
+        assert!(app.image(json!({ "kind": "page", "chapter": chapter, "index": i + 2 })) == *page);
+    }
+    assert_eq!(app.error("image", json!({ "kind": "page", "chapter": chapter, "index": 30 })), "offline");
+    // A failure doesn't keep it from ending.
+    assert_eq!(app.ok("ahead", json!({ "chapter": chapter, "from": 20, "count": 5 }))["event"], "done");
+}
+
+/// The list on the card names addresses that have ended.
+#[test]
+fn an_old_list_is_asked_for_again() {
+    let (app, chapter) = opened("old-list", PILL);
+    std::thread::sleep(Duration::from_millis(300));
+    let app = {
+        let folder = app.dir.join("cache/pages");
+        let files = std::fs::read_dir(folder).unwrap().flat_map(|f| std::fs::read_dir(f.unwrap().path()).unwrap());
+        let list = files.map(|f| f.unwrap().path()).find(|p| std::fs::read(p).unwrap().starts_with(b"[")).unwrap();
+        let text = std::fs::read_to_string(&list).unwrap();
+        std::fs::write(&list, text.replace("https://", "https://gone.invalid/")).unwrap();
+        app.restart()
+    };
+    app.ok("pages", json!({ "chapter": chapter }));
+    let came = app.all((0..6).map(|i| app.page(&chapter, i)).collect());
+    assert!(came.iter().all(|e| e["event"] == "image"), "{came:?}");
+}
+
+#[test]
+fn a_page_that_is_wanted_again_comes() {
+    let (app, chapter) = opened("again", PILL);
+    app.slow(200);
+    for _ in 0..5 {
+        let asked: Vec<_> = (0..8).map(|i| app.page(&chapter, i)).collect();
+        std::thread::sleep(Duration::from_millis(50));
+        asked.iter().for_each(|id| app.core.cancel(*id));
+    }
+    let two = vec![app.page(&chapter, 0), app.page(&chapter, 0)];
+    let started = Instant::now();
+    assert!(app.all(two).iter().all(|e| e["event"] == "image"));
+    assert!(started.elapsed() < Duration::from_millis(900), "{:?}", started.elapsed());
+}

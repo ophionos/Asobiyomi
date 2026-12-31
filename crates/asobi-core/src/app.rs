@@ -2,8 +2,9 @@
 
 use crate::cache::Cache;
 use crate::last_run::{LastRun, HEALTHY};
-use crate::limits::{covers_and_pages, LITTLE_MEMORY, ON_CARD};
+use crate::limits::{covers_and_pages, LITTLE_MEMORY, ON_CARD, POOL_THREADS};
 use crate::network::{MakeHost, Real, Stop, TestSites};
+use crate::page_loads::{List, Loads};
 use crate::pool::Pool;
 use crate::stores::Offer;
 use crate::workers::Workers;
@@ -24,6 +25,8 @@ pub(crate) type Then = Box<dyn FnOnce(&mut App) + Send>;
 pub(crate) enum Message {
     Request(Reply, String),
     Then(Then),
+    /// Some request was. Its pages may make room for others.
+    Cancelled,
     Quit,
 }
 
@@ -52,7 +55,8 @@ pub(crate) struct App {
     /// What each store offered last.
     pub(crate) offers: Vec<(String, Vec<Offer>)>,
     /// The pages of the chapters opened last, newest at the end.
-    pub(crate) pages: Vec<(i64, Pages)>,
+    pub(crate) lists: Vec<List>,
+    pub(crate) loads: Loads,
     /// The headers each source wants for its covers.
     pub(crate) headers: Arc<Mutex<HashMap<i64, Vec<(String, String)>>>>,
 }
@@ -91,10 +95,13 @@ pub(crate) fn run(inbox: Receiver<Message>, to_self: Sender<Message>, dir: &Path
         match message {
             Message::Request(reply, text) => app.request(reply, &text),
             Message::Then(then) => then(&mut app),
+            Message::Cancelled => app.load_pages(),
             Message::Quit => break,
         }
     }
+    app.loads.stop();
     app.workers.close();
+    app.loads.pool.close();
     app.pool.close();
     // What those had to say before they ended, such as a finished installation.
     for message in inbox.try_iter() {
@@ -151,7 +158,8 @@ impl App {
             dir: dir.into(),
             platform,
             workers: Workers::new(host.clone(), (platform.memory_total)()),
-            pool: Pool::new(&host),
+            pool: Pool::new(&host, POOL_THREADS),
+            loads: Loads::new(&host, (platform.memory_total)()),
             back,
             host,
             test: None,
@@ -164,7 +172,7 @@ impl App {
             settings,
             sources: HashMap::new(),
             offers: Vec::new(),
-            pages: Vec::new(),
+            lists: Vec::new(),
             headers: Arc::default(),
         };
         app.load_extensions();

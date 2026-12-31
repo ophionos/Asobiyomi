@@ -14,17 +14,19 @@
 //! | `pages` with `chapter` | `pages` with `count`, and `chapter`, `previous`, `next`, `manga` |
 //! | `progress` with `chapter`, `page`, `finished`, `seconds` | `done` |
 //! | `image` with `kind`: `cover` and `manga`; `page`, `chapter` and `index`; or `icon` and `package`. `fresh`: not from the card | `image` with data |
+//! | `ahead` with `chapter`, `from`, `count`: loads pages onto the card, in place of the last such request | `done` |
 //!
 //! `manga` holds what is stored about it, its `chapters` in the order to show them, and `next`: the chapter to continue with.
 
 use crate::following::{next_chapter, step, Languages};
-use crate::app::{App, Pages};
+use crate::app::App;
 use crate::cache::{key, Cache};
-use crate::limits::{HISTORY, PAGE_LISTS};
+use crate::limits::HISTORY;
 use crate::network::{get, Stop};
+use crate::page_loads::Place;
 use crate::{chapter_names, lock, log, Fail, Reply};
 use asobi_db::{Chapter, ChapterInfo, Manga, MangaInfo};
-use asobi_engine::Error;
+use asobi_engine::{Error, Page};
 use serde_json::{json, Value};
 use std::cmp::Ordering::Equal;
 use std::sync::Arc;
@@ -139,18 +141,10 @@ struct Keep {
 
 impl Keep {
     fn end(self, reply: &Reply, result: Result<Vec<u8>, Fail>) {
-        let bytes = match result {
-            Ok(bytes) if !bytes.is_empty() => bytes,
-            Ok(_) => return reply.error("empty"),
+        let bytes = match result.and_then(picture) {
+            Ok(bytes) => bytes,
             Err(fail) => return reply.fail(&fail),
         };
-        if let Some(start) = strange_start(&bytes) {
-            log::line(&format!("not a picture we know ({} bytes): {start}", bytes.len()));
-        }
-        // Not kept, or it would come back the next time.
-        if is_text(&bytes) {
-            return reply.error("not_a_picture");
-        }
         reply.data("image", bytes.clone());
         // Not on this thread: it may be an extension's, and the card is slow.
         asobi_engine::hand_over(bytes.capacity());
@@ -218,6 +212,13 @@ impl App {
                 let chapters: Vec<i64> = r["chapters"].as_array().into_iter().flatten().filter_map(Value::as_i64).collect();
                 done(self.library(|l| l.set_read(&chapters, r["on"] == true)), &reply);
             }
+            "ahead" => match self.stored_chapter(id("chapter")) {
+                Ok((chapter, manga)) => {
+                    let place = self.place(chapter, &manga);
+                    self.ahead(reply, place, id("from").max(0) as usize, id("count").max(0) as usize);
+                }
+                Err(fail) => reply.fail(&fail),
+            },
             "library" => {
                 let facts = self.library_facts(r);
                 reply.end("library", facts);
@@ -369,31 +370,33 @@ impl App {
             Ok(found) => found,
             Err(fail) => return reply.fail(&fail),
         };
-        if let Some((_, pages)) = self.pages.iter().find(|(c, _)| *c == id) {
-            facts["count"] = pages.len().into();
+        if let Some(list) = self.list(id) {
+            facts["count"] = list.pages.len().into();
             return reply.send("pages", facts);
         }
-        let back = self.back.clone();
-        self.workers.run(&package, reply.stop.clone(), move |extension| {
-            let pages = extension.map_err(Error::clone).and_then(|e| e.pages(manga.source, &chapter_for_source(&chapter.info)));
-            match pages {
-                Err(e) => reply.fail(&e.into()),
-                Ok(pages) if pages.is_empty() => reply.error("empty"),
-                Ok(pages) => back.run(move |app| {
+        let place = self.place(chapter, &manga);
+        let (workers, back, cache) = (self.workers.clone(), self.back.clone(), self.pages_on_card.clone());
+        let (key, source, info) = (place.list_key(), place.source, place.info.clone());
+        self.pool.run(reply.stop.clone(), move |_| {
+            let end = move |reply: Reply, pages: Vec<Page>, new: bool| {
+                back.run(move |app| {
                     facts["count"] = pages.len().into();
-                    app.keep_pages(id, Arc::new(pages));
+                    app.keep_list(&place, Arc::new(pages), new);
                     reply.send("pages", facts);
-                }),
+                });
+            };
+            let kept = cache.get(&key).and_then(|b| serde_json::from_slice::<Vec<Value>>(&b).ok()).filter(|l| !l.is_empty());
+            if let Some(list) = kept {
+                return end(reply, list.into_iter().map(Page::kept).collect(), false);
             }
+            workers.run(&package, reply.stop.clone(), move |extension| {
+                match extension.map_err(Error::clone).and_then(|e| e.pages(source, &info)) {
+                    Err(e) => reply.fail(&e.into()),
+                    Ok(pages) if pages.is_empty() => reply.error("empty"),
+                    Ok(pages) => end(reply, pages, true),
+                }
+            });
         });
-    }
-
-    fn keep_pages(&mut self, chapter: i64, pages: Pages) {
-        self.pages.retain(|(c, _)| *c != chapter);
-        if self.pages.len() >= PAGE_LISTS {
-            self.pages.remove(0);
-        }
-        self.pages.push((chapter, pages));
     }
 
     fn image(&mut self, reply: Reply, r: &Value) {
@@ -406,7 +409,10 @@ impl App {
             Some("page") => {
                 let index = r["index"].as_u64().unwrap_or_default() as usize;
                 match self.stored_chapter(r["chapter"].as_i64().unwrap_or_default()) {
-                    Ok((chapter, manga)) => self.page(reply, chapter, manga, index, fresh),
+                    Ok((chapter, manga)) => {
+                        let place = self.place(chapter, &manga);
+                        self.page(reply, place, index, fresh);
+                    }
                     Err(fail) => reply.fail(&fail),
                 }
             }
@@ -460,44 +466,23 @@ impl App {
         });
     }
 
-    fn page(&mut self, reply: Reply, c: Chapter, m: Manga, index: usize, fresh: bool) {
-        let source = m.source;
-        // Other settings may mean other pictures. An update rarely does, and what was read offline should stay readable.
-        let settings = self.package_of(source).map(|p| self.workers.preferences(&p)).unwrap_or_default();
-        let name = key(&["page", &source.to_string(), &settings, &c.info.url, &index.to_string()]);
-        let pages = self.pages.iter().find(|(id, _)| *id == c.id).map(|(_, p)| p.clone());
-        let package = self.package_of(source);
-        let (workers, back) = (self.workers.clone(), self.back.clone());
-        from_card(self, &self.pages_on_card, reply, name, fresh, move |reply, keep| {
-            let package = match package {
-                Ok(package) => package,
-                Err(fail) => return reply.fail(&fail),
-            };
-            workers.run(&package, reply.stop.clone(), move |extension| {
-                let image = extension.map_err(Error::clone).and_then(|e| {
-                    let pages = match pages.filter(|_| !fresh) {
-                        Some(pages) => pages,
-                        // Addresses can expire: a second try asks for new ones.
-                        None => {
-                            let pages = Arc::new(e.pages(source, &chapter_for_source(&c.info))?);
-                            let (id, copy) = (c.id, pages.clone());
-                            back.run(move |app| app.keep_pages(id, copy));
-                            pages
-                        }
-                    };
-                    let page = pages.get(index).ok_or_else(|| Error::new("source", "the chapter has fewer pages now"))?;
-                    e.image(source, page)
-                });
-                let image = image.map(|i| i.bytes).map_err(Fail::from);
-                if let Err(fail) = &image {
-                    if fail.code != "cancelled" {
-                        log::line(&format!("page {} not shown: {} {}", index + 1, fail.code, fail.detail));
-                    }
-                }
-                keep.end(&reply, image);
-            });
-        });
+    fn place(&self, c: Chapter, m: &Manga) -> Place {
+        let package = self.package_of(m.source);
+        let settings = package.as_ref().map(|p| self.workers.preferences(p)).unwrap_or_default();
+        Place { chapter: c.id, info: Arc::new(chapter_for_source(&c.info)), source: m.source, package, settings }
     }
+}
+
+/// What a source sent, if it is a picture.
+pub(crate) fn picture(bytes: Vec<u8>) -> Result<Vec<u8>, Fail> {
+    if bytes.is_empty() {
+        return Err(Fail::new("empty"));
+    }
+    if let Some(start) = strange_start(&bytes) {
+        log::line(&format!("not a picture we know ({} bytes): {start}", bytes.len()));
+    }
+    // Not kept, or it would come back the next time.
+    if is_text(&bytes) { Err(Fail::new("not_a_picture")) } else { Ok(bytes) }
 }
 
 /// The first bytes of something that is none of the formats the app shows, for the log.
@@ -569,7 +554,7 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("asobi-sent-{}", std::process::id()));
         let (events, sent) = std::sync::mpsc::channel();
         let host: crate::network::MakeHost = std::sync::Arc::new(|| Box::<crate::network::TestSites>::default());
-        let (cache, pool, blobs) = (Cache::new(&folder, 1 << 30), crate::pool::Pool::new(&host), crate::Blobs::default());
+        let (cache, pool, blobs) = (Cache::new(&folder, 1 << 30), crate::pool::Pool::new(&host, 4), crate::Blobs::default());
         let before = asobi_engine::thread_memory();
         for id in 0..50 {
             let reply = Reply { id, stop: Stop::default(), open: Default::default(), events: events.clone(), blobs: blobs.clone() };

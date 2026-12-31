@@ -43,6 +43,10 @@ impl Cache {
         std::fs::read(self.path(key)).ok().filter(|b| !b.is_empty())
     }
 
+    pub fn has(&self, key: &str) -> bool {
+        self.path(key).metadata().is_ok_and(|m| m.len() > 0)
+    }
+
     /// Never waits for the card to confirm: a damaged image is fetched again.
     pub fn put(&self, key: &str, bytes: &[u8]) -> std::io::Result<()> {
         let path = self.path(key);

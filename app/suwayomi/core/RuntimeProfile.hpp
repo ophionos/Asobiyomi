@@ -24,6 +24,7 @@ struct RuntimeProfile {
 
     int prefetchBehind = 1;  // pages
     int prefetchAhead = 3;
+    int pagesAheadOnCard = 15;  // these are only stored, not decoded
     int nextChapterPrefetchPages = 2;
     bool backgroundPrefetch = true;
     int webtoonTilesAround = 4;  // rows of tiles above and below the screen
@@ -51,6 +52,7 @@ inline RuntimeProfile profileFor(std::uint64_t totalMemory) {
     p.maxDecodeScale = p.maxZoom = 2.0f;
     p.decodeThreads = 1;
     p.prefetchAhead = 1;
+    p.pagesAheadOnCard = 5;
     p.nextChapterPrefetchPages = 0;
     p.backgroundPrefetch = false;
     p.webtoonTilesAround = p.stripScreensAhead = p.stripZoomPages = 1;

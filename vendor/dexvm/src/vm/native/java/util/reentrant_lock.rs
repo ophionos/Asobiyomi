@@ -17,6 +17,7 @@ pub(crate) fn reentrant_lock_lock(vm: &mut Vm, args: &[JValue]) -> R {
         return Err(npe(vm));
     };
     *locked = true;
+    vm.note_lock(args[0]);
     Ok(JValue::Null)
 }
 

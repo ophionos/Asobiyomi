@@ -25,6 +25,7 @@ struct ReaderOptions {
     core::ImageSize screen{1280, 720};  // the screen in real pixels: pages decode for it (core::decodeBoxFor)
     int prefetchBehind = 1;             // RuntimeProfile::prefetchBehind
     int prefetchAhead = 3;              // RuntimeProfile::prefetchAhead
+    int pagesAheadOnCard = 0;           // RuntimeProfile::pagesAheadOnCard
     int nextChapterPages = 2;           // RuntimeProfile::nextChapterPrefetchPages
     bool backgroundPrefetch = true;     // RuntimeProfile::backgroundPrefetch: the next chapter's pages near the end
     float maxZoom = 4.0f;               // RuntimeProfile::maxZoom (WP-13)

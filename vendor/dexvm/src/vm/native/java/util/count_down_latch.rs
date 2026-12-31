@@ -71,6 +71,7 @@ pub(crate) fn semaphore_release(vm: &mut Vm, args: &[JValue]) -> R {
         return Err(npe(vm));
     };
     *slot += 1;
+    vm.note_unlock(args[0]);
     Ok(JValue::Null)
 }
 pub(crate) fn semaphore_try_acquire(vm: &mut Vm, args: &[JValue]) -> R {
@@ -79,6 +80,7 @@ pub(crate) fn semaphore_try_acquire(vm: &mut Vm, args: &[JValue]) -> R {
     };
     if *slot > 0 {
         *slot -= 1;
+        vm.note_lock(args[0]);
         Ok(JValue::Int(1))
     } else {
         Ok(JValue::Int(0))
