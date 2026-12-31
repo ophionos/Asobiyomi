@@ -42,7 +42,7 @@ jobs:
       - name: Tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xvfb xdotool imagemagick tesseract-ocr tesseract-ocr-eng mesa-vulkan-drivers libgl1-mesa-dri python3-pil llvm-18 libicu74 libpulse0
+          sudo apt-get install -y --no-install-recommends xvfb xdotool imagemagick tesseract-ocr tesseract-ocr-eng mesa-vulkan-drivers libgl1-mesa-dri python3-pil llvm-18 libicu74 libpulse0 libcurl4-openssl-dev
       - run: tools/fetch-fixtures.sh
       - name: The diagnostics
         run: tools/run-emulator.sh built/asobiyomi.nro built/asobiyomi.elf

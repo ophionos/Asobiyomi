@@ -98,7 +98,7 @@ run_once() {
     local name=$1 press=$2 before shown=
     before=$(said '^core stopped')
     # When to take the picture: with tests the first screen is gone at once, so once they are under way.
-    local moment='^interface ready' ; [ "$MODE" = starts ] || moment='^ 20 pages'
+    local moment='^screen library' ; [ "$MODE" = starts ] || moment='^ 20 pages'
     [ "$MODE" != screens ] || moment='^never'
     [[ "$MODE" != network && "$MODE" != live ]] || moment='^(FAILED|OK)'
     local moments=$(said "$moment")
