@@ -1,6 +1,6 @@
 # W228 The logo
 
-Status: doing · Size: S · Needs: - · Who: AI, asked for by the owner
+Status: done · Size: S · Needs: - · Who: AI, asked for by the owner
 
 ## Goal
 
@@ -17,7 +17,7 @@ The app has its own icon in the Homebrew Menu, not the default one.
 
 ## Done when
 
-- [ ] `switch/check-nro.py` finds exactly our icon in the built app
+- [x] `switch/check-nro.py` finds exactly our icon in the built app
 
 ## Good to know
 
@@ -26,3 +26,7 @@ The app has its own icon in the Homebrew Menu, not the default one.
 
 ## Result
 
+Done as described. The build on GitHub found our icon in `asobiyomi.nro`, and the tests on a PC pass.
+
+Not tested: how it looks in the Homebrew Menu on a real Switch. Not checked: whether another project has a similar logo, which belongs
+to the check of the name before the repository goes public.
