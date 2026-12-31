@@ -12,12 +12,14 @@
 //! | `incognito`, perhaps with `on`: `progress` writes nothing, and the log has no names | `incognito` with `on` |
 //! | `space`; `clear_cache` | `space` with bytes of `covers` and `pages`; `done` |
 //!
-//! extensions.rs, reading.rs, categories.rs, backups.rs, downloads.rs and updates.rs list the rest.
+//! extensions.rs, reading.rs, categories.rs, backups.rs, downloads.rs and updates.rs list the rest. local_source.rs answers some of them for
+//! the reader's own files.
 //!
 //! Any request can end in `error` with a code in `error`, and sometimes `detail`: words from an extension or a site. Codes:
 //! `bad_request`, `unknown_request`, `busy`, `cancelled`, `no_thread`, `storage`, `no_library`, `not_found`, `not_a_backup`, `old_backup`; from the network
 //! `offline`, `no_such_site`, `certificate`, `clock`, `timeout`, `connection`, `too_large`, `bad_address`, `http` (`detail` is
-//! the status) and `browser`; from extensions `source`, `memory`, `not_installed`, `extension_broken`; and those in extensions.rs and
+//! the status) and `browser`; from extensions `source`, `memory`, `not_installed`, `extension_broken`; from
+//! files on the card `file_gone`, `unreadable_file`, `no_pages`; and those in extensions.rs and
 //! categories.rs.
 //!
 //! An event with `bytes` comes with that many bytes of data, which [`Core::take_bytes`] hands over. Events with id 0 come from the
@@ -41,6 +43,7 @@ mod kept_lists;
 mod last_run;
 mod limits;
 pub mod local;
+mod local_source;
 pub mod log;
 mod missing;
 mod network;

@@ -9,7 +9,7 @@
 //! | `trust` with `file`: use a file that the user put on the card | `done` |
 //! | `remove_extension` with `package` | `done` |
 //! | `counts`, for the tabs | `counts`: how many `new` chapters since `new_seen` (updates.rs), and how many `extensions` have an update |
-//! | `sources` | `sources`: a list of `id`, `name`, `language`, `latest`, `configurable`, `adult`, `package` |
+//! | `sources` | `sources`: a list of `id`, `name`, `language`, `latest`, `configurable`, `adult`, `package`. The last one is the reader's own files: `local`, without a name, and `empty` if there are none |
 //! | `languages` | `languages`: of all installed sources and all offers |
 //! | `preferences` with `source`; `set_preference` with `source`, `key`, `value` | `preferences`: a list; the same |
 //!
@@ -197,6 +197,7 @@ impl App {
                         json!({ "id": id, "name": s.name, "language": s.language, "latest": s.latest,
                             "configurable": s.configurable, "adult": s.adult, "package": s.package })
                     })
+                    .chain([self.local.as_source()])
                     .collect();
                 reply.send("sources", json!({ "sources": list }));
             }

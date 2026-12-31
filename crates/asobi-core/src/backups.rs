@@ -17,7 +17,7 @@ use crate::backup::{self, summary, Others, Reader, Writer};
 use crate::limits::{RESTORE_CHAPTERS, RESTORE_MANGA};
 use crate::network::Stop;
 use crate::{log, Fail, Reply};
-use asobi_db::{now_ms, ChapterInfo, MangaInfo, Restored, RestoredChapter, Whole};
+use asobi_db::{now_ms, LOCAL, ChapterInfo, MangaInfo, Restored, RestoredChapter, Whole};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
@@ -30,8 +30,6 @@ const ENDINGS: &[&str] = &[".tachibk", ".proto.gz"];
 /// The name of one that is not finished.
 const UNFINISHED: &str = ".new";
 const ONLY_ONCE: &str = "ONLY_FETCH_ONCE";
-/// Mihon's own source for files on the device. No extension is missing for it.
-const LOCAL: i64 = 0;
 
 fn storage(e: std::io::Error) -> Fail {
     log::line(&format!("FAILED backup: {e}"));

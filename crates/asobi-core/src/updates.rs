@@ -17,6 +17,8 @@
 
 use crate::app::App;
 use crate::limits::{NEW_CHAPTERS, OPEN_EXTENSIONS, SITE_IS_GONE};
+use crate::local::SOURCE;
+use crate::local_source::Found;
 use crate::network::Stop;
 use crate::{log, Fail, Reply};
 use asobi_db::{DownloadState, Manga, NewChapter};
@@ -173,7 +175,9 @@ impl App {
                     None => return self.update_lane_ends(),
                 }
             };
+            let own = manga.source == SOURCE;
             let package = match &lane.package {
+                _ if own => String::new(),
                 Ok(package) => package.clone(),
                 Err(fail) => {
                     let fail = fail.clone();
@@ -182,8 +186,8 @@ impl App {
                 }
             };
             let (back, stop) = (self.back.clone(), self.update.stop.clone());
-            return self.workers.run(&package, stop.clone(), move |extension| {
-                let answer = crate::reading::ask_for_update(extension, &manga).map_err(Fail::from);
+            let (asked, until) = (manga.clone(), stop.clone());
+            let came = move |answer: Result<Found, Fail>| {
                 back.run(move |app| {
                     // Another update may have begun since.
                     if stop.load(Ordering::Relaxed) {
@@ -217,6 +221,13 @@ impl App {
                     app.update_next(lane);
                     app.tell("update", app.update.facts());
                 });
+            };
+            if own {
+                let local = self.local.clone();
+                return self.pool.run(until, move |_| came(local.look(&asked)));
+            }
+            return self.workers.run(&package, until, move |extension| {
+                came(crate::reading::ask_for_update(extension, &asked).map_err(Fail::from));
             });
         }
     }

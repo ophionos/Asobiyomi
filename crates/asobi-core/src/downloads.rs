@@ -24,6 +24,7 @@ use crate::cache::Cache;
 use crate::chapter_file::{about, pack, place, remove};
 use crate::following::{next_chapter, step};
 use crate::limits::{DOWNLOADS, DOWNLOADS_WAIT, DOWNLOAD_AGAIN};
+use crate::local::SOURCE;
 use crate::network::Stop;
 use crate::page_loads::Place;
 use crate::reading::in_reading_order;
@@ -562,7 +563,7 @@ impl App {
             return Ok(());
         }
         let (now, manga) = self.stored_chapter(chapter)?;
-        if manga.favorite_at.is_none() {
+        if manga.favorite_at.is_none() || manga.source == SOURCE {
             return Ok(());
         }
         let chapters: Vec<Chapter> = in_reading_order(self.library(|l| l.chapters(manga.id))?, manga.chapter_flags);

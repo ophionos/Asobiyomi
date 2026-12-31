@@ -4,6 +4,7 @@ use crate::cache::Cache;
 use crate::downloads::Downloads;
 use crate::kept_lists::KeptList;
 use crate::last_run::{LastRun, HEALTHY};
+use crate::local_source::Local;
 use crate::limits::{covers_and_pages, LITTLE_MEMORY, ON_CARD, POOL_THREADS};
 use crate::network::{MakeHost, Real, Stop, TestSites};
 use crate::page_loads::{List, Loads};
@@ -64,6 +65,7 @@ pub(crate) struct App {
     pub(crate) loads: Loads,
     pub(crate) downloads: Downloads,
     pub(crate) update: Update,
+    pub(crate) local: Local,
     /// Held a second time while a backup is made or restored.
     pub(crate) backup: Arc<()>,
     /// When to look again at what waits: a page to try once more, or the network.
@@ -201,6 +203,7 @@ impl App {
             kept_lists: Vec::new(),
             downloads: Downloads::new(dir),
             update: Update::default(),
+            local: Local::new(dir),
             backup: Arc::default(),
             wake: None,
             news,

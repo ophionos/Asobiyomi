@@ -1,6 +1,6 @@
 //! Chapters on the card, the queue of those to fetch, and the list of new chapters.
 
-use crate::{now_ms, Library, Result};
+use crate::{now_ms, Library, Result, LOCAL};
 use rusqlite::{params, OptionalExtension, Row};
 use std::collections::HashMap;
 
@@ -81,6 +81,7 @@ pub struct NewChapter {
 
 impl Library {
     /// Puts chapters at the end of the queue. Those that are there or wait already stay as they are; a failed one gets another try.
+    /// Files that the reader put on the card are left out.
     pub fn queue_downloads(&mut self, chapters: &[i64]) -> Result<usize> {
         let change = self.db.transaction()?;
         let mut added = 0;
@@ -89,10 +90,11 @@ impl Library {
         for id in chapters {
             added += change
                 .prepare_cached(
-                    "INSERT INTO download (chapter_id, place) SELECT id, ?2 FROM chapter WHERE id = ?1
+                    "INSERT INTO download (chapter_id, place) SELECT c.id, ?2 FROM chapter c JOIN manga m ON m.id = c.manga_id
+                        WHERE c.id = ?1 AND m.source_id <> ?3
                      ON CONFLICT DO UPDATE SET state = 0, error = '', place = excluded.place WHERE state = 1",
                 )?
-                .execute([*id, last + 1 + added as i64])?;
+                .execute([*id, last + 1 + added as i64, LOCAL])?;
         }
         change.commit()?;
         Ok(added)
