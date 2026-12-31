@@ -159,7 +159,7 @@ struct Raw {
     error: [c_char; 256],
 }
 
-type Stop = extern "C" fn(*mut c_void) -> c_int;
+type Stop = extern "C" fn(*mut c_void, usize) -> c_int;
 
 extern "C" {
     fn asobi_net_init() -> c_int;
@@ -240,6 +240,11 @@ impl Client {
     /// Performs one request and waits. A read whose connection is lost is tried once more. `stop` is asked about 20 times a
     /// second.
     pub fn fetch(&mut self, request: &Request, stop: &dyn Fn() -> bool) -> Result<Response, Error> {
+        self.fetch_telling(request, &|_| stop())
+    }
+
+    /// The same. `stop` hears how many bytes of the answer have come.
+    pub fn fetch_telling(&mut self, request: &Request, stop: &dyn Fn(usize) -> bool) -> Result<Response, Error> {
         // The console knows without asking anyone. curl would look for each name first, and wait.
         if SETTINGS.get().and_then(|s| s.online).is_some_and(|online| !online()) {
             return Err(Error { kind: Kind::Offline, text: "no connection".into() });
@@ -253,10 +258,10 @@ impl Client {
         }
     }
 
-    fn once(&mut self, request: &Request, stop: &dyn Fn() -> bool, fresh: bool) -> Result<Response, Error> {
-        extern "C" fn ask(data: *mut c_void) -> c_int {
+    fn once(&mut self, request: &Request, stop: &dyn Fn(usize) -> bool, fresh: bool) -> Result<Response, Error> {
+        extern "C" fn ask(data: *mut c_void, come: usize) -> c_int {
             // SAFETY: `data` is the pointer to `stop` below.
-            c_int::from(unsafe { (*data.cast::<&dyn Fn() -> bool>())() })
+            c_int::from(unsafe { (*data.cast::<&dyn Fn(usize) -> bool>())(come) })
         }
         let c = |s: &str| {
             CString::new(s).map_err(|_| Error { kind: Kind::BadAddress, text: "a zero byte in the request".into() })

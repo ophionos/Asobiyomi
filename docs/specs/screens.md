@@ -17,7 +17,7 @@ B always goes back, + asks whether to close the app, - opens the screen's menu. 
 | Extensions | Installed, updates, available | A install or update, X search, Y remove |
 | Categories | Their names, in the user's order, and how many manga each has | A rename, move or delete, X add |
 | Source settings | What the extension offers | as the extension defines |
-| Settings | Stores, reader, storage, about | A change |
+| Settings | Stores, reader, storage, about, a new version of the app | A change |
 
 The library's manga of one source are under **Browse > −**, to move them to another source one after the other.
 

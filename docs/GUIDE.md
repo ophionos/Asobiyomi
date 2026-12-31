@@ -130,6 +130,18 @@ title, author and more from a `ComicInfo.xml`, if there is one. RAR, 7z and EPUB
 
 The app never changes these files. But they are in the app's folder: **if you delete `switch/asobiyomi`, they are gone too.**
 
+## A new version of the app
+
+**Settings > Look for a new version** asks GitHub whether there is one, and shows what is new in it. **Update** fetches and checks it, and
+**Restart now** starts it. If you go back and read on instead, the update happens when you close the app. The app never looks by itself.
+Your library and settings stay as they are.
+
+If the new version doesn't start, open the one named `asobiyomi-before-update.nro` in the Homebrew Menu: it is the version you had. The
+menu calls both Asobiyomi and shows the version number beside the name. It disappears once the new one has run for 20 seconds. A
+version from before may not open a library that a newer one has already changed.
+
+You can also copy a new `asobiyomi.nro` over the old one yourself.
+
 ## Your data
 
 Everything is in `switch/asobiyomi` on the SD card. The library is `library.db`: copy it while the app is closed to keep a backup.
@@ -150,6 +162,7 @@ in `switch/asobiyomi/backups`, as `asobiyomi_auto_` and the date. They are in th
 | Site errors | Wait, or look for an update of the extension |
 | Secure connections don't work | Set the console's date and time |
 | The app crashed | [Report it](https://github.com/ophionos/Asobiyomi/issues/new/choose), with `crash-last.txt` and `log.txt` from the app's folder. They name the extensions and manga you opened, and everyone can read a report: take out what you don't want to show |
+| An update was cut short, and Asobiyomi is missing in the Homebrew Menu | Open `asobiyomi-before-update.nro` there. It puts the new version in its place |
 | It crashes at every start | After two times it clears its stored pictures and offers to reset the settings. The library stays |
 
 Not there yet: backups from Mihon, tracking.

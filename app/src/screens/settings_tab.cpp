@@ -9,6 +9,7 @@
 #include "../look.hpp"
 #include "../settings.hpp"
 #include "../ui/categories.hpp"
+#include "app_update.hpp"
 #include "categories.hpp"
 #include "diagnostics.hpp"
 #include "downloads.hpp"
@@ -39,21 +40,7 @@ class TextScreen : public Screen
     {
         brls::Box* box;
         brls::ScrollingFrame* scroll = column(box);
-        // One label for each part, and for ten lines of a long part, so that the focus can walk down.
-        for (size_t from = 0; from < all.size();)
-        {
-            const size_t part = std::min(all.find("\n\n", from), all.size());
-            size_t end        = from;
-            for (int line = 0; line < 10 && end < part; ++line)
-                end = std::min(all.find('\n', end + 1), part);
-            auto* label      = new brls::Label();
-            label->setText(all.substr(from, end - from));
-            label->setFontSize(18);
-            label->setMarginBottom(end == part ? 16 : 8);
-            label->setFocusable(true);
-            box->addView(label);
-            from = end + (end == part ? 2 : 1);
-        }
+        paragraphs(box, all);
         return scroll;
     }
 
@@ -287,6 +274,7 @@ SettingsTab::SettingsTab()
             // Hidden: nothing says so (docs/TESTING.md).
             brls::Application::pushActivity(new DiagnosticsScreen());
         }));
+        box->addView(cell("app_update/title"_i18n, "", [] { Screen::open(new AppUpdateScreen()); }));
         box->addView(cell("settings/licences"_i18n, "", [] { Screen::open(new TextScreen("settings/licences"_i18n, readAll(BRLS_ASSET("licences.txt")))); }));
         box->addView(cell("settings/notices"_i18n, "", [] { Screen::open(new NoticesScreen()); }));
         box->addView(note("settings/note"_i18n));
