@@ -59,7 +59,10 @@
   "update_finished": "Also check completed manga",
   "downloads_megabytes": "Space limit for downloads",
   "downloads_ahead": "Download ahead while reading",
+  "downloads_new": "Download new chapters",
+  "downloads_new_unread": "Skip new chapters whose number was already read",
   "downloads_remove_read": "Delete downloads after reading",
+  "downloads_remove_marked": "Delete downloads after marking as read",
   "backups": "Backups",
   "backup_hours": "Back up the library automatically",
   "backup_every": {

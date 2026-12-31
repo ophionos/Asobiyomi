@@ -68,8 +68,8 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Several manga at once: read, download, remove | Yes | No | Done (#47); their categories: #14 |
 | Sort by latest chapter, chapters in total or random; filters that exclude | Yes | No | Done (#48), without sorting by the last check |
 | Downloads and language on the cover, open a random manga | Yes | No | Done (#48) |
-| Download what an update finds | Yes | No | #46 |
-| Delete the downloads of a manga that is removed, or of chapters marked as read | Asks; a setting | No: they stay | #46 |
+| Download what an update finds | Yes, also for some categories only | No | Done, off unless chosen (#46). By category: #14 |
+| Delete the downloads of a manga that is removed, or of chapters marked as read | Asks; a setting | No: they stay | Done (#46) |
 | Order of the download queue | By date or number, or by hand | One can be moved to the top | #56 |
 | Chapter filters together, and defaults for all manga | Yes | One at a time, for each manga | Done (#52) |
 | Search the history, remove one entry | Yes | Only all of a manga | Done (#49) |

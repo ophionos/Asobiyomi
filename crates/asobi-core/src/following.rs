@@ -71,6 +71,30 @@ pub(crate) fn next_chapter<'a>(chapters: &'a [Chapter], languages: &Languages) -
     Some(&chapters[at])
 }
 
+/// Which of the `new` chapters to download, in reading order: each once, however many translations there are (D32), and none that is
+/// downloaded or waits already as another copy. `unread`: also none whose number was read before.
+pub(crate) fn worth_downloading(chapters: &[Chapter], new: &[i64], languages: &Languages, unread: bool) -> Vec<i64> {
+    // Whoever reads a manga in another language goes on in that one.
+    let last = chapters.iter().rfind(|c| c.read || c.last_page > 0);
+    let usable = |c: &Chapter| languages.fits(c) || last.is_some_and(|l| language(l) == language(c));
+    let was_read = |c: &Chapter| c.info.number >= 0.0 && chapters.iter().any(|r| r.read && r.info.number == c.info.number);
+    let mut found = Vec::new();
+    let mut at = 0;
+    while at < chapters.len() {
+        let same = chapters[at..].iter().enumerate().take_while(|(i, c)| *i == 0 || copies(&chapters[at], c)).count();
+        let same = &chapters[at..at + same];
+        at += same.len();
+        if same.iter().any(|c| c.download.is_some()) || unread && was_read(&same[0]) {
+            continue;
+        }
+        let best = same.iter().filter(|c| new.contains(&c.id) && !c.read && usable(c)).min_by_key(|c| {
+            last.map(|l| (l.info.scanlators != c.info.scanlators, language(l) != language(c)))
+        });
+        found.extend(best.map(|c| c.id));
+    }
+    found
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -123,6 +147,22 @@ mod tests {
         assert_eq!(step(&all, 0, true, &english()), Some(1));
         all[2].download = Some(DownloadState::There);
         assert_eq!(step(&all, 0, true, &english()), Some(2));
+    }
+
+    #[test]
+    fn a_new_chapter_is_downloaded_once() {
+        let mut all = list(&[(1.0, "[en] B", true), (2.0, "[uk] P", false), (2.0, "[en] A", false), (2.0, "[en] B", false), (3.0, "[uk] P", false),
+            (4.0, "[en] A", false), (4.0, "[en] C", false), (1.0, "[en] A", false)]);
+        let new = |all: &[Chapter], new: &[i64], unread| worth_downloading(all, new, &english(), unread);
+        assert_eq!(new(&all, &[1, 2, 3, 4, 5, 6], false), [3, 5], "from the same group if it can, and none in Ukrainian");
+        assert_eq!(new(&all, &[1, 2, 5], false), [2, 5]);
+        assert_eq!((new(&all, &[7], false), new(&all, &[7], true)), (vec![7], vec![]), "number 1 was read");
+        all[5].download = Some(DownloadState::Waiting);
+        assert_eq!(new(&all, &[3, 6], false), [3], "another copy waits already");
+        all[4].last_page = 5;
+        all[5].download = None;
+        assert_eq!(new(&all, &[4], false), [4], "read in Ukrainian, it goes on so");
+        assert_eq!(new(&all, &[], false), Vec::<i64>::new());
     }
 
     #[test]

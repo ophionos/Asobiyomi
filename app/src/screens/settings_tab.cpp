@@ -196,7 +196,10 @@ SettingsTab::SettingsTab()
     box->addView(number("downloads_megabytes", { 1000, 2000, 5000, 10000, 20000, 50000 }, 5000, megabytes));
     box->addView(number("downloads_ahead", { 0, 1, 2, 3, 5, 10 }, 0,
         [](int count) { return count == 0 ? "hints/off"_i18n : words::amount("manga/chapters", count); }));
+    box->addView(toggle("downloads_new", false));
+    box->addView(toggle("downloads_new_unread", false));
     box->addView(toggle("downloads_remove_read", false));
+    box->addView(toggle("downloads_remove_marked", false));
 
     box->addView(heading("settings/backups"_i18n));
     box->addView(number("backup_hours", { 0, 6, 12, 24, 48, 168 }, 12, [](int hours) { return brls::getStr("settings/backup_every/" + std::to_string(hours)); }));
