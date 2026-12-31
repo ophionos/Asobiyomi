@@ -120,9 +120,9 @@ void poll()
             continue;
         // A copy: the handler may close its screen, which removes it from the map.
         Handler handler = found->second.handler;
-        // Every request ends with one event that is neither "line" nor "part".
+        // Every request ends with one event that is neither "line", "part" nor "progress".
         const std::string kind = event.value("event", "");
-        if (kind != "line" && kind != "part")
+        if (kind != "line" && kind != "part" && kind != "progress")
         {
             found->second.owner->ids.erase(id);
             waiting.erase(found);
