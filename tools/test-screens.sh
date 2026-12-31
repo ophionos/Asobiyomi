@@ -105,5 +105,5 @@ for script in "$@"; do
     if ! grep -q '^# alone' "$script"; then start "$script"; all+=($!); fi
 done
 for one in "${all[@]}"; do wait "$one" || failed=1; done
-[ -z "${LONG:-}" ] || { grep -rhoE "cut off in .*" "$OUT"/data/*/log.txt || true; } | awk -F⟦ '!seen[$2]++'
+[ -z "${LONG:-}" ] || { for script in "$@"; do grep -hoE "cut off in .*" "$OUT/data/$(basename "$script" .txt)/log.txt" || true; done; } | awk -F⟦ '!seen[$2]++'
 exit $failed
