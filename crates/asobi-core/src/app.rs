@@ -2,7 +2,7 @@
 
 use crate::cache::Cache;
 use crate::last_run::{LastRun, HEALTHY};
-use crate::limits::{COVERS_ON_CARD, LITTLE_MEMORY, PAGES_ON_CARD};
+use crate::limits::{covers_and_pages, LITTLE_MEMORY, ON_CARD};
 use crate::network::{MakeHost, Real, Stop, TestSites};
 use crate::pool::Pool;
 use crate::stores::Offer;
@@ -121,6 +121,11 @@ fn set_up_network(dir: &Path, online: Option<fn() -> bool>) {
     });
 }
 
+/// Bytes that covers and pages may take on the card.
+fn room_on_card(settings: &Value) -> u64 {
+    settings["values"]["card_megabytes"].as_u64().filter(|m| *m >= 100).map_or(ON_CARD, |m| m.saturating_mul(1 << 20))
+}
+
 impl App {
     fn new(dir: &Path, platform: Platform, back: Back) -> App {
         // First: it may clear what is stored.
@@ -140,6 +145,8 @@ impl App {
         };
         let (library, library_state) = open_library(&dir.join("library.db"));
         let cache = dir.join("cache");
+        let settings = read_json(&dir.join("settings.json"));
+        let (covers, pages) = covers_and_pages(room_on_card(&settings));
         let mut app = App {
             dir: dir.into(),
             platform,
@@ -152,9 +159,9 @@ impl App {
             library,
             library_state,
             last_run,
-            covers: Cache::new(&cache.join("covers"), COVERS_ON_CARD),
-            pages_on_card: Cache::new(&cache.join("pages"), PAGES_ON_CARD),
-            settings: read_json(&dir.join("settings.json")),
+            covers: Cache::new(&cache.join("covers"), covers),
+            pages_on_card: Cache::new(&cache.join("pages"), pages),
+            settings,
             sources: HashMap::new(),
             offers: Vec::new(),
             pages: Vec::new(),
@@ -216,7 +223,11 @@ impl App {
             Some("set") => self.set(reply, &request["values"]),
             Some("space") => {
                 let (covers, pages) = (self.covers.clone(), self.pages_on_card.clone());
+                let room = covers_and_pages(room_on_card(&self.settings));
                 self.pool.run(reply.stop.clone(), move |_| {
+                    // A limit that was set a moment ago may not have been reached yet.
+                    covers.set_limit(room.0);
+                    pages.set_limit(room.1);
                     reply.send("space", json!({ "covers": covers.used(), "pages": pages.used() }));
                 });
             }
@@ -239,14 +250,25 @@ impl App {
         }
     }
 
-    /// The interface's settings. The core keeps them; it reads only `languages` (reading.rs).
+    /// The interface's settings. The core keeps them; it reads only `languages` (reading.rs) and `card_megabytes`.
     fn set(&mut self, reply: Reply, values: &Value) {
         let Some(values) = values.as_object() else { return reply.error("bad_request") };
+        let room = room_on_card(&self.settings);
         if !self.settings["values"].is_object() {
             self.settings = json!({ "version": 1, "values": {} });
         }
         for (key, value) in values {
             self.settings["values"][key] = value.clone();
+        }
+        // After a reset as well.
+        let now = room_on_card(&self.settings);
+        if now != room || values.is_empty() {
+            let (covers, pages) = (self.covers.clone(), self.pages_on_card.clone());
+            self.pool.run(Stop::default(), move |_| {
+                let room = covers_and_pages(now);
+                covers.set_limit(room.0);
+                pages.set_limit(room.1);
+            });
         }
         match replace_file(&self.dir.join("settings.json"), self.settings.to_string().as_bytes()) {
             Ok(()) => reply.send("done", json!({})),

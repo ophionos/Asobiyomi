@@ -41,7 +41,14 @@
     "full": "Full"
   },
   "storage": "Storage",
-  "cache": "Covers and pages kept on the SD card",
+  "card": {
+    "title": "Space for covers and pages on the SD card, at most",
+    "half": "500 MB",
+    "one": "1 GB",
+    "two": "2 GB",
+    "five": "5 GB"
+  },
+  "cache": "Covers and pages kept now",
   "clear_question": "Delete the covers and pages kept on the SD card? They load again when needed. Your library stays.",
   "clear": "Delete",
   "about": "About",

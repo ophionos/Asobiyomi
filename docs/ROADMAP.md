@@ -38,8 +38,11 @@ Status: `todo`, `doing`, `done`, `blocked`. `tools/check-docs.py` compares this 
 | [W221](work/W221-a-second-look-at-the-screens.md) | A second look at the screens | W220 | M | done |
 | [W222](work/W222-the-screens-with-realistic-content.md) | The screens with realistic content | W221 | M | done |
 | [W223](work/W223-tls-1.3.md) | Sites that accept only TLS 1.3 | - | S | done |
+| [W224](work/W224-avif-and-pages-that-are-no-pictures.md) | AVIF, and pages that are no pictures | W210 | M | done |
+| [W225](work/W225-tabs-in-the-title-bar.md) | Tabs in the title bar, and the chapter in the button | - | S | done |
+| [W226](work/W226-space-on-the-sd-card.md) | How much space the pictures may take | - | S | done |
 
-A good order: W201, W202, W204, W205, W203, W208, W210, W206, W207, W217, W209, W211, W212, W214, W213, W215, W219, W220, W221, W222, W223, W218, W216.
+A good order: W201, W202, W204, W205, W203, W208, W210, W206, W207, W217, W209, W211, W212, W214, W213, W215, W219, W220, W221, W222, W223, W224, W225, W226, W218, W216.
 
 ## Later stages
 

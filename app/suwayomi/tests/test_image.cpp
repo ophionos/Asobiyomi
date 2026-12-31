@@ -91,6 +91,8 @@ TEST_SUITE("image") {
         CHECK(image::sniffFormat(fixtureImage("beta-p1.png")) == ImageFormat::Png);
         CHECK(image::sniffFormat(fixtureImage("gamma-strip.webp")) == ImageFormat::Webp);
         CHECK(image::sniffFormat(fixtureImage("small.gif")) == ImageFormat::Gif);
+        CHECK(image::sniffFormat(fixtureImage("page.avif")) == ImageFormat::Avif);
+        CHECK(image::sniffFormat(std::string("\x00\x00\x00\x14" "ftypheic\x00\x00\x00\x00mif1", 20)) == ImageFormat::Unknown);
         CHECK(image::sniffFormat("") == ImageFormat::Unknown);
         CHECK(image::sniffFormat("BM\x00\x00") == ImageFormat::Unknown);
         CHECK(image::sniffFormat("RIFF\x10\x00\x00\x00WAVE") == ImageFormat::Unknown);
@@ -98,6 +100,28 @@ TEST_SUITE("image") {
         const auto bmp = image::readHeader(std::string("BM6\x00\x00\x00", 6));
         REQUIRE_FALSE(bmp.ok());
         CHECK(bmp.error().kind == ImageErrorKind::Unsupported);
+    }
+
+    TEST_CASE("AVIF: colours, transparency and broken files") {
+        const std::string file = fixtureImage("alpha.avif");  // left half clear, right half red
+        const auto result = decode(file);
+        REQUIRE(result.ok());
+        CHECK(result.value().hasAlpha);
+        const auto* right = &result.value().pixels[(15 * 40 + 35) * 4];
+        CHECK(result.value().pixels[(15 * 40 + 5) * 4 + 3] < 8);
+        CHECK(std::abs(right[0] - 200) < 8);
+        CHECK(std::abs(right[1] - 30) < 8);
+        CHECK(right[3] > 247);
+        // Cut short or changed anywhere: an error or a picture, never a crash.
+        const std::string page = fixtureImage("page.avif");
+        for (std::size_t length = 16; length < page.size(); length += 97) {
+            CHECK_FALSE(decode(page.substr(0, length)).ok());
+        }
+        for (std::size_t at = 12; at < page.size(); at += 13) {
+            std::string changed = page;
+            changed[at] = static_cast<char>(changed[at] ^ 0x5A);
+            (void)decode(changed);
+        }
     }
 
     TEST_CASE("every format decodes, at the planned size") {
@@ -116,6 +140,9 @@ TEST_SUITE("image") {
             {"gamma-strip.webp", ImageFormat::Webp, {2560, 0}, {800, 12000}, {800, 12000}},
             {"gamma-strip.webp", ImageFormat::Webp, {400, 0}, {400, 6000}, {800, 12000}},
             {"lossless.webp", ImageFormat::Webp, {0, 0}, {300, 200}, {300, 200}},
+            {"page.avif", ImageFormat::Avif, {0, 0}, {1000, 1500}, {1000, 1500}},
+            {"page.avif", ImageFormat::Avif, {1280, 720}, {480, 720}, {1000, 1500}},
+            {"ten-bit.avif", ImageFormat::Avif, {0, 0}, {61, 41}, {61, 41}},
             {"small.gif", ImageFormat::Gif, {50, 0}, {50, 75}, {100, 150}},
             {"broken-tiny.jpg", ImageFormat::Jpeg, {1280, 720}, {1, 1}, {1, 1}},
         };

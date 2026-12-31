@@ -7,8 +7,11 @@
 #include "filters.hpp"
 #include "manga.hpp"
 #include "source_settings.hpp"
+#include "ui/TextFit.hpp"
 
 using namespace brls::literals;
+
+static constexpr float GAP = 12, FONT = 20;
 
 SourceScreen::SourceScreen(const Json& source, const std::string& query)
     : Screen(source.value("name", ""))
@@ -20,42 +23,42 @@ SourceScreen::SourceScreen(const Json& source, const std::string& query)
 
 brls::View* SourceScreen::content()
 {
-    auto* box = new brls::Box(brls::Axis::COLUMN);
-    auto* bar = new brls::Box(brls::Axis::ROW);
-    bar->setHeight(84);
-    bar->setPadding(6, 40, 6, 40);
-    const auto tab = [&](const std::string& label, std::function<void()> run) {
-        auto* button = new brls::Button();
-        button->setText(label);
-        button->setHeight(72);
-        button->setMinWidth(170);
-        button->setMarginRight(12);
-        button->setFontSize(20);
-        button->registerClickAction([run](brls::View*) {
-            run();
-            return true;
-        });
-        bar->addView(button);
-        tabs.push_back(button);
-    };
-    tab("source/popular"_i18n, [this] { start(Popular); });
-    tab("source/latest"_i18n, [this] { start(Latest); });
-    tab("source/search"_i18n, [this] { search(); });
-    if (!source.value("latest", false))
-        tabs[Latest]->setVisibility(brls::Visibility::GONE);
-    box->addView(bar);
-
     list = new List(List::Covers);
     list->onSelect = [this](size_t index) { Screen::open(new MangaScreen(ids[index])); };
     list->onEnd    = [this] {
         if (more && !loading)
             load();
     };
-    place = new Switcher(list);
-    box->addView(place);
-    // The covers get the focus, not the buttons.
-    box->setDefaultFocusedIndex(1);
-    return box;
+    return place = new Switcher(list);
+}
+
+// The lists to choose from are at the right of the title.
+void SourceScreen::makeTabs()
+{
+    auto* bar = static_cast<brls::Box*>(frame->getView("brls/applet_frame/hint_box"));
+    bar->setMarginTop(0);
+    // They end where the covers and the line below them end.
+    static_cast<brls::Box*>(frame->getView("brls/applet_frame/header"))->setPaddingRight(0);
+    bar->setAlignItems(brls::AlignItems::CENTER);
+    const auto tab = [&](std::function<void()> run) {
+        auto* button = new brls::Button();
+        button->setHeight(56);
+        button->setPadding(0, 0, 0, 0);
+        button->setMarginLeft(GAP);
+        button->setFontSize(FONT);
+        button->registerClickAction([run](brls::View*) {
+            run();
+            return true;
+        });
+        bar->addView(button);
+        return button;
+    };
+    tabs = { tab([this] { start(Popular); }), tab([this] { start(Latest); }), tab([this] { search(); }) };
+    rest = tab([this] { menu(); });
+    rest->setText("source/rest"_i18n);
+    rest->setWidth(72);
+    // The covers get the focus, not the buttons above them.
+    frame->setDefaultFocusedIndex(1);
 }
 
 void SourceScreen::onContentAvailable()
@@ -69,14 +72,47 @@ void SourceScreen::onContentAvailable()
     button("source/search"_i18n, brls::BUTTON_X, [this] { search(); });
     button("source/filter"_i18n, brls::BUTTON_Y, [this] { filter(); });
     button("source/more"_i18n, brls::BUTTON_BACK, [this] { menu(); });
+    makeTabs();
     start(mode);
+}
+
+std::string SourceScreen::nameOf(Mode which) const
+{
+    if (which == Search && mode == Search && !query.empty())
+        return brls::getStr("source/search_for", query);
+    return which == Popular ? "source/popular"_i18n : which == Latest ? "source/latest"_i18n : "source/search"_i18n;
 }
 
 void SourceScreen::markTabs()
 {
+    // The header, without its margins and the space before the name.
+    constexpr float ROOM = 1280 - 2 * 30 - 35, TITLE = 28, LONGEST = 260;
+    const int font = brls::Application::getDefaultFont();
+    float all = 0, widths[3] = {};
     for (size_t i = 0; i < tabs.size(); i++)
+    {
+        const std::string text = snx::ui::fitLines(nameOf(static_cast<Mode>(i)), LONGEST, font, FONT, 1, 1).text;
+        widths[i]              = snx::ui::textWidth(text, font, FONT) + 48;
+        tabs[i]->setText(text);
+        tabs[i]->setWidth(widths[i]);
         tabs[i]->setStyle(i == mode ? &brls::BUTTONSTYLE_PRIMARY : &brls::BUTTONSTYLE_BORDERED);
-    tabs[Search]->setText(mode == Search && !query.empty() ? brls::getStr("source/search_for", query) : "source/search"_i18n);
+        if (i != Latest || source.value("latest", false))
+            all += widths[i] + GAP;
+    }
+    // A long name leaves room for the open one only. The others go into the menu.
+    folded = snx::ui::textWidth(title, font, TITLE) + GAP + all > ROOM;
+    if (folded)
+        all = widths[mode] + 72 + 2 * GAP;
+    // The one with the focus may go.
+    brls::View* focus = brls::Application::getCurrentFocus();
+    const bool above  = focus == rest || std::find(tabs.begin(), tabs.end(), focus) != tabs.end();
+    const auto put    = [](brls::View* view, bool on) { view->setVisibility(on ? brls::Visibility::VISIBLE : brls::Visibility::GONE); };
+    for (size_t i = 0; i < tabs.size(); i++)
+        put(tabs[i], folded ? i == mode : i != Latest || source.value("latest", false));
+    put(rest, folded);
+    if (above && focus->getVisibility() == brls::Visibility::GONE)
+        brls::Application::giveFocus(tabs[mode]);
+    frame->setTitle(snx::ui::fitLines(title, ROOM - all - GAP, font, TITLE, 1, 1).text);
 }
 
 void SourceScreen::step(int by)
@@ -201,6 +237,10 @@ void SourceScreen::filter()
 void SourceScreen::menu()
 {
     std::vector<popups::Choice> choices;
+    if (folded)
+        for (const Mode which : { Popular, Latest, Search })
+            if (which != mode && (which != Latest || source.value("latest", false)))
+                choices.push_back({ nameOf(which), [this, which] { which == Search ? search() : start(which); } });
     if (source.value("configurable", false))
         choices.push_back({ "source/settings"_i18n, [this] { Screen::open(new SourceSettingsScreen(source)); } });
     if (!filters.empty())

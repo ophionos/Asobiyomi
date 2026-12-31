@@ -80,6 +80,7 @@ set(PREPARE_RESOURCES
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/resources ${RESOURCES}
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${borealis_SOURCE_DIR}/resources/material ${RESOURCES}/material
     COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_SOURCE_DIR}/suwayomi/tests/images/alpha-p1.jpg ${RESOURCES}/test-page.jpg
+    COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_SOURCE_DIR}/suwayomi/tests/images/page.avif ${RESOURCES}/test-page.avif
     COMMAND ${CMAKE_COMMAND} -E copy ${LICENCES} ${RESOURCES}/licences.txt
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${borealis_SOURCE_DIR}/resources/img/sys ${RESOURCES}/img/sys)
 if(USE_DEKO3D)

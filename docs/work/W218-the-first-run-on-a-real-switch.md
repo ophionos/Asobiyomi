@@ -40,3 +40,8 @@ Everything the emulator can't prove, checked in one go on a complete app (D15).
 Under way. Seen so far, with 0.0.4 or 0.0.5:
 - The app starts, connects over HTTPS, and installs an extension from a store.
 - MangaDex refused the connection. Repaired in 0.0.6 (W223).
+- A chapter on Comico.moe had pictures of an unknown format. AVIF shows since 0.0.7, and the log says what else it was (W224).
+- A book on Sankaku Complex wants a login in a browser, which PLAN.md leaves out. The message says so since 0.0.7.
+- Koakuma failed at every chapter: it asks Android about the device (`Resources.getConfiguration`), which dexvm couldn't answer. It can
+  since 0.0.7, tested without the extension. It may ask for something else next.
+- Asked for and done in 0.0.7: tabs in the title bar and the chapter in the button (W225), a limit for the space on the card (W226).

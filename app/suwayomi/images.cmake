@@ -12,11 +12,27 @@ endforeach()
 set(WEBP_USE_THREAD OFF)
 add_subdirectory(${libwebp_SOURCE_DIR} ${libwebp_BINARY_DIR} EXCLUDE_FROM_ALL)
 
+# AVIF: libavif from its authors, on dav1d from the system. Only the decoder.
+FetchContent_Declare(libavif
+    GIT_REPOSITORY https://github.com/AOMediaCodec/libavif.git
+    GIT_TAG c5240fc79fe5c2407e10afd35f5505ef6333ea49 # 1.4.2
+    SOURCE_SUBDIR none)
+FetchContent_MakeAvailable(libavif)
+set(BUILD_SHARED_LIBS OFF)
+set(AVIF_CODEC_DAV1D SYSTEM)
+set(AVIF_LIBYUV OFF)
+set(AVIF_LIBSHARPYUV OFF)
+if(NINTENDO_SWITCH)
+    set(DAV1D_LIBRARY $ENV{DEVKITPRO}/portlibs/switch/lib/libdav1d.a CACHE FILEPATH "")
+    set(DAV1D_INCLUDE_DIR $ENV{DEVKITPRO}/portlibs/switch/include CACHE PATH "")
+endif()
+add_subdirectory(${libavif_SOURCE_DIR} ${libavif_BINARY_DIR} EXCLUDE_FROM_ALL)
+
 file(GLOB IMAGE_SOURCES ${CMAKE_CURRENT_LIST_DIR}/image/*.cpp)
 add_library(images STATIC ${IMAGE_SOURCES} ${CMAKE_CURRENT_LIST_DIR}/core/ImageGeometry.cpp
     ${CMAKE_CURRENT_LIST_DIR}/core/MemoryPressure.cpp)
 target_include_directories(images PUBLIC ${CMAKE_CURRENT_LIST_DIR} PRIVATE ${libwebp_SOURCE_DIR}/src)
-target_link_libraries(images PRIVATE webpdecoder)
+target_link_libraries(images PRIVATE webpdecoder avif)
 if(NINTENDO_SWITCH)
     target_link_libraries(images PRIVATE jpeg png16 z)
 else()

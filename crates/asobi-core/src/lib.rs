@@ -103,6 +103,13 @@ fn http_status(message: &str) -> Option<&str> {
     (digits == 3).then(|| &rest[..3])
 }
 
+/// Extensions ask for Mihon's built-in browser, "WebView", to log in or to pass a site's check.
+fn wants_a_browser(message: &str) -> Option<&'static str> {
+    let message = message.to_lowercase();
+    let says = |words: &[&str]| words.iter().any(|w| message.contains(w));
+    (says(&["webview", "web view"])).then(|| if says(&["log in", "login", "log-in", "sign in"]) { "login" } else { "browser" })
+}
+
 impl From<&asobi_engine::Error> for Fail {
     fn from(e: &asobi_engine::Error) -> Fail {
         if let Some((code, text)) = e.network.as_deref().and_then(|n| n.split_once(": ")) {
@@ -119,7 +126,9 @@ impl From<&asobi_engine::Error> for Fail {
             "file" | "load" | "signature" => "extension_broken",
             _ => "source",
         };
-        Fail { code: code.into(), detail: e.message.clone() }
+        // What the extension's author wrote for people to read.
+        let words = e.message.strip_prefix("uncaught java.lang.Exception: ").unwrap_or(&e.message);
+        Fail { code: wants_a_browser(words).filter(|_| code == "source").unwrap_or(code).into(), detail: words.into() }
     }
 }
 
@@ -262,5 +271,23 @@ impl Drop for Core {
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_extensions_say() {
+        let fail = |message: &str| {
+            let fail = Fail::from(&asobi_engine::Error::new("java", message));
+            (fail.code, fail.detail)
+        };
+        let is = |code: &str, detail: &str| (code.to_string(), detail.to_string());
+        assert_eq!(fail("uncaught java.lang.Exception: Log in via WebView to read this book"), is("login", "Log in via WebView to read this book"));
+        assert_eq!(fail("uncaught java.lang.Exception: Solve the captcha in WebView"), is("browser", "Solve the captcha in WebView"));
+        assert_eq!(fail("uncaught java.lang.Exception: HTTP error 403"), is("http", "403"));
+        assert_eq!(fail("uncaught java.lang.NullPointerException: x"), is("source", "uncaught java.lang.NullPointerException: x"));
     }
 }

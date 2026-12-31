@@ -1908,6 +1908,39 @@ fn resources_display_metrics(vm: &mut Vm, _args: &[JValue]) -> R {
     Ok(JValue::Obj(id))
 }
 
+/// `Resources.getConfiguration()`: a phone held upright, by day, that fits `getDisplayMetrics` (Asobiyomi).
+fn resources_configuration(vm: &mut Vm, _args: &[JValue]) -> R {
+    let cid = vm
+        .ensure_class_by_desc("Landroid/content/res/Configuration;")
+        .map_err(nat_fatal)?;
+    let id = vm.alloc_instance(cid).map_err(nat_fatal)?;
+    vm.instance_field_set(id, "fontScale", JValue::Float(1.0));
+    for (field, value) in [
+        ("densityDpi", 160),
+        ("screenWidthDp", 1080),
+        ("screenHeightDp", 1920),
+        ("smallestScreenWidthDp", 1080),
+        ("orientation", 1), // ORIENTATION_PORTRAIT
+        ("uiMode", 0x11),   // UI_MODE_TYPE_NORMAL | UI_MODE_NIGHT_NO
+        ("screenLayout", 0x64), // SCREENLAYOUT_SIZE_XLARGE | LONG_YES | LAYOUTDIR_LTR
+        ("touchscreen", 3), // TOUCHSCREEN_FINGER
+        ("keyboard", 1),    // KEYBOARD_NOKEYS
+        ("keyboardHidden", 1),
+        ("hardKeyboardHidden", 2),
+        ("navigation", 1),
+        ("navigationHidden", 2),
+    ] {
+        vm.instance_field_set(id, field, JValue::Int(value));
+    }
+    let locale = crate::vm::native::lazy_opaque_locale(vm);
+    vm.instance_field_set(id, "locale", locale);
+    Ok(JValue::Obj(id))
+}
+
+fn configuration_no(_vm: &mut Vm, _args: &[JValue]) -> R {
+    Ok(JValue::Int(0))
+}
+
 // ---------------------------------------------------------------------------
 // Headless Android View / EditText / LinearLayout / AlertDialog / Editable
 // ---------------------------------------------------------------------------
@@ -3531,6 +3564,34 @@ pub(crate) const ANDROID_TABLE: &[NativeEntry] = &[
         resources_display_metrics
     ),
     ne!(
+        "Landroid/content/res/Resources;",
+        "getConfiguration",
+        "()Landroid/content/res/Configuration;",
+        true,
+        resources_configuration
+    ),
+    ne!(
+        "Landroid/content/res/Configuration;",
+        "getLocales",
+        "()Landroid/os/LocaleList;",
+        true,
+        locale_list_default
+    ),
+    ne!(
+        "Landroid/content/res/Configuration;",
+        "isNightModeActive",
+        "()Z",
+        true,
+        configuration_no
+    ),
+    ne!(
+        "Landroid/content/res/Configuration;",
+        "getLayoutDirection",
+        "()I",
+        true,
+        configuration_no
+    ),
+    ne!(
         "Landroid/app/ActivityManager$MemoryInfo;",
         "<init>",
         "()V",
@@ -4078,3 +4139,25 @@ pub(crate) fn elpased_realtime(_vm: &mut Vm, _args: &[JValue]) -> R {
 #[cfg(test)]
 mod tests;
 
+#[cfg(test)]
+mod configuration_tests {
+    use super::*;
+
+    #[test]
+    fn an_extension_can_ask_about_the_device() {
+        let mut vm = Vm::new(Vec::new(), Box::new(std::io::sink())).unwrap();
+        let resources = vm
+            .invoke_static("Landroid/content/res/Resources;", "getSystem", "()Landroid/content/res/Resources;", vec![])
+            .unwrap();
+        let device = vm
+            .invoke_virtual_args(resources, "getConfiguration", "()Landroid/content/res/Configuration;", vec![])
+            .unwrap();
+        assert!(matches!(vm.instance_field(device.as_obj(), "orientation"), Some(JValue::Int(1))));
+        assert!(matches!(vm.instance_field(device.as_obj(), "screenWidthDp"), Some(JValue::Int(1080))));
+        let locale = vm.instance_field(device.as_obj(), "locale").unwrap();
+        let language = vm.invoke_virtual_args(locale, "getLanguage", "()Ljava/lang/String;", vec![]).unwrap();
+        assert_eq!(vm.str_of_jvalue(language).as_deref(), Some("en"));
+        let locales = vm.invoke_virtual_args(device, "getLocales", "()Landroid/os/LocaleList;", vec![]).unwrap();
+        assert!(matches!(vm.invoke_virtual_args(locales, "size", "()I", vec![]), Ok(JValue::Int(1))));
+    }
+}

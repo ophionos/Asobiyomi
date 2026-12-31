@@ -88,7 +88,11 @@ press left
 sleep 1200
 picture gone
 press left
+sleep 1200
+picture web-page
 press left
+sleep 1200
+picture avif
 press left
 sleep 1200
 picture wide

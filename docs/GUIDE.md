@@ -47,6 +47,7 @@ Deleting the folder removes everything.
 
 | Message or problem | Try |
 |---|---|
+| The site wants you to log in with a browser | The app can't do this yet. Use another source, or a manga there that needs no account |
 | The site wants to check your browser | The app can't do this yet. Use another source |
 | Site errors | Wait, or look for an update of the extension |
 | Secure connections don't work | Set the console's date and time |

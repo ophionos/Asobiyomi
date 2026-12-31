@@ -144,6 +144,13 @@ impl Keep {
             Ok(_) => return reply.error("empty"),
             Err(fail) => return reply.fail(&fail),
         };
+        if let Some(start) = strange_start(&bytes) {
+            log::line(&format!("not a picture we know ({} bytes): {start}", bytes.len()));
+        }
+        // Not kept, or it would come back the next time.
+        if is_text(&bytes) {
+            return reply.error("not_a_picture");
+        }
         reply.data("image", bytes.clone());
         // Not on this thread: it may be an extension's, and the card is slow.
         self.pool.run(Stop::default(), move |_| {
@@ -492,6 +499,20 @@ impl App {
     }
 }
 
+/// The first bytes of something that is none of the formats the app shows, for the log.
+fn strange_start(bytes: &[u8]) -> Option<String> {
+    let at = |i: usize, name: &[u8]| bytes.get(i..).is_some_and(|b| b.starts_with(name));
+    let known = at(0, b"\xFF\xD8\xFF") || at(0, b"\x89PNG") || at(0, b"GIF8") || at(8, b"WEBP") || (at(4, b"ftyp") && at(8, b"avi"));
+    (!known).then(|| bytes[..bytes.len().min(48)].escape_ascii().to_string())
+}
+
+/// A web page or a site's message.
+fn is_text(bytes: &[u8]) -> bool {
+    let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes).trim_ascii_start();
+    let start = bytes[..bytes.len().min(500)].to_ascii_lowercase();
+    start.starts_with(b"{") || (start.starts_with(b"<") && start.windows(5).any(|w| w == b"<html"))
+}
+
 /// A description without the marks that sites put into it (Markdown, a little HTML), which the screen would show as they are.
 fn plain_text(text: &str) -> String {
     let mut lines: Vec<String> = Vec::new();
@@ -569,6 +590,15 @@ mod tests {
         assert_eq!(ids(BY_NUMBER), [3, 1, 2]);
         assert_eq!(ids(BY_DATE), [3, 2, 1]);
         assert_eq!(ids(BY_NAME), [1, 2, 3]);
+    }
+
+    #[test]
+    fn a_web_page_is_no_picture() {
+        assert!(is_text(b"\xEF\xBB\xBF\n<!DOCTYPE html>\n<HTML lang=en>") && is_text(b"{\"error\":1}"));
+        assert!(!is_text(b"\xFF\xD8\xFF\xE0") && !is_text(b"<svg xmlns=") && !is_text(b""));
+        assert_eq!(strange_start(b"\x00\x00\x00\x1Cftypavif\x00"), None);
+        assert_eq!(strange_start(b"RIFF\x00\x00\x00\x00WEBP"), None);
+        assert_eq!(strange_start(b"\xFF\x0A"), Some("\\xff\\n".into()));
     }
 
     #[test]

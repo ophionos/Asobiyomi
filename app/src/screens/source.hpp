@@ -28,7 +28,9 @@ class SourceScreen : public Screen
     void search();
     void filter();
     void menu();
+    void makeTabs();
     void markTabs();
+    std::string nameOf(Mode which) const;
     std::vector<Item> itemsFrom(size_t first) const;
 
     Json source;
@@ -46,6 +48,8 @@ class SourceScreen : public Screen
     List* list       = nullptr;
     Switcher* place  = nullptr;
     std::vector<brls::Button*> tabs;
+    brls::Button* rest = nullptr; // "…", when the tabs don't fit beside the name
+    bool folded        = false;
 };
 
 // Lets the user choose which languages are shown. In Browse and Extensions.

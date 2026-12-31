@@ -28,6 +28,10 @@ ImageResultOf<RgbaImage> decodeWebp(std::string_view bytes, core::ImageSize outp
 ImageResultOf<ImageHeader> gifHeader(std::string_view bytes);
 ImageResultOf<RgbaImage> decodeGif(std::string_view bytes, const net::CancelToken& cancel);
 
+// AVIF (libavif on dav1d). Full size only; of an animation the first picture.
+ImageResultOf<ImageHeader> avifHeader(std::string_view bytes);
+ImageResultOf<RgbaImage> decodeAvif(std::string_view bytes, const net::CancelToken& cancel);
+
 // How often decoders look at the cancel token: every this many rows.
 inline constexpr int kCancelCheckRows = 32;
 

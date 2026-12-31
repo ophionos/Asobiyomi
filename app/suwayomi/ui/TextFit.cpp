@@ -63,4 +63,14 @@ FittedText fitLines(const std::string& text, float width, int font, float fontSi
     return fitted;
 }
 
+float textWidth(const std::string& text, int font, float fontSize) {
+    NVGcontext* vg = brls::Application::getNVGContext();
+    nvgSave(vg);
+    nvgFontFaceId(vg, font);
+    nvgFontSize(vg, fontSize);
+    const float width = nvgTextBounds(vg, 0, 0, text.c_str(), nullptr, nullptr);
+    nvgRestore(vg);
+    return width;
+}
+
 }  // namespace snx::ui

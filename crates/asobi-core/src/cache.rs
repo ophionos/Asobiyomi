@@ -3,6 +3,7 @@
 use crate::lock;
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 
@@ -11,9 +12,11 @@ pub struct Cache(Arc<Inner>);
 
 struct Inner {
     folder: PathBuf,
-    limit: u64,
+    limit: AtomicU64,
     /// Bytes on the card, once they were counted.
     used: Mutex<Option<u64>>,
+    /// Bytes written since, by threads that found another one counting: that takes a while, and pictures must not wait for it.
+    added: AtomicU64,
 }
 
 /// A file's name from what identifies the image.
@@ -28,7 +31,7 @@ pub fn key(parts: &[&str]) -> String {
 
 impl Cache {
     pub fn new(folder: &Path, limit: u64) -> Cache {
-        Cache(Arc::new(Inner { folder: folder.into(), limit, used: Mutex::new(None) }))
+        Cache(Arc::new(Inner { folder: folder.into(), limit: limit.into(), used: Mutex::new(None), added: AtomicU64::new(0) }))
     }
 
     /// Folders with thousands of files are slow on the card.
@@ -50,14 +53,29 @@ impl Cache {
         std::fs::write(&new, bytes)?;
         let _ = std::fs::remove_file(&path);
         std::fs::rename(&new, &path)?;
-        let mut used = lock(&self.0.used);
-        let now = used.map_or_else(|| self.files().iter().map(|f| f.2).sum(), |u| u + bytes.len() as u64);
-        *used = Some(if now > self.0.limit { self.make_room() } else { now });
+        self.0.added.fetch_add(bytes.len() as u64, Relaxed);
+        if let Ok(mut used) = self.0.used.try_lock() {
+            self.count(&mut used);
+        }
         Ok(())
     }
 
+    fn count(&self, used: &mut Option<u64>) -> u64 {
+        let added = self.0.added.swap(0, Relaxed);
+        let now = used.map_or_else(|| self.files().iter().map(|f| f.2).sum(), |u| u + added);
+        let now = if now > self.0.limit.load(Relaxed) { self.make_room() } else { now };
+        *used = Some(now);
+        now
+    }
+
+    /// Removes the oldest at once if there is less room than before.
+    pub fn set_limit(&self, limit: u64) {
+        self.0.limit.store(limit, Relaxed);
+        self.count(&mut lock(&self.0.used));
+    }
+
     pub fn used(&self) -> u64 {
-        *lock(&self.0.used).get_or_insert_with(|| self.files().iter().map(|f| f.2).sum())
+        self.count(&mut lock(&self.0.used))
     }
 
     pub fn clear(&self) {
@@ -65,6 +83,7 @@ impl Cache {
         for (_, path, _) in self.files() {
             let _ = std::fs::remove_file(path);
         }
+        self.0.added.store(0, Relaxed);
         *used = Some(0);
     }
 
@@ -74,7 +93,7 @@ impl Cache {
         files.sort();
         let mut used: u64 = files.iter().map(|f| f.2).sum();
         for (_, path, size) in files {
-            if used <= self.0.limit / 5 * 4 {
+            if used <= self.0.limit.load(Relaxed) / 5 * 4 {
                 break;
             }
             if std::fs::remove_file(path).is_ok() {
@@ -115,6 +134,10 @@ mod tests {
         // As after a restart.
         let again = Cache::new(&folder, 1000);
         assert_eq!(again.used(), cache.used());
+        // Less room: the oldest go at once.
+        again.set_limit(400);
+        assert!(again.used() <= 400 && again.used() > 0);
+        assert!(again.get(&key(&["page", "49"])).is_some());
         again.clear();
         assert_eq!((again.used(), again.get(&key(&["page", "49"]))), (0, None));
         assert_ne!(key(&["ab", "c"]), key(&["a", "bc"]));

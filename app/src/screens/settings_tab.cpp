@@ -1,5 +1,6 @@
 #include "settings_tab.hpp"
 
+#include <algorithm>
 #include <fstream>
 #include <iterator>
 
@@ -102,6 +103,21 @@ static brls::View* toggle(const std::string& key, bool otherwise)
     return cell;
 }
 
+// How much covers and pages may take. The core reads this one.
+static brls::View* roomOnCard(std::function<void()> changed)
+{
+    static const std::vector<int> MEGABYTES = { 500, 1000, 2000, 5000 };
+    const std::vector<std::string> labels   = { "settings/card/half"_i18n, "settings/card/one"_i18n, "settings/card/two"_i18n, "settings/card/five"_i18n };
+    const auto now = std::find(MEGABYTES.begin(), MEGABYTES.end(), settings::get("card_megabytes", 1000).get<int>());
+    auto* cell     = new brls::SelectorCell();
+    cell->init("settings/card/title"_i18n, labels, now == MEGABYTES.end() ? 1 : now - MEGABYTES.begin(), [changed](int which) {
+        settings::set("card_megabytes", MEGABYTES[which]);
+        changed();
+    });
+    cell->setMinHeight(72);
+    return cell;
+}
+
 SettingsTab::SettingsTab()
 {
     addView(column(box));
@@ -122,6 +138,7 @@ SettingsTab::SettingsTab()
     box->addView(choice("reader_strip_width", { "half", "three_quarters", "full" }, 0));
 
     box->addView(heading("settings/storage"_i18n));
+    box->addView(roomOnCard([this] { space(); }));
     box->addView(used = cell("settings/cache"_i18n, "", [this] {
         popups::ask("settings/clear_question"_i18n, "settings/clear"_i18n, [this] {
             requests.send({ { "request", "clear_cache" } }, [this](const Json& event) {

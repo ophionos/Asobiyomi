@@ -87,9 +87,11 @@ void DiagnosticsScreen::decode()
     if (running)
         return;
     shown.clear();
-    const std::string result = images::timeDecoding();
-    core::log(result);
-    show(result);
+    for (const std::string& result : images::timeDecoding())
+    {
+        core::log(result);
+        show(result);
+    }
 }
 
 void DiagnosticsScreen::run(const std::string& test, std::function<void()> then)

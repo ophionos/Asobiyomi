@@ -69,9 +69,14 @@ brls::View* MangaScreen::content()
     people->setTextColor(faint);
     facts->setTextColor(faint);
     left->addView(next = wide([this] { read(); }));
-    left->addView(upcoming = text(18, 12));
+    // The chapter is in the button, below what it does.
+    next->setAxis(brls::Axis::COLUMN);
+    next->setHeight(84);
+    next->addView(upcoming = text(17, 4));
+    upcoming->setWidth(TEXT - 32);
     upcoming->setSingleLine(true);
-    upcoming->setTextColor(faint);
+    upcoming->setHorizontalAlign(brls::HorizontalAlign::CENTER);
+    upcoming->setTextColor(brls::Application::getTheme()["brls/button/primary_enabled_text"]);
     left->addView(keep = wide([this] { favorite(); }));
     next->setStyle(&brls::BUTTONSTYLE_PRIMARY);
     left->addView(genres = text(18, 16));
@@ -185,7 +190,10 @@ void MangaScreen::show(const Json& event)
     {
         const int page         = chapter.value("page", 0);
         const std::string name = chapter["name"];
-        upcoming->setText(page > 0 ? brls::getStr("manga/upcoming_at", name, page + 1) : name);
+        // A long name must not hide the page.
+        const auto with = [page](const std::string& name) { return page > 0 ? brls::getStr("manga/upcoming_at", name, page + 1) : name; };
+        const float room = TEXT - 32 - snx::ui::textWidth(with(""), upcoming->getFont(), upcoming->getFontSize());
+        upcoming->setText(with(fitted(upcoming, name, 1, room)));
     }
     upcoming->setVisibility(chapter.is_object() ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
     if (!chapter.is_object())

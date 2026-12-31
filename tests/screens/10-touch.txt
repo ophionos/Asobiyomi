@@ -27,6 +27,13 @@ wait screen browse
 tap 700 240
 wait screen source
 sleep 1500
+tap 1070 36
+wait screen source
+sleep 1500
+picture latest
+tap 950 36
+wait screen source: 20
+sleep 1500
 tap 600 300
 wait screen manga: 500 chapters
 sleep 800

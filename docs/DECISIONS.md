@@ -119,3 +119,7 @@ all of them. Mihon has a setting for this that is off; we need none until someon
 **D33. Our own mbedTLS, for TLS 1.3.** (2026-12-31) devkitPro's mbedTLS is 2.28, which ends at TLS 1.2. MangaDex refuses everything below
 TLS 1.3, which the first run on a console showed. We build 3.6, the version with long support, which speaks both
 (`switch/mbedtls.sh`). This changes D22's "with devkitPro's mbedTLS". Of its two licences we use Apache-2.0.
+
+**D34. AVIF with libavif and dav1d.** (2026-12-31) More and more sites send AVIF. libavif comes from its authors, because devkitPro's is
+from 2023 and our images come from strangers; dav1d, the part that does the work, is devkitPro's 1.5.0. It makes the app 0.8 MB larger.
+A full page must be decoded at full size, unlike JPEG and WebP.

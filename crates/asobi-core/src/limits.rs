@@ -21,9 +21,14 @@ pub const POOL_THREADS: usize = 4;
 /// Enough for HTTPS and for unpacking a store's list.
 pub const POOL_STACK: usize = 512 << 10;
 
-/// Images on the SD card.
-pub const COVERS_ON_CARD: u64 = 300 * MB as u64;
-pub const PAGES_ON_CARD: u64 = 700 * MB as u64;
+/// Images on the SD card, unless the user chose something else.
+pub const ON_CARD: u64 = 1000 * MB as u64;
+
+/// How many bytes of covers and of pages, together `all`. Covers are small and needed without a network.
+pub fn covers_and_pages(all: u64) -> (u64, u64) {
+    let covers = (all / 10 * 3).min(300 * MB as u64);
+    (covers, all - covers)
+}
 /// Chapters whose list of pages stays in memory.
 pub const PAGE_LISTS: usize = 20;
 /// History entries sent at once.

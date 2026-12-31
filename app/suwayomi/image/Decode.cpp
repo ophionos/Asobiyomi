@@ -1,5 +1,6 @@
 #include "image/Decode.hpp"
 
+#include <algorithm>
 #include <exception>
 #include <new>
 #include <string>
@@ -33,9 +34,10 @@ ImageResultOf<RgbaImage> runDecoder(std::string_view bytes, const ImageHeader& h
         case ImageFormat::Png: return detail::decodePng(bytes, cancel);
         case ImageFormat::Webp: return detail::decodeWebp(bytes, plan.decoded, cancel);
         case ImageFormat::Gif: return detail::decodeGif(bytes, cancel);
+        case ImageFormat::Avif: return detail::decodeAvif(bytes, cancel);
         case ImageFormat::Unknown: break;
     }
-    return imageError(ImageErrorKind::Unsupported, "not a JPEG, PNG, WebP or GIF image");
+    return imageError(ImageErrorKind::Unsupported, "not a JPEG, PNG, WebP, GIF or AVIF image");
 }
 
 ImageResultOf<RgbaImage> decodeChecked(std::string_view bytes, core::ImageSize box, const DecodeLimits& limits,
@@ -119,6 +121,7 @@ const char* imageFormatName(ImageFormat format) {
         case ImageFormat::Png: return "png";
         case ImageFormat::Webp: return "webp";
         case ImageFormat::Gif: return "gif";
+        case ImageFormat::Avif: return "avif";
         case ImageFormat::Unknown: break;
     }
     return "";
@@ -137,6 +140,16 @@ ImageFormat sniffFormat(std::string_view bytes) {
     if (bytes.size() >= 12 && startsWith(bytes, "RIFF") && bytes.compare(8, 4, "WEBP") == 0) {
         return ImageFormat::Webp;
     }
+    // Its first box names the kinds of file it is.
+    if (bytes.size() >= 16 && bytes.compare(4, 4, "ftyp") == 0) {
+        const std::size_t end = std::min<std::size_t>(bytes.size(), static_cast<unsigned char>(bytes[3]));
+        for (std::size_t at = 8; at + 4 <= end; at += 4) {
+            const std::string_view kind = bytes.substr(at, 4);
+            if (kind == "avif" || kind == "avis") {
+                return ImageFormat::Avif;
+            }
+        }
+    }
     return ImageFormat::Unknown;
 }
 
@@ -149,9 +162,10 @@ ImageResultOf<ImageHeader> readHeader(std::string_view bytes) {
         case ImageFormat::Png: return detail::pngHeader(bytes);
         case ImageFormat::Webp: return detail::webpHeader(bytes);
         case ImageFormat::Gif: return detail::gifHeader(bytes);
+        case ImageFormat::Avif: return detail::avifHeader(bytes);
         case ImageFormat::Unknown: break;
     }
-    return imageError(ImageErrorKind::Unsupported, "not a JPEG, PNG, WebP or GIF image");
+    return imageError(ImageErrorKind::Unsupported, "not a JPEG, PNG, WebP, GIF or AVIF image");
 }
 
 DecodeLimits decodeLimitsFrom(const core::RuntimeProfile& profile) {

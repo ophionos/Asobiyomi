@@ -1,7 +1,7 @@
 """Awkward but realistic answers for MangaDex, for the scripts in tests/screens that say "# awkward".
 Usage: tools/make-awkward-sites.py test-sites-folder [folder with real pages]. Needs Pillow.
 Real pages are used in the order of their names, and never belong in the repository."""
-import glob, json, os, sys, uuid
+import glob, json, os, shutil, sys, uuid
 from PIL import Image, ImageDraw
 
 out = sys.argv[1]
@@ -112,12 +112,14 @@ for i, (title, text, people, tags, kind, cover) in enumerate(MANGA):
         n = c['id']
         files = [f'{kind}-{p}.jpg' for p in range(len(SHAPES[kind]))]
         if 'broken' in (c['attributes']['title'] or ''):
-            files[2:4] = ['broken.jpg', 'gone.jpg']
+            files[2:6] = ['broken.jpg', 'gone.jpg', 'page.html', 'page.avif']
         answer(f'/at-home/server/{n}', f'home-{n}.json', {'result': 'ok', 'baseUrl': 'https://node.mangadex.example', 'chapter': {
             'hash': 'awkward', 'data': files, 'dataSaver': files}})
     answer(f'/manga/{ident(i)}', f'manga-{i}.json', {'result': 'ok', 'response': 'entity', 'data': m})
 open(out + '/awkward/broken.jpg', 'wb').write(open(out + '/awkward/odd-0.jpg', 'rb').read()[:300] + b'not a picture')
-for name in sorted({f'{k}-{p}.jpg' for k in SHAPES for p in range(len(SHAPES[k]))} | {'broken.jpg', 'gone.jpg'}):
+open(out + '/awkward/page.html', 'w').write('<!DOCTYPE html><html><body>Checking your browser</body></html>')
+shutil.copy(os.path.dirname(__file__) + '/../app/suwayomi/tests/images/page.avif', out + '/awkward/page.avif')
+for name in sorted({f'{k}-{p}.jpg' for k in SHAPES for p in range(len(SHAPES[k]))} | {'broken.jpg', 'gone.jpg', 'page.html', 'page.avif'}):
     answer('/awkward/' + name, name)
 answer('api.mangadex.org/manga?', 'list.json', collection(all_manga))
 json.dump(answers, open(out + '/answers.json', 'w'))

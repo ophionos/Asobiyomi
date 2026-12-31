@@ -17,6 +17,8 @@ The handoff note. Every session reads it first and updates it last. Keep it unde
 - W221: a second look at the screens. "Try again" was missing nearly everywhere; ZL and ZR leap through lists; Continue says where.
 - W222: realistic content and MangaDex's real catalogue. A chapter comes once, in a language the user chose (D32).
 - W223: MangaDex accepts only TLS 1.3, and the Switch app ended at 1.2. The first finding on a console, repaired in 0.0.6 (D33).
+- W224 to W226, from what the owner found and asked for: AVIF, a web page in place of a picture, tabs in the title bar, a limit for the
+  space on the card.
 - Scripts walk through every screen, on a PC and in the emulator (docs/TESTING.md, "Walking through the screens").
 
 ## Not proven yet
@@ -30,10 +32,13 @@ The handoff note. Every session reads it first and updates it last. Keep it unde
 
 - Scrolling through covers stutters in the emulator: borealis waits for the graphics chip at each new picture, and the emulator draws
   without one. Not seen on a PC. If W218 sees it on a console, the upload in borealis's deko3d part must change.
+- Extensions may ask for parts of Android that dexvm lacks. Each shows up only when one is used (Koakuma did): the survey of W217 with
+  the owner's store would find many at once.
 - After a pause, the strip goes on at the top of the page, not at the exact spot.
 - On a PC and in the emulator, Japanese, Chinese and Korean titles are boxes: our own font has none of them. A console has its own
   fonts for them (W218 checks it).
-- No AVIF or JPEG XL images. The survey counts who names them.
+- No JPEG XL images. The survey counts who names them.
+- No login in a browser ("via WebView"): left out in PLAN.md. The app says so.
 
 ## Questions for the owner
 

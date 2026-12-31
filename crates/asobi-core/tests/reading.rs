@@ -192,6 +192,9 @@ fn from_a_store_to_a_page() {
     let all_read = app.ok("flags", json!({ "manga": manga, "chapters": 2, "reader": 4 }));
     assert_eq!((&all_read["unread"], &all_read["chapters"], &all_read["reader_flags"]), (&json!(0), &json!([]), &json!(4)));
     assert!(app.ok("space", json!({}))["pages"].as_u64().unwrap() > 0);
+    app.ok("set", json!({ "values": { "card_megabytes": 500 } }));
+    assert!(app.ok("space", json!({}))["pages"].as_u64().unwrap() > 0, "far below the limit");
+    app.ok("reset_settings", json!({}));
     app.ok("clear_cache", json!({}));
     assert_eq!(app.ok("space", json!({}))["pages"], 0);
     app.ok("set", json!({ "values": { "a": 1 } }));

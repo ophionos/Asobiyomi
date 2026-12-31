@@ -27,7 +27,7 @@ jobs:
       - name: Libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev ninja-build libjpeg-turbo8-dev libpng-dev
+          sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev ninja-build libjpeg-turbo8-dev libpng-dev libdav1d-dev
       - name: Test images and the reader's arithmetic
         run: tools/test-cpp.sh
       - name: Test extensions (not kept in this repository)
@@ -53,7 +53,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ninja-build dbus xvfb xdotool imagemagick python3-pil tesseract-ocr \
             tesseract-ocr-eng libgl1-mesa-dri libgl1-mesa-dev libdbus-1-dev libx11-dev libxrandr-dev libxinerama-dev \
-            libxcursor-dev libxi-dev libcurl4-openssl-dev libjpeg-turbo8-dev libpng-dev
+            libxcursor-dev libxi-dev libcurl4-openssl-dev libjpeg-turbo8-dev libpng-dev libdav1d-dev
       - uses: actions/cache@v4
         with:
           path: |

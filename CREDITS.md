@@ -16,6 +16,8 @@
 | [rsa](https://github.com/RustCrypto/RSA) 0.10 and [p256](https://github.com/RustCrypto/elliptic-curves) 0.14 | downloaded by cargo | MIT or Apache-2.0 | Checking who signed an extension |
 | [suwayomi-nx](https://github.com/RaymarMonte/suwayomi-nx) at `e8e99aa` | `app/suwayomi`: image decoding, page fits, zoom, the strip, the grid and the reader's views and models (`ui/reader`, cut down to one `Backend.hpp`), with tests and test pictures. `app/src/screens/reader.cpp` is adapted from its `ReaderActivity`, `app/src/ui/picture.cpp` from its `CoverImage`. `ui/TextFit` is rewritten. `ui/CoverGrid` gives the kept focus back to the right item, and `image/JpegDecoder.cpp` shows JPEGs that are odd but whole. `core/RuntimeProfile.hpp`, `core/AppConfig.hpp`, `net/Priority.hpp`, `image/ImageLoader`, `images.cmake` and `tests/test_image_loader.cpp` are ours or cut down | Apache-2.0 | Images and the reader |
 | [libwebp](https://chromium.googlesource.com/webm/libwebp) 1.6.0 | downloaded by `app/suwayomi/images.cmake` | BSD-3-Clause | WebP images |
+| [libavif](https://github.com/AOMediaCodec/libavif) 1.4.2 | downloaded by `app/suwayomi/images.cmake` | BSD-2-Clause | AVIF images |
+| [dav1d](https://code.videolan.org/videolan/dav1d) 1.5.0 | from devkitPro | BSD-2-Clause | The pictures in AVIF files |
 | [libjpeg-turbo](https://libjpeg-turbo.org) and [libpng](http://www.libpng.org) | from devkitPro | IJG, BSD-3-Clause, libpng | JPEG and PNG images |
 | [doctest](https://github.com/doctest/doctest) 2.4.12 | downloaded by the tests | MIT | C++ tests |
 | [libc](https://github.com/rust-lang/libc) 0.2.186 | downloaded by `switch/env.sh` | MIT or Apache-2.0 | C types |
@@ -35,4 +37,5 @@ The behaviour to match is [Mihon](https://github.com/mihonapp/mihon)'s (Apache-2
 - `vendor/dexvm-bridge/src/engine.rs`: a clean-up when a thread's memory has grown since its last one, not when the whole app is
   above a limit.
 - `vendor/dexvm/src/vm/native/android/graphics.rs`: parts of pictures are drawn row by row, without copying the pictures first.
+- `vendor/dexvm/src/vm/native/android/mod.rs` and `class.rs`: `Resources.getConfiguration`, which describes the device.
 - `vendor/dexvm-bridge/Cargo.toml`: paths, and no release profile.

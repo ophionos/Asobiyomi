@@ -119,9 +119,9 @@ std::string icon(const std::string& package)
     return "icon/" + package;
 }
 
-std::string timeDecoding()
+static std::string timeDecoding(const std::string& path, const std::string& name)
 {
-    std::ifstream file(BRLS_ASSET("test-page.jpg"), std::ios::binary);
+    std::ifstream file(path, std::ios::binary);
     const std::string bytes { std::istreambuf_iterator<char>(file), {} };
     const auto milliseconds = [&](snx::core::ImageSize box) {
         const auto start = std::chrono::steady_clock::now();
@@ -133,8 +133,13 @@ std::string timeDecoding()
     const double whole = milliseconds({ 0, 0 });
     const double small = milliseconds({ 0, 720 });
     if (whole < 0 || small < 0)
-        return "FAILED the test page could not be decoded";
-    return fmt::format("ok    decoding a JPEG of 1000 x 1500: {:.1f} ms whole, {:.1f} ms for a screen of 720 lines", whole, small);
+        return "FAILED the " + name + " test page could not be decoded";
+    return fmt::format("ok    decoding {} of 1000 x 1500: {:.1f} ms whole, {:.1f} ms for a screen of 720 lines", name, whole, small);
+}
+
+std::vector<std::string> timeDecoding()
+{
+    return { timeDecoding(BRLS_ASSET("test-page.jpg"), "JPEG"), timeDecoding(BRLS_ASSET("test-page.avif"), "AVIF") };
 }
 
 } // namespace images

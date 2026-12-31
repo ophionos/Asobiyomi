@@ -3,6 +3,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "image/ImageLoader.hpp"
 
@@ -24,6 +25,6 @@ std::string page(int64_t chapter, int index);
 std::string icon(const std::string& package);
 
 // How long a page of 1000 x 1500 takes, as a line for the log.
-std::string timeDecoding();
+std::vector<std::string> timeDecoding();
 
 } // namespace images

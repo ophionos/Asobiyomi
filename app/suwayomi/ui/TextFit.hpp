@@ -18,4 +18,7 @@ void dropLast(std::string& text);
 // `text` broken into lines of `width` at this font, size and line height; at most `maxLines` of them.
 FittedText fitLines(const std::string& text, float width, int font, float fontSize, float lineHeight, int maxLines);
 
+// How wide `text` is on one line.
+float textWidth(const std::string& text, int font, float fontSize);
+
 }  // namespace snx::ui

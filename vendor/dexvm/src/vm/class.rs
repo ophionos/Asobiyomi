@@ -5877,12 +5877,6 @@ pub static SHIM_CLASSES: &[ShimDef] = &[
         &[],
         0
     ),
-    shim!(
-        "Landroid/content/res/Configuration;",
-        Some("Ljava/lang/Object;"),
-        &[],
-        0
-    ),
     shim!("Landroid/view/Window;", Some("Ljava/lang/Object;"), &[], 0),
     shim!(
         "Landroid/app/Dialog;",
@@ -5968,6 +5962,32 @@ pub static SHIM_CLASSES: &[ShimDef] = &[
             ("densityDpi", "I"),
             ("widthPixels", "I"),
             ("heightPixels", "I"),
+        ]
+    ),
+    shim!(
+        "Landroid/content/res/Configuration;",
+        Some("Ljava/lang/Object;"),
+        &[],
+        0,
+        [],
+        fields = [
+            ("fontScale", "F"),
+            ("locale", "Ljava/util/Locale;"),
+            ("densityDpi", "I"),
+            ("screenWidthDp", "I"),
+            ("screenHeightDp", "I"),
+            ("smallestScreenWidthDp", "I"),
+            ("orientation", "I"),
+            ("uiMode", "I"),
+            ("screenLayout", "I"),
+            ("touchscreen", "I"),
+            ("keyboard", "I"),
+            ("keyboardHidden", "I"),
+            ("hardKeyboardHidden", "I"),
+            ("navigation", "I"),
+            ("navigationHidden", "I"),
+            ("mcc", "I"),
+            ("mnc", "I"),
         ]
     ),
     shim!(
