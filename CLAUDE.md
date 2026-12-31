@@ -5,22 +5,28 @@ in plain words, and say what was not tested.
 
 ## Every session
 
-1. Read `docs/STATUS.md`, then the work item you were given in `docs/work/`. Read `docs/ARCHITECTURE.md` before touching how the
-   parts fit together, and `docs/DECISIONS.md` before changing one of them.
-2. Set the item to `doing` in its file and in `docs/ROADMAP.md`. Do that one item. If it grows, finish at a point where the tests
-   pass, and put the rest in a new item.
-3. Test it the way the item says. Something only the console can show goes under "not proven yet" in STATUS.md.
-4. Fill in the item's Result, tick its boxes, update STATUS.md and ROADMAP.md, add a decision if you made one, and run
-   `tools/check-docs.py`.
-5. Work on a branch. The owner decides what goes into `main`.
+1. Work is in GitHub issues; a milestone is a version, and its description gives a good order. Read the issue you were given, with its
+   comments and what blocks it. Read `docs/ARCHITECTURE.md` before touching how the parts fit together, and `docs/DECISIONS.md` before
+   changing one of them.
+2. Give the issue the label `in progress`. Do that one issue. If it grows, finish at a point where the tests pass, and open a new issue
+   for the rest. An issue has a goal, what to do, and "done when" with the test that checks it.
+3. Test it the way the issue says. Something only the console can show becomes a row in the open "needs console" issue of the milestone.
+4. Work on a branch. The pull request says what was done, how it was tested and what was not, and `Closes #number`. Add a decision to
+   `docs/DECISIONS.md` if you made one, and run `tools/check-docs.py`. The owner decides what goes into `main`.
+5. Tick the boxes that are done, and take the label off. Comment on the issue if the next session must know something.
+   Status and plans go into issues, not into new files in `docs/`.
 
 ## Rules
 
 - Commands: `tools/fetch-fixtures.sh`, then `cargo test --release -- --nocapture --test-threads=1`. The Switch app
   builds with `switch/build-in-docker.sh`, or on GitHub with `[nro]` in the commit message. `tools/run-emulator.sh`, or
   `[emulator]` on GitHub, runs it in an emulator (docs/TESTING.md).
+- GitHub runs the PC tests only for a pull request, and only those its files need. A new folder or tool gets a line in
+  `tools/tests-needed.sh`. When in doubt, let it run too much.
 - Only `crates/asobi-engine` may use dexvm (D3). Changes in `vendor/` go in CREDITS.md.
 - Never commit extension files, manga pages or a source repository's address.
+- This repository is, or will be, public. Don't write down which sites or manga the owner reads, not in files, commit messages, issues or
+  pull requests: describe the kind of site and the fault. The four test extensions may be named.
 - No text for the user in code: labels live in JSON files (docs/specs/languages.md).
 - No code under the GPL. Copied code needs a line in CREDITS.md.
 - Rust in `switch/core` and what it uses must build with the nightly pinned in `switch/env.sh`.

@@ -5,9 +5,24 @@ Android needed.
 
 *Asobiyomi* is "play-reading": *asobi* (play) + *yomi* (reading).
 
-**Status:** all parts of version 0.1 are there: stores, extensions, browsing, library, history and a reader. It works in an emulator
-and on a Linux PC, and hasn't run on a real Switch yet. [User guide](docs/GUIDE.md) · [Plan](docs/PLAN.md) · [Status](docs/STATUS.md) · [Roadmap](docs/ROADMAP.md) ·
-[Architecture](docs/ARCHITECTURE.md)
+**Status:** not released yet. All parts of version 0.1 are there: stores, extensions, browsing, library, history and a reader. They work in
+an emulator and on a Linux PC. On a real Switch the app starts, installs extensions and reads, but
+[most of it still has to be checked there](https://github.com/ophionos/Asobiyomi/issues/3).
+
+[User guide](docs/GUIDE.md) · [What comes when](https://github.com/ophionos/Asobiyomi/milestones) ·
+[Issues](https://github.com/ophionos/Asobiyomi/issues) · [Architecture](docs/ARCHITECTURE.md) · [Decisions](docs/DECISIONS.md) ·
+[Compared with Mihon](docs/specs/mihon-comparison.md)
+
+## What it aims at
+
+A reader that runs entirely on the Switch, uses Mihon's extensions unchanged, and covers what most people do in Mihon.
+
+Left out on purpose:
+
+- Getting past Cloudflare checks, logging in "via WebView", and anything else that needs a full browser. About 3 to 4 % of extensions
+  open one.
+- Updates while the app is closed. The Switch doesn't allow it.
+- Any built-in source or store address.
 
 ## How it works
 
@@ -32,7 +47,8 @@ cargo test --release -- --nocapture --test-threads=1
 2. Copy `asobiyomi.nro` to `/switch/` on the SD card.
 3. Hold **R** while starting a game to open the Homebrew Menu with full memory, then start the app. **Settings > Version** opens its
    tests.
-4. Send back `/switch/asobiyomi/log.txt`.
+4. Something fails? [Report it](https://github.com/ophionos/Asobiyomi/issues/new/choose) with `/switch/asobiyomi/log.txt`. It names the
+   extensions and manga you opened, and everyone can read a report: take out what you don't want to show.
 
 [docs/TESTING.md](docs/TESTING.md) explains what to check, and how to use an emulator.
 

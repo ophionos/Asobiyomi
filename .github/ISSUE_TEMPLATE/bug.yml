@@ -1,0 +1,40 @@
+name: Something doesn't work
+description: A crash, a wrong result, or a screen that misbehaves
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Everyone can read this. `log.txt` and crash reports name the extensions and manga you opened: take out what you don't want to show.
+        Leave out user names and passwords, and the addresses of extension stores.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: The steps that lead there help most.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of Asobiyomi
+      description: It is under Settings > Version.
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where does it run?
+      options:
+        - Switch, started over a game (hold R)
+        - Switch, started from the Album
+        - Emulator
+        - Linux PC
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: The last part of `/switch/asobiyomi/log.txt`, and `crash-last.txt` from the same folder if the app crashed.
+      render: text
