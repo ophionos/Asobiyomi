@@ -136,7 +136,7 @@ fn the_queue_can_be_paused_changed_and_tried_again() {
     let app = app.restart();
     assert_eq!(app.ok("downloads", json!({}))["now"]["waiting"], 4);
     app.ok("cancel_downloads", json!({ "chapters": [ids[0]] }));
-    app.ok("download_first", json!({ "chapter": ids[3] }));
+    app.ok("move_downloads", json!({ "chapters": [ids[3]], "to": "first" }));
 
     // Without a network it waits; when it is back, it goes on.
     offline(&app, true);
@@ -163,6 +163,32 @@ fn the_queue_can_be_paused_changed_and_tried_again() {
     assert_eq!(app.ok("remove_downloads", json!({}))["count"], 2);
     let app = app.restart();
     assert!(files(&app).is_empty(), "{:?}", files(&app));
+}
+
+#[test]
+fn the_queue_is_sorted_and_what_was_fetched_stays() {
+    let (app, chapter) = opened("sorted", PILL);
+    let manga = manga_of(&app, &chapter);
+    app.ok("clear_cache", json!({}));
+    app.slow(100);
+    app.ok("download", json!({ "manga": manga, "next": 3 }));
+    let d = until(&app, "half", |d| d["now"]["done"].as_u64().is_some_and(|n| n > 15));
+    let ids = |d: &Value| d["queue"].as_array().unwrap().iter().map(|q| q["chapter"].clone()).collect::<Vec<_>>();
+    let before = ids(&d);
+    app.asked();
+    app.ok("sort_downloads", json!({ "by": "number", "down": true }));
+    let turned: Vec<Value> = before.iter().rev().cloned().collect();
+    let d = until(&app, "the other one", |d| d["now"]["chapter"] == turned[0]);
+    assert_eq!(ids(&d), turned);
+    let app = app.restart();
+    assert_eq!(ids(&app.ok("downloads", json!({}))), turned, "the same after a restart");
+    app.ok("move_downloads", json!({ "chapters": [turned[0]], "to": "last" }));
+    app.ok("move_downloads", json!({ "chapters": [before[0]], "to": "first" }));
+    let d = until(&app, "back at the first", |d| d["now"]["chapter"] == before[0] && d["now"]["done"].as_u64() > Some(0));
+    assert!(d["now"]["done"].as_u64().unwrap() > 15, "{d}");
+    assert_eq!(ids(&d), [before[0].clone(), before[1].clone(), before[2].clone()]);
+    app.slow(0);
+    assert_eq!(until(&app, "done", idle)["there"][0]["chapters"], 3);
 }
 
 #[test]

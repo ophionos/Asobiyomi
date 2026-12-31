@@ -7,7 +7,8 @@
 //! | `download_states` with `manga` | `done` with `states`: a word for each chapter that has one |
 //! | `cancel_downloads` with `chapters`, or none for all that wait | `done` |
 //! | `retry_downloads`: all that failed, and goes on at once | `done` |
-//! | `download_first` with `chapter` | `done` |
+//! | `move_downloads` with `chapters`, or `manga` for all of its chapters, `to`: `first` or `last` | `done` |
+//! | `sort_downloads` with `by`: `number` or `uploaded`, `down` | `done` |
 //! | `remove_downloads` with `chapters`, or `manga` and perhaps `read`: only those, without bookmarked ones; or none for all | `done` with `count` |
 //!
 //! The setting `downloads_paused` pauses them. With `downloads_new`, chapters that an update of the library finds are added (`downloads_new_unread`:
@@ -29,7 +30,7 @@ use crate::network::Stop;
 use crate::page_loads::Place;
 use crate::reading::in_reading_order;
 use crate::{log, titles, Fail, Reply};
-use asobi_db::{Chapter, Download, DownloadState};
+use asobi_db::{Chapter, Download, DownloadOrder, DownloadState};
 use asobi_engine::Error;
 use serde_json::{json, Value};
 use std::collections::HashSet;
@@ -176,11 +177,16 @@ impl App {
                 self.downloads_changed();
                 json!({})
             }),
-            "download_first" => self.library(|l| l.download_first(r["chapter"].as_i64().unwrap_or_default())).map(|()| {
-                self.stop_download();
-                self.downloads_changed();
-                json!({})
-            }),
+            "move_downloads" => {
+                let (chapters, manga) = (ids(&r["chapters"]), r["manga"].as_i64());
+                let which = |d: &Download| Some(d.manga) == manga || chapters.contains(&d.chapter);
+                let moved = self.library(|l| l.move_downloads(which, r["to"] != "last"));
+                moved.map(|()| self.downloads_in_new_order())
+            }
+            "sort_downloads" => {
+                let by = if r["by"] == "uploaded" { DownloadOrder::Uploaded } else { DownloadOrder::Number };
+                self.library(|l| l.sort_downloads(by, r["down"] == true)).map(|()| self.downloads_in_new_order())
+            }
             "remove_downloads" => self.remove_asked(r).map(|count| json!({ "count": count })),
             _ => return Some(reply),
         };
@@ -277,6 +283,16 @@ impl App {
         if before != (self.downloads.stuck.clone(), self.loads.download.is_some()) {
             self.tell_downloads();
         }
+    }
+
+    /// Another chapter may be the first now. The one being fetched keeps its pages for when its turn comes.
+    fn downloads_in_new_order(&mut self) -> Value {
+        let first = self.library(|l| l.next_download()).ok().flatten().map(|d| d.chapter);
+        if self.loads.download.as_ref().is_some_and(|run| Some(run.place.chapter) != first && !run.packing) {
+            self.stop_download();
+        }
+        self.downloads_changed();
+        json!({})
     }
 
     fn stick(&mut self, fail: Fail) {
