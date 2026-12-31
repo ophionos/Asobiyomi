@@ -6,7 +6,7 @@ repeat 5 press down
 wait screen settings
 press right
 # The last rows: version, new version, credits, notices.
-repeat 60 press down
+repeat 80 press down
 sleep 500
 repeat 2 press up
 sleep 500

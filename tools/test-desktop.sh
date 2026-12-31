@@ -32,7 +32,7 @@ shows screen "Welcome" "the first screen says what to do first"
 # Hidden under Settings, Version. There are no extensions here, so the test it starts must say so.
 xdotool key --delay 200 Down Down Down Down Down Right; sleep 0.5
 # Version is the fourth from the end, however many settings there are.
-xdotool key --delay 120 $(printf 'Down %.0s' $(seq 60)) Up Up Up Return; sleep 1.5
+xdotool key --delay 120 $(printf 'Down %.0s' $(seq 80)) Up Up Up Return; sleep 1.5
 xdotool key x; sleep 1.5
 shows screen-diagnostics "no extension to test" "the hidden diagnostics screen shows the core's lines"
 
