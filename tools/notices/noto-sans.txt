@@ -7,6 +7,10 @@ Copyright 2022 The Noto Project Authors (https://github.com/notofonts/symbols)
 Copyright 2022 The Noto Project Authors (https://github.com/notofonts/math)
 Copyright 2013 Google LLC
 
+The fonts in font/scripts are made from Noto Sans Arabic, Hebrew, Devanagari, Bengali, Gurmukhi, Gujarati, Oriya, Tamil, Telugu, Kannada,
+Malayalam and Sinhala:
+Copyright 2022-2025 The Noto Project Authors (https://github.com/notofonts)
+
 SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
 
 PREAMBLE

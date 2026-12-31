@@ -59,6 +59,16 @@ The library, and what was read without being in it. A category's `order` is its 
 its extension is installed, since they may have changed here. The file is written as `asobiyomi.new`, read back, and then gets its name, with
 the time in UTC. Both kinds are in `switch/asobiyomi/backups`.
 
+## By itself (#31)
+
+`automatic_backups.rs`. As in Mihon, one is made when the last one is 12 hours old, or what the user chose, and the last 4 are kept. A Switch
+runs nothing in the background, so the app looks a minute after its start, and then every 10 minutes.
+
+- Their names begin with `asobiyomi_auto_`. But a name proves nothing: `settings.json` lists the files that the app made by itself (`backups`,
+  beside the user's settings, and kept when those are reset), and only those are deleted, after the new one is complete.
+- An empty library gets no backup. When a damaged library was put aside, the list is emptied: the backups from before then stay for good.
+- If one fails, Settings says so, and the next look tries again.
+
 ## Testing
 
 `crates/asobi-core/tests/backup.rs` reads an invented backup that Mihon's own code wrote. `tools/mihon-backup/run.sh` builds that code, and

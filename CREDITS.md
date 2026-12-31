@@ -9,6 +9,9 @@
 | [Material Icons](https://github.com/google/material-design-icons) | from borealis | Apache-2.0 | Icons |
 | [Noto Sans](https://github.com/googlei18n/noto-fonts) | `app/resources/font` | OFL-1.1 | Text where the console's font is missing, and letters it lacks. The letters in `buttons.ttf` too: `tools/make-button-font.py` makes it |
 | Noto Sans [Thai](https://github.com/notofonts/thai), [Symbols, Symbols 2](https://github.com/notofonts/symbols) and [Math](https://github.com/notofonts/math), and [Noto Emoji](https://github.com/googlefonts/noto-emoji) | `app/resources/font/more.ttf`, which `tools/make-more-letters.py` makes | OFL-1.1 | Signs, emoji and Thai |
+| Noto Sans [Arabic, Hebrew, Devanagari, Bengali, Gurmukhi, Gujarati, Oriya, Tamil, Telugu, Kannada, Malayalam and Sinhala](https://github.com/notofonts) | `app/resources/font/scripts`, which `tools/make-script-fonts.py` makes | OFL-1.1 | Scripts whose letters join or move |
+| [HarfBuzz](https://github.com/harfbuzz/harfbuzz) 15.2.0 | downloaded by `app/text/text.cmake` | HarfBuzz's own (like MIT) | Which shape a letter has in its word |
+| [SheenBidi](https://github.com/Tehreer/SheenBidi) 3.1.0 | downloaded by `app/text/text.cmake` | Apache-2.0 | The order of letters in lines that run from the right |
 | [glm](https://github.com/g-truc/glm) 1.0.3 | downloaded by `app/CMakeLists.txt` | MIT | borealis's deko3d part |
 | [SQLite](https://sqlite.org), through [rusqlite](https://github.com/rusqlite/rusqlite) 0.44 | downloaded by cargo | public domain, MIT | The library |
 | [curl](https://curl.se) 8.24.0 | downloaded by `switch/curl.sh` | curl's own (like MIT) | The network on the Switch |
@@ -32,6 +35,7 @@ The behaviour to match is [Mihon](https://github.com/mihonapp/mihon)'s (Apache-2
 
 ## Our changes to the vendored code
 
+- `app/text/nanovg.patch`, applied to borealis's copy of nanovg: it asks `app/text` for texts whose letters join, move or run from the right.
 - `vendor/dexvm-memory-fix.patch`: dexvm also cleans up when the host asks for it, and after 100,000 objects instead of
   1,000,000.
 - `vendor/bridge-native-and-gc.patch`: the bridge runs natively with a host callback, and asks for a clean-up by memory
