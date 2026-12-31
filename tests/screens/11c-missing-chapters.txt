@@ -1,0 +1,49 @@
+# a manga whose source left chapters out: its list says where, and so does the reader, for pages and for a strip.
+# after 01-first-steps
+# awkward
+wait screen library
+repeat 3 press down
+wait screen browse
+press right
+press down
+press A
+wait screen source: 20
+sleep 2000
+repeat 7 press right
+press A
+wait screen manga: 7 chapters, newest first, 9 missing
+sleep 1000
+press right
+sleep 500
+picture newest-first
+# From 12 over the note to 15, and into it.
+press down
+press up
+press A
+wait reader: page 1 / 2
+sleep 1000
+press right
+wait reader: 2 chapters missing between pages
+sleep 500
+picture between-pages
+press -
+wait menu: Reading settings
+press down
+press A
+sleep 500
+repeat 2 press down
+press A
+wait reader: a long strip
+sleep 2000
+# Up, towards the end of chapter 12.
+press up
+wait reader: 2 chapters missing in the strip
+sleep 1000
+picture between-strips
+press B
+wait screen manga
+press L
+wait oldest first, 9 missing
+sleep 800
+picture oldest-first
+quit

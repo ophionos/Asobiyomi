@@ -20,6 +20,10 @@
     "other": "{} chapters"
   },
   "filtered": "{} of {} chapters shown",
+  "missing": {
+    "one": "{} missing chapter",
+    "other": "{} missing chapters"
+  },
   "all_hidden": "No chapters match your filter.",
   "no_chapters": "No chapters",
   "choose_chapter": "Select a chapter first.",

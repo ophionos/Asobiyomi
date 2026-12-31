@@ -161,6 +161,7 @@ SettingsTab::SettingsTab()
     box->addView(heading("settings/library"_i18n));
     box->addView(toggle("update_at_start", false));
     box->addView(toggle("update_finished", false));
+    box->addView(toggle("hide_missing", false));
 
     box->addView(heading("downloads/title"_i18n));
     box->addView(downloads = cell("downloads/there"_i18n, "", [] { Screen::open(new DownloadsScreen()); }));

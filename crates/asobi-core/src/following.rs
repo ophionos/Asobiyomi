@@ -29,11 +29,16 @@ fn copies(a: &Chapter, b: &Chapter) -> bool {
     a.info.number >= 0.0 && a.info.number == b.info.number && a.info.scanlators != b.info.scanlators
 }
 
+/// Whether someone who reads `from` can read this one.
+pub(crate) fn usable(c: &Chapter, from: &Chapter, languages: &Languages) -> bool {
+    language(c) == language(from) || languages.fits(c)
+}
+
 /// The one after `at`, or before it. `chapters` are in reading order.
 pub(crate) fn step(chapters: &[Chapter], at: usize, forward: bool, languages: &Languages) -> Option<usize> {
     let from = &chapters[at];
     let ahead: Vec<usize> = if forward { (at + 1..chapters.len()).collect() } else { (0..at).rev().collect() };
-    let usable = |c: &Chapter| language(c) == language(from) || languages.fits(c);
+    let usable = |c: &Chapter| usable(c, from, languages);
     // Only copies right beside it: a second season may count from 1 again.
     let mut ahead = ahead.into_iter().skip_while(|&i| copies(from, &chapters[i])).skip_while(|&i| !usable(&chapters[i])).peekable();
     let first = *ahead.peek()?;
@@ -58,7 +63,7 @@ pub(crate) fn next_chapter<'a>(chapters: &'a [Chapter], languages: &Languages) -
             Some(next) => at = next,
             None => {
                 let read = |c: &Chapter| chapters.iter().any(|r| r.read && copies(r, c));
-                let usable = |c: &Chapter| language(c) == language(&chapters[last]) || languages.fits(c);
+                let usable = |c: &Chapter| usable(c, &chapters[last], languages);
                 return chapters[..last].iter().find(|c| !c.read && usable(c) && !read(c));
             }
         }

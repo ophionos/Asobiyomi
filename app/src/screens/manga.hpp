@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <set>
 
 #include "../ui/picture.hpp"
@@ -37,6 +38,9 @@ class MangaScreen : public Screen
     void sayButtons();
     // A request that changes chapters, and then what is stored of them.
     void change(Json request);
+    // The list has rows between the chapters where some are missing.
+    std::optional<size_t> current() const;
+    void showChapter(size_t index);
     Item itemOf(const Json& chapter) const;
     void setFlags(int64_t clear, int64_t set);
     // The oldest chapter on top, or the newest again.
@@ -46,6 +50,8 @@ class MangaScreen : public Screen
     Json manga;
     Json chapters = Json::array(); // of an answer that isn't complete
     std::vector<Item> items;       // and what the list shows of them
+    std::vector<size_t> rowOf;     // for each chapter
+    std::vector<size_t> chapterOf; // for each row
     std::set<int64_t> chosen;
     bool choosing = false;
     Json fetching; // what the core said last about the downloads
