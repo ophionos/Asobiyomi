@@ -39,6 +39,7 @@ for wanted, why in [
     ("main_thread_pointer", "the main thread gets its thread-local memory"),
     ("asobi_net_fetch", "networking is linked in"),
     ("mbedtls_ssl_handshake", "with our own HTTPS, not the console's"),
+    ("mbedtls_ssl_tls13_handshake_client_step", "which speaks TLS 1.3"),
     ("asobi_start", "the core is linked in"),
 ]:
     check(symbols.get(wanted) in ("T", "t"), f"{wanted}: {why}")

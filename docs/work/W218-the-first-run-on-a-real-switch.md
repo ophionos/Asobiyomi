@@ -1,6 +1,6 @@
 # W218 The first run on a real Switch
 
-Status: todo · Size: M · Needs: W209, W213, W214, W215, W217 · Who: Owner, on the console
+Status: doing · Size: M · Needs: W209, W213, W214, W215, W217 · Who: Owner, on the console
 
 ## Goal
 
@@ -37,4 +37,6 @@ Everything the emulator can't prove, checked in one go on a complete app (D15).
 
 ## Result
 
-(Fill in at the end: what was done, how it was tested, what was not.)
+Under way. Seen so far, with 0.0.4 or 0.0.5:
+- The app starts, connects over HTTPS, and installs an extension from a store.
+- MangaDex refused the connection. Repaired in 0.0.6 (W223).

@@ -44,15 +44,21 @@ elif [ "$MODE" = kills ]; then
 elif [ "$MODE" = screens ]; then
     cargo run -q --release --locked -p asobi-core --example make-test-store -- fixtures "$CARD/test-sites"
 elif [ "$MODE" = live ]; then
-    cp fixtures/*.apk "$CARD/extensions/"
+    cp fixtures/*"${EMULATOR_ONLY:-}"*.apk "$CARD/extensions/"
     echo network > "$CARD/autorun"
+    # A machine behind a proxy, such as Claude's cloud machines.
+    if [ -n "${HTTPS_PROXY:-}" ]; then
+        cp "${SSL_CERT_FILE:-/etc/ssl/certs/ca-certificates.crt}" "$CARD/ca.pem"
+        echo "{\"proxy\": \"$HTTPS_PROXY\", \"certificates\": \"ca.pem\"}" > "$CARD/network.json"
+    fi
 elif [ "$MODE" = network ]; then
     cp fixtures/*.apk "$CARD/extensions/"
     echo network > "$CARD/autorun"
     cargo build --release --locked -p asobi-testsites
     PROXY="$WORK/proxy-$$"
-    # One of the four sites can't prove who it is.
-    python3 -I tools/test-proxy.py "$PROXY" "$PROXY.port" target/release/answer --strangers mangapill.com > "$WORK/proxy.log" 2>&1 &
+    # One of the four sites can't prove who it is, and one speaks only TLS 1.3.
+    python3 -I tools/test-proxy.py "$PROXY" "$PROXY.port" target/release/answer --strangers mangapill.com \
+        --newest mangadex.org > "$WORK/proxy.log" 2>&1 &
     PROXY_RUN=$!
     trap 'kill $PROXY_RUN 2>/dev/null || true' EXIT
     for _ in $(seq 100); do [ -s "$PROXY.port" ] && break; sleep 0.1; done

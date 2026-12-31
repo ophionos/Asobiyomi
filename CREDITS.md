@@ -11,7 +11,7 @@
 | [glm](https://github.com/g-truc/glm) 1.0.3 | downloaded by `app/CMakeLists.txt` | MIT | borealis's deko3d part |
 | [SQLite](https://sqlite.org), through [rusqlite](https://github.com/rusqlite/rusqlite) 0.44 | downloaded by cargo | public domain, MIT | The library |
 | [curl](https://curl.se) 8.12.1 | downloaded by `switch/curl.sh` | curl's own (like MIT) | The network on the Switch |
-| [mbedTLS](https://github.com/Mbed-TLS/mbedtls) 2.28 | from devkitPro | Apache-2.0 | HTTPS on the Switch |
+| [mbedTLS](https://github.com/Mbed-TLS/mbedtls) 3.6.8 | downloaded by `switch/mbedtls.sh` | Apache-2.0 | HTTPS on the Switch |
 | Mozilla's certificates, as [webpki-root-certs](https://github.com/rustls/webpki-roots) | downloaded by cargo | CDLA-Permissive-2.0 | Whom HTTPS trusts |
 | [rsa](https://github.com/RustCrypto/RSA) 0.10 and [p256](https://github.com/RustCrypto/elliptic-curves) 0.14 | downloaded by cargo | MIT or Apache-2.0 | Checking who signed an extension |
 | [suwayomi-nx](https://github.com/RaymarMonte/suwayomi-nx) at `e8e99aa` | `app/suwayomi`: image decoding, page fits, zoom, the strip, the grid and the reader's views and models (`ui/reader`, cut down to one `Backend.hpp`), with tests and test pictures. `app/src/screens/reader.cpp` is adapted from its `ReaderActivity`, `app/src/ui/picture.cpp` from its `CoverImage`. `ui/TextFit` is rewritten. `ui/CoverGrid` gives the kept focus back to the right item, and `image/JpegDecoder.cpp` shows JPEGs that are odd but whole. `core/RuntimeProfile.hpp`, `core/AppConfig.hpp`, `net/Priority.hpp`, `image/ImageLoader`, `images.cmake` and `tests/test_image_loader.cpp` are ours or cut down | Apache-2.0 | Images and the reader |

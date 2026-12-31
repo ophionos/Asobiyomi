@@ -116,8 +116,9 @@ target_link_libraries(asobiyomi PRIVATE borealis images ${ASOBI_CORE})
 set_property(TARGET asobiyomi APPEND PROPERTY LINK_DEPENDS ${ASOBI_CORE})
 
 if(NINTENDO_SWITCH)
-    # switch/curl.sh built it.
-    target_link_libraries(asobiyomi PRIVATE ${ASOBI_CURL} mbedtls mbedx509 mbedcrypto z nx)
+    # switch/curl.sh and switch/mbedtls.sh built them.
+    target_link_libraries(asobiyomi PRIVATE ${ASOBI_CURL} ${ASOBI_MBEDTLS}/libmbedtls.a ${ASOBI_MBEDTLS}/libmbedx509.a
+        ${ASOBI_MBEDTLS}/libmbedcrypto.a z nx)
     # Every thread gets the thread pointer that Rust reads (nx.c).
     target_link_options(asobiyomi PRIVATE -Wl,--wrap=pthread_create,--wrap=threadClose)
     find_package(Python3 REQUIRED COMPONENTS Interpreter)

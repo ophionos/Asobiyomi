@@ -81,6 +81,17 @@ size_t asobi_heap_used(void) { return (size_t)mallinfo().uordblks; }
 
 void asobi_random(void* out, size_t length) { randomGet(out, length); }
 
+// What mbedTLS asks for (mbedtls.sh).
+int mbedtls_hardware_poll(void* data, unsigned char* out, size_t length, size_t* written);
+int mbedtls_hardware_poll(void* data, unsigned char* out, size_t length, size_t* written) {
+    (void)data;
+    randomGet(out, length);
+    *written = length;
+    return 0;
+}
+int64_t mbedtls_ms_time(void);
+int64_t mbedtls_ms_time(void) { return armTicksToNs(armGetSystemTick()) / 1000000; }
+
 // ---- Network --------------------------------------------------------------------------------------------------
 
 // Whether the console is connected to the internet. startup.c opened the service.

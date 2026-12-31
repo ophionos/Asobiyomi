@@ -32,13 +32,14 @@ Status: `todo`, `doing`, `done`, `blocked`. `tools/check-docs.py` compares this 
 | [W215](work/W215-settings-of-a-source.md) | Settings of a source | W207, W208 | M | done |
 | [W216](work/W216-harden-it-and-release-0-1.md) | Harden it, and release 0.1 | W218 | L | todo |
 | [W217](work/W217-how-many-extensions-work-and-faster-unscrambling.md) | How many extensions work, and faster unscrambling | W204 | M | done |
-| [W218](work/W218-the-first-run-on-a-real-switch.md) | The first run on a real Switch | W209, W213, W214, W215, W217 | M | todo |
+| [W218](work/W218-the-first-run-on-a-real-switch.md) | The first run on a real Switch | W209, W213, W214, W215, W217 | M | doing |
 | [W219](work/W219-crashes-little-memory-and-the-guide.md) | Crashes, little memory, and the guide | W208 | M | done |
 | [W220](work/W220-a-review-before-the-first-run.md) | A review before the first run | W219 | M | done |
 | [W221](work/W221-a-second-look-at-the-screens.md) | A second look at the screens | W220 | M | done |
 | [W222](work/W222-the-screens-with-realistic-content.md) | The screens with realistic content | W221 | M | done |
+| [W223](work/W223-tls-1.3.md) | Sites that accept only TLS 1.3 | - | S | done |
 
-A good order: W201, W202, W204, W205, W203, W208, W210, W206, W207, W217, W209, W211, W212, W214, W213, W215, W219, W220, W221, W222, W218, W216.
+A good order: W201, W202, W204, W205, W203, W208, W210, W206, W207, W217, W209, W211, W212, W214, W213, W215, W219, W220, W221, W222, W223, W218, W216.
 
 ## Later stages
 

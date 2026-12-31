@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """A proxy that answers for every site itself, with asobi-testsites' made-up answers, over real HTTPS.
 
-Usage: test-proxy.py folder port-file answer-program [--strangers host,host]
+Usage: test-proxy.py folder port-file answer-program [--strangers host,host] [--newest host,host]
 
 It makes its own certificate authority in the folder (ca.pem). The app must be told to trust it (network.json). Sites named with
---strangers get a certificate from an authority that nobody was told about: the app must refuse those. Used by run-emulator.sh to
+--strangers get a certificate from an authority that nobody was told about: the app must refuse those. Sites named with
+--newest accept only TLS 1.3 and have a certificate with an elliptic curve, as MangaDex does; the others end at TLS 1.2. Used by run-emulator.sh to
 check the app's whole network code without contacting a site.
 """
 import argparse
@@ -21,9 +22,11 @@ parser.add_argument("folder", type=pathlib.Path)
 parser.add_argument("port_file", type=pathlib.Path)
 parser.add_argument("answer")
 parser.add_argument("--strangers", default="")
+parser.add_argument("--newest", default="")
 args = parser.parse_args()
 args.folder.mkdir(parents=True, exist_ok=True)
 strangers = [h for h in args.strangers.split(",") if h]
+newest = [h for h in args.newest.split(",") if h]
 
 
 def openssl(*words):
@@ -48,12 +51,18 @@ def context(host):
         base = args.folder / f"site-{len(contexts)}"
         key, request, cert, extra = (base.with_suffix(s) for s in (".key", ".csr", ".pem", ".ext"))
         extra.write_text(f"subjectAltName=DNS:{host}\n")
-        openssl("req", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=site", "-keyout", key, "-out", request)
+        new = any(host.endswith(s) for s in newest)
+        kind = ["ec", "-pkeyopt", "ec_paramgen_curve:P-256"] if new else ["rsa:2048"]
+        openssl("req", "-newkey", *kind, "-nodes", "-subj", "/CN=site", "-keyout", key, "-out", request)
         openssl("x509", "-req", "-in", request, "-CA", ca, "-CAkey", ca_key, "-set_serial", len(contexts) + 10, "-days", "30",
                 "-extfile", extra, "-out", cert)
         # The emulator's clock is a moment behind, and a certificate from the future isn't valid.
         time.sleep(3)
         made = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        if new:
+            made.minimum_version = ssl.TLSVersion.TLSv1_3
+        else:
+            made.maximum_version = ssl.TLSVersion.TLSv1_2
         made.load_cert_chain(cert, key)
         contexts[host] = made
     return contexts[host]
@@ -77,6 +86,7 @@ class Handler(socketserver.StreamRequestHandler):
             with making:
                 site = context(host)
             with site.wrap_socket(self.connection, server_side=True) as secure, secure.makefile("rwb") as file:
+                print("secure", host, secure.version(), flush=True)
                 while head := self.head(file):
                     length = next((int(h.split(":")[1]) for h in head if h.lower().startswith("content-length:")), 0)
                     url = f"https://{host}{head[0].split()[1]}"

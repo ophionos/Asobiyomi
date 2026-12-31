@@ -2,12 +2,11 @@
 
 The handoff note. Every session reads it first and updates it last. Keep it under 50 lines: overwrite, don't append.
 
-**Stage:** 2, first usable version. **Now:** nothing open that needs no console. **Next:** W218, the first run on a real Switch (the
-owner), then W216, the release.
+**Stage:** 2, first usable version. **Now:** W218, the first run on a real Switch (the owner). **Next:** W216, the release.
 
 **No console until 0.1** (D15): that moment is now. Everything planned for 0.1 is built.
 
-## Last session (2026-12-30)
+## Last session (2026-12-30 and 31)
 
 - W208 to W215: every screen, the reader as pages and as a strip, library, history, settings of a source.
 - W217: unscrambling takes less than a third of the time. A survey tool tells which extensions of a store don't work.
@@ -17,13 +16,14 @@ owner), then W216, the release.
 - W220: a review of all the code. 18 mistakes repaired, two of them crashes.
 - W221: a second look at the screens. "Try again" was missing nearly everywhere; ZL and ZR leap through lists; Continue says where.
 - W222: realistic content and MangaDex's real catalogue. A chapter comes once, in a language the user chose (D32).
+- W223: MangaDex accepts only TLS 1.3, and the Switch app ended at 1.2. The first finding on a console, repaired in 0.0.6 (D33).
 - Scripts walk through every screen, on a PC and in the emulator (docs/TESTING.md, "Walking through the screens").
 
 ## Not proven yet
 
-- Anything on a real console: speed, memory limits, the network, sleep, closing the app, drawing with deko3d, the system's own font,
+- Most things on a real console (it starts, and installs an extension over HTTPS): speed, memory limits, sites, sleep, closing the app, drawing with deko3d, the system's own font,
   a real power cut, a real touch screen, the crash report, and whether threads on the other two cores help.
-- Live sites, except MangaDex's lists on a PC (not its pictures), and any extension except the four in the tests.
+- Live sites, except MangaDex's lists on a PC and in the emulator (not its pictures), and any extension except the four in the tests.
 - The full list is in PLAN.md, "Needs a console".
 
 ## Known problems
@@ -38,5 +38,5 @@ owner), then W216, the release.
 ## Questions for the owner
 
 1. Do the screens look right? Pictures are in `build/screens` after `tools/test-screens.sh`.
-2. When can W218 happen? Its file says what to do.
+2. What does W218 show? Its file says what to look at.
 3. When should the repository go public? Planned: with 0.1, after a check of the name and the credits.

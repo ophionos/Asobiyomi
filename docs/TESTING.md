@@ -94,7 +94,7 @@ contacted. `EMULATOR_RUN` chooses something else:
 |---|---|---|
 | `starts` | Checks the first screen and presses + on it, 20 times in a row | 5 min |
 | `kills` | Kills the app at a random moment while it changes a database, 200 times, and checks the database each time | 25 min |
-| `network` | The four extensions over real HTTPS, against `tools/test-proxy.py` on the same machine | 1 min |
+| `network` | The four extensions over real HTTPS, against `tools/test-proxy.py` on the same machine. One accepts only TLS 1.3, one has a wrong certificate | 1 min |
 | `screens` | Walks through every screen (`tests/screens`) and takes pictures | 9 min |
 | `live` | The four extensions on their real sites. By hand only: they are other people's servers | 1 min |
 
@@ -128,6 +128,6 @@ A new machine needs this first:
 - Rust: `rustup toolchain install nightly-2026-07-02 --profile minimal --component rust-src`. The image has none, so the build
   borrows the machine's.
 - Packages, after `apt-get update`: those that `pc.yml` and `emulator.yml` in `.github/workflows` install.
-- Its network may not reach manga sites, so `live` doesn't work there.
+- Its network reaches only MangaDex's lists, not its pictures: `EMULATOR_RUN=live EMULATOR_ONLY=mangadex` gets as far as "popular".
 - The emulator refuses to run as root, which Claude is there. The script makes an ordinary user, `asobi-emulator`, for it.
 - `EMULATOR_DIR` names another folder for the emulator, so that two runs can go on side by side.

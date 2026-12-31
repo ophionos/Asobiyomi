@@ -115,3 +115,7 @@ and stores, which we fetch ourselves, still leave it to curl.
 to nine times in what we saw. "Start reading" opened a Ukrainian one, and the next chapter was the same one in Indonesian. Now the next
 chapter is the next number, from the same group if it made it, else in the same language, else in a chosen one. The list still shows
 all of them. Mihon has a setting for this that is off; we need none until someone misses it.
+
+**D33. Our own mbedTLS, for TLS 1.3.** (2026-12-31) devkitPro's mbedTLS is 2.28, which ends at TLS 1.2. MangaDex refuses everything below
+TLS 1.3, which the first run on a console showed. We build 3.6, the version with long support, which speaks both
+(`switch/mbedtls.sh`). This changes D22's "with devkitPro's mbedTLS". Of its two licences we use Apache-2.0.
