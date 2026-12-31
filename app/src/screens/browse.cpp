@@ -4,6 +4,7 @@
 #include <set>
 
 #include "../images.hpp"
+#include "../incognito.hpp"
 #include "../settings.hpp"
 #include "../ui/keeping.hpp"
 #include "main_screen.hpp"
@@ -18,7 +19,8 @@ BrowseTab::BrowseTab()
 {
     list = new List(List::RowsWithIcons);
     list->onSelect = [this](size_t index) {
-        settings::set("last_source", sources[index]["id"]);
+        if (!incognito::on())
+            settings::set("last_source", sources[index]["id"]);
         Screen::open(new SourceScreen(sources[index]));
     };
     place = new Switcher(list);
@@ -271,7 +273,7 @@ void SearchAllScreen::start()
                 item.picture = images::cover(part.ids.back());
                 part.items.push_back(item);
             }
-            core::log("screen search: " + part.source["name"].get<std::string>() + ": " + std::to_string(found.size()));
+            core::log("screen search: " + incognito::named(part.source["name"]) + ": " + std::to_string(found.size()));
             rebuild();
         });
     }
