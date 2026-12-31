@@ -1,0 +1,28 @@
+# W228 The logo
+
+Status: doing · Size: S · Needs: - · Who: AI, asked for by the owner
+
+## Goal
+
+The app has its own icon in the Homebrew Menu, not the default one.
+
+## Do
+
+- The logo the owner chose (D40), as a drawing and as the picture the Switch wants: a JPEG of 256 by 256
+- The app file carries it, and the README shows it
+
+## Not here
+
+- The logo on the app's own screens
+
+## Done when
+
+- [ ] `switch/check-nro.py` finds exactly our icon in the built app
+
+## Good to know
+
+- Make the JPEG again after a change of `app/icon/asobiyomi.svg`: render it in a browser at 1024 by 1024, shrink it to 256, and save it
+  as a baseline JPEG, without transparency.
+
+## Result
+

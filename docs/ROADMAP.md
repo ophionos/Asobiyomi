@@ -42,8 +42,9 @@ Status: `todo`, `doing`, `done`, `blocked`. `tools/check-docs.py` compares this 
 | [W225](work/W225-tabs-in-the-title-bar.md) | Tabs in the title bar, and the chapter in the button | - | S | done |
 | [W226](work/W226-space-on-the-sd-card.md) | How much space the pictures may take | - | S | done |
 | [W227](work/W227-letters-that-showed-as-boxes.md) | Letters that showed as boxes, and newer libraries | - | M | done |
+| [W228](work/W228-the-logo.md) | The logo | - | S | doing |
 
-A good order: W201, W202, W204, W205, W203, W208, W210, W206, W207, W217, W209, W211, W212, W214, W213, W215, W219, W220, W221, W222, W223, W224, W225, W226, W227, W218, W216.
+A good order: W201, W202, W204, W205, W203, W208, W210, W206, W207, W217, W209, W211, W212, W214, W213, W215, W219, W220, W221, W222, W223, W224, W225, W226, W227, W228, W218, W216.
 
 ## Later stages
 

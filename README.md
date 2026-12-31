@@ -1,3 +1,5 @@
+<img src="app/icon/asobiyomi.svg" alt="The logo: the Japanese letter a, with a D-pad for its cross, in a yellow ring" width="128">
+
 # Asobiyomi
 
 A standalone manga reader for Nintendo Switch homebrew (Atmosphère), compatible with Mihon extensions. No server and no

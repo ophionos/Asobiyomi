@@ -135,3 +135,7 @@ Coomer's site sends its whole catalogue at once, and four million objects piled 
 cleans up while a request runs. Native code in dexvm holds objects that nobody else sees, so whatever was there when such code
 calls the extension stays, except for the parts that say what they hold (JSON and coroutines, `run_open`). An extension that still needs more than
 half of all memory gets an error, and the app goes on.
+
+**D40. The logo is a D-pad あ in a ring.** (2026-12-31, the owner) Suwayomi and Mihon use the first letters of their names in a ring.
+Ours is あ, the "a" of *asobi* (play), and its cross is a controller's D-pad. Yellow, because the others are teal and blue; no red, which
+is Nintendo's. The drawing is our own, not a font's letter. It lives in `app/icon`; where it is tiny, the ring may be left out.

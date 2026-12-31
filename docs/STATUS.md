@@ -7,7 +7,6 @@ The handoff note. Every session reads it first and updates it last. Keep it unde
 **Only defects go into 0.1** (D36): refinements wait for W300. Everything planned for 0.1 is built.
 
 ## Last session (2026-12-30 and 31)
-
 - W208 to W215: every screen, the reader as pages and as a strip, library, history, settings of a source.
 - W217: unscrambling takes less than a third of the time. A survey tool tells which extensions of a store don't work.
 - W219: crash reports, a way out of crashes at every start, a warning from the Album, a user guide, the notices of all libraries, and
@@ -18,6 +17,7 @@ The handoff note. Every session reads it first and updates it last. Keep it unde
 - W224 to W226, from what the owner found and asked for: AVIF, a web page in place of a picture, tabs in the title bar, a limit for the
   space on the card.
 - W227: signs, emoji and Thai showed as boxes on the console. Newer curl. Larger pictures show, and animated WebP pages.
+- W228: the app has a logo of its own (D40), in place of the default icon.
 - Coomer's whole list at once used up all memory: extensions are now cleaned up during a request (D37), without
   mixing up results since 0.0.9. Running out leaves a report.
 - Scripts walk through every screen, on a PC and in the emulator (docs/TESTING.md, "Walking through the screens").
@@ -25,7 +25,7 @@ The handoff note. Every session reads it first and updates it last. Keep it unde
 ## Not proven yet
 
 - Most things on a real console (it starts, and installs an extension over HTTPS): speed, memory limits, sites, sleep, closing the app, drawing with deko3d, the system's own font,
-  a real power cut, a real touch screen, the crash report, and whether threads on the other two cores help.
+  a real power cut, a real touch screen, the crash report, the icon in the Homebrew Menu, and whether threads on the other two cores help.
 - Live sites, except MangaDex's lists on a PC and in the emulator (not its pictures), and any extension except the four in the tests.
 - The full list is in PLAN.md, "Needs a console".
 
