@@ -137,4 +137,27 @@ std::string language(const std::string& code)
     return name.empty() ? code : name;
 }
 
+std::string source(const std::string& name)
+{
+    return name.empty() ? "source/local"_i18n : name;
+}
+
+std::string source(const std::string& name, const std::string& language)
+{
+    return name.empty() ? source(name) : brls::getStr("extensions/source", name, words::language(language));
+}
+
+bool isEmpty(const core::Json& source)
+{
+    return source.value("local", false) && source.value("empty", false);
+}
+
+core::Json sources(const core::Json& event)
+{
+    core::Json all = event["sources"];
+    for (core::Json& one : all)
+        one["name"] = source(one["name"]);
+    return all;
+}
+
 } // namespace words

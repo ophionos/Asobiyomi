@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+"""Invented manga as files on the card, for the scripts in tests/screens that say "# local files": one of two zips, a folder and two files
+that can't be opened, and one without anything about itself. Usage: tools/make-local-files.py folder. Needs Pillow."""
+import io, pathlib, sys, zipfile
+from PIL import Image, ImageDraw
+
+out = pathlib.Path(sys.argv[1])
+
+
+def page(text, color):
+    im = Image.new('RGB', (800, 1200), color)
+    d = ImageDraw.Draw(im)
+    for y in (0, 600):
+        d.rectangle([20, y + 20, 780, y + 580], outline='black', width=6, fill='white')
+    d.text((60, 80), text, fill='black', font_size=60)
+    data = io.BytesIO()
+    im.save(data, 'PNG')
+    return data.getvalue()
+
+
+def chapter(to, name, pages, color, about=None):
+    to.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(to, 'w') as z:
+        for i in range(1, pages + 1):
+            z.writestr(f'{i}.png', page(f'{name}, page {i}', color))
+        if about:
+            z.writestr('ComicInfo.xml', about)
+
+
+manga = out / 'The Paper Boat'
+chapter(manga / 'Chapter 1.cbz', 'Chapter 1', 12, '#9cc3e6')
+chapter(manga / 'Chapter 2.cbz', 'Chapter 2', 3, '#a8d8b9', '<ComicInfo><Title>Chapter 2: Rain</Title><Number>2</Number></ComicInfo>')
+folder = manga / 'Chapter 3'
+folder.mkdir()
+for i in (1, 2):
+    (folder / f'{i}.png').write_bytes(page(f'Chapter 3, page {i}', '#f3c9a5'))
+(manga / 'Chapter 4.cbr').write_bytes(b'Rar!\x1a\x07\x01\x00')
+(manga / 'Chapter 5.cbz').write_bytes(b'PK\x03\x04 cut off')
+(manga / 'ComicInfo.xml').write_text(
+    '<ComicInfo><Series>The Paper Boat</Series><Writer>An Author</Writer><Genre>Adventure, Comedy</Genre>'
+    '<Summary>An invented manga for tests. A boat made of paper goes further than anyone thought.</Summary></ComicInfo>')
+chapter(out / '紙の船' / '第1話.zip', 'One', 2, '#d7b8e8')

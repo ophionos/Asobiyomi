@@ -5,6 +5,7 @@ use crate::cache::Cache;
 use crate::downloads::Downloads;
 use crate::kept_lists::KeptList;
 use crate::last_run::{LastRun, HEALTHY};
+use crate::local_source::Local;
 use crate::limits::{covers_and_pages, LITTLE_MEMORY, ON_CARD, POOL_THREADS};
 use crate::network::{MakeHost, Real, Stop, TestSites};
 use crate::page_loads::{List, Loads};
@@ -67,6 +68,7 @@ pub(crate) struct App {
     pub(crate) downloads: Downloads,
     pub(crate) update: Update,
     pub(crate) tracking: Tracking,
+    pub(crate) local: Local,
     /// Held a second time while a backup is made or restored.
     pub(crate) backup: Arc<()>,
     pub(crate) automatic: Automatic,
@@ -208,6 +210,7 @@ impl App {
             downloads: Downloads::new(dir),
             update: Update::default(),
             tracking: Tracking::new(dir),
+            local: Local::new(dir),
             backup: Arc::default(),
             automatic: Automatic::new(dir),
             wake: None,

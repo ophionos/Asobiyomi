@@ -22,7 +22,7 @@ void turn(core::Requests& requests, int64_t id, const Json& manga, std::function
     };
     std::string others;
     for (const Json& name : manga["others"])
-        others += (others.empty() ? "" : ", ") + name.get<std::string>();
+        others += (others.empty() ? "" : ", ") + words::source(name);
     if (on && !others.empty())
         popups::ask(brls::getStr("manga/known_question", others), "manga/keep"_i18n, [change] { change(false); });
     else if (on)

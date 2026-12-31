@@ -1,7 +1,7 @@
 # after 03-sources: sources that are hidden and brought back, and a search in all sources that is narrowed down.
 wait screen library: 1
 repeat 3 press down
-wait screen browse: 9
+wait screen browse: 11
 press right
 press -
 wait menu

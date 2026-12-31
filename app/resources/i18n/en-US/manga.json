@@ -34,6 +34,12 @@
     "one": "{} missing chapter",
     "other": "{} missing chapters"
   },
+  "unreadable": {
+    "one": "{} file can't be opened",
+    "other": "{} files can't be opened"
+  },
+  "show_unreadable": "Files that can't be opened",
+  "unreadable_files": "These files can't be opened. They are damaged, or not .cbz or .zip files.\n\n{}",
   "all_hidden": "No chapters match your filter.",
   "no_chapters": "No chapters",
   "choose_chapter": "Select a chapter first.",

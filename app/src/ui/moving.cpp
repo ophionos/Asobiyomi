@@ -9,7 +9,7 @@ namespace moving
 
 static std::string facts(const Json& side)
 {
-    const std::string source = brls::getStr("extensions/source", side["source_name"].get<std::string>(), words::language(side["language"])),
+    const std::string source = words::source(side["source_name"], side["language"]),
                       chapters = words::amount("manga/chapters", side["chapters"]);
     return side["last"].is_number() ? brls::getStr("moving/facts", source, chapters, fmt::format("{:g}", side["last"].get<double>()))
                                     : brls::getStr("moving/facts_unnumbered", source, chapters);

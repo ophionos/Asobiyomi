@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 fn from_a_store_to_a_page() {
     let app = App::new("all");
     assert_eq!(app.ok("ping", json!({}))["library"], "ok");
-    assert_eq!(app.ok("sources", json!({}))["sources"], json!([]));
+    assert_eq!(app.from_extensions(), Vec::<Value>::new());
     assert_eq!(app.ok("add_store", json!({ "url": ADDRESS }))["name"], "Test store");
     assert_eq!(app.error("add_store", json!({ "url": ADDRESS })), "known_store");
     assert_eq!(app.error("add_store", json!({ "url": "https://nowhere.example/x" })), "http");
@@ -119,7 +119,7 @@ fn only_the_right_file_is_installed() {
     let file = |name: &str| std::fs::read_dir(&apks).unwrap().map(|f| f.unwrap().path()).find(|p| p.to_string_lossy().contains(name)).unwrap();
     let nothing = |app: &App| {
         assert_eq!(std::fs::read_dir(app.dir.join("extensions")).unwrap().count(), 0);
-        assert_eq!(app.ok("sources", json!({}))["sources"], json!([]));
+        assert_eq!(app.from_extensions(), Vec::<Value>::new());
     };
 
     // A changed APK.
@@ -191,14 +191,14 @@ fn a_file_put_on_the_card_by_hand_waits_for_permission() {
     std::fs::copy(&from, app.dir.join("extensions/mine.apk")).unwrap();
     std::fs::write(app.dir.join("extensions/junk.apk"), b"junk").unwrap();
     assert_eq!(app.state("mine.apk"), "untrusted");
-    assert_eq!(app.ok("sources", json!({}))["sources"], json!([]));
+    assert_eq!(app.from_extensions(), Vec::<Value>::new());
     for bad in ["../x.apk", "x.txt", "sdmc:/x.apk"] {
         assert_eq!(app.error("trust", json!({ "file": bad })), "bad_request");
     }
     assert_eq!(app.error("trust", json!({ "file": "junk.apk" })), "damaged");
     app.ok("trust", json!({ "file": "mine.apk" }));
     assert_eq!((app.state(JUMP).as_str(), app.state("mine.apk").as_str()), ("installed", "missing"));
-    assert_eq!(app.ok("sources", json!({}))["sources"].as_array().unwrap().len(), 1);
+    assert_eq!(app.from_extensions().len(), 1);
 }
 
 #[test]
