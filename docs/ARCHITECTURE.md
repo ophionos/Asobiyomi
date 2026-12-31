@@ -28,7 +28,7 @@ in `switch/` set up threads and system services.
 4. Every request can be cancelled. Leaving a screen cancels its work.
 5. Limits (memory, threads, downloads at once) live in one table, `crates/asobi-core/src/limits.rs`, and for decoded images in
    `app/suwayomi/core/RuntimeProfile.hpp`, not in the code that uses them.
-6. The app writes only inside `sdmc:/switch/asobiyomi/`, and replaces a file only when the new one is complete.
+6. The app writes only inside `sdmc:/switch/asobiyomi/`, except for its own file when the user updates it (`own_file.rs`), and replaces a file only when the new one is complete.
    A replacement that was cut short is finished at the next start (`finish_replacing`).
 
 ## Threads

@@ -57,6 +57,7 @@ emulator, and `EMULATOR_SCRIPTS` chooses some. `app/src/script.hpp` lists the st
 | `# library 1000` | So many invented manga in the library |
 | `# from 0.1` | A library as version 0.1 left it |
 | `# only on a PC` | The emulator skips it: it passes no mouse on, so touch is tried on the PC only |
+| `# release 99.1.0` | An invented release of the app (`tools/make-release.py`), and an invented file that the app takes for its own |
 | `# crashed`, `# crashed often` | The last run crashed, or the last two ended early |
 
 ## The cache of compiled code
@@ -149,6 +150,7 @@ contacted. `EMULATOR_RUN` chooses something else:
 | `gives-up` | Makes the app give up in two ways, one of them without memory, and expects a crash report of both | 1 min |
 | `network` | The four extensions over real HTTPS, against `tools/test-proxy.py` on the same machine. One accepts only TLS 1.3, one has a wrong certificate | 1 min |
 | `screens` | Walks through every screen (`tests/screens`) and takes pictures. Times of frames are only checked on a PC | 20 min |
+| `update` | The app replaces itself by an invented release, once to the end, and is killed while it fetches, before it closes and at each step of the swap. Each time it must start again | 6 min |
 | `live` | The four extensions on their real sites. By hand only: they are other people's servers | 1 min |
 
 - On GitHub: put `[emulator]` in a commit message, `[kills]` or `[live]` for those. It takes the newest `asobiyomi.nro` of the branch, so build that first

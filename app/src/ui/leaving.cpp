@@ -1,6 +1,10 @@
 #include "leaving.hpp"
 
 #include <borealis.hpp>
+#ifdef __SWITCH__
+#include <switch.h>
+extern "C" const char* asobi_own_file(void); // switch/nx.c
+#endif
 
 #include "popups.hpp"
 
@@ -44,6 +48,38 @@ void usePlus()
                 return true;
             });
     });
+}
+
+static bool again = false;
+
+bool canRestart()
+{
+#ifdef __SWITCH__
+    return envHasNextLoad() && asobi_own_file();
+#else
+    return false;
+#endif
+}
+
+void restart()
+{
+    again = canRestart();
+    brls::Application::quit();
+}
+
+void startNext()
+{
+#ifdef __SWITCH__
+    if (!again)
+        return;
+    std::string file = asobi_own_file();
+    // An update that the version before made starts the new one, not itself (crates/asobi-core/src/own_file.rs).
+    const std::string before = "-before-update.nro";
+    if (file.size() > before.size() && file.compare(file.size() - before.size(), before.size(), before) == 0)
+        file = file.substr(0, file.size() - before.size()) + ".nro";
+    // The loader takes the name of the program from its first argument.
+    envSetNextLoad(file.c_str(), ("\"" + file + "\"").c_str());
+#endif
 }
 
 } // namespace leaving

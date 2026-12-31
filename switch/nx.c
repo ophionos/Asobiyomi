@@ -100,3 +100,18 @@ int asobi_online(void) {
     if (R_FAILED(nifmGetInternetConnectionStatus(NULL, NULL, &status))) return 0;
     return status == NifmInternetConnectionStatus_Connected;
 }
+
+// ---- The app's own file ---------------------------------------------------------------------------------------
+
+extern int __system_argc;
+extern char** __system_argv;
+
+// What the Homebrew Menu started, such as "sdmc:/switch/asobiyomi.nro", or NULL. romfsInit opens the same.
+const char* asobi_own_file(void) { return __system_argc > 0 && __system_argv ? __system_argv[0] : NULL; }
+
+// Bytes on the SD card, or -1.
+int64_t asobi_free_space(void) {
+    FsFileSystem* card = fsdevGetDeviceFileSystem("sdmc");
+    s64 bytes = 0;
+    return card && R_SUCCEEDED(fsFsGetFreeSpace(card, "/", &bytes)) ? bytes : -1;
+}
