@@ -42,7 +42,7 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Back to the general reading settings | For one manga, and for all | No: a choice for one manga stays | Done (#52) |
 | Go to the next chapter without a page between | A setting | No | Done: a setting (#54) |
 | Where a zoomed page starts, wide pages turned or zoomed | Yes | No | Done (#55): turned only when the console is held upright |
-| Animated pages | Yes | The first picture only | #17 |
+| Animated pages | Yes | Yes | - |
 | Volume keys, notch, flash for e-paper screens | Yes | - | Never: not on a Switch |
 
 ## Library and manga
