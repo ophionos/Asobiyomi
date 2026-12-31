@@ -292,11 +292,14 @@ bool ReaderView::makeTextures(const image::ImagePtr& image, std::vector<int>& te
     return true;
 }
 
-void ReaderView::showPage(const image::ImagePtr& image, core::PageFit fit, core::ReadingDirection direction,
-                          const std::string& pageKey, std::optional<core::Side> half, const image::ImagePtr& second) {
+void ReaderView::showPage(const image::ImagePtr& image, core::PageLook look, core::ReadingDirection direction,
+                          const std::string& pageKey, std::optional<core::Side> half, const image::ImagePtr& second,
+                          bool cameBack) {
+    const core::PageFit fit = look.fit;
     const image::ImagePtr images[] = {image, second};
     const bool sameImages = image == sheets_[0].image && second == sheets_[1].image;
-    const bool samePage = pageKey == pageKey_ && fit == fit_ && direction == direction_ && half == half_;
+    const bool samePage = pageKey == pageKey_ && fit == fit_ && direction == direction_ && half == half_ &&
+                          look.turned == turned_ && look.enlarged == enlarged_;
     if (sameImages && samePage) {
         return;
     }
@@ -327,7 +330,12 @@ void ReaderView::showPage(const image::ImagePtr& image, core::PageFit fit, core:
         return;
     }
     const bool newPage = pageKey != pageKey_;  // the key names the half too: the other half of a spread is a new page
-    const bool fitChanged = fit != fit_;
+    const bool fitChanged = fit != fit_ || look.turned != turned_ || look.enlarged != enlarged_;
+    turned_ = look.turned;
+    enlarged_ = look.enlarged;
+    if (newPage) {
+        fromEnd_ = cameBack;
+    }
     pageKey_ = pageKey;
     fit_ = fit;
     direction_ = direction;
@@ -335,7 +343,8 @@ void ReaderView::showPage(const image::ImagePtr& image, core::PageFit fit, core:
     placed_ = false;
     glide_.reset();
     pinch_.reset();  // fingers still down count for nothing until they lift (multiTouch_)
-    if (fitChanged || (newPage && !keepZoomOnTurn_)) {
+    // A double page is known as one once it is there: that is no new fit.
+    if ((fitChanged && !newPage && sheets_[0].image) || (newPage && !keepZoomOnTurn_)) {
         setZoomValue(1);  // a new fit, or a turn with "Back to whole page"
     } else if (newPage && core::isZoomed(zoom_)) {
         zoomChanged();  // "Keep the zoom": the new page decodes again for it
@@ -398,8 +407,14 @@ float ReaderView::cropScale() const {
     if (!placed_ || !sheet.image || half_ || sheet.part.height <= 0) {
         return 1;
     }
-    const float whole = core::fitPage(sheet.image->sourceSize(), screen_, fit_).height;
-    return whole > 0 ? std::max(1.0f, fitSize_.height / sheet.part.height / whole) : 1;
+    core::ImageSize source = sheet.image->sourceSize();
+    float height = fitSize_.height;
+    if (turned_ != 0) {
+        std::swap(source.width, source.height);
+        height *= sheet.part.height / sheet.part.width;  // turned, the picture's width runs down the screen
+    }
+    const float whole = core::fitPage(source, screen_, fit_).height;
+    return whole > 0 ? std::max(1.0f, height / sheet.part.height / whole) : 1;
 }
 
 void ReaderView::layout(core::SizeF screen) {
@@ -422,11 +437,14 @@ void ReaderView::layout(core::SizeF screen) {
         sheets_[firstIsRight ? 1 : 0].across = 0;
         sheets_[firstIsRight ? 0 : 1].across = sheets_[firstIsRight ? 1 : 0].share;
     }
+    if (turned_ != 0) {
+        std::swap(size.width, size.height);
+    }
     const core::ImageSize source{static_cast<int>(std::lround(size.width)), static_cast<int>(std::lround(size.height))};
     fitSize_ = core::fitPage(source, screen, fit_);
     drawn_ = scaled(fitSize_, zoom_);
     // Zoomed ("Keep the zoom"), this is the corner where reading starts: top right for right to left, top left otherwise.
-    position_ = core::startPosition(drawn_, screen, direction_);
+    position_ = core::startPosition(drawn_, screen, direction_, start_, enlarged_ && fromEnd_);
     placed_ = true;
 }
 
@@ -490,6 +508,18 @@ void ReaderView::glideBy(core::PointF move) {
         gesture("glide", true);
     }
     glide_ = Glide{position_, to, std::chrono::steady_clock::now()};
+}
+
+bool ReaderView::goOn(int by) {
+    if (!placed_ || !enlarged_ || core::isZoomed(zoom_)) {
+        return false;
+    }
+    const core::Arrow arrow = core::onwardArrow(by, drawn_, screen_, direction_, start_);
+    if (!canMove(arrow)) {
+        return false;
+    }
+    glideBy(core::arrowMove(arrow, screen_));
+    return true;
 }
 
 void ReaderView::scrollBy(float dy) {
@@ -783,9 +813,22 @@ void ReaderView::drawPage(NVGcontext* vg, float x, float y, core::SizeF screen) 
 }
 
 void ReaderView::drawSheet(NVGcontext* vg, const Sheet& sheet, float x, float y, core::SizeF screen) {
-    const float width = screen.width;
-    const float height = screen.height;
+    float width = screen.width;
+    float height = screen.height;
     if (!sheet.textures.empty()) {
+        core::SizeF drawn = drawn_;
+        core::PointF at{x + position_.x, y + position_.y};
+        if (turned_ != 0) {
+            // Below, the page stands upright with its corner at (0, 0); this turns it by a quarter into its place.
+            nvgSave(vg);
+            turned_ > 0 ? nvgTransform(vg, 0, 1, -1, 0, at.x + drawn.width, at.y)
+                        : nvgTransform(vg, 0, -1, 1, 0, at.x, at.y + drawn.height);
+            std::swap(drawn.width, drawn.height);
+            at = {};
+            // No edge of the screen is known here: every tile is drawn, cut to the page.
+            x = y = -1e5f;
+            width = height = 2e5f;
+        }
         // The part of the decoded image drawn as the page: all of it, or one half of a split spread (WP-13c). It is drawn
         // drawn_ big with its corner at position_, or its share of that beside another page.
         const core::ImageSize decoded = sheet.image->size();
@@ -793,13 +836,13 @@ void ReaderView::drawSheet(NVGcontext* vg, const Sheet& sheet, float x, float y,
             half_ ? core::spreadHalf(decoded, *half_) : core::TileRect{0, 0, decoded.width, decoded.height};
         const Part part{half.x + sheet.part.x * half.width, half.y + sheet.part.y * half.height, sheet.part.width * half.width,
                         sheet.part.height * half.height};
-        const float shown = drawn_.width * sheet.share;
+        const float shown = drawn.width * sheet.share;
         const float sx = part.width > 0 ? shown / part.width : 1;
-        const float sy = part.height > 0 ? drawn_.height / part.height : 1;
-        const float left = x + position_.x + drawn_.width * sheet.across;
-        const float top = y + position_.y;
+        const float sy = part.height > 0 ? drawn.height / part.height : 1;
+        const float left = at.x + drawn.width * sheet.across;
+        const float top = at.y;
         const float right = left + shown;
-        const float bottom = top + drawn_.height;
+        const float bottom = top + drawn.height;
         const auto& tiles = sheet.image->tiles();
         const float alpha = getAlpha();  // the screen's fade (D66)
         for (std::size_t i = 0; i < tiles.size() && i < sheet.textures.size(); ++i) {
@@ -821,6 +864,9 @@ void ReaderView::drawSheet(NVGcontext* vg, const Sheet& sheet, float x, float y,
             nvgRect(vg, x0, y0, x1 - x0, y1 - y0);
             nvgFillPaint(vg, nvgImagePattern(vg, tx, ty, tw, th, 0, sheet.textures[i], alpha));
             nvgFill(vg);
+        }
+        if (turned_ != 0) {
+            nvgRestore(vg);
         }
     }
 }

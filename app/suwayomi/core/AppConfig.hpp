@@ -17,8 +17,12 @@ enum class ReaderOrientation { Landscape, PortraitLeft, PortraitRight };
 // reading starts.
 enum class ZoomOnTurn { Reset, Keep };
 
-// When a double page shows as two halves, one after the other. Portrait: only with the console held sideways.
-enum class SpreadSplit { Portrait, Always, Never };
+// What happens to a double page: one thing for each. Shown as two halves, one after the other (Portrait: only with the console held
+// upright), left whole (Never), or ours: whole and turned, held upright, or drawn so big that it fills the screen (Enlarge).
+enum class SpreadSplit { Portrait, Always, Never, TurnLeft, TurnRight, Enlarge };
+
+// Ours: where a page that is wider than the screen starts.
+enum class PageStart { Direction, Left, Right, Middle };
 
 // How wide the strip is in landscape. In portrait it always fills the width.
 enum class StripWidth { Half, ThreeQuarters, Full };
@@ -32,6 +36,7 @@ struct ReaderSettings {
     ReaderOrientation lastPortrait = ReaderOrientation::PortraitLeft;
     ZoomOnTurn zoomOnTurn = ZoomOnTurn::Reset;
     SpreadSplit splitSpreads = SpreadSplit::Portrait;
+    PageStart start = PageStart::Direction;
     StripWidth stripWidth = StripWidth::Half;
     std::optional<ReaderOrientation> stripOrientation;
     bool twoPages = false;  // side by side, when the screen is wide

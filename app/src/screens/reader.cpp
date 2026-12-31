@@ -233,7 +233,14 @@ class ReaderScreen : public brls::Activity
     void followScreen();
     // How the chapter goes on: to the right in a strip.
     ReadingDirection across() const { return strip || !model ? ReadingDirection::Vertical : model->direction(); }
-    void turn(math::Side side) { if (!strip && model) step(math::pageStep(side, model->direction())); }
+    void turn(math::Side side)
+    {
+        if (strip || !model)
+            return;
+        const int by = math::pageStep(side, model->direction());
+        if (!view->goOn(by))
+            step(by);
+    }
     void step(int by);
     void retry();
     void close();
@@ -488,6 +495,7 @@ void ReaderScreen::onContentAvailable()
     view->onDrawn = [this] { drawn(); };
     view->setKeepZoomOnTurn(reader.zoomOnTurn == math::ZoomOnTurn::Keep);
     view->setCrop(reader.crop);
+    view->setStart(reader.start);
     view->setDim(reader.dim / 100.0f);
 
     brls::Application::getPlatform()->disableScreenDimming(true);
@@ -680,8 +688,8 @@ void ReaderScreen::changed()
         const bool ready = model->ready();
         // The key tells a sharper picture of the same page from a new page. Each half of a double page is one of its own.
         std::string key = fmt::format("{}/{}/{}/{}", model->chapter().id, model->position(), model->split() ? model->half() : -1, model->partner());
-        view->showPage(ready ? model->shownImage() : nullptr, model->fit(), model->direction(), key, model->halfSide(),
-            ready ? model->shownPartner() : nullptr);
+        view->showPage(ready ? model->shownImage() : nullptr, model->look(), model->direction(), key, model->halfSide(),
+            ready ? model->shownPartner() : nullptr, model->cameBack());
     }
     updateMessage();
     updateBars();
@@ -1046,8 +1054,8 @@ void ReaderScreen::settingsMenu()
                 model->setFit(fit());
             });
         } });
-        choices.push_back({ labelOf("reader_split", { "portrait", "always", "never" }, reader.splitSpreads), [this] {
-            choose<math::SpreadSplit>("reader_split", { "portrait", "always", "never" }, reader.splitSpreads, [this](math::SpreadSplit chosen) {
+        choices.push_back({ labelOf("reader_split", { "portrait", "always", "never", "turn_left", "turn_right", "enlarge" }, reader.splitSpreads), [this] {
+            choose<math::SpreadSplit>("reader_split", { "portrait", "always", "never", "turn_left", "turn_right", "enlarge" }, reader.splitSpreads, [this](math::SpreadSplit chosen) {
                 settings::set("reader_split", static_cast<int>(reader.splitSpreads = chosen));
                 model->setSpreadSplit(chosen);
             });
@@ -1096,6 +1104,13 @@ void ReaderScreen::settingsMenu()
         if (strip)
             strip->setBetween(reader.between);
     } });
+    if (!strip)
+        choices.push_back({ labelOf("reader_start", { "direction", "left", "right", "middle" }, reader.start), [this] {
+            choose<math::PageStart>("reader_start", { "direction", "left", "right", "middle" }, reader.start, [this](math::PageStart chosen) {
+                settings::set("reader_start", static_cast<int>(reader.start = chosen));
+                view->setStart(chosen);
+            });
+        } });
     popups::menu("reader/settings"_i18n, std::move(choices));
 }
 

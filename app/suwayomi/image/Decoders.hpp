@@ -33,6 +33,10 @@ ImageResultOf<RgbaImage> decodeGif(std::string_view bytes, const net::CancelToke
 ImageResultOf<ImageHeader> avifHeader(std::string_view bytes);
 ImageResultOf<RgbaImage> decodeAvif(std::string_view bytes, const net::CancelToken& cancel);
 
+// JPEG XL (libjxl). Full size only; of an animation the first picture. maxMemory caps libjxl's own buffers together with the pixels.
+ImageResultOf<ImageHeader> jxlHeader(std::string_view bytes);
+ImageResultOf<RgbaImage> decodeJxl(std::string_view bytes, std::uint64_t maxMemory, const net::CancelToken& cancel);
+
 // How often decoders look at the cancel token: every this many rows.
 inline constexpr int kCancelCheckRows = 32;
 
