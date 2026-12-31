@@ -1,5 +1,8 @@
 #include "core.hpp"
 
+#include <chrono>
+#include <cstring>
+
 #include "asobi_core.h"
 #include "letters.hpp"
 #include "script.hpp"
@@ -18,6 +21,8 @@ struct Waiting
 };
 static std::unordered_map<uint64_t, Waiting> waiting;
 static std::string eventData;
+// Milliseconds of a frame for answers.
+static constexpr double BUDGET = 6;
 static Handler coreHandler;
 
 // No screen may crash on text that isn't UTF-8.
@@ -68,8 +73,14 @@ std::string& data()
 
 void poll()
 {
-    while (char* text = asobi_next_event())
+    using Clock = std::chrono::steady_clock;
+    const auto since = [](Clock::time_point start) { return std::chrono::duration<double, std::milli>(Clock::now() - start).count(); };
+    // A long answer comes in parts. Some of them wait for the next frame, so that the interface doesn't.
+    const auto frame = Clock::now();
+    while (char* text = since(frame) < BUDGET ? asobi_next_event() : nullptr)
     {
+        const auto start  = Clock::now();
+        const size_t size = std::strlen(text);
         const Json event = Json::parse(text, nullptr, false);
         asobi_free_event(text);
         if (!event.is_object())
@@ -84,19 +95,20 @@ void poll()
         }
         // Taken even when nobody waits for it, so that it is freed.
         eventData.clear();
-        const size_t size = event.value("bytes", size_t(0));
-        if (uint8_t* bytes = size > 0 ? asobi_take_bytes(id) : nullptr)
+        const size_t length = event.value("bytes", size_t(0));
+        if (uint8_t* bytes = length > 0 ? asobi_take_bytes(id) : nullptr)
         {
-            eventData.assign(reinterpret_cast<const char*>(bytes), size);
-            asobi_free_bytes(bytes, size);
+            eventData.assign(reinterpret_cast<const char*>(bytes), length);
+            asobi_free_bytes(bytes, length);
         }
         auto found = waiting.find(id);
         if (found == waiting.end())
             continue;
         // A copy: the handler may close its screen, which removes it from the map.
         Handler handler = found->second.handler;
-        // Every request ends with one event that isn't "line".
-        if (event.value("event", "") != "line")
+        // Every request ends with one event that is neither "line" nor "part".
+        const std::string kind = event.value("event", "");
+        if (kind != "line" && kind != "part")
         {
             found->second.owner->ids.erase(id);
             waiting.erase(found);
@@ -104,8 +116,14 @@ void poll()
         // What goes wrong on one screen must not end the app.
         try
         {
+            const double read = since(start);
             letters::check(event);
+            const double checked = since(start);
             handler(event);
+            // More than a frame.
+            if (const double all = since(start); all > 16)
+                log(fmt::format("steps of an answer of {} KB on the screen: read {:.0f} ms, letters {:.0f} ms, shown {:.0f} ms", size / 1024,
+                    read, checked - read, all - checked));
         }
         catch (const std::exception& e)
         {

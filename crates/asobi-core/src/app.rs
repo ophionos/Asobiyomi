@@ -1,6 +1,7 @@
 //! The core's thread. It owns the library, and hands slow work to other threads, so that it can always answer.
 
 use crate::cache::Cache;
+use crate::kept_lists::KeptList;
 use crate::last_run::{LastRun, HEALTHY};
 use crate::limits::{covers_and_pages, LITTLE_MEMORY, ON_CARD, POOL_THREADS};
 use crate::network::{MakeHost, Real, Stop, TestSites};
@@ -57,6 +58,8 @@ pub(crate) struct App {
     /// The pages of the chapters opened last, newest at the end.
     pub(crate) lists: Vec<List>,
     pub(crate) loads: Loads,
+    /// Lists of manga, the last ones used at the end.
+    pub(crate) kept_lists: Vec<KeptList>,
     /// The headers each source wants for its covers.
     pub(crate) headers: Arc<Mutex<HashMap<i64, Vec<(String, String)>>>>,
 }
@@ -173,6 +176,7 @@ impl App {
             sources: HashMap::new(),
             offers: Vec::new(),
             lists: Vec::new(),
+            kept_lists: Vec::new(),
             headers: Arc::default(),
         };
         app.load_extensions();
@@ -240,6 +244,7 @@ impl App {
                 });
             }
             Some("clear_cache") => {
+                self.kept_lists.clear();
                 let (covers, pages) = (self.covers.clone(), self.pages_on_card.clone());
                 self.pool.run(reply.stop.clone(), move |_| {
                     covers.clear();

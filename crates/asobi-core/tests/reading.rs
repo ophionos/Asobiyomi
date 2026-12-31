@@ -45,8 +45,14 @@ impl App {
     }
 
     fn restart(self) -> App {
+        self.restart_after(|_| ())
+    }
+
+    /// With something done while the app doesn't run.
+    fn restart_after(self, change: impl FnOnce(&Path)) -> App {
         let App { core, dir } = self;
         drop(core);
+        change(&dir);
         App { core: Core::start(&dir, Platform::default()).unwrap(), dir }
     }
 
@@ -269,7 +275,7 @@ fn only_the_right_file_is_installed() {
         std::fs::write(app.dir.join("extensions").join(format!("{PILL}.apk")), &changed).unwrap();
         app.restart()
     };
-    assert_eq!(app.error("browse", json!({ "source": source, "list": "popular" })), "extension_broken");
+    assert_eq!(app.error("browse", json!({ "source": source, "list": "popular", "fresh": true })), "extension_broken");
 }
 
 #[test]
@@ -514,4 +520,120 @@ fn a_page_that_is_wanted_again_comes() {
     let started = Instant::now();
     assert!(app.all(two).iter().all(|e| e["event"] == "image"));
     assert!(started.elapsed() < Duration::from_millis(900), "{:?}", started.elapsed());
+}
+
+/// Invented: 18,000 manga in one answer, 5,000 chapters in each (tools/make-big-site.py).
+fn big(name: &str) -> (App, Value) {
+    let app = App::new(name);
+    let script = format!("{}/../../tools/make-big-site.py", env!("CARGO_MANIFEST_DIR"));
+    assert!(std::process::Command::new("python3").arg(script).arg(app.dir.join("test-sites")).status().unwrap().success());
+    app.ok("add_store", json!({ "url": ADDRESS }));
+    assert_eq!(app.install(DEX)["event"], "done");
+    let sources = app.ok("sources", json!({}))["sources"].clone();
+    let source = sources.as_array().unwrap().iter().find(|s| s["language"] == "en").unwrap()["id"].clone();
+    (app, source)
+}
+
+impl App {
+    /// The addresses that were asked for since the last time.
+    fn asked(&self) -> Vec<String> {
+        let file = self.dir.join("test-sites/asked");
+        let asked = std::fs::read_to_string(&file).unwrap_or_default();
+        std::fs::write(&file, "").unwrap();
+        asked.lines().map(String::from).collect()
+    }
+
+    /// Every event of a request.
+    fn events(&self, facts: Value) -> Vec<Value> {
+        let (id, started, mut events) = (self.core.request(&facts.to_string()), Instant::now(), Vec::new());
+        while events.last().is_none_or(|e: &Value| e["event"] == "part") {
+            assert!(started.elapsed() < Duration::from_secs(60), "no event came");
+            match self.core.next_event() {
+                Some(e) => events.extend(serde_json::from_str::<Value>(&e).ok().filter(|e| e["id"] == id)),
+                None => std::thread::sleep(Duration::from_millis(1)),
+            }
+        }
+        events
+    }
+}
+
+#[test]
+fn very_long_lists_come_in_parts() {
+    let (app, source) = big("big");
+    let started = Instant::now();
+    let browse = json!({ "request": "browse", "source": source, "list": "popular", "page": 1, "parts": true });
+    let list = app.events(browse.clone());
+    println!("18,000 manga: {:?}", started.elapsed());
+    let count = |events: &[Value], what: &str| events.iter().map(|e| e[what].as_array().unwrap().len()).sum::<usize>();
+    assert_eq!((count(&list, "manga"), list.len()), (18000, 72));
+    // Reading one is quick, even on a console.
+    assert!(list.iter().all(|e| e["manga"].as_array().unwrap().len() <= 250));
+    let started = Instant::now();
+    let again = app.events(browse);
+    println!("again: {:?}", started.elapsed());
+    assert!(again.iter().zip(&list).all(|(a, b)| a["manga"] == b["manga"]) && again.len() == list.len());
+
+    let manga = list[0]["manga"][0]["id"].clone();
+    let started = Instant::now();
+    let facts = app.events(json!({ "request": "manga", "id": manga, "refresh": true, "parts": true }));
+    println!("5,000 chapters: {:?}", started.elapsed());
+    assert_eq!((count(&facts, "chapters"), facts.len(), &facts.last().unwrap()["total"]), (5000, 20, &json!(5000)));
+    let whole = app.ok("manga", json!({ "id": manga }));
+    let parts: Vec<_> = facts.iter().flat_map(|e| e["chapters"].as_array().unwrap().clone()).collect();
+    assert_eq!(whole["chapters"], json!(parts), "in the same order");
+}
+
+/// What the site is asked for at a second visit: nothing, unless it is too long ago.
+#[test]
+fn a_second_visit_asks_for_nothing_but_the_page() {
+    let (app, chapter) = opened("second", PILL);
+    let sources = app.ok("sources", json!({}))["sources"].clone();
+    let source = sources.as_array().unwrap().iter().find(|s| s["package"] == PILL).unwrap()["id"].clone();
+    let list = |page: u32, more: Value| {
+        let mut request = json!({ "source": source, "list": "popular", "page": page });
+        request.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        app.ok("browse", request)
+    };
+    let first = list(1, json!({}));
+    let manga = first["manga"][0]["id"].clone();
+    assert_eq!(app.ok("manga", json!({ "id": first["manga"][1]["id"] }))["old"], true, "never asked for");
+    app.asked();
+
+    // The same list, then the manga, its chapter and a page.
+    assert_eq!(list(1, json!({}))["manga"], first["manga"]);
+    let facts = app.ok("manga", json!({ "id": manga }));
+    assert_eq!((&facts["old"], &facts["next"]["id"]), (&json!(false), &chapter));
+    app.ok("pages", json!({ "chapter": chapter }));
+    assert_eq!(app.asked(), Vec::<String>::new());
+    app.image(json!({ "kind": "page", "chapter": chapter, "index": 0 }));
+    assert_eq!(app.asked().len(), 1);
+
+    // Another list, and the same one when the user wants it anew.
+    list(2, json!({}));
+    assert_eq!(app.asked().len(), 1);
+    list(2, json!({}));
+    list(1, json!({ "list": "search", "query": "title" }));
+    assert_eq!(app.asked().len(), 1);
+    list(1, json!({ "fresh": true }));
+    // The second page belonged to the old first one.
+    list(2, json!({}));
+    assert_eq!(app.asked().len(), 2);
+
+    // After a restart they are on the card. Then two hours pass; and the console's clock is set back.
+    let mut app = app;
+    for (hours, asked) in [(0, 0), (2, 1), (-2, 1)] {
+        std::thread::sleep(Duration::from_millis(300));
+        app = app.restart_after(|dir| {
+            let files = std::fs::read_dir(dir.join("cache/pages")).unwrap().flat_map(|f| std::fs::read_dir(f.unwrap().path()).unwrap());
+            for file in files.map(|f| f.unwrap().path()) {
+                let Ok(mut kept) = serde_json::from_slice::<Value>(&std::fs::read(&file).unwrap()) else { continue };
+                if kept["at"].is_i64() {
+                    kept["at"] = json!(kept["at"].as_i64().unwrap() - hours * 3600 * 1000);
+                    std::fs::write(&file, kept.to_string()).unwrap();
+                }
+            }
+        });
+        assert_eq!(app.ok("browse", json!({ "source": source, "list": "popular", "page": 1 }))["manga"], first["manga"]);
+        assert_eq!(app.asked().len(), asked, "{hours} hours");
+    }
 }

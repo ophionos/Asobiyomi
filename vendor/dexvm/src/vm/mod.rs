@@ -240,6 +240,21 @@ pub(crate) fn trace_enabled() -> bool {
     *ENABLED.get_or_init(|| std::env::var("DEXVM_TRACE").is_ok())
 }
 
+thread_local! {
+    static PAUSED: std::cell::Cell<std::time::Duration> = const { std::cell::Cell::new(std::time::Duration::ZERO) };
+}
+
+/// Asobiyomi: waits because the program wants to, such as between two requests to a site.
+pub(crate) fn pause(time: std::time::Duration) {
+    std::thread::sleep(time);
+    PAUSED.with(|p| p.set(p.get() + time));
+}
+
+/// Asobiyomi: how long this thread's programs waited so since this was asked last.
+pub fn paused() -> std::time::Duration {
+    PAUSED.with(std::cell::Cell::take)
+}
+
 /// Asobiyomi: what happened between [`Vm::start_preparing`] and [`Vm::end_preparing`].
 #[derive(Default)]
 struct Preparing {

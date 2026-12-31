@@ -34,7 +34,23 @@ pub struct Manga {
     pub initialized: bool,
     pub chapters: i64,
     pub unread: i64,
+    /// When the source last told us about it. 0: never, or before version 0.2.
+    pub asked_at: i64,
 }
+
+/// A manga as lists show it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Listed {
+    pub id: i64,
+    pub title: String,
+    pub favorite: bool,
+}
+
+fn listed(r: &Row) -> Result<Listed> {
+    Ok(Listed { id: r.get(0)?, title: r.get(1)?, favorite: r.get(2)? })
+}
+
+const LISTED: &str = "SELECT id, remote_title, user_favorite_at IS NOT NULL FROM manga";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ChapterInfo {
@@ -120,7 +136,7 @@ pub struct Extension {
 
 const MANGA: &str = "m.id, m.source_id, m.remote_url, m.remote_title, m.remote_author, m.remote_artist, m.remote_description, \
     m.remote_genre, m.remote_status, m.remote_cover, m.remote_update_strategy, m.remote_memo, m.user_favorite_at, \
-    m.user_reader_flags, m.user_chapter_flags, m.state_initialized, m.state_chapters, m.state_unread";
+    m.user_reader_flags, m.user_chapter_flags, m.state_initialized, m.state_chapters, m.state_unread, m.state_asked_at";
 
 fn manga(r: &Row) -> Result<Manga> {
     Ok(Manga {
@@ -144,6 +160,7 @@ fn manga(r: &Row) -> Result<Manga> {
         initialized: r.get(15)?,
         chapters: r.get(16)?,
         unread: r.get(17)?,
+        asked_at: r.get(18)?,
     })
 }
 
@@ -173,9 +190,9 @@ fn chapter(r: &Row) -> Result<Chapter> {
 impl Library {
     // ---- Manga ----
 
-    /// Remembers manga from a source's list and returns their rows, in the same order. What a list says is often short, so a
+    /// Remembers manga from a source's list and returns them, in the same order. What a list says is often short, so a
     /// manga whose details we have keeps them.
-    pub fn remember(&mut self, source: i64, list: &[MangaInfo]) -> Result<Vec<Manga>> {
+    pub fn remember(&mut self, source: i64, list: &[MangaInfo]) -> Result<Vec<Listed>> {
         let change = self.db.transaction()?;
         let mut found = Vec::with_capacity(list.len());
         {
@@ -186,18 +203,28 @@ impl Library {
                  ON CONFLICT DO UPDATE SET remote_title = excluded.remote_title,
                     remote_cover = iif(excluded.remote_cover = '', remote_cover, excluded.remote_cover),
                     remote_memo = coalesce(excluded.remote_memo, remote_memo)
-                 WHERE state_initialized = 0",
+                 WHERE state_initialized = 0 AND (remote_title <> excluded.remote_title
+                    OR excluded.remote_cover NOT IN ('', remote_cover)
+                    OR coalesce(excluded.remote_memo, remote_memo) IS NOT remote_memo)",
             )?;
-            let mut get = change.prepare_cached(&format!("SELECT {MANGA} FROM manga m WHERE source_id = ?1 AND remote_url = ?2"))?;
+            let mut get = change.prepare_cached(&format!("{LISTED} WHERE source_id = ?1 AND remote_url = ?2"))?;
             for m in list {
                 add.execute(params![
                     source, m.url, m.title, m.author, m.artist, m.description, m.genre, m.status, m.cover, m.update_strategy, m.memo
                 ])?;
-                found.push(get.query_row(params![source, m.url], manga)?);
+                found.push(get.query_row(params![source, m.url], listed)?);
             }
         }
         change.commit()?;
         Ok(found)
+    }
+
+    /// The manga with these numbers, in this order. None if one of them is gone.
+    pub fn listed(&mut self, ids: &[i64]) -> Result<Option<Vec<Listed>>> {
+        // One transaction, or each of them would lock the file.
+        let look = self.db.transaction()?;
+        let mut get = look.prepare_cached(&format!("{LISTED} WHERE id = ?1"))?;
+        ids.iter().map(|id| get.query_row([id], listed).optional()).collect()
     }
 
     pub fn manga(&self, id: i64) -> Result<Option<Manga>> {
@@ -212,11 +239,11 @@ impl Library {
                 "UPDATE manga SET remote_title = iif(?2 = '', remote_title, ?2), remote_author = ?3, remote_artist = ?4,
                     remote_description = ?5, remote_genre = ?6, remote_status = ?7,
                     remote_cover = iif(?8 = '', remote_cover, ?8), remote_update_strategy = ?9, remote_memo = ?10,
-                    state_initialized = 1
+                    state_initialized = 1, state_asked_at = ?11
                  WHERE id = ?1",
             )?
             .execute(params![
-                id, m.title, m.author, m.artist, m.description, m.genre, m.status, m.cover, m.update_strategy, m.memo
+                id, m.title, m.author, m.artist, m.description, m.genre, m.status, m.cover, m.update_strategy, m.memo, now_ms()
             ])?;
         Ok(())
     }
@@ -249,7 +276,7 @@ impl Library {
                 "SELECT {columns}, (SELECT max(read_at) FROM history h WHERE h.manga_id = m.id)
                  FROM manga m WHERE user_favorite_at IS NOT NULL ORDER BY remote_title COLLATE NOCASE, id"
             ))?
-            .query_map([], |r| Ok(LibraryEntry { manga: manga(r)?, last_read_at: r.get(18)? }))?
+            .query_map([], |r| Ok(LibraryEntry { manga: manga(r)?, last_read_at: r.get(19)? }))?
             .collect()
     }
 

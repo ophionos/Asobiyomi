@@ -1,6 +1,7 @@
 #pragma once
 
-#include <set>
+#include <unordered_map>
+#include <unordered_set>
 
 #include "screen.hpp"
 
@@ -21,9 +22,10 @@ class SourceScreen : public Screen
         Latest,
         Search
     };
-    void start(Mode mode);
+    // `fresh`: from the site, not what the core kept of it.
+    void start(Mode mode, bool fresh = false);
     void step(int by);
-    void load();
+    void load(bool fresh = false);
     void show(const Json& event);
     void search();
     void filter();
@@ -31,7 +33,7 @@ class SourceScreen : public Screen
     void makeTabs();
     void markTabs();
     std::string nameOf(Mode which) const;
-    std::vector<Item> itemsFrom(size_t first) const;
+    Item item(size_t index) const;
 
     Json source;
     std::string query;
@@ -42,8 +44,10 @@ class SourceScreen : public Screen
     bool loading = false;
     bool asked   = false; // for the filters
     std::vector<int64_t> ids;
+    size_t before = 0; // how many there were when the page was asked for
     std::vector<std::string> titles;
-    std::set<int64_t> favorites;
+    std::unordered_map<int64_t, size_t> places; // of each manga in `ids`
+    std::unordered_set<int64_t> favorites;
     uint64_t running = 0;
     List* list       = nullptr;
     Switcher* place  = nullptr;

@@ -236,6 +236,14 @@ void List::change(std::vector<Item> items)
     rebind();
 }
 
+void List::change(size_t index, Item item)
+{
+    if (index >= items.size())
+        return;
+    items[index] = std::move(item);
+    rebind();
+}
+
 void List::focusOn(size_t index)
 {
     if (index < items.size())

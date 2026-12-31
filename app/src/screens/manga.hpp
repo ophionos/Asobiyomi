@@ -16,6 +16,8 @@ class MangaScreen : public Screen
     // Shows what is stored; then asks the source if that isn't complete, or if the user wants it.
     void load(bool refresh);
     void ask();
+    // Takes a part of the chapters. True once everything is there: then `show` it.
+    bool complete(const Json& event);
     void show(const Json& event);
     void showChapters();
     void favorite();
@@ -27,6 +29,8 @@ class MangaScreen : public Screen
 
     int64_t id;
     Json manga;
+    Json chapters = Json::array(); // of an answer that isn't complete
+    std::vector<Item> items;       // and what the list shows of them
     bool asked   = false;
     bool asking  = false;
     bool placed  = false;

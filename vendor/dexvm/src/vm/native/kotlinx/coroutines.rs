@@ -458,7 +458,7 @@ pub(crate) fn coroutines_delay(vm: &mut Vm, args: &[JValue]) -> R {
             vm.pending_suspend = Some((args[1], due_at_ms));
             return Ok(vm.coroutine_suspended_token());
         }
-        std::thread::sleep(std::time::Duration::from_millis(millis as u64));
+        crate::vm::pause(std::time::Duration::from_millis(millis as u64));
     }
     Ok(lazy_unit_instance(vm))
 }

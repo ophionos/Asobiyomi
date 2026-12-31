@@ -106,7 +106,7 @@ pub(crate) fn object_wait_timed(vm: &mut Vm, args: &[JValue]) -> R {
         return Err(iae(vm, "invalid wait timeout"));
     }
     if millis > 0 || nanos > 0 {
-        std::thread::sleep(
+        crate::vm::pause(
             std::time::Duration::from_millis(millis as u64)
                 + std::time::Duration::from_nanos(nanos as u64),
         );

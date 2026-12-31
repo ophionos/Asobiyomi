@@ -34,7 +34,8 @@ fn ch(url: &str, number: f64) -> ChapterInfo {
 fn addresses_and_memos_are_kept_exactly() {
     let mut l = new("exact");
     let odd = "/manga/%E3%81%82?x=1#fragment  ";
-    let m = &l.remember(-5, &[info(odd, "A")]).unwrap()[0];
+    let id = l.remember(-5, &[info(odd, "A")]).unwrap()[0].id;
+    let m = l.manga(id).unwrap().unwrap();
     assert_eq!((m.source, m.info.url.as_str(), m.info.memo.as_deref()), (-5, odd, Some("{\"a\": 1}")));
     // The same address at another source is another manga.
     assert_ne!(l.remember(6, &[info(odd, "A")]).unwrap()[0].id, m.id);
@@ -44,13 +45,15 @@ fn addresses_and_memos_are_kept_exactly() {
 fn a_list_does_not_overwrite_details() {
     let mut l = new("details");
     let id = l.remember(1, &[info("/a", "Short")]).unwrap()[0].id;
-    assert_eq!(l.remember(1, &[info("/a", "Other")]).unwrap()[0].info.title, "Other");
+    assert_eq!(l.remember(1, &[info("/a", "Other")]).unwrap()[0].title, "Other");
     l.set_favorite(id, true).unwrap();
     let mut full = info("/ignored", "Full title");
     full.description = "Text".into();
     full.cover = "c.jpg".into();
     l.set_details(id, &full).unwrap();
-    let m = l.remember(1, &[info("/a", "Short")]).unwrap().remove(0);
+    assert_eq!(l.manga(id).unwrap().unwrap().asked_at, l.manga(id).unwrap().unwrap().asked_at.max(1));
+    l.remember(1, &[info("/a", "Short")]).unwrap();
+    let m = l.manga(id).unwrap().unwrap();
     assert_eq!((m.info.title.as_str(), m.info.description.as_str(), m.info.url.as_str()), ("Full title", "Text", "/a"));
     full.cover.clear();
     l.set_details(id, &full).unwrap();

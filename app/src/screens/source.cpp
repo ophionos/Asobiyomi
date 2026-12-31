@@ -127,7 +127,7 @@ void SourceScreen::step(int by)
     start(static_cast<Mode>(next));
 }
 
-void SourceScreen::start(Mode mode)
+void SourceScreen::start(Mode mode, bool fresh)
 {
     this->mode = mode;
     markTabs();
@@ -135,16 +135,18 @@ void SourceScreen::start(Mode mode)
     page = 0;
     ids.clear();
     titles.clear();
+    places.clear();
     place->status()->loading();
     list->set({});
-    load();
+    load(fresh);
 }
 
-void SourceScreen::load()
+void SourceScreen::load(bool fresh)
 {
     loading                   = true;
+    before                    = ids.size();
     static const char* LISTS[] = { "popular", "latest", "search" };
-    Json request = { { "request", "browse" }, { "source", source["id"] }, { "list", LISTS[mode] }, { "page", page + 1 } };
+    Json request = { { "request", "browse" }, { "source", source["id"] }, { "list", LISTS[mode] }, { "page", page + 1 }, { "parts", true }, { "fresh", fresh } };
     if (mode == Search)
     {
         request["query"]   = query;
@@ -153,22 +155,19 @@ void SourceScreen::load()
     running = requests.send(request, [this](const Json& event) { show(event); });
 }
 
-std::vector<Item> SourceScreen::itemsFrom(size_t first) const
+Item SourceScreen::item(size_t index) const
 {
-    std::vector<Item> items;
-    for (size_t i = first; i < ids.size(); i++)
-    {
-        Item item { titles[i] };
-        item.picture = images::cover(ids[i]);
-        item.detail  = favorites.count(ids[i]) ? "source/in_library"_i18n : "";
-        items.push_back(item);
-    }
-    return items;
+    Item item { titles[index] };
+    item.picture = images::cover(ids[index]);
+    item.detail  = favorites.count(ids[index]) ? "source/in_library"_i18n : "";
+    return item;
 }
 
 void SourceScreen::show(const Json& event)
 {
-    loading = false;
+    // A long page comes in parts.
+    const bool part = event.value("event", "") == "part";
+    loading         = part;
     if (failed(event))
     {
         if (ids.empty())
@@ -176,28 +175,35 @@ void SourceScreen::show(const Json& event)
         // What is there stays. Scrolling asks again.
         return complain(event);
     }
-    page++;
     const size_t first = ids.size();
+    std::vector<Item> items;
     for (const Json& manga : event["manga"])
     {
         const int64_t id = manga["id"];
         // Sites repeat a manga when their list moves while it is read.
-        if (std::find(ids.begin(), ids.end(), id) != ids.end())
+        if (!places.emplace(id, ids.size()).second)
             continue;
         ids.push_back(id);
         titles.push_back(manga["title"]);
         if (manga.value("favorite", false))
             favorites.insert(id);
+        items.push_back(item(ids.size() - 1));
     }
-    // A page with nothing new ends the list, or it would never stop.
-    more = event.value("more", false) && ids.size() > first;
-    core::log("screen source: " + std::to_string(ids.size()) + " after page " + std::to_string(page) + core::memory());
-    if (ids.empty())
-        return place->status()->message("source/empty"_i18n, mode == Search ? "source/empty_hint"_i18n : "");
+    if (!part)
+    {
+        page++;
+        // A page with nothing new ends the list, or it would never stop.
+        more = event.value("more", false) && ids.size() > before;
+        core::log("screen source: " + std::to_string(ids.size()) + " after page " + std::to_string(page) + core::memory());
+        if (ids.empty())
+            return place->status()->message("source/empty"_i18n, mode == Search ? "source/empty_hint"_i18n : "");
+    }
+    if (items.empty())
+        return;
     if (first == 0)
-        list->set(itemsFrom(0));
+        list->set(std::move(items));
     else
-        list->add(itemsFrom(first));
+        list->add(std::move(items));
     place->showContent();
 }
 
@@ -248,7 +254,7 @@ void SourceScreen::menu()
                                filters = Json::array();
                                start(mode);
                            } });
-    choices.push_back({ "source/reload"_i18n, [this] { start(mode); } });
+    choices.push_back({ "source/reload"_i18n, [this] { start(mode, true); } });
     popups::menu(title, choices);
 }
 
@@ -257,10 +263,19 @@ void SourceScreen::onResume()
     requests.send({ { "request", "library" } }, [this](const Json& event) {
         if (failed(event) || ids.empty())
             return;
+        auto old = std::move(favorites);
         favorites.clear();
         for (const Json& manga : event["library"])
-            favorites.insert(manga["id"].get<int64_t>());
-        list->change(itemsFrom(0));
+        {
+            const int64_t id = manga["id"];
+            favorites.insert(id);
+            // What is left there was taken out of the library.
+            if (old.erase(id) == 0)
+                old.insert(id);
+        }
+        for (const int64_t id : old)
+            if (const auto at = places.find(id); at != places.end())
+                list->change(at->second, item(at->second));
     });
 }
 

@@ -1961,7 +1961,7 @@ pub(crate) fn rate_limit_interceptor_intercept(vm: &mut Vm, args: &[JValue]) -> 
             if vm.note_wait(wait_ms as u64) {
                 return Err(NatErr::Fatal(crate::vm::JvmError::Fatal("wait".into())));
             }
-            std::thread::sleep(std::time::Duration::from_millis(wait_ms as u64));
+            crate::vm::pause(std::time::Duration::from_millis(wait_ms as u64));
         }
     }
     crate::vm::native::okhttp::chain_proceed(vm, &[chain, request])

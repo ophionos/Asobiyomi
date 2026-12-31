@@ -60,6 +60,11 @@ pub fn set_memory_guard(used_bytes: fn() -> usize, limit: usize, most: usize) {
     dexvm_bridge::engine::MOST_BYTES.store(most, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// How long this thread's extension paused by itself since this was asked last, so as not to ask its site too often.
+pub fn paused() -> std::time::Duration {
+    dexvm::vm::paused()
+}
+
 fn answer_for_dexvm(response: HttpResponse) -> dexvm::keiyoushi::HttpResp {
     dexvm::keiyoushi::HttpResp {
         code: i32::from(response.status),

@@ -2051,32 +2051,22 @@ pub(crate) fn dec_decode_element_index(vm: &mut Vm, args: &[JValue]) -> R {
         }) => (*element, *index as usize, *config),
         _ => return Err(npe(vm)),
     };
-    let keys: Vec<String> = match payload(vm, element) {
-        Some(Native::Json(JsonVal::Object(members))) => {
-            members.iter().map(|(key, _)| key.clone()).collect()
-        }
-        _ => Vec::new(),
+    // Asobiyomi: shared, not copied, and other names are looked up only for a key that isn't one of the usual ones. This runs once
+    // for each member of each object.
+    let members = match payload(vm, element) {
+        Some(Native::Json(JsonVal::Object(members))) => members.clone(),
+        _ => Default::default(),
     };
     let elements = descriptor_elements(vm, args[1]);
     let optional = descriptor_optional(vm, args[1]);
-    let serial_name = descriptor_name(vm, args[1]);
-    let alternatives: Vec<Vec<String>> = (0..elements.len())
-        .map(|i| json_alternative_names(vm, args[1], i))
-        .collect();
-    let position = |key: &String| {
-        elements.iter().position(|name| name == key).or_else(|| {
-            (0..elements.len()).find(|i| {
-                alternatives
-                    .get(*i)
-                    .map_or(false, |names| names.contains(key))
-            })
-        })
-    };
     let mut found = None;
     let mut next = start;
-    while found.is_none() && next < keys.len() + elements.len() {
-        if let Some(key) = keys.get(next) {
-            match position(key) {
+    while found.is_none() && next < members.len() + elements.len() {
+        if let Some((key, _)) = members.get(next) {
+            let position = elements.iter().position(|name| name == key).or_else(|| {
+                (0..elements.len()).find(|i| json_alternative_names(vm, args[1], *i).contains(key))
+            });
+            match position {
                 Some(i) => {
                     let is_optional = optional.get(i) == Some(&true);
                     let coerced = config.coerce_input_values
@@ -2086,6 +2076,7 @@ pub(crate) fn dec_decode_element_index(vm: &mut Vm, args: &[JValue]) -> R {
                     }
                 }
                 None if !config.ignore_unknown_keys => {
+                    let serial_name = descriptor_name(vm, args[1]);
                     return Err(decoding_err(
                         vm,
                         format!("Encountered an unknown key '{key}' for serial name '{serial_name}'"),
@@ -2095,7 +2086,7 @@ pub(crate) fn dec_decode_element_index(vm: &mut Vm, args: &[JValue]) -> R {
             }
         } else if !config.explicit_nulls {
             // An absent element that may be null and has no default is null.
-            let i = next - keys.len();
+            let i = next - members.len();
             if optional.get(i) == Some(&false)
                 && member_by_index(vm, element, args[1], i as i32).is_none()
                 && element_is_nullable(vm, args[1], i)?

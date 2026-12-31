@@ -37,6 +37,8 @@ pub(crate) struct Source {
     pub package: String,
     pub name: String,
     pub language: String,
+    /// Of its extension.
+    pub version: i64,
     latest: bool,
     configurable: bool,
     adult: bool,
@@ -128,6 +130,7 @@ impl App {
                 package: e.package.clone(),
                 name: text("name"),
                 language: text("lang"),
+                version: e.version_code,
                 latest: s["latest"] == true,
                 configurable: s["configurable"] == true,
                 adult: s["adult"] == true,

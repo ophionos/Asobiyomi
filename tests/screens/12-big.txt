@@ -1,0 +1,49 @@
+# after 01-first-steps
+# big
+# No answer may keep the interface busy, and going back to a list or a manga asks nobody.
+wait screen library
+press down
+press down
+wait screen browse
+press right
+frames start
+press A
+wait screen source: 18000
+sleep 500
+frames open a long list
+never steps of an answer
+repeat 5 press ZR
+sleep 300
+picture list
+frames start
+press A
+wait screen manga: 5000
+sleep 500
+frames open a manga with 5000 chapters
+never steps of an answer
+picture manga
+frames start
+press B
+sleep 1500
+frames go back to the list
+never steps of an answer
+frames start
+press A
+wait screen manga: 5000
+sleep 1500
+frames open it again
+never steps of a manga
+never steps of an answer
+press B
+sleep 800
+press B
+sleep 800
+frames start
+press A
+wait screen source: 18000
+sleep 500
+frames open the list again
+never steps of page
+never steps of an answer
+picture again
+quit

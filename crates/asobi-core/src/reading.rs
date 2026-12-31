@@ -2,7 +2,7 @@
 //!
 //! | Request | Events |
 //! |---|---|
-//! | `browse` with `source`, `list`: `popular`, `latest` or `search`, `query`, `filters`, `page` | `manga`: a list of `id`, `title`, `favorite`; `more` |
+//! | `browse` with `source`, `list`: `popular`, `latest` or `search`, `query`, `filters`, `page`; `fresh`: not what is kept (kept_lists.rs) | `manga`: a list of `id`, `title`, `favorite`; `more` |
 //! | `filters` with `source` | `filters`: a list to show, change and give back to `browse` |
 //! | `manga` with `id`, `refresh`: ask the source | `manga` (below) |
 //! | `favorite` with `manga`, `on` | `done` |
@@ -16,20 +16,26 @@
 //! | `image` with `kind`: `cover` and `manga`; `page`, `chapter` and `index`; or `icon` and `package`. `fresh`: not from the card | `image` with data |
 //! | `ahead` with `chapter`, `from`, `count`: loads pages onto the card, in place of the last such request | `done` |
 //!
-//! `manga` holds what is stored about it, its `chapters` in the order to show them, and `next`: the chapter to continue with.
+//! `manga` holds what is stored about it, its `chapters` in the order to show them, and `next`: the chapter to continue with. `old`:
+//! a visit should ask the source.
+//!
+//! With `parts`, long lists of manga (`browse`) and chapters (`manga`, `flags`) come as several events `part`, and what is left in
+//! the last one, so that the interface can draw in between.
 
 use crate::following::{next_chapter, step, Languages};
 use crate::app::App;
 use crate::cache::{key, Cache};
-use crate::limits::HISTORY;
-use crate::network::{get, Stop};
+use crate::kept_lists::{send_list, Which};
+use crate::limits::{HISTORY, LIST_PART, MANGA_OLD};
+use crate::network::{get, spent, Stop};
 use crate::page_loads::Place;
 use crate::{chapter_names, lock, log, Fail, Reply};
-use asobi_db::{Chapter, ChapterInfo, Manga, MangaInfo};
+use asobi_db::{now_ms, Chapter, ChapterInfo, Manga, MangaInfo};
 use asobi_engine::{Error, Page};
 use serde_json::{json, Value};
 use std::cmp::Ordering::Equal;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 // Mihon's bits for how chapters are shown, so that a backup fits.
 const ASCENDING: i64 = 0x1;
@@ -119,6 +125,29 @@ fn genres(m: &Manga) -> Vec<&str> {
     m.info.genre.split(',').map(str::trim).filter(|g| !g.is_empty()).collect()
 }
 
+/// Whether a visit should ask the source: when something is missing, or after a day. The console's clock may have been set back.
+fn is_old(m: &Manga, now: i64) -> bool {
+    let age = now - m.asked_at;
+    !m.initialized || m.chapters == 0 || !(0..MANGA_OLD.as_millis() as i64).contains(&age)
+}
+
+/// In parts if the interface can take them: it draws between two of them.
+fn send_manga(reply: &Reply, facts: Result<Value, Fail>, parts: bool) {
+    let mut facts = match facts {
+        Ok(facts) => facts,
+        Err(fail) => return reply.fail(&fail),
+    };
+    if let Some(chapters) = facts["chapters"].as_array_mut().filter(|_| parts) {
+        let mut all = std::mem::take(chapters).into_iter();
+        while all.len() > LIST_PART {
+            let part: Vec<Value> = all.by_ref().take(LIST_PART).collect();
+            reply.send("part", json!({ "chapters": part }));
+        }
+        *chapters = all.collect();
+    }
+    reply.send("manga", facts);
+}
+
 fn chapter_json(c: &Chapter) -> Value {
     json!({ "id": c.id, "name": c.info.name, "number": c.info.number, "scanlators": c.info.scanlators, "date": c.info.date_upload,
         "read": c.read, "bookmark": c.bookmark, "page": c.last_page })
@@ -131,6 +160,46 @@ fn from_card(app: &App, cache: &Cache, reply: Reply, key: String, fresh: bool, f
         Some(bytes) => reply.data("image", bytes),
         None => find(reply, keep),
     });
+}
+
+/// How long each step of an answer took, for the log.
+struct Steps {
+    last: Instant,
+    text: String,
+}
+
+impl Steps {
+    fn start() -> Steps {
+        Steps { last: Instant::now(), text: String::new() }
+    }
+    fn took(&mut self) -> Duration {
+        std::mem::replace(&mut self.last, Instant::now()).elapsed()
+    }
+    fn add(&mut self, what: &str, time: Duration) {
+        self.text += &format!(", {what} {} ms", time.as_millis());
+    }
+    /// Until now it waited for the extension: to be opened, or to finish something else.
+    fn extension_starts(&mut self) {
+        let time = self.took();
+        self.add("waited", time);
+    }
+    /// On the extension's thread.
+    fn extension_done(&mut self) {
+        let (time, site, paused) = (self.took(), spent(), asobi_engine::paused());
+        self.add(&format!("site ({} requests, {} KB)", site.requests, site.bytes / 1024), site.time);
+        // So as not to ask the site too often.
+        self.add("pauses", paused);
+        self.add("extension", time.saturating_sub(site.time + paused));
+    }
+    fn library_starts(&mut self) {
+        let time = self.took();
+        self.add("queue", time);
+    }
+    fn log(mut self, what: &str) {
+        let time = self.took();
+        self.add("library", time);
+        log::line(&format!("steps of {what}{}", self.text));
+    }
 }
 
 struct Keep {
@@ -188,10 +257,10 @@ impl App {
                     }),
                 }
             }
-            "manga" if r["refresh"] == true => self.refresh(reply, id("id")),
+            "manga" if r["refresh"] == true => self.refresh(reply, id("id"), r["parts"] == true),
             "manga" => {
                 let facts = self.manga_facts(id("id"));
-                reply.end("manga", facts);
+                send_manga(&reply, facts, r["parts"] == true);
             }
             "favorite" => done(self.library(|l| l.set_favorite(id("manga"), r["on"] == true)), &reply),
             "flags" => {
@@ -206,7 +275,7 @@ impl App {
                     Ok(())
                 });
                 let facts = result.and_then(|()| self.manga_facts(manga));
-                reply.end("manga", facts);
+                send_manga(&reply, facts, r["parts"] == true);
             }
             "read" => {
                 let chapters: Vec<i64> = r["chapters"].as_array().into_iter().flatten().filter_map(Value::as_i64).collect();
@@ -251,32 +320,55 @@ impl App {
 
     fn browse(&mut self, reply: Reply, r: &Value) {
         let source = r["source"].as_i64().unwrap_or_default();
-        let package = match self.package_of(source) {
-            Ok(package) => package,
-            Err(fail) => return reply.fail(&fail),
+        let (package, version) = match self.sources.get(&source) {
+            Some(s) => (s.package.clone(), s.version.to_string()),
+            None => return reply.error("not_installed"),
         };
-        let page = r["page"].as_u64().unwrap_or(1) as u32;
+        let page = r["page"].as_u64().unwrap_or(1).max(1) as u32;
+        let parts = r["parts"] == true;
         let list = r["list"].as_str().unwrap_or_default().to_string();
         let (query, filters) = (r["query"].as_str().unwrap_or_default().to_string(), r["filters"].clone());
+        let settings = self.workers.preferences(&package);
+        let about = ["list", &source.to_string(), &list, &query, &filters.to_string(), &version, &settings];
+        let which = Which::new(&about, list == "latest", page as usize);
+        let kept = which.clone();
+        let ask = move |app: &mut App, reply: Reply| app.ask_for_list(reply, &package, source, (list, query, filters), which, parts);
+        if r["fresh"] == true {
+            ask(self, reply);
+        } else {
+            self.kept_list(reply, kept, parts, ask);
+        }
+    }
+
+    fn ask_for_list(&mut self, reply: Reply, package: &str, source: i64, what: (String, String, Value), which: Which, parts: bool) {
+        let (list, query, filters) = what;
+        let page = which.page as u32;
         let back = self.back.clone();
-        self.workers.run(&package, reply.stop.clone(), move |extension| {
+        let mut steps = Steps::start();
+        self.workers.run(package, reply.stop.clone(), move |extension| {
+            steps.extension_starts();
             let found = extension.map_err(Error::clone).and_then(|e| match list.as_str() {
                 "latest" => e.latest(source, page),
                 "search" => e.search(source, &query, &filters, page),
                 _ => e.popular(source, page),
             });
+            steps.extension_done();
             let found = match found {
                 Ok(found) => found,
                 Err(e) => return reply.fail(&e.into()),
             };
             back.run(move |app| {
+                steps.library_starts();
                 let list: Vec<MangaInfo> = found.manga.into_iter().map(stored).filter(|m| !m.url.is_empty()).collect();
                 let rows = app.library(|l| l.remember(source, &list));
-                reply.end("manga", rows.map(|rows| {
-                    let list: Value =
-                        rows.iter().map(|m| json!({ "id": m.id, "title": m.info.title, "favorite": m.favorite_at.is_some() })).collect();
-                    json!({ "manga": list, "more": found.has_next })
-                }));
+                match rows {
+                    Ok(rows) => {
+                        send_list(&reply, &rows, found.has_next, parts);
+                        app.keep_list_page(&which, &rows, found.has_next);
+                    }
+                    Err(fail) => reply.fail(&fail),
+                }
+                steps.log(&format!("page {page} of a list, {} manga", list.len()));
             });
         });
     }
@@ -301,24 +393,28 @@ impl App {
         Ok(json!({ "id": id, "source": m.source, "source_name": source, "language": language,
             "installed": self.sources.contains_key(&m.source), "title": m.info.title, "author": m.info.author,
             "artist": m.info.artist, "description": plain_text(&m.info.description), "genres": genres(&m), "status": m.info.status,
-            "favorite": m.favorite_at.is_some(), "complete": m.initialized, "total": m.chapters, "unread": m.unread,
+            "favorite": m.favorite_at.is_some(), "complete": m.initialized, "old": is_old(&m, now_ms()), "total": m.chapters, "unread": m.unread,
             "chapter_flags": flags, "reader_flags": m.reader_flags, "chapters": list, "next": next }))
     }
 
-    fn refresh(&mut self, reply: Reply, id: i64) {
+    fn refresh(&mut self, reply: Reply, id: i64, parts: bool) {
         let found = self.stored_manga(id).and_then(|m| Ok((self.package_of(m.source)?, m)));
         let (package, manga) = match found {
             Ok(found) => found,
             Err(fail) => return reply.fail(&fail),
         };
         let back = self.back.clone();
+        let mut steps = Steps::start();
         self.workers.run(&package, reply.stop.clone(), move |extension| {
+            steps.extension_starts();
             let update = extension.map_err(Error::clone).and_then(|e| e.update(manga.source, &for_source(&manga.info)));
+            steps.extension_done();
             let (details, chapters) = match update {
                 Ok(update) => update,
                 Err(e) => return reply.fail(&e.into()),
             };
             back.run(move |app| {
+                steps.library_starts();
                 let details = stored(details);
                 let title = if details.title.is_empty() { manga.info.title.clone() } else { details.title.clone() };
                 let chapters: Vec<_> = chapters.into_iter().map(|c| stored_chapter(c, &title)).collect();
@@ -327,7 +423,8 @@ impl App {
                     l.merge_chapters(id, &chapters)
                 });
                 let facts = result.and_then(|_| app.manga_facts(id));
-                reply.end("manga", facts);
+                send_manga(&reply, facts, parts);
+                steps.log(&format!("a manga, {} chapters", chapters.len()));
             });
         });
     }
@@ -572,6 +669,19 @@ mod tests {
     fn chapter(id: i64, number: f64, read: bool, page: i64) -> Chapter {
         let info = ChapterInfo { url: id.to_string(), name: format!("c{id}"), scanlators: String::new(), number, date_upload: -id, memo: None };
         Chapter { id, manga: 1, info, order: id, read, bookmark: false, last_page: page, date_fetch: 0 }
+    }
+
+    #[test]
+    fn when_a_visit_asks_the_source() {
+        const HOUR: i64 = 3600 * 1000;
+        let now = 1_000_000 * HOUR;
+        let manga = |initialized, chapters, asked_at| Manga { id: 1, source: 1, info: stored(Default::default()), favorite_at: None,
+            reader_flags: 0, chapter_flags: 0, initialized, chapters, unread: 0, asked_at };
+        assert!(!is_old(&manga(true, 5, now - 23 * HOUR), now));
+        assert!(is_old(&manga(true, 5, now - 25 * HOUR), now));
+        assert!(is_old(&manga(true, 0, now), now) && is_old(&manga(false, 5, now), now), "something is missing");
+        assert!(is_old(&manga(true, 5, now + HOUR), now), "the clock was set back");
+        assert!(is_old(&manga(true, 5, 0), now), "from an earlier version");
     }
 
     #[test]

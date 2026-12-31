@@ -43,5 +43,15 @@ pub const PAGES_AT_FIRST: usize = 3;
 pub const PAGE_LIST_OLD: std::time::Duration = std::time::Duration::from_secs(5 * 60);
 /// Chapters whose list of pages stays in memory.
 pub const PAGE_LISTS: usize = 20;
+/// A list of manga is asked for again after this.
+pub const LIST_OLD: std::time::Duration = std::time::Duration::from_secs(60 * 60);
+/// The same for what is new.
+pub const LATEST_OLD: std::time::Duration = std::time::Duration::from_secs(10 * 60);
+/// Lists of manga kept in memory, besides the card.
+pub const LISTS_IN_MEMORY: usize = 10;
+/// So many manga or chapters go to the interface at once. It draws between two parts.
+pub const LIST_PART: usize = 250;
+/// A visit to a manga asks its source again after this.
+pub const MANGA_OLD: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
 /// History entries sent at once.
 pub const HISTORY: usize = 100;

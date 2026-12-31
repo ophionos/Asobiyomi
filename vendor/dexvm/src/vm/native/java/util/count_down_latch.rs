@@ -52,7 +52,7 @@ pub(crate) fn latch_await(vm: &mut Vm, args: &[JValue]) -> R {
         }
         let waited = std::time::Duration::from_millis(Vm::monotonic_ms() - started);
         if let Some(left) = dur.checked_sub(waited).filter(|d| !d.is_zero()) {
-            std::thread::sleep(left);
+            crate::vm::pause(left);
         }
     }
     Ok(JValue::Int(0))

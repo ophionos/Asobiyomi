@@ -28,6 +28,7 @@ mod diagnostics;
 mod extensions;
 pub mod ffi;
 mod following;
+mod kept_lists;
 mod last_run;
 mod limits;
 pub mod log;

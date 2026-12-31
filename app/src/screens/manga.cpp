@@ -125,12 +125,14 @@ void MangaScreen::load(bool refresh)
 {
     if (refresh)
         return ask();
-    requests.send({ { "request", "manga" }, { "id", id } }, [this](const Json& event) {
+    requests.send({ { "request", "manga" }, { "id", id }, { "parts", true } }, [this](const Json& event) {
         if (failed(event))
             return place->status()->error("manga", event, [this] { load(false); });
+        if (!complete(event))
+            return;
         show(event);
-        // Once for each visit.
-        if (!asked)
+        // Not at each visit: it takes a while, and the first page would wait for it.
+        if (!asked && event["old"])
             ask();
     });
 }
@@ -142,7 +144,9 @@ void MangaScreen::ask()
     asked = asking = true;
     if (!manga.is_object() || manga["chapters"].empty())
         place->status()->loading();
-    requests.send({ { "request", "manga" }, { "id", id }, { "refresh", true } }, [this](const Json& event) {
+    requests.send({ { "request", "manga" }, { "id", id }, { "refresh", true }, { "parts", true } }, [this](const Json& event) {
+        if (!failed(event) && !complete(event))
+            return;
         asking = false;
         if (!failed(event))
             return show(event);
@@ -161,9 +165,27 @@ static std::string joined(const Json& list, const std::string& between)
     return all;
 }
 
+bool MangaScreen::complete(const Json& event)
+{
+    for (const Json& chapter : event["chapters"])
+    {
+        chapters.push_back(chapter);
+        Item item { chapter["name"] };
+        item.dim                  = chapter["read"];
+        const std::string date    = words::date(chapter["date"]);
+        const std::string group   = chapter["scanlators"];
+        item.subtitle             = date.empty() || group.empty() ? date + group : brls::getStr("manga/chapter_facts", date, group);
+        const int page            = chapter["page"];
+        item.detail = item.dim ? "manga/read"_i18n : page > 0 ? brls::getStr("manga/at_page", page + 1) : "";
+        items.push_back(std::move(item));
+    }
+    return event.value("event", "") != "part";
+}
+
 void MangaScreen::show(const Json& event)
 {
-    manga = event;
+    manga             = event;
+    manga["chapters"] = std::exchange(chapters, Json::array());
     frame->setTitle(manga["title"]);
     name->setText(fitted(name, manga["title"], 5));
     cover->show(images::cover(id));
@@ -204,18 +226,7 @@ void MangaScreen::show(const Json& event)
 
 void MangaScreen::showChapters()
 {
-    std::vector<Item> items;
-    for (const Json& chapter : manga["chapters"])
-    {
-        Item item { chapter["name"] };
-        item.dim                  = chapter["read"];
-        const std::string date    = words::date(chapter["date"]);
-        const std::string group   = chapter["scanlators"];
-        item.subtitle             = date.empty() || group.empty() ? date + group : brls::getStr("manga/chapter_facts", date, group);
-        const int page            = chapter["page"];
-        item.detail = item.dim ? "manga/read"_i18n : page > 0 ? brls::getStr("manga/at_page", page + 1) : "";
-        items.push_back(item);
-    }
+    std::vector<Item> items = std::exchange(this->items, {});
     const int64_t total = manga["total"];
     std::string words   = words::amount("manga/chapters", total);
     if (static_cast<size_t>(total) > items.size())
@@ -314,9 +325,11 @@ void MangaScreen::markMenu()
 void MangaScreen::setFlags(int64_t clear, int64_t set)
 {
     const int64_t flags = (manga["chapter_flags"].get<int64_t>() & ~clear) | set;
-    requests.send({ { "request", "flags" }, { "manga", id }, { "chapters", flags } }, [this](const Json& event) {
+    requests.send({ { "request", "flags" }, { "manga", id }, { "chapters", flags }, { "parts", true } }, [this](const Json& event) {
         if (failed(event))
             return complain(event);
+        if (!complete(event))
+            return;
         list->set({});
         show(event);
     });
