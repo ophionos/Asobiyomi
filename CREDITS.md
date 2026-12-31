@@ -45,6 +45,7 @@ The behaviour to match is [Mihon](https://github.com/mihonapp/mihon)'s (Apache-2
 - `vendor/dexvm/src/vm/native/serialization/encoder.rs` and `decoder.rs`: `AbstractEncoder` and the rest of `AbstractDecoder`, for
   extensions with a format of their own.
 - `vendor/dexvm/src/vm/native/okio/buffer.rs`: the calls of okio's `Buffer`, `BufferedSink` and `BufferedSource` that were missing.
+- `vendor/dexvm/src/vm/native/okio/utf8.rs`: okio's `Utf8`, the number of bytes that a text takes.
 - `vendor/dexvm/src/vm/native/serialization.rs`: a sealed class falls back on the default that the module gives for unknown kinds.
 - `vendor/dexvm/src/vm`: a clean-up also in the middle of a call (`clean_up_in_call`), and JSON data that is shared instead of copied.
 - `vendor/dexvm-bridge/src/engine.rs` (`prepareImage`, `give_answer`) and `vendor/dexvm/src/vm` (`start_preparing`): a page's request can be learned

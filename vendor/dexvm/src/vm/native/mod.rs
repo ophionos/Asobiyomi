@@ -408,6 +408,8 @@ pub(crate) fn native_tables() -> Vec<&'static [NativeEntry]> {
     out.push(okio::OKIO_TABLE);
     #[cfg(feature = "okhttp")]
     out.extend(okio::buffer::TABLES);
+    #[cfg(feature = "okhttp")]
+    out.push(okio::utf8::TABLE);
     #[cfg(feature = "jsoup")]
     out.push(jsoup::JSOUP_TABLE);
     #[cfg(feature = "android")]
