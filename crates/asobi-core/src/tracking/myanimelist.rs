@@ -92,6 +92,7 @@ pub(super) fn entry(http: &mut Ask, id: i64) -> Result<(Found, Option<Entry>), F
         score: whole(&e["score"]) * 10,
         started_at: date(&e["start_date"]),
         finished_at: date(&e["finish_date"]),
+        private: false,
     });
     Ok((found(&m), entry))
 }
