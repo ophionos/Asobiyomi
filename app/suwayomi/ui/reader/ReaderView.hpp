@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -12,6 +13,7 @@
 #include "core/AppConfig.hpp"
 #include "core/ReaderMath.hpp"
 #include "core/StripMath.hpp"
+#include "image/Animation.hpp"
 #include "image/Caches.hpp"
 #include "image/DecodedImage.hpp"
 
@@ -52,6 +54,8 @@ class ReaderView : public brls::Box {
     void showPage(const image::ImagePtr& image, core::PageLook look, core::ReadingDirection direction,
                   const std::string& pageKey, std::optional<core::Side> half = std::nullopt,
                   const image::ImagePtr& second = nullptr, bool cameBack = false);
+    // Makes the player of an animated page (image::ImageLoader::play). Without it, its first picture stays.
+    std::function<std::unique_ptr<image::Player>(const image::ImagePtr&)> play;
     // The GPU budget had no room for the page (S7): it isn't drawn.
     bool textureRefused() const { return refused_; }
     bool hasPage() const { return !sheets_[0].textures.empty(); }
@@ -197,10 +201,12 @@ class ReaderView : public brls::Box {
         image::ImagePtr image;
         std::vector<int> textures;  // one per tile, in image->tiles() order
         std::vector<image::TextureLease> leases;
+        std::unique_ptr<image::Player> player;  // of an animation
         Part part;
         float across = 0, share = 1;  // where it begins, and its width, as shares of what is drawn
     };
 
+    void advance(NVGcontext* vg, Sheet& sheet);
     void freeTextures();
     void freeTextures(Sheet& sheet);
     bool makeTextures(Sheet& sheet) { return makeTextures(sheet.image, sheet.textures, sheet.leases); }

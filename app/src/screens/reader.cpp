@@ -368,6 +368,12 @@ brls::View* ReaderScreen::createContentView()
     view->setWidth(brls::Application::contentWidth);
     view->setHeight(brls::Application::contentHeight);
     view->setMaxZoom(images::profile().maxZoom);
+    view->play = [](const auto& image) {
+        auto player = images::loader().play(image);
+        if (player)
+            player->onMoving = [] { core::log("reader: an animated page moves"); };
+        return player;
+    };
     brls::Box* overlay = view->overlay();
 
     message = new brls::Box(brls::Axis::COLUMN);
@@ -591,6 +597,7 @@ void ReaderScreen::startStrip(int64_t chapter, int page, const char* why)
     strip                = std::make_unique<StripModel>(backend, images::loader(), options);
     canvas               = std::make_unique<StripCanvas>(*strip, images::textures(), images::profile().webtoonTilesAround);
     canvas->textFor      = [this](int item) { return stripText(item); };
+    canvas->play         = view->play;
     view->setStrip(canvas.get());
     loggedGap = 0;
     look();

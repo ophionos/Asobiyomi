@@ -42,6 +42,8 @@ FetchContent_Declare(borealis
     # Two files are under the GPL, which we don't use (D20). replacements/ has ours.
     PATCH_COMMAND ${CMAKE_COMMAND} -E rm -f library/lib/core/notification_manager.cpp
         library/include/borealis/core/notification_manager.hpp
+    # Joined letters, and text from the right.
+        COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_SOURCE_DIR}/text/patch.cmake
     SOURCE_SUBDIR library)
 if(NINTENDO_SWITCH)
     # pkg-config doesn't name this folder: it takes it for one the compiler knows.
@@ -100,6 +102,7 @@ add_custom_target(resources DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/resources.stamp)
 
 # ---- The app ----
 include(suwayomi/images.cmake)
+include(text/text.cmake)
 file(GLOB SOURCES CONFIGURE_DEPENDS src/*.cpp src/ui/*.cpp src/screens/*.cpp)
 list(APPEND SOURCES suwayomi/ui/CoverGrid.cpp suwayomi/ui/GridLayout.cpp suwayomi/ui/TextFit.cpp
     suwayomi/core/ReaderMath.cpp suwayomi/core/StripMath.cpp suwayomi/ui/reader/ReaderModel.cpp
@@ -114,7 +117,7 @@ target_compile_options(asobiyomi PRIVATE -Wall -Wextra)
 target_compile_definitions(asobiyomi PRIVATE APP_VERSION="${APP_VERSION}")
 # Not our code, so not our warnings.
 target_include_directories(asobiyomi SYSTEM PRIVATE $<TARGET_PROPERTY:borealis,INTERFACE_INCLUDE_DIRECTORIES>)
-target_link_libraries(asobiyomi PRIVATE borealis images ${ASOBI_CORE})
+target_link_libraries(asobiyomi PRIVATE borealis images text ${ASOBI_CORE})
 set_property(TARGET asobiyomi APPEND PROPERTY LINK_DEPENDS ${ASOBI_CORE})
 
 if(NINTENDO_SWITCH)
