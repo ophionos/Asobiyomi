@@ -248,6 +248,10 @@ SettingsTab::SettingsTab()
     }));
     box->addView(toggle("dates_by_name", true));
 
+    box->addView(heading("settings/backups"_i18n));
+    box->addView(number("backup_hours", { 0, 6, 12, 24, 48, 168 }, 12, [](int hours) { return brls::getStr("settings/backup_every/" + std::to_string(hours)); }));
+    box->addView(backups = note(""));
+
     box->addView(heading("settings/storage"_i18n));
     box->addView(number("card_megabytes", { 500, 1000, 2000, 5000 }, 1000, megabytes, [this] { space(); }));
     box->addView(used = cell("settings/cache"_i18n, "", [this] {
@@ -284,5 +288,14 @@ void SettingsTab::space()
     requests.send({ { "request", "downloads" } }, [this](const Json& event) {
         if (!failed(event))
             downloads->setDetailText(words::size(event["bytes"]));
+    });
+    requests.send({ { "request", "automatic_backups" } }, [this](const Json& event) {
+        if (event.value("event", "") == "error")
+            return;
+        const int64_t at       = event.value("at", int64_t(0));
+        const std::string last = at > 0 ? brls::getStr("settings/backup_last", words::day(at), words::time(at)) : "settings/backup_none"_i18n;
+        const std::string how  = event.contains("error") ? brls::getStr("settings/backup_failed", words::problem(event).title) + "\n" : "";
+        backups->setText(how + last + "\n" + "settings/backup_note"_i18n);
+        core::log("automatic backups: " + std::string(at > 0 ? "made" : "none"));
     });
 }

@@ -188,7 +188,8 @@ impl App {
                 }
                 let (busy, back) = (self.backup.clone(), self.back.clone());
                 self.pool.run(reply.stop.clone(), move |_| {
-                    let result = make(&reply, &back, &folder);
+                    let progress = |done, total| reply.send("progress", json!({ "done": done, "total": total }));
+                    let result = make(&reply.stop, &progress, &back, &folder, "asobiyomi");
                     drop(busy);
                     reply.end("done", result);
                 });
@@ -363,14 +364,18 @@ fn restore_part(app: &mut App, part: &[Restored]) -> Result<(usize, Vec<String>)
     }
 }
 
-fn make(reply: &Reply, back: &Back, folder: &Path) -> Result<Value, Fail> {
+/// How many manga are done, and of how many.
+type Progress<'a> = &'a dyn Fn(usize, usize);
+
+/// `start`: how its name begins.
+pub(crate) fn make(stop: &Stop, progress: Progress, back: &Back, folder: &Path, start: &str) -> Result<Value, Fail> {
     std::fs::create_dir_all(folder).map_err(storage)?;
-    let name = format!("asobiyomi_{}", stamp(now_ms()));
+    let name = format!("{start}_{}", stamp(now_ms()));
     let free = (1..).map(|n| if n == 1 { format!("{name}.tachibk") } else { format!("{name}-{n}.tachibk") });
     let file = free.into_iter().find(|f| !folder.join(f).exists()).unwrap_or_default();
     // Always the same one, so that nothing is left behind for long if the app dies.
     let new = folder.join(format!("asobiyomi{UNFINISHED}"));
-    let result = write(reply, back, &new).and_then(|count| {
+    let result = write(stop, progress, back, &new).and_then(|count| {
         std::fs::rename(&new, folder.join(&file)).map_err(storage)?;
         Ok(count)
     });
@@ -382,23 +387,23 @@ fn make(reply: &Reply, back: &Back, folder: &Path) -> Result<Value, Fail> {
     Ok(json!({ "file": file, "manga": count }))
 }
 
-fn write(reply: &Reply, back: &Back, to: &PathBuf) -> Result<usize, Fail> {
-    let (ids, mut others) = ask(back, &reply.stop, |app| Ok((app.library(|l| l.to_back_up())?, app.others_to_write()?)))?;
+fn write(stop: &Stop, progress: Progress, back: &Back, to: &PathBuf) -> Result<usize, Fail> {
+    let (ids, mut others) = ask(back, stop, |app| Ok((app.library(|l| l.to_back_up())?, app.others_to_write()?)))?;
     let orders: HashMap<i64, i64> = others.categories.iter().map(|c| (c.id, c.order)).collect();
     let mut writer = Writer::new(File::create(to).map_err(storage)?);
     let (mut count, mut sources) = (0, HashSet::new());
     let total = ids.len();
     for (n, id) in ids.into_iter().enumerate() {
         if n % 50 == 0 {
-            reply.send("progress", json!({ "done": n, "total": total }));
+            progress(n, total);
         }
-        if let Some(whole) = ask(back, &reply.stop, move |app| app.library(|l| l.whole(id)))? {
+        if let Some(whole) = ask(back, stop, move |app| app.library(|l| l.whole(id)))? {
             sources.insert(whole.manga.source);
             writer.manga(&to_write(whole, &orders)).map_err(storage)?;
             count += 1;
         }
     }
-    others.sources = ask(back, &reply.stop, move |app| {
+    others.sources = ask(back, stop, move |app| {
         let mut all = Vec::new();
         for id in sources {
             let (name, language) = app.library(|l| l.source_name(id))?.unwrap_or_default();

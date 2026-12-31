@@ -29,7 +29,7 @@ struct ImageHeader {
     bool hasAlpha = false;
     bool progressive = false;           // a JPEG with several scans: libjpeg keeps all its coefficients while decoding
     bool lossless = false;              // a lossless WebP: libwebp decodes it at full size first
-    bool animated = false;              // a WebP with several pictures: only the first shows, as with a GIF
+    bool animated = false;              // several pictures: decodeImage gives the first, Animation.hpp the others
     std::uint64_t extraDecodeBytes = 0; // what the decoder needs on top of its output (the two cases above)
 };
 

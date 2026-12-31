@@ -1,5 +1,7 @@
 #include "letters.hpp"
 
+#include "Shaping.hpp"
+
 #include <nanovg.h>
 
 #include <borealis.hpp>
@@ -50,6 +52,31 @@ static void add(const std::string& name)
         core::log("FAILED font: " + name);
 }
 
+// Fonts of scripts whose letters join are no fallbacks: drawn letter by letter, they would be no words.
+static text::ScriptFont scriptFont(const std::string& script)
+{
+    const std::string name  = "scripts/" + script + ".ttf";
+    const std::string* data = fileOf(name);
+    if (data->empty() || !brls::Application::loadFontFromMemory(name, const_cast<char*>(data->data()), data->size(), false))
+    {
+        core::log("FAILED font: " + name);
+        return {};
+    }
+    return { data->data(), data->size(), brls::Application::getFont(name) };
+}
+
+static int shapeForNanovg(const char* text, const char* end, int drawn, int fromRight, const ShapedPiece** pieces)
+{
+    const std::vector<ShapedPiece>& found = text::shape(text, end ? end : text + strlen(text), drawn != 0, fromRight);
+    *pieces                               = found.data();
+    return int(found.size());
+}
+
+static int directionForNanovg(const char* text, const char* end)
+{
+    return text::runsFromRight(text, end ? end : text + strlen(text));
+}
+
 #ifdef __SWITCH__
 static bool consoleHas(PlSharedFontType type)
 {
@@ -98,6 +125,8 @@ void addFonts()
     else
         add("NotoSans-Regular.ttf");
     add("more.ttf");
+    text::useFonts(scriptFont);
+    textShaper = { shapeForNanovg, directionForNanovg };
 }
 
 static void check(const std::string& text)
@@ -113,7 +142,7 @@ static void check(const std::string& text)
             letter = letter << 6 | (text[i] & 0x3F);
         if (seen.size() >= 20000 || !seen.insert(letter).second)
             continue;
-        const bool found = std::any_of(fonts.begin(), fonts.end(),
+        const bool found = text::has(letter) || std::any_of(fonts.begin(), fonts.end(),
             [letter](const stbtt_fontinfo& font) { return stbtt_FindGlyphIndex(&font, int(letter)) != 0; });
         static int told = 0;
         if (!found && told++ < 200)

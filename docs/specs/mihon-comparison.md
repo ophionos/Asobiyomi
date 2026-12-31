@@ -42,7 +42,7 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Back to the general reading settings | For one manga, and for all | No: a choice for one manga stays | Done (#52) |
 | Go to the next chapter without a page between | A setting | No | Done: a setting (#54) |
 | Where a zoomed page starts, wide pages turned or zoomed | Yes | No | Done (#55): turned only when the console is held upright |
-| Animated pages | Yes | The first picture only | #17 |
+| Animated pages | Yes | Yes | - |
 | Volume keys, notch, flash for e-paper screens | Yes | - | Never: not on a Switch |
 
 ## Library and manga
@@ -58,6 +58,7 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Download ahead while reading, remove after reading | Yes | No | Done, off unless chosen (#8) |
 | Categories | Yes | No | The library, and several manga at once: done. When a manga is added, and settings: #14 |
 | Backups | Yes | No | #15 (0.3) |
+| Automatic backups | Every 12 hours, keeps 4 | The same, while the app is open | Done (#31) |
 | Mark several chapters | Yes | One, or all before it | Done (#11) |
 | Leave out groups | Yes | No | 0.3 |
 | Warn when a manga is already there from another source | Yes | No | Done (#11) |

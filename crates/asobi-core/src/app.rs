@@ -1,5 +1,6 @@
 //! The core's thread. It owns the library, and hands slow work to other threads, so that it can always answer.
 
+use crate::automatic_backups::Automatic;
 use crate::cache::Cache;
 use crate::downloads::Downloads;
 use crate::kept_lists::KeptList;
@@ -68,6 +69,7 @@ pub(crate) struct App {
     pub(crate) local: Local,
     /// Held a second time while a backup is made or restored.
     pub(crate) backup: Arc<()>,
+    pub(crate) automatic: Automatic,
     /// When to look again at what waits: a page to try once more, or the network.
     pub(crate) wake: Option<Instant>,
     /// For events that answer no request.
@@ -94,27 +96,25 @@ pub(crate) fn run(inbox: Receiver<Message>, to_self: Sender<Message>, news: Send
     // Once: after a while without a crash.
     let mut healthy = Some(Instant::now() + HEALTHY);
     loop {
-        let message = match [healthy, app.wake].into_iter().flatten().min() {
-            Some(at) => match inbox.recv_timeout(at.saturating_duration_since(Instant::now())) {
-                Ok(message) => message,
-                Err(RecvTimeoutError::Timeout) => {
-                    let now = Instant::now();
-                    if healthy.is_some_and(|at| at <= now) {
-                        app.last_run.healthy();
-                        healthy = None;
-                    }
-                    if app.wake.is_some_and(|at| at <= now) {
-                        app.wake = None;
-                        app.download_on();
-                    }
-                    continue;
+        let at = [healthy, app.wake].into_iter().flatten().fold(app.automatic.look, Instant::min);
+        let message = match inbox.recv_timeout(at.saturating_duration_since(Instant::now())) {
+            Ok(message) => message,
+            Err(RecvTimeoutError::Timeout) => {
+                let now = Instant::now();
+                if healthy.is_some_and(|at| at <= now) {
+                    app.last_run.healthy();
+                    healthy = None;
                 }
-                Err(RecvTimeoutError::Disconnected) => break,
-            },
-            None => match inbox.recv() {
-                Ok(message) => message,
-                Err(_) => break,
-            },
+                if app.wake.is_some_and(|at| at <= now) {
+                    app.wake = None;
+                    app.download_on();
+                }
+                if app.automatic.look <= now {
+                    app.look_for_automatic_backup();
+                }
+                continue;
+            }
+            Err(RecvTimeoutError::Disconnected) => break,
         };
         match message {
             Message::Request(reply, text) => app.request(reply, &text),
@@ -125,6 +125,7 @@ pub(crate) fn run(inbox: Receiver<Message>, to_self: Sender<Message>, news: Send
     }
     app.loads.stop();
     app.update.stop();
+    app.automatic.stop();
     app.workers.close();
     app.loads.pool.close();
     app.pool.close();
@@ -178,7 +179,7 @@ impl App {
         };
         let (library, library_state) = open_library(&dir.join("library.db"));
         let cache = dir.join("cache");
-        let settings = read_json(&dir.join("settings.json"));
+        let settings = Some(read_json(&dir.join("settings.json"))).filter(Value::is_object).unwrap_or_default();
         let (covers, pages) = covers_and_pages(room_on_card(&settings));
         let mut app = App {
             dir: dir.into(),
@@ -205,10 +206,14 @@ impl App {
             update: Update::default(),
             local: Local::new(dir),
             backup: Arc::default(),
+            automatic: Automatic::new(dir),
             wake: None,
             news,
             headers: Arc::default(),
         };
+        if library_state == "put_aside" {
+            app.never_delete_older_backups();
+        }
         app.load_extensions();
         app.start_downloads();
         app
@@ -282,7 +287,8 @@ impl App {
             }
             Some("settings") => reply.send("settings", json!({ "settings": self.settings["values"] })),
             Some("reset_settings") => {
-                self.settings = Value::Null;
+                // What else is in the file stays: which backups are ours.
+                self.settings["values"] = Value::Null;
                 self.set(reply, &json!({}));
             }
             Some("set") => self.set(reply, &request["values"]),
@@ -318,6 +324,7 @@ impl App {
                     .and_then(|reply| self.moving_request(name, reply, &request))
                     .and_then(|reply| self.category_request(name, reply, &request))
                     .and_then(|reply| self.backup_request(name, reply, &request))
+                    .and_then(|reply| self.automatic_backup_request(name, reply))
                     .and_then(|reply| self.download_request(name, reply, &request))
                     .and_then(|reply| self.update_request(name, reply, &request))
                     .and_then(|reply| self.expected_request(name, reply));
@@ -334,7 +341,8 @@ impl App {
         let Some(values) = values.as_object() else { return reply.error("bad_request") };
         let room = room_on_card(&self.settings);
         if !self.settings["values"].is_object() {
-            self.settings = json!({ "version": 1, "values": {} });
+            self.settings["version"] = 1.into();
+            self.settings["values"] = json!({});
         }
         for (key, value) in values {
             self.settings["values"][key] = value.clone();
@@ -350,13 +358,14 @@ impl App {
             });
         }
         self.download_on();
-        match replace_file(&self.dir.join("settings.json"), self.settings.to_string().as_bytes()) {
-            Ok(()) => reply.send("done", json!({})),
-            Err(e) => {
-                log::line(&format!("settings not saved: {e}"));
-                reply.error("storage");
-            }
-        }
+        reply.end("done", self.save_settings().map(|()| json!({})));
+    }
+
+    pub(crate) fn save_settings(&self) -> Result<(), Fail> {
+        replace_file(&self.dir.join("settings.json"), self.settings.to_string().as_bytes()).map_err(|e| {
+            log::line(&format!("settings not saved: {e}"));
+            Fail::new("storage")
+        })
     }
 
     fn diagnostics(&mut self, reply: Reply, request: &Value) {

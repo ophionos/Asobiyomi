@@ -69,7 +69,55 @@ ImageResultOf<RgbaImage> firstPicture(std::string_view bytes, core::ImageSize si
     return out;
 }
 
+class WebpFrames : public Frames {
+  public:
+    explicit WebpFrames(std::string_view bytes) : decoder_(nullptr, WebPAnimDecoderDelete) {
+        WebPAnimDecoderOptions options;
+        if (WebPAnimDecoderOptionsInit(&options) == 0) {
+            return;
+        }
+        options.color_mode = MODE_RGBA;
+        options.use_threads = 0;
+        const WebPData input{data(bytes), bytes.size()};
+        decoder_.reset(WebPAnimDecoderNew(&input, &options));
+        if (decoder_ && WebPAnimDecoderGetInfo(decoder_.get(), &info_) == 0) {
+            decoder_.reset();
+        }
+        plays = static_cast<int>(info_.loop_count);
+    }
+    bool ok() const { return decoder_ != nullptr; }
+
+    bool next(RgbaImage& picture, int& milliseconds, const net::CancelToken&) override {
+        std::uint8_t* pixels = nullptr;
+        int until = 0;
+        if (WebPAnimDecoderHasMoreFrames(decoder_.get()) == 0 || WebPAnimDecoderGetNext(decoder_.get(), &pixels, &until) == 0) {
+            return false;
+        }
+        picture.size = {static_cast<int>(info_.canvas_width), static_cast<int>(info_.canvas_height)};
+        picture.hasAlpha = true;
+        picture.pixels.assign(pixels, pixels + core::rgbaBytes(picture.size));
+        milliseconds = until - shownUntil_;
+        shownUntil_ = until;
+        return true;
+    }
+    bool rewind() override {
+        WebPAnimDecoderReset(decoder_.get());
+        shownUntil_ = 0;
+        return true;
+    }
+
+  private:
+    std::unique_ptr<WebPAnimDecoder, decltype(&WebPAnimDecoderDelete)> decoder_;
+    WebPAnimInfo info_{};
+    int shownUntil_ = 0;  // since the first picture, in milliseconds
+};
+
 }  // namespace
+
+std::unique_ptr<Frames> webpFrames(std::string_view bytes) {
+    auto frames = std::make_unique<WebpFrames>(bytes);
+    return frames->ok() ? std::move(frames) : nullptr;
+}
 
 ImageResultOf<ImageHeader> webpHeader(std::string_view bytes) {
     WebPBitstreamFeatures features;
