@@ -6,6 +6,7 @@
 #include <iterator>
 
 #include "../incognito.hpp"
+#include "../language.hpp"
 #include "../look.hpp"
 #include "../settings.hpp"
 #include "../ui/categories.hpp"
@@ -168,6 +169,35 @@ SettingsTab::~SettingsTab()
         open = nullptr;
 }
 
+// The language of the app's own texts. Nothing as long as there is only one.
+static brls::View* languageCell()
+{
+    std::vector<std::string> codes = language::all(), names;
+    // The made-up one is for tests, and chosen from outside.
+    codes.erase(std::remove(codes.begin(), codes.end(), "qps"), codes.end());
+    if (codes.size() < 2)
+        return nullptr;
+    std::vector<std::pair<std::string, std::string>> named;
+    for (const std::string& code : codes)
+        named.emplace_back(language::nameOf(code), code);
+    std::sort(named.begin(), named.end());
+    names = { "settings/app_language/console"_i18n };
+    codes = { "" };
+    for (const auto& [name, code] : named)
+    {
+        names.push_back(name);
+        codes.push_back(code);
+    }
+    const auto now = std::find(codes.begin(), codes.end(), settings::get("app_language", "").get<std::string>());
+    auto* cell     = new brls::SelectorCell();
+    cell->init("settings/app_language/title"_i18n, names, now == codes.end() ? 0 : int(now - codes.begin()), [codes](int which) {
+        settings::set("app_language", codes[which]);
+        popups::message("settings/app_language/later"_i18n);
+    });
+    cell->setMinHeight(72);
+    return cell;
+}
+
 void SettingsTab::refresh()
 {
     space();
@@ -246,6 +276,8 @@ SettingsTab::SettingsTab()
 
     box->addView(heading("settings/appearance"_i18n));
     box->addView(look = lookCell());
+    if (brls::View* cell = languageCell())
+        box->addView(cell);
     std::vector<int> forms;
     for (int i = 0; i < words::DATE_FORMS; i++)
         forms.push_back(i);

@@ -4,6 +4,7 @@
   "tomorrow": "Tomorrow",
   "date": "%Y-%m-%d",
   "time": "%H:%M",
+  "decimal": ".",
   "megabytes": "{} MB",
   "gigabytes": "{} GB",
   "months": {

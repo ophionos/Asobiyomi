@@ -4,6 +4,8 @@
 #include <ctime>
 #include <memory>
 
+#include "language.hpp"
+
 namespace settings
 {
 
@@ -83,7 +85,7 @@ std::vector<std::string> languages()
             all.push_back(code);
     if (!all.empty())
         return all;
-    const std::string own = brls::Application::getLocale().substr(0, 2);
+    const std::string own = language::console().substr(0, 2);
     return own == "en" ? std::vector<std::string> { "all", "en" } : std::vector<std::string> { "all", "en", own };
 }
 

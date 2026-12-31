@@ -5,6 +5,7 @@
 #include "../core.hpp"
 #include "../incognito.hpp"
 #include "../script.hpp"
+#include "ui/TextFit.hpp"
 
 using namespace brls::literals;
 
@@ -150,6 +151,37 @@ void chooseParts(const std::string& title, const std::vector<std::string>& value
     brls::Application::pushActivity(new ManyScreen<std::vector<Part>>(title, values, std::move(parts), std::move(chosen), yes));
 }
 
+// borealis puts a text that is too high for the screen on one line, running out of the box. Here its letters get smaller until it fits.
+static brls::Dialog* dialogWith(const std::string& text, size_t buttons)
+{
+    brls::Style style = brls::Application::getStyle();
+    const float above = style["brls/dialog/paddingTopBottom"], beside = style["brls/dialog/paddingLeftRight"];
+    // As borealis lays it out: the box is 720 wide, a row of buttons 74 high with its line, and a third button has its own row.
+    const float width = 720 - 2 * beside, room = brls::Application::contentHeight - 2 * above - (buttons > 2 ? 148 : 74);
+    constexpr float SMALLEST = 14;
+
+    auto* label = new brls::Label();
+    label->setHorizontalAlign(brls::HorizontalAlign::CENTER);
+    label->setSingleLine(false);
+    for (float size = style["brls/dialog/fontSize"];; size -= 2)
+    {
+        const int lines   = std::max(1, static_cast<int>(room / (size * label->getLineHeight())));
+        const auto fitted = snx::ui::fitLines(text, width, label->getFont(), size, label->getLineHeight(), lines);
+        if (fitted.cut && size > SMALLEST)
+            continue;
+        label->setFontSize(size);
+        label->setText(fitted.cut ? fitted.text : text);
+        break;
+    }
+
+    auto* box = new brls::Box();
+    box->addView(label);
+    box->setAlignItems(brls::AlignItems::CENTER);
+    box->setJustifyContent(brls::JustifyContent::CENTER);
+    box->setPadding(above, beside, above, beside);
+    return new brls::Dialog(box);
+}
+
 void ask(const std::string& question, const std::string& yes, std::function<void()> run)
 {
     ask(question, { { yes, std::move(run) } });
@@ -158,7 +190,7 @@ void ask(const std::string& question, const std::string& yes, std::function<void
 void ask(const std::string& question, std::vector<Choice> answers)
 {
     core::log("question: " + incognito::named(question));
-    auto* dialog = new brls::Dialog(question);
+    auto* dialog = dialogWith(question, answers.size() + 1);
     dialog->addButton("hints/cancel"_i18n, [] {});
     for (Choice& answer : answers)
         dialog->addButton(answer.label, std::move(answer.run));
@@ -168,7 +200,7 @@ void ask(const std::string& question, std::vector<Choice> answers)
 void inform(const std::string& text)
 {
     core::log("told: " + incognito::named(text));
-    auto* dialog = new brls::Dialog(text);
+    auto* dialog = dialogWith(text, 1);
     dialog->addButton("hints/ok"_i18n, [] {});
     dialog->open();
 }
