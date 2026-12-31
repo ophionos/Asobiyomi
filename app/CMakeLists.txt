@@ -109,7 +109,7 @@ list(APPEND SOURCES suwayomi/ui/CoverGrid.cpp suwayomi/ui/GridLayout.cpp suwayom
     suwayomi/ui/reader/ReaderView.cpp suwayomi/ui/reader/StripModel.cpp suwayomi/ui/reader/StripCanvas.cpp)
 if(NINTENDO_SWITCH)
     # tls_first.c must be the first file the linker sees (D10).
-    list(PREPEND SOURCES ../switch/tls_first.c ../switch/nx.c ../switch/startup.c ../switch/crash.c ../switch/sqlite_locks.c)
+    list(PREPEND SOURCES ../switch/tls_first.c ../switch/nx.c ../switch/browser.c ../switch/startup.c ../switch/crash.c ../switch/sqlite_locks.c)
 endif()
 add_executable(asobiyomi ${SOURCES})
 add_dependencies(asobiyomi resources)

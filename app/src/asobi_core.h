@@ -31,6 +31,9 @@ void asobi_free_event(char* event);
 uint8_t* asobi_take_bytes(uint64_t id);
 void asobi_free_bytes(uint8_t* bytes, size_t size);
 
+// A login in a browser: 0 before the browser has asked for anything, 1 while it is used, 2 after the end. For any thread.
+int asobi_login_state(void);
+
 // A line for log.txt.
 void asobi_log(const char* text);
 
