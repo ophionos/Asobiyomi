@@ -127,6 +127,10 @@ class ReaderModel {
     int half() const { return split() ? half_ : 0; }
     // The side of the image the view draws: the half on screen, or nothing (the whole page).
     std::optional<core::Side> halfSide() const;
+    // Ours: how the page on screen is shown (its fit, turned, enlarged).
+    core::PageLook look() const;
+    // The page on screen was reached by going back.
+    bool cameBack() const { return half_ == 1; }
 
     // WP-13: the reader's zoom of the page on screen has settled (no change for a moment, the fingers lifted). Above the fit
     // it decodes that page again at a bigger box (core::zoomDecodeBox: the zoom's bucket, capped), at Reader priority, so
@@ -171,6 +175,7 @@ class ReaderModel {
         std::string url;  // Backend::pageName
         bool fresh = false;  // asked for again after a failure: not from the card
         net::CancelToken cancel;
+        core::ImageSize source;  // likewise
         bool spread = false;  // known once decoded (WP-13c); kept when the page is let go, so it loads at its box at once
     };
     // The next chapter, fetched near the end of this one.
@@ -206,6 +211,8 @@ class ReaderModel {
     bool zoomIsForScreen() const;  // zoom_ belongs to the page (and half) on screen
     bool splitting() const;        // spreads split now (the setting and the orientation)
     core::ImageSize boxFor(const Slot& slot) const;
+    core::ImageSize boxAt(core::ImageSize source, float zoom, bool split) const;
+    void learnShape(Slot& slot) const;
     void sharpenSpread(Slot& slot, std::int64_t chapterId, int index, net::Priority priority);
     void setSpreadBoxes();
     void load(std::int64_t chapterId, Start start);

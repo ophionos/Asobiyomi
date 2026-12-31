@@ -768,7 +768,8 @@ pub(crate) fn picture(bytes: Vec<u8>) -> Result<Vec<u8>, Fail> {
 /// The first bytes of something that is none of the formats the app shows, for the log.
 fn strange_start(bytes: &[u8]) -> Option<String> {
     let at = |i: usize, name: &[u8]| bytes.get(i..).is_some_and(|b| b.starts_with(name));
-    let known = at(0, b"\xFF\xD8\xFF") || at(0, b"\x89PNG") || at(0, b"GIF8") || at(8, b"WEBP") || (at(4, b"ftyp") && at(8, b"avi"));
+    let known = at(0, b"\xFF\xD8\xFF") || at(0, b"\x89PNG") || at(0, b"GIF8") || at(8, b"WEBP") || (at(4, b"ftyp") && at(8, b"avi"))
+        || at(0, b"\xFF\x0A") || at(4, b"JXL ");
     (!known).then(|| bytes[..bytes.len().min(48)].escape_ascii().to_string())
 }
 
@@ -898,7 +899,9 @@ mod tests {
         assert!(!is_text(b"\xFF\xD8\xFF\xE0") && !is_text(b"<svg xmlns=") && !is_text(b""));
         assert_eq!(strange_start(b"\x00\x00\x00\x1Cftypavif\x00"), None);
         assert_eq!(strange_start(b"RIFF\x00\x00\x00\x00WEBP"), None);
-        assert_eq!(strange_start(b"\xFF\x0A"), Some("\\xff\\n".into()));
+        assert_eq!(strange_start(b"\xFF\x0A\xFA"), None);
+        assert_eq!(strange_start(b"\x00\x00\x00\x0CJXL \r\n\x87\n"), None);
+        assert_eq!(strange_start(b"BM\x0A"), Some("BM\\n".into()));
     }
 
     #[test]

@@ -187,7 +187,8 @@ SettingsTab::SettingsTab()
     box->addView(heading("settings/reader"_i18n));
     box->addView(choice("reader_direction", { "left_to_right", "right_to_left", "vertical" }, 1));
     box->addView(choice("reader_fit", { "screen", "width", "height", "original" }, 0));
-    box->addView(choice("reader_split", { "portrait", "always", "never" }, 0));
+    box->addView(choice("reader_split", { "portrait", "always", "never", "turn_left", "turn_right", "enlarge" }, 0));
+    box->addView(choice("reader_start", { "direction", "left", "right", "middle" }, 0));
     box->addView(choice("reader_zoom_on_turn", { "reset", "keep" }, 0));
     box->addView(choice("reader_background", { "black", "gray", "white" }, 0));
     box->addView(toggle("reader_page_number", true));

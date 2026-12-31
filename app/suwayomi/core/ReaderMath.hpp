@@ -63,7 +63,9 @@ PointF clampPosition(PointF wanted, SizeF page, SizeF screen);
 
 // Where a page starts when it comes on screen: at its top, and sideways at the reading direction's start (the left edge for
 // left to right, the right edge for right to left). Centred where it fits.
-PointF startPosition(SizeF page, SizeF screen, ReadingDirection direction);
+// Ours: `start` says otherwise, and `atEnd` is the opposite corner, for a page that one comes back to.
+PointF startPosition(SizeF page, SizeF screen, ReadingDirection direction, PageStart start = PageStart::Direction,
+                     bool atEnd = false);
 
 // Whether more of the page lies beyond the screen's `side` edge (so a swipe that way moves the page instead of turning it).
 bool canMoveToward(PointF position, SizeF page, SizeF screen, Side side);
@@ -183,6 +185,20 @@ bool splitsSpread(SpreadSplit mode, ReaderOrientation orientation, bool spread);
 // Which side of the image half `half` is: 0 = the first in reading order, 1 = the second. Right to left starts with the
 // right half; left to right and vertical with the left half.
 Side spreadHalfSide(int half, ReadingDirection direction);
+// Ours: how a page is shown. The fit, which way it is turned (-1 left, 1 right), and whether it is enlarged to fill the screen, so that
+// going on moves over it first.
+struct PageLook {
+    PageFit fit = PageFit::Screen;
+    int turned = 0;
+    bool enlarged = false;
+};
+PageLook pageLook(SpreadSplit mode, ReaderOrientation orientation, PageFit fit, ImageSize source, ImageSize screen);
+// Where going on (by 1, or -1 back) moves over an enlarged page: away from the side where it starts, or down if it is taller than the
+// screen.
+Arrow onwardArrow(int by, SizeF page, SizeF screen, ReadingDirection direction, PageStart start);
+// The fit and the screen as an image sees them that is turned by a quarter, for the boxes to decode at.
+PageFit turnedFit(PageFit fit);
+
 // The half of an image of `image`'s size on `side`, in that image's pixels: the left half is the narrower one when the width
 // is odd (1441 -> 720 + 721), so the two always add up to the whole. Works for the source size (for the fit) and for the
 // decoded size (what the view draws).

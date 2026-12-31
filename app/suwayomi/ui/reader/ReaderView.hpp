@@ -48,9 +48,10 @@ class ReaderView : public brls::Box {
     // page (a sharper decode, WP-13) replaces the textures and keeps the zoom and position; the new textures are reserved and
     // made first, and if they don't fit the old ones stay.
     // Ours: `second` is the page after it, drawn beside it as if both were one.
-    void showPage(const image::ImagePtr& image, core::PageFit fit, core::ReadingDirection direction,
+    // `cameBack`: an enlarged page then starts at its end.
+    void showPage(const image::ImagePtr& image, core::PageLook look, core::ReadingDirection direction,
                   const std::string& pageKey, std::optional<core::Side> half = std::nullopt,
-                  const image::ImagePtr& second = nullptr);
+                  const image::ImagePtr& second = nullptr, bool cameBack = false);
     // The GPU budget had no room for the page (S7): it isn't drawn.
     bool textureRefused() const { return refused_; }
     bool hasPage() const { return !sheets_[0].textures.empty(); }
@@ -114,6 +115,15 @@ class ReaderView : public brls::Box {
 
     // The box the activity's views go into: the reader's screen, laid out upright for the orientation.
     brls::Box* overlay() const { return overlay_; }
+
+    // Ours: where a page starts that is wider than the screen.
+    void setStart(core::PageStart start) {
+        start_ = start;
+        fromEnd_ = false;
+        placed_ = false;
+    }
+    // Moves over an enlarged page, on (1) or back (-1). False: there is no more of it, or it is zoomed by hand.
+    bool goOn(int by);
 
     // Ours: empty borders of a page are cut off (image::findContent). Not of a double page shown as halves.
     void setCrop(bool on);
@@ -226,6 +236,10 @@ class ReaderView : public brls::Box {
     unsigned moves_ = 0;
     core::PageFit fit_ = core::PageFit::Screen;
     core::ReadingDirection direction_ = core::ReadingDirection::RightToLeft;
+    core::PageStart start_ = core::PageStart::Direction;
+    int turned_ = 0;         // a quarter to the left (-1) or right (1)
+    bool enlarged_ = false;
+    bool fromEnd_ = false;
     bool placed_ = false;  // position_ is valid for the current page, fit, zoom and screen
     core::SizeF screen_;
     core::SizeF fitSize_;  // the page at its fit (zoom 1)
