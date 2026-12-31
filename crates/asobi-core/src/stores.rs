@@ -1,6 +1,7 @@
 //! Extension stores: reading the lists they publish (docs/specs/extension-stores.md). Everything here is from the internet, so
 //! nothing is taken for granted.
 
+use crate::proto::Message;
 use crate::Fail;
 use asobi_db::Store;
 use serde_json::{json, Value};
@@ -245,70 +246,6 @@ fn unpack(bytes: Vec<u8>) -> Result<Vec<u8>, Fail> {
         Ok(size) if size as u64 <= UNPACKED => Ok(all),
         _ => Err(NOT_A_STORE.into()),
     }
-}
-
-/// A protobuf message: its fields, each a number or bytes.
-#[derive(Default)]
-struct Message<'a>(Vec<(u64, Field<'a>)>);
-
-enum Field<'a> {
-    Number(u64),
-    Bytes(&'a [u8]),
-}
-
-impl<'a> Message<'a> {
-    fn read(mut from: &'a [u8]) -> Option<Message<'a>> {
-        let mut fields = Vec::new();
-        while !from.is_empty() {
-            let tag = varint(&mut from)?;
-            let field = match tag & 7 {
-                0 => Field::Number(varint(&mut from)?),
-                2 => {
-                    let length = usize::try_from(varint(&mut from)?).ok()?;
-                    let bytes = from.get(..length)?;
-                    from = &from[length..];
-                    Field::Bytes(bytes)
-                }
-                // Numbers of a fixed size. Our messages have none, but a newer store may.
-                1 | 5 => {
-                    from = from.get(if tag & 7 == 1 { 8 } else { 4 }..)?;
-                    continue;
-                }
-                _ => return None,
-            };
-            fields.push((tag >> 3, field));
-        }
-        Some(Message(fields))
-    }
-    fn bytes(&self, number: u64) -> impl DoubleEndedIterator<Item = &'a [u8]> + '_ {
-        self.0.iter().filter(move |f| f.0 == number).filter_map(|f| if let Field::Bytes(b) = f.1 { Some(b) } else { None })
-    }
-    fn text(&self, number: u64) -> String {
-        self.bytes(number).next_back().map(|b| String::from_utf8_lossy(b).into_owned()).unwrap_or_default()
-    }
-    fn number(&self, number: u64) -> i64 {
-        let last = self.0.iter().rev().filter(|f| f.0 == number);
-        last.filter_map(|f| if let Field::Number(n) = f.1 { Some(n as i64) } else { None }).next().unwrap_or_default()
-    }
-    fn message(&self, number: u64) -> Option<Message<'a>> {
-        Message::read(self.bytes(number).next_back()?)
-    }
-    fn messages(&self, number: u64) -> Vec<Message<'a>> {
-        self.bytes(number).filter_map(Message::read).collect()
-    }
-}
-
-fn varint(from: &mut &[u8]) -> Option<u64> {
-    let mut value = 0u64;
-    for i in 0..10 {
-        let byte = *from.get(i)?;
-        value |= u64::from(byte & 0x7f) << (7 * i);
-        if byte & 0x80 == 0 {
-            *from = &from[i + 1..];
-            return Some(value);
-        }
-    }
-    None
 }
 
 #[cfg(test)]

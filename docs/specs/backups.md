@@ -1,23 +1,51 @@
 # Backups (0.3)
 
-Goal: a Mihon backup restores here, and one made here restores in Mihon. The file is a gzipped protobuf (`.tachibk`). Unzipped
-ones exist too, so look at the first bytes. Field numbers from Mihon's code, 2026-12-30:
+Goal: a Mihon backup restores here, and one made here restores in Mihon. `crates/asobi-core/src/backup.rs` reads and writes the file; the
+library, the requests and the screen are issue #15.
+
+The file is a gzipped protobuf (`.tachibk`). Unzipped ones exist too, so look at the first bytes. Field numbers from Mihon 0.21.3, the
+newest release, read on 2026-12-31. "Later" is in its unreleased code of the day before:
 
 | Message | Fields |
 |---|---|
 | Backup | 1 manga, 2 categories, 101 sources, 104 app settings, 105 source settings, 106 extension stores |
-| Manga | 1 source, 2 url, 3 title, 4 artist, 5 author, 6 description, 7 genres, 8 status, 9 cover, 13 added, 16 chapters, 17 categories, 18 tracking, 100 favourite, 101 chapter flags, 103 reader flags, 104 history, 105 update strategy, 107 favourite changed, 108 excluded scanlators, 110 notes, 111 initialized, 112 memo, 114 other titles, 115 to 128 newer details (seen in unreleased code on 2026-12-31) |
-| Chapter | 1 url, 2 name, 3 scanlator, 4 read, 5 bookmark, 6 last page, 7 fetched, 8 uploaded, 9 number, 10 order, 13 memo, 14 to 25 newer details |
+| Manga | 1 source, 2 url, 3 title, 4 artist, 5 author, 6 description, 7 genres, 8 status, 9 cover, 13 added, 14 reading mode (old), 16 chapters, 17 categories, 18 tracking, 100 favourite, 101 chapter flags, 103 reader flags, 104 history, 105 update strategy, 107 favourite changed (seconds), 108 left out groups, 110 notes, 111 initialized, 112 memo, 113 next update. Later: 114 to 127 more details, 128 next update as a date, instead of 113 |
+| Chapter | 1 url, 2 name, 3 scanlator, 4 read, 5 bookmark, 6 last page, 7 fetched, 8 uploaded, 9 number (a float), 10 order, 13 memo. Later: 14 to 25 more details, among them 15 the number as text and 16 the groups as a list |
 | History | 1 url, 2 last read, 3 duration |
 | Category | 1 name, 2 order, 3 id, 100 flags |
-| Source | 1 name, 2 id, 3 language |
+| Source | 1 name, 2 id. Later: 3 language |
+| Source settings | 1 `source_` and the id, 2 entries: 1 key, 2 value (1 the name of Mihon's class for the kind, 2 the value in field 1) |
+| Extension store | 1 address, 2 name, 3 badge, 4 website, 5 signing key, 6 discord, 7 legacy, 8 list address. Later: 9 icon |
 
-Rules:
+## The file
 
-- Manga refer to categories by the category's **order**, not its id.
-- Restoring adds to what is there. For a chapter in both, read and bookmarked win, and so does the later page.
-- Unknown fields are kept and written back.
-- App settings are not restored: they are Mihon's, not ours.
-- Never commit a real backup as a test file. It shows what someone reads.
+- **Fields that must be there.** Mihon refuses the whole file if one is missing, even if it would be empty or 0: a manga's source and url,
+  a chapter's url and name, a history entry's url and time, a category's name, a source's id, keys, and a store's address, name, website and
+  signing key.
+- **Left out can mean yes**: a manga without 100 is in the library, a store without 7 is a legacy one.
+- An empty memo is left out. Written as an empty text, it makes the restore of that manga fail.
+- Chapter 10.1 comes as 10.10000038. We make it 10.1 again, or it would not be the source's 10.1.
+- The categories come after the manga: read the file twice. The first time also shows that the file is whole, before anything is changed.
+- What we don't know or don't keep is kept as it was (`rest`), for a manga, for a chapter, and for the file.
 
-Before starting issue #15, check these numbers against the Mihon version of that day.
+## Restoring
+
+As Mihon does it (`RestoreRepositoryImpl.kt`). It adds to what is there and never takes anything away.
+
+- Manga refer to categories by the category's **order**, not its id. A category is found here by its name, or added at the end. If the
+  backup names categories for a manga, they replace the ones it has here.
+- A manga in both: ours keeps its flags and notes, and its details unless only the backup has them (`initialized`). It is in the library if
+  it is in either, since the earlier of the two times; 0 means that nobody knows.
+- A chapter in both: read and bookmarked win, and so does the later page. One that is in the backup twice counts as one, by the same rule.
+- History: the later time and the longer duration. For a chapter that isn't there: skipped.
+- Memos are joined, ours wins.
+- Names of sources go to `source`, if we have none: without them, a missing extension has only a number.
+- 100 manga in one transaction. If that fails, one by one, and those that fail are named at the end.
+- App settings are not restored: they are Mihon's, not ours. They can hold passwords.
+
+## Testing
+
+`crates/asobi-core/tests/backup.rs` reads an invented backup that Mihon's own code wrote. `tools/mihon-backup/run.sh` builds that code, and
+lets it read what ours writes. Run it after a change of `backup.rs`, and with a new version of Mihon.
+
+Never commit a real backup as a test file. It shows what someone reads.

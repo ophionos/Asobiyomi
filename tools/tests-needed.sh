@@ -17,7 +17,7 @@ while IFS= read -r file || [ -n "$file" ]; do
         tools/check-docs.py|tools/check-labels.py|tools/notices.py|tools/notices/*) ;;
         # Only for the Switch, the emulator, or used by hand.
         switch/*|tools/run-emulator.sh|tools/check-emulator-run.py|tools/test-proxy.py|tools/release.sh) ;;
-        tools/make-button-font.py|tools/make-more-letters.py|tools/make-testsites.py|vendor/*.patch) ;;
+        tools/make-button-font.py|tools/make-more-letters.py|tools/make-testsites.py|tools/mihon-backup/*|vendor/*.patch) ;;
         crates/*|vendor/*|Cargo.toml|Cargo.lock|tools/fetch-fixtures.sh) core=true screens=true ;;
         app/suwayomi/*) pictures=true screens=true ;;
         app/*|tests/screens/*|tools/build-desktop.sh|tools/test-desktop.sh|tools/test-screens.sh) screens=true ;;
