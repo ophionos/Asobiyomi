@@ -719,12 +719,14 @@ void ReaderScreen::updateBars()
         where->setText(pages == 0 ? "" : slid >= 0 || count.empty() ? brls::getStr("reader/page_of", at + 1, pages) : count);
         mark->setText(marked() ? "reader/no_bookmark"_i18n : "reader/bookmark"_i18n);
         const auto of = [this](bool next) { return next ? (strip ? strip->nextChapter() : model->nextChapter()) : strip ? strip->previousChapter() : model->previousChapter(); };
+        const bool upright = math::isPortrait(view->orientation());
         for (const auto side : { math::Side::Left, math::Side::Right })
         {
             const bool next = math::pageStep(side, across()) > 0;
             brls::Button* b = beside[side == math::Side::Right];
             b->setText(brls::getStr(side == math::Side::Left ? "reader/left_button" : "reader/right_button",
-                brls::getStr(std::string(next ? "reader/next_chapter" : "reader/previous_chapter") + (math::isPortrait(view->orientation()) ? "_short" : ""))));
+                upright ? (next ? "reader/next_chapter_short"_i18n : "reader/previous_chapter_short"_i18n)
+                        : (next ? "reader/next_chapter"_i18n : "reader/previous_chapter"_i18n)));
             b->setAlpha(of(next) ? 1.0f : 0.35f); // borealis draws a disabled button like any other
         }
     }
