@@ -122,7 +122,7 @@ for i, (title, text, people, tags, kind, cover) in enumerate(MANGA):
         n = c['id']
         files = [f'{kind}-{p}.jpg' for p in range(len(SHAPES[kind]))]
         if 'broken' in (c['attributes']['title'] or ''):
-            files[2:6] = ['broken.jpg', 'gone.jpg', 'lost.jpg', 'page.html', 'page.avif', 'huge.png', 'long.jpg', 'moving.webp']
+            files[2:6] = ['broken.jpg', 'gone.jpg', 'lost.jpg', 'page.html', 'page.avif', 'page.jxl', 'huge.png', 'long.jpg', 'moving.webp']
         answer(f'/at-home/server/{n}', f'home-{n}.json', {'result': 'ok', 'baseUrl': 'https://node.mangadex.example', 'chapter': {
             'hash': 'awkward', 'data': files, 'dataSaver': files}})
     answer(f'/manga/{ident(i)}', f'manga-{i}.json', {'result': 'ok', 'response': 'entity', 'data': m})
@@ -133,9 +133,9 @@ for name, size in ('huge.png', (5400, 7600)), ('long.jpg', (1000, 21000)):
     picture = Image.new('RGB', size, COLORS[1])
     ImageDraw.Draw(picture).ellipse((size[0] // 4, size[1] // 4, size[0] * 3 // 4, size[1] * 3 // 4), fill=COLORS[0])
     picture.save(f'{out}/awkward/{name}')
-for name in 'page.avif', 'animated.webp':
+for name in 'page.avif', 'page.jxl', 'animated.webp':
     shutil.copy(os.path.dirname(__file__) + '/../app/suwayomi/tests/images/' + name, f'{out}/awkward/{name.replace("animated", "moving")}')
-for name in sorted({f'{k}-{p}.jpg' for k in SHAPES for p in range(len(SHAPES[k]))} | {'broken.jpg', 'gone.jpg', 'page.html', 'page.avif', 'huge.png', 'long.jpg', 'moving.webp'}):
+for name in sorted({f'{k}-{p}.jpg' for k in SHAPES for p in range(len(SHAPES[k]))} | {'broken.jpg', 'gone.jpg', 'page.html', 'page.avif', 'page.jxl', 'huge.png', 'long.jpg', 'moving.webp'}):
     answer('/awkward/' + name, name)
 answers.append(['/awkward/lost.jpg', 'error:connection: The site hung up in the middle of the picture, and said so at some length'])
 answer('api.mangadex.org/manga?', 'list.json', collection(all_manga))
