@@ -168,7 +168,7 @@ pub(crate) fn ask_for_update(extension: Result<&Extension, &Error>, m: &Manga) -
 }
 
 /// Whether a visit should ask the source: when something is missing, or after a day. The console's clock may have been set back.
-fn is_old(m: &Manga, now: i64) -> bool {
+pub(crate) fn is_old(m: &Manga, now: i64) -> bool {
     let age = now - m.asked_at;
     !m.initialized || m.chapters == 0 || !(0..MANGA_OLD.as_millis() as i64).contains(&age)
 }

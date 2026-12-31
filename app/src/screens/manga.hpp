@@ -31,6 +31,7 @@ class MangaScreen : public Screen
     void markMenu();
     void mark(const std::vector<int64_t>& chapters, bool on);
     void menu();
+    void move();
     void downloadMenu();
     void forAll();
     // How the chapters on this screen stand with the downloads.
