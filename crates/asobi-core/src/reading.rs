@@ -179,11 +179,12 @@ fn send_manga(reply: &Reply, facts: Result<Value, Fail>, parts: bool) {
         Ok(facts) => facts,
         Err(fail) => return reply.fail(&fail),
     };
+    let flags = facts["chapter_flags"].clone();
     if let Some(chapters) = facts["chapters"].as_array_mut().filter(|_| parts) {
         let mut all = std::mem::take(chapters).into_iter();
         while all.len() > LIST_PART {
             let part: Vec<Value> = all.by_ref().take(LIST_PART).collect();
-            reply.send("part", json!({ "chapters": part }));
+            reply.send("part", json!({ "chapters": part, "chapter_flags": flags }));
         }
         *chapters = all.collect();
     }
