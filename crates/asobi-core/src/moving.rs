@@ -9,6 +9,7 @@
 //! `library` (reading.rs) takes a `source`. `compare` and `move` end in `empty` when the new source has no chapters.
 
 use crate::app::App;
+use crate::local::SOURCE;
 use crate::reading::{ask_for_update, is_old};
 use crate::{log, titles, Fail, Reply};
 use asobi_db::{carried, now_ms};
@@ -44,8 +45,11 @@ impl App {
         let mut all = Vec::with_capacity(counts.len());
         for (id, count) in counts {
             // Without a name there is still its number.
-            let (name, language) = self.library(|l| l.source_name(id))?.unwrap_or_else(|| (id.to_string(), String::new()));
-            all.push((self.sources.contains_key(&id), titles::sort_key(&name), language, id, name, count));
+            let (name, language) = match self.library(|l| l.source_name(id))? {
+                _ if id == SOURCE => self.name_of(id)?,
+                known => known.unwrap_or_else(|| (id.to_string(), String::new())),
+            };
+            all.push((id == SOURCE || self.sources.contains_key(&id), titles::sort_key(&name), language, id, name, count));
         }
         all.sort();
         let all: Value = (all.into_iter())
@@ -62,6 +66,16 @@ impl App {
         if !is_old(&manga, now_ms()) {
             let facts = self.compared(from, to);
             return reply.end("compared", facts);
+        }
+        if manga.source == SOURCE {
+            let (local, back) = (self.local.clone(), self.back.clone());
+            return self.pool.run(reply.stop.clone(), move |_| {
+                let found = local.look(&manga);
+                back.run(move |app| {
+                    let facts = found.and_then(|(details, chapters)| app.take_update(&manga, details, chapters)).and_then(|_| app.compared(from, to));
+                    reply.end("compared", facts);
+                });
+            });
         }
         let package = match self.package_of(manga.source) {
             Ok(package) => package,
@@ -90,7 +104,7 @@ impl App {
         });
         for (side, id, chapters) in [("from", from, &old), ("to", to, &new)] {
             let manga = self.stored_manga(id)?;
-            let (source, language) = self.library(|l| l.source_name(manga.source))?.unwrap_or_default();
+            let (source, language) = self.name_of(manga.source)?;
             let last = chapters.iter().map(|c| c.info.number).filter(|n| *n >= 0.0).reduce(f64::max);
             facts[side] = json!({ "title": manga.info.title, "source_name": source, "language": language,
                 "chapters": chapters.len(), "last": last, "downloads": self.library(|l| l.download_states(id))?.len() });

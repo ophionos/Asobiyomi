@@ -79,6 +79,8 @@ pub const BACKUP_PART: u64 = 32 * MB as u64;
 /// One page of a chapter on the card, and what a file says about a manga.
 pub const LOCAL_PAGE: u64 = 64 * MB as u64;
 pub const LOCAL_ABOUT: u64 = MB as u64;
+/// Chapters on the card whose file stays open: the one being read, and the next.
+pub const LOCAL_OPEN: usize = 2;
 /// The app's own file, unpacked. It has about 30 MB.
 pub const APP_FILE: u64 = 128 * MB as u64;
 /// A restore gives the core's thread so much at once. In between, it does other things.

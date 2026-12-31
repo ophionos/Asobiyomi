@@ -8,10 +8,10 @@ B always goes back, + asks whether to close the app, - opens the screen's menu. 
 | Library | Covers in a grid, unread count | A open, X search, Y sort, − update, filter, downloads, marks on covers, a random one, several at once, L and R from one category to the next |
 | Updates | New chapters, grouped by day | A read, X look for more, Y the manga, − filter, what failed, when the next ones are expected |
 | History | Last read first, grouped by day | A continue, X search, Y the manga, − remove a chapter or a manga |
-| Browse | Installed sources, by language | A open, X search all, Y pin, − hide a source, languages |
+| Browse | Installed sources, by language, and local files | A open, X search all, Y pin, − hide a source, languages |
 | Source | Popular, Latest, Search with filters | A open, X search, Y filter, L and R switch list, − add to the library |
 | Search in all sources | A few results of each source | A open, − add to the library, only pinned sources, only those with results |
-| Manga | Cover, details, chapters | A read, X library, Y one or several chapters, L or R turn their order, A on the author or the genres searches the source, − download, sort, filter, move to another source, tracking |
+| Manga | Cover, details, chapters | A read, X library, Y one or several chapters, L or R turn their order, A on the author or the genres searches the source, − download, sort, filter, categories, move to another source, tracking |
 | Downloads | What waits, and what is on the card | A what to do with it, X stop and go on, − sort, all of them |
 | Reader | One page, two pages, or a long strip | L and R turn, ZL and ZR zoom, Y rotate. A opens the menu: L and R another chapter, left and right the page slider, X bookmark |
 | Extensions | Installed, updates, available | A install or update, X search, Y remove |
@@ -34,7 +34,8 @@ In the library, the list also names the chapter that was read last. Titles are s
 
 Categories are a row above the library, which isn't there until the first one is made. "Default" has the manga in none, and is there only
 while there are any. The category that was open last is open again after a restart. A search and the filters work on all of them, and then
-each says how many it has of what was found. Where categories are chosen, X takes the choice and B leaves everything as it was.
+each says how many it has of what was found. Where categories are chosen, X takes the choice and B leaves everything as it was: a manga
+that was about to be added isn't.
 
 Where a source left chapters out, the manga's list has a line that says how many, and so has the reader between two chapters. The
 list has none when it is sorted by date, or with the setting that hides them.

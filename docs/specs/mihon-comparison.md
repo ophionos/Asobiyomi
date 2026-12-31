@@ -56,7 +56,7 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | New chapters | A list, and updates | No | Done (#10) |
 | Downloads, reading offline | Yes | No | Done (#8, #9) |
 | Download ahead while reading, remove after reading | Yes | No | Done, off unless chosen (#8) |
-| Categories | Yes | No | The library, and several manga at once: done. When a manga is added, and settings: #14 |
+| Categories | Yes | No | Done (#14). All are sorted the same way, as Mihon does unless changed |
 | Backups | Yes | No | #15 (0.3) |
 | Automatic backups | Every 12 hours, keeps 4 | The same, while the app is open | Done (#31) |
 | Mark several chapters | Yes | One, or all before it | Done (#11) |
@@ -64,11 +64,11 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Warn when a manga is already there from another source | Yes | No | Done (#11) |
 | Move to another source | One, or many at once | No | Done (#19): one after the other, also when the extension is gone |
 | Notes, own cover, statistics | Yes | No | Later, when someone asks |
-| Local files | Yes | No | #16 |
+| Local files | Yes, also RAR, 7z and EPUB | No | Done for zip files and folders (#16) |
 | Several manga at once: read, download, remove | Yes | No | Done (#47), and their categories (#14) |
 | Sort by latest chapter, chapters in total or random; filters that exclude | Yes | No | Done (#48), without sorting by the last check |
 | Downloads and language on the cover, open a random manga | Yes | No | Done (#48) |
-| Download what an update finds | Yes, also for some categories only | No | Done, off unless chosen (#46). By category: #73 |
+| Download what an update finds | Yes, also for some categories only | No | Done, off unless chosen (#46), also by category (#73) |
 | Delete the downloads of a manga that is removed, or of chapters marked as read | Asks; a setting | No: they stay | Done (#46) |
 | Order of the download queue | By date or number, or by hand | One can be moved to the top | Done (#56) |
 | Chapter filters together, and defaults for all manga | Yes | One at a time, for each manga | Done (#52) |
