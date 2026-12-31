@@ -21,7 +21,7 @@ press down
 wait screen settings
 press right
 repeat 50 press down
-repeat 3 press up
+repeat 4 press up
 press A
 wait question: Delete the cookies of all sites
 sleep 500
