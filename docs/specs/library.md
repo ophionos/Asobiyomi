@@ -39,6 +39,13 @@ deleted unless it is downloaded. If a deleted chapter comes back under another a
 and `user_bookmark` (Mihon does this too), and move its history and its download. An empty list changes nothing: it is far more often a broken site
 than a manga that lost every chapter.
 
+## When a manga moves to another source
+
+`crates/asobi-db/src/moving.rs`. Both manga keep their rows; only what the user did is copied, and the old one leaves the library. Chapters are matched
+by number, and by name if neither has one. All versions of a chapter become read, but only one gets the page and the history: in a
+language the user reads, and from the same group if it is there. A number that the old source didn't have is read if the ones around it are
+([why](../decisions/2026-12-31-what-is-read-after-a-move.md)).
+
 ## Safety
 
 Migrations are numbered, run in one transaction, and are tested from every earlier version. Before one runs, the file is

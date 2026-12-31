@@ -193,23 +193,24 @@ void BrowseTab::searchAll()
     });
 }
 
-void searchEverywhere(core::Requests& requests, const std::string& text)
+void searchEverywhere(core::Requests& requests, const std::string& text, const moving::Plans& plan)
 {
-    requests.send({ { "request", "sources" } }, [text](const Json& event) {
+    requests.send({ { "request", "sources" } }, [text, plan](const Json& event) {
         if (failed(event))
             return complain(event);
         Json shown = Json::array();
         for (const Json& source : event["sources"])
             if (settings::showsLanguage(source["language"]) && !isLeftOut(source))
                 shown.push_back(source);
-        shown.empty() ? popups::message("browse/empty"_i18n) : Screen::open(new SearchAllScreen(text, shown));
+        shown.empty() ? popups::message("browse/empty"_i18n) : Screen::open(new SearchAllScreen(text, shown, plan));
     });
 }
 
-SearchAllScreen::SearchAllScreen(const std::string& query, const Json& sources)
-    : Screen(brls::getStr("browse/results", query))
+SearchAllScreen::SearchAllScreen(const std::string& query, const Json& sources, const moving::Plans& plan)
+    : Screen("")
     , query(query)
     , sources(sources)
+    , plan(plan)
 {
 }
 
@@ -218,10 +219,12 @@ brls::View* SearchAllScreen::content()
     list = new List(List::RowsWithCovers);
     list->onSelect = [this](size_t index) {
         const Place place = places[index];
-        if (place.manga)
+        if (place.manga && plan)
+            moving::choose(requests, plan, place.manga);
+        else if (place.manga)
             Screen::open(new MangaScreen(place.manga));
         else
-            Screen::open(new SourceScreen(parts[place.part].source, query));
+            Screen::open(new SourceScreen(parts[place.part].source, query, false, plan));
     };
     return place = new Switcher(list);
 }
@@ -229,6 +232,16 @@ brls::View* SearchAllScreen::content()
 void SearchAllScreen::onContentAvailable()
 {
     button("browse/more"_i18n, brls::BUTTON_BACK, [this] { menu(); });
+    // The other source may write the title in another way.
+    if (plan)
+        button("moving/search"_i18n, brls::BUTTON_X, [this] {
+            popups::keyboard("moving/search"_i18n, query, [this](const std::string& text) {
+                if (text.empty())
+                    return;
+                query = text;
+                start();
+            });
+        });
     start();
 }
 
@@ -246,7 +259,7 @@ void SearchAllScreen::start()
     for (const Json& source : sources)
         if (!only || isPinned(source))
             parts.push_back({ source, "browse/searching"_i18n, {}, {} });
-    frame->setTitle(only ? brls::getStr("browse/results_pinned", query) : title);
+    frame->setTitle(brls::getStr(plan ? "moving/results" : only ? "browse/results_pinned" : "browse/results", query));
     core::log("search in " + std::to_string(parts.size()) + " sources");
     list->set({});
     rebuild();
@@ -261,7 +274,9 @@ void SearchAllScreen::start()
                 part.note = words::problem(event).title;
                 return rebuild();
             }
-            const Json& found = event["manga"];
+            Json found = event["manga"];
+            if (plan)
+                found.erase(std::remove_if(found.begin(), found.end(), [this](const Json& manga) { return manga["id"] == plan->from; }), found.end());
             part.note         = found.empty() ? "browse/no_results"_i18n : words::amount("browse/found", found.size());
             for (const Json& manga : found)
             {
@@ -333,6 +348,8 @@ void SearchAllScreen::menu()
     if (const auto index = list->current(); index && places[*index].manga)
     {
         const Place at = places[*index];
+        if (plan)
+            choices.push_back({ "moving/open"_i18n, [id = at.manga] { Screen::open(new MangaScreen(id)); } });
         const Part& part  = parts[at.part];
         const size_t k    = std::find(part.ids.begin(), part.ids.end(), at.manga) - part.ids.begin();
         const bool inside = !part.items[k].detail.empty();

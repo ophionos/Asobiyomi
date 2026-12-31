@@ -139,6 +139,42 @@ TEST_SUITE("core") {
         CHECK_FALSE(nearChapterEnd(9, 10, 0));
     }
 
+    TEST_CASE("ReaderMath: where a large page starts") {
+        const auto rtl = ReadingDirection::RightToLeft, ltr = ReadingDirection::LeftToRight;
+        const SizeF page{2000, 720}, screen{1280, 720};
+        for (const auto direction : {rtl, ltr}) {
+            const float side = direction == rtl ? -720.0f : 0.0f;
+            CHECK(startPosition(page, screen, direction).x == side);
+            CHECK(startPosition(page, screen, direction, PageStart::Left).x == 0);
+            CHECK(startPosition(page, screen, direction, PageStart::Right).x == -720);
+            CHECK(startPosition(page, screen, direction, PageStart::Middle).x == -360);
+            CHECK(startPosition(page, screen, direction, PageStart::Direction, true).x == -720 - side);
+        }
+        CHECK(startPosition({1280, 1000}, screen, rtl, PageStart::Direction, true).y == -280);
+        CHECK(startPosition({500, 720}, screen, rtl, PageStart::Left).x == 390);  // it fits: in the middle
+        // Going on leads away from there.
+        CHECK(onwardArrow(1, page, screen, rtl, PageStart::Direction) == Arrow::Left);
+        CHECK(onwardArrow(-1, page, screen, rtl, PageStart::Direction) == Arrow::Right);
+        CHECK(onwardArrow(1, page, screen, ltr, PageStart::Direction) == Arrow::Right);
+        CHECK(onwardArrow(1, page, screen, rtl, PageStart::Left) == Arrow::Right);
+        CHECK(onwardArrow(1, page, screen, ltr, PageStart::Right) == Arrow::Left);
+        CHECK(onwardArrow(1, {1280, 1000}, screen, rtl, PageStart::Direction) == Arrow::Down);
+    }
+
+    TEST_CASE("ReaderMath: one thing happens to a double page, and nothing to any other") {
+        const auto upright = ReaderOrientation::PortraitLeft, wide = ReaderOrientation::Landscape;
+        const ImageSize spread{1400, 1000}, page{700, 1000}, tall{720, 1280}, flat{1280, 720};
+        CHECK(pageLook(SpreadSplit::TurnLeft, upright, PageFit::Screen, spread, tall).turned == -1);
+        CHECK(pageLook(SpreadSplit::TurnRight, upright, PageFit::Width, spread, tall).turned == 1);
+        CHECK(pageLook(SpreadSplit::TurnRight, wide, PageFit::Screen, spread, flat).turned == 0);
+        CHECK(pageLook(SpreadSplit::TurnRight, upright, PageFit::Screen, page, tall).turned == 0);
+        CHECK(pageLook(SpreadSplit::Enlarge, upright, PageFit::Screen, spread, tall).fit == PageFit::Height);
+        CHECK(pageLook(SpreadSplit::Enlarge, wide, PageFit::Screen, spread, flat).fit == PageFit::Width);
+        CHECK(pageLook(SpreadSplit::Enlarge, wide, PageFit::Screen, spread, flat).enlarged);
+        CHECK_FALSE(pageLook(SpreadSplit::Enlarge, wide, PageFit::Original, spread, flat).enlarged);
+        CHECK_FALSE(pageLook(SpreadSplit::Enlarge, wide, PageFit::Screen, page, flat).enlarged);
+    }
+
     TEST_CASE("ReaderMath: the slider runs from right to left in such a manga") {
         const auto rtl = ReadingDirection::RightToLeft, ltr = ReadingDirection::LeftToRight;
         for (int page = 0; page < 57; ++page) {

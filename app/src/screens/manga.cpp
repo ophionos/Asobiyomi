@@ -6,6 +6,8 @@
 #include "../settings.hpp"
 #include "../ui/categories.hpp"
 #include "../ui/keeping.hpp"
+#include "../ui/moving.hpp"
+#include "browse.hpp"
 #include "categories.hpp"
 #include "downloads.hpp"
 #include "ui/TextFit.hpp"
@@ -611,6 +613,8 @@ void MangaScreen::menu()
             { "downloads/menu"_i18n, [this] { downloadMenu(); } },
             { "manga/for_all"_i18n, [this] { forAll(); } } };
     if (manga["favorite"].get<bool>())
+    {
+        choices.push_back({ "moving/title"_i18n, [this] { move(); } });
         choices.push_back({ "categories/choose"_i18n, [this] {
                                categories::choose(requests, { id }, "hints/save"_i18n,
                                    [this](const Json& add, const Json& remove) {
@@ -618,7 +622,20 @@ void MangaScreen::menu()
                                    },
                                    [] { Screen::open(new CategoriesScreen()); });
                            } });
+    }
     popups::menu("manga/more"_i18n, choices);
+}
+
+// To another source. This screen then shows the manga there.
+void MangaScreen::move()
+{
+    const auto moved = [this](int64_t to) {
+        id    = to;
+        manga = Json();
+        asked = placed = false;
+        list->set({});
+    };
+    searchEverywhere(requests, manga["title"], std::make_shared<moving::Plan>(moving::Plan { id, this, moved }));
 }
 
 // The order and filter of this manga's chapters for others too.

@@ -6,6 +6,7 @@ class SettingsTab : public Tab
 {
   public:
     SettingsTab();
+    ~SettingsTab() override;
     void refresh() override;
 
   private:
@@ -15,6 +16,9 @@ class SettingsTab : public Tab
     void chooseForNew();
     // Categories to include or leave out, for one of the two settings that need them.
     void chooseWhich(const std::string& title, const std::string& key);
+    brls::View* lookCell();
+    static inline SettingsTab* open = nullptr;
+    brls::View* look;
     brls::Box* box;
     brls::DetailCell* used;
     brls::DetailCell* downloads;

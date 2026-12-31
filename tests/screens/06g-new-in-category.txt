@@ -37,7 +37,7 @@ sleep 500
 press -
 wait menu: More
 sleep 400
-repeat 6 press down
+repeat 7 press down
 picture menu
 press A
 wait choices: Categories
@@ -58,7 +58,7 @@ sleep 500
 repeat 5 press down
 wait screen settings
 press right
-repeat 24 press down
+repeat 25 press down
 sleep 500
 picture settings
 press A
