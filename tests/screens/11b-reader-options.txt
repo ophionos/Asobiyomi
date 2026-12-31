@@ -1,4 +1,4 @@
-# after 11-awkward: two pages side by side, empty borders cut off, and darker than the console allows.
+# after 02-reading: two pages side by side, empty borders cut off, and darker than the console allows.
 # awkward
 wait screen library
 repeat 3 press down

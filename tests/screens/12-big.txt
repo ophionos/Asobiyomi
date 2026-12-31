@@ -1,5 +1,6 @@
 # after 01-first-steps
 # big
+# alone
 # No answer may keep the interface busy, and going back to a list or a manga asks nobody.
 wait screen library
 press down

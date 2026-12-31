@@ -1,4 +1,5 @@
 # after 02-reading: only fingers.
+# also for drafts
 # only on a PC: the emulator without its own window menu passes no mouse on.
 wait screen library: 1
 tap 130 286
