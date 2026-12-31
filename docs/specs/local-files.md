@@ -1,7 +1,7 @@
 # Local files
 
-The reader's own manga, copied to the card. `crates/asobi-core/src/local.rs` finds and reads them; the library, the requests and the screen
-are issue #16.
+The reader's own manga, copied to the card. `crates/asobi-core/src/local.rs` finds and reads them, and `local_source.rs`
+answers the interface's requests for source 0 with them. The folder is `switch/asobiyomi/local`; the app makes it at the start.
 
 ```
 local/
@@ -26,6 +26,15 @@ folder works in both, and a backup fits.
 - An address may come from someone else's backup. One that leads out of the folder is "not found".
 - A page may have 64 MB. More is an error, whatever the zip says about its size.
 
+## In the app
+
+- "Local files" is the last source in Browse, whatever languages are chosen. A search in all sources leaves it out while the folder is empty.
+- Each visit to a manga looks at its files again, and so does an update of the library. A renamed chapter with the same number stays read.
+- A page is read from its file and not copied to the stored pictures. The files of the last two chapters stay open until the reader closes.
+- Nothing is downloaded, and the filters for downloads count these manga as downloaded: they can be read without a network.
+- A search finds names of folders, and titles, authors and genres of manga that were opened before.
+- If the files are gone, the manga stays in the library with what was read, and says so.
+
 ## Unlike Mihon
 
 - We never write into the reader's folder. Mihon copies covers and `ComicInfo.xml` there.
@@ -33,4 +42,4 @@ folder works in both, and a backup fits.
 
 ## Codes
 
-`not_found`, `storage`, `unreadable_file`.
+`not_found` (for the interface `file_gone`), `storage`, `unreadable_file`, `no_pages`.

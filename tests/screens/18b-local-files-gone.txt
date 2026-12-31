@@ -1,0 +1,20 @@
+# after 18-local-files: one of the files was deleted, and then all of the manga. Each time the app says so.
+# offline
+# gone: local/The Paper Boat
+wait screen library: 1
+press right
+sleep 800
+press A
+wait The file is no longer on the SD card
+sleep 800
+picture manga-is-gone
+# What was found before is still in the list, but can't be read.
+press right
+press A
+wait read chapter
+sleep 2500
+picture chapter-is-gone
+press B
+sleep 500
+press B
+quit
