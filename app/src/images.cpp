@@ -26,6 +26,8 @@ static core::Json request(const std::string& name, bool fresh)
         json["manga"] = std::stoll(rest);
     else if (kind == "icon")
         json["package"] = rest;
+    else if (kind == "listed")
+        json["address"] = rest;
     else
     {
         json["chapter"] = std::stoll(rest);
@@ -118,6 +120,11 @@ std::string page(int64_t chapter, int index)
 std::string icon(const std::string& package)
 {
     return "icon/" + package;
+}
+
+std::string listed(const std::string& address)
+{
+    return "listed/" + address;
 }
 
 static std::string timeDecoding(const std::string& path, const std::string& name)

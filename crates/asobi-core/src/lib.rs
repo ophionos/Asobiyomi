@@ -12,11 +12,11 @@
 //! | `incognito`, perhaps with `on`: `progress` writes nothing, and the log has no names | `incognito` with `on` |
 //! | `space`; `clear_cache` | `space` with bytes of `covers` and `pages`; `done` |
 //!
-//! extensions.rs, login.rs, reading.rs, moving.rs, categories.rs, backups.rs, automatic_backups.rs, downloads.rs, updates.rs and
-//! own_file.rs list the rest. local_source.rs answers some of them for the reader's own files.
+//! extensions.rs, login.rs, reading.rs, moving.rs, categories.rs, backups.rs, automatic_backups.rs, downloads.rs, updates.rs,
+//! tracking/mod.rs and own_file.rs list the rest. local_source.rs answers some of them for the reader's own files.
 //!
 //! Any request can end in `error` with a code in `error`, and sometimes `detail`: words from an extension or a site. Codes:
-//! `bad_request`, `unknown_request`, `busy`, `cancelled`, `no_thread`, `storage`, `no_library`, `not_found`, `not_a_backup`, `old_backup`; from the network
+//! `bad_request`, `unknown_request`, `busy`, `cancelled`, `no_thread`, `storage`, `no_library`, `not_found`, `not_a_backup`, `old_backup`, `not_logged_in`, `login_ended`, `no_wifi`, `no_door`; from the network
 //! `offline`, `no_such_site`, `certificate`, `clock`, `timeout`, `connection`, `too_large`, `bad_address`, `http` (`detail` is
 //! the status) and `browser`; from extensions `source`, `memory`, `not_installed`, `extension_broken`; from
 //! files on the card `file_gone`, `unreadable_file`, `no_pages`; and those in extensions.rs,
@@ -36,6 +36,7 @@ mod categories;
 mod chapter_file;
 mod chapter_names;
 mod diagnostics;
+mod door;
 mod downloads;
 mod expected;
 mod extensions;
@@ -59,6 +60,7 @@ mod reading;
 pub mod signature;
 pub mod stores;
 mod titles;
+mod tracking;
 mod updates;
 mod workers;
 
@@ -86,6 +88,8 @@ pub struct Platform {
     pub memory_total: fn() -> usize,
     /// Whether there is an internet connection, where the system says so.
     pub online: Option<fn() -> bool>,
+    /// Where others in the same network find this device, or None without a network.
+    pub address: fn() -> Option<[u8; 4]>,
     /// The program's own file, where the app can replace it.
     pub own_file: fn() -> Option<PathBuf>,
     /// Bytes that are free where the app writes, if the system says so.
@@ -94,7 +98,15 @@ pub struct Platform {
 
 impl Default for Platform {
     fn default() -> Self {
-        Platform { name: "PC", memory_used: || 0, memory_total: || 0, online: None, own_file: || None, free_space: || None }
+        Platform {
+            name: "PC",
+            memory_used: || 0,
+            memory_total: || 0,
+            online: None,
+            address: || Some([127, 0, 0, 1]),
+            own_file: || None,
+            free_space: || None,
+        }
     }
 }
 

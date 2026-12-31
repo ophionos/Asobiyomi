@@ -82,7 +82,7 @@ picture chosen
 press down
 press A
 # The same choice for downloads: all but the first.
-repeat 5 press down
+repeat 6 press down
 sleep 500
 press A
 wait choices: Categories to download

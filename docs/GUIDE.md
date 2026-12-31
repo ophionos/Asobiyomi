@@ -94,6 +94,16 @@ and the settings for this manga go along. **Keep both** leaves the old one in th
 For all manga of a source: **Browse > − > Move manga to another source**. It lists where your library comes from, extensions that are gone first. Choose a source,
 then one manga after the other.
 
+## Tracking
+
+If you keep a list at AniList, the app can mark in it what you read. **Settings > Tracking > Accounts** shows an address: open it on your phone, in the
+same Wi-Fi, and follow the two steps there. You enter your password only on AniList's own site. The way from your phone to the console is not
+encrypted, so do this in a Wi-Fi you trust.
+
+Then, on a manga's page: **− > Tracking**, and choose the manga at AniList. From then on each chapter you finish goes into your list. The app never
+takes chapters away by reading an older one. Choose the manga there again to change the status, the number of chapters or the score, or to unlink it.
+Without a connection it is sent later. In incognito mode nothing is sent.
+
 ## New chapters
 
 **Updates > X** asks the sources of all manga in your library. What they found is in the same list, newest first. A setting does this at each
@@ -175,4 +185,4 @@ read, and has the settings of your sources, also passwords that you entered ther
 | An update was cut short, and Asobiyomi is missing in the Homebrew Menu | Open `asobiyomi-before-update.nro` there. It puts the new version in its place |
 | It crashes at every start | After two times it clears its stored pictures and offers to reset the settings. The library stays |
 
-Not there yet: tracking.
+Not there yet: tracking with other services than AniList.

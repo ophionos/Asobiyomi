@@ -18,6 +18,7 @@
 #include "main_screen.hpp"
 #include "source.hpp"
 #include "stores.hpp"
+#include "tracking.hpp"
 #include "ui/TextFit.hpp"
 
 using namespace brls::literals;
@@ -227,6 +228,9 @@ SettingsTab::SettingsTab()
     box->addView(numbers = toggle("category_numbers", false));
     for (brls::View* row : { static_cast<brls::View*>(forNew), static_cast<brls::View*>(checked), numbers })
         row->setVisibility(brls::Visibility::GONE);
+
+    box->addView(heading("tracking/title"_i18n));
+    box->addView(cell("tracking/accounts"_i18n, "", [] { Screen::open(new AccountsScreen()); }));
 
     box->addView(heading("downloads/title"_i18n));
     box->addView(downloads = cell("downloads/there"_i18n, "", [] { Screen::open(new DownloadsScreen()); }));

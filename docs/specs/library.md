@@ -27,8 +27,9 @@ SQLite, one file: `sdmc:/switch/asobiyomi/library.db`. The columns follow Mihon'
 | `source` | `id`, `name`, `language`: names for sources whose extension is gone |
 | `extension_store` | `index_url`, `name`, `badge_label`, `signing_key`, `contact_website`, `contact_discord`, `is_legacy`, `extension_list_url`, `icon_url` |
 | `extension` | ours: `package`, `name`, `version_code`, `version_name`, `lib_version`, `store_url`, `signing_key`, `file`, `sources` (JSON), `user_preferences` (JSON) |
+| `manga_track` | since 1.0: a manga in the user's list at a tracking service (docs/specs/tracking.md). `manga_id`, `service` (1 MyAnimeList, 2 AniList, as in Mihon), `remote_id`, `remote_entry`, `remote_title`, `remote_url`, `remote_total`, `remote_private`, `user_status`, `user_read`, `user_score` (of 100), `user_started_at`, `user_finished_at`, `state_pending` |
 
-Tracking (#18) adds `manga_track`. Mihon has more `remote_` columns (rating, banner,
+Mihon has more `remote_` columns (rating, banner,
 links and others). Add them when a screen shows them; until then a backup import keeps what we can't store in
 `backup_leftovers`, so an export gives it back.
 

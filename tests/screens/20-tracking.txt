@@ -1,0 +1,50 @@
+# after 02-reading: logs in to an invented tracking service with a phone, links a manga, reads a chapter, and the list there knows it
+# only on a PC
+# not in the log: invented-token
+wait screen library: 1
+press right
+press A
+wait screen manga
+sleep 800
+press -
+wait menu: More
+sleep 400
+repeat 8 press down
+picture menu
+press A
+wait screen tracking: 0
+sleep 500
+press A
+wait screen login
+picture login
+phone wrong
+wait login: refused
+picture refused
+phone right
+wait message: Logged in
+wait screen tracking: 0
+sleep 800
+press A
+wait screen track find: 5
+sleep 1500
+picture results
+press down
+press A
+wait message: Linked
+wait screen tracking: 1
+sleep 1000
+picture linked
+press A
+wait menu: Listed manga 102
+sleep 400
+picture what-to-do
+repeat 2 press down
+press A
+wait menu: Score
+sleep 400
+repeat 3 press down
+press A
+wait Score 8
+sleep 1500
+picture scored
+quit

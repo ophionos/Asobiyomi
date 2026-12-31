@@ -2,6 +2,9 @@
 //!
 //! Certificates are Mozilla's, brought along, so HTTPS doesn't depend on the console's firmware (D22).
 
+mod door;
+pub use door::Door;
+
 use base64::Engine as _;
 use std::ffi::{c_char, c_int, c_long, c_void, CStr, CString};
 use std::fmt;

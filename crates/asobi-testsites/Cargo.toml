@@ -5,3 +5,6 @@ edition = "2021"
 license = "Apache-2.0"
 publish = false
 description = "Made-up site answers for four Mihon extensions, so they can be tested without the network"
+
+[dependencies]
+serde_json = "1"

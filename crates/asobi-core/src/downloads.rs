@@ -417,7 +417,7 @@ impl App {
         }
     }
 
-    fn wake_in(&mut self, wait: Duration) {
+    pub(crate) fn wake_in(&mut self, wait: Duration) {
         let at = Instant::now() + wait;
         self.wake = Some(self.wake.map_or(at, |before| before.min(at)));
     }

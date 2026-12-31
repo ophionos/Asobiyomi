@@ -126,6 +126,16 @@ impl Library {
             change.execute("INSERT OR IGNORE INTO manga_category SELECT ?2, category_id FROM manga_category WHERE manga_id = ?1", [from, to])?;
             // Among them what a tracking service knows it as.
             change.execute("INSERT OR IGNORE INTO manga_leftovers SELECT ?2, bytes FROM manga_leftovers WHERE manga_id = ?1", [from, to])?;
+            // The user's list goes on with the new one.
+            let link = if both {
+                "INSERT OR IGNORE INTO manga_track (manga_id, service, remote_id, remote_entry, remote_title, remote_url, remote_total, user_status,
+                    user_read, user_score, user_started_at, user_finished_at, state_pending, remote_private)
+                 SELECT ?2, service, remote_id, remote_entry, remote_title, remote_url, remote_total, user_status, user_read, user_score,
+                    user_started_at, user_finished_at, state_pending, remote_private FROM manga_track WHERE manga_id = ?1"
+            } else {
+                "UPDATE OR IGNORE manga_track SET manga_id = ?2 WHERE manga_id = ?1"
+            };
+            change.execute(link, [from, to])?;
             if !both {
                 change.execute("UPDATE manga SET user_favorite_at = NULL WHERE id = ?1", [from])?;
             }
