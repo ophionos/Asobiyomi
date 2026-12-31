@@ -14,7 +14,7 @@ struct Item
     std::string detail {};   // rows: at the right end; manga: a tag
     std::string picture {};  // a name from images.hpp
     std::string mark {};     // rows: small pictures before the detail
-    bool chosen   = false;   // rows: one of several that were picked
+    bool chosen   = false;   // one of several that were picked
     int badge     = 0;       // manga: a number in a tag
     bool dim      = false;   // finished, or not to be used
     bool heading  = false;   // rows only: a title above others. It can't be chosen

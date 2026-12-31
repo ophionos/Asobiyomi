@@ -104,6 +104,8 @@ class MangaCell : public GridCell
             below->setText(fitted.text);
             const float title = one ? TITLE_HEIGHT - TITLE_SIZE * TITLE_LINE : TITLE_HEIGHT;
             below->setHeight(title);
+            // The label gave it up if the cell had one line before, and this has two.
+            below->setIsWrapping(true);
             setHeight(COVER_HEIGHT + TITLE_GAP + title + 2 * ROOM);
         }
         const std::string number = item.badge > 0 ? std::to_string(item.badge) : "";
@@ -112,12 +114,14 @@ class MangaCell : public GridCell
         set(badge, true, row ? "" : number, 6);
         set(rowNote, false, row ? item.detail : "");
         set(rowBadge, true, row ? number : "");
+        choose(item.chosen);
     }
 
     void clear() { picture->show(""); }
 
   private:
     static constexpr float SHADE_HEIGHT = 92, SHADE_PADDING = 7;
+    static constexpr float ROW_WIDTH = 64, ROW_HEIGHT = 96;
 
     struct Tag
     {
@@ -136,7 +140,7 @@ class MangaCell : public GridCell
         setCornerRadius(row ? 6 : 4);
         setHighlightCornerRadius(room > 0 ? 10 : 6);
         // A whole cover in a row too, as in the history.
-        picture->resize(row ? 64 : COVER_WIDTH, row ? 96 : COVER_HEIGHT);
+        picture->resize(row ? ROW_WIDTH : COVER_WIDTH, row ? ROW_HEIGHT : COVER_HEIGHT);
         if (shape == List::CompactGrid && !shade)
             makeShade();
         if (shape == List::ComfortableGrid && !below)
@@ -194,6 +198,36 @@ class MangaCell : public GridCell
         addView(texts);
     }
 
+    // A tick on the cover, in all three ways.
+    void choose(bool on)
+    {
+        if (!veil)
+        {
+            if (!on)
+                return;
+            brls::Theme theme = brls::Application::getTheme();
+            NVGcolor color    = theme["brls/accent"];
+            color.a           = 0.55f;
+            veil              = new brls::Box();
+            veil->detach();
+            veil->setDetachedPosition(0, 0);
+            veil->setJustifyContent(brls::JustifyContent::CENTER);
+            veil->setAlignItems(brls::AlignItems::CENTER);
+            veil->setBackgroundColor(color);
+            veil->setCornerRadius(4);
+            auto* tick = label(48);
+            tick->setText("\uE86C"); // in a circle
+            tick->setTextColor(theme["brls/button/primary_enabled_text"]);
+            veil->addView(tick);
+            picture->addView(veil);
+        }
+        put(veil, on);
+        const bool row = shape == List::MangaRows;
+        veil->setWidth(row ? ROW_WIDTH : COVER_WIDTH);
+        veil->setHeight(row ? ROW_HEIGHT : COVER_HEIGHT);
+        veil->invalidate(); // a detached view lays itself out
+    }
+
     static void put(brls::View* view, bool on)
     {
         if (view)
@@ -234,6 +268,7 @@ class MangaCell : public GridCell
     List::Shape shape;
     Picture* picture;
     Shade* shade         = nullptr;
+    brls::Box* veil      = nullptr;
     brls::Label* onCover = nullptr;
     brls::Label* below   = nullptr;
     brls::Box* texts     = nullptr;

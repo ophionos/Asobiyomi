@@ -85,6 +85,12 @@ fn from_a_store_to_a_page() {
     assert_eq!(app.error("manga", json!({ "id": manga, "refresh": true })), "not_installed");
     assert!(!app.dir.join("extensions").join(format!("{DEX}.apk")).exists());
 
+    let found = app.ok("history", json!({ "query": " DEX " }))["history"].clone();
+    assert_eq!((found.as_array().unwrap().len(), &found[0]["manga"]), (1, &manga));
+    assert_eq!(app.ok("history", json!({ "query": "no such title" }))["history"], json!([]));
+
+    app.ok("forget", json!({ "chapter": found[0]["chapter"] }));
+    assert_eq!(app.ok("history", json!({}))["history"].as_array().unwrap().len(), 3);
     app.ok("forget", json!({ "manga": manga }));
     assert_eq!(app.ok("history", json!({}))["history"].as_array().unwrap().len(), 3);
     app.ok("forget", json!({}));
@@ -158,10 +164,13 @@ fn only_the_right_file_is_installed() {
     assert_eq!(app.install(PILL)["event"], "done");
     app.change_list(|l| l.as_array_mut().unwrap().iter_mut().for_each(|e| e["code"] = 999_999_999.into()));
     assert_eq!(app.state(PILL), "update");
+    app.asked();
+    assert_eq!((app.ok("counts", json!({}))["extensions"].clone(), app.asked()), (json!(1), Vec::new()));
     app.ok("remove_store", json!({ "url": "https://store.example/repo.json" }));
     std::fs::write(&repo, wrong.to_string()).unwrap();
     app.ok("add_store", json!({ "url": ADDRESS }));
     assert_eq!(app.state(PILL), "installed", "no update from someone else");
+    assert_eq!(app.ok("counts", json!({}))["extensions"], 0);
     assert_eq!(app.install(PILL)["error"], "other_signer");
 
     // Changed on the card after it was installed: it doesn't open.

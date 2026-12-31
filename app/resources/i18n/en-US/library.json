@@ -9,6 +9,31 @@
   "mark_language": "Language",
   "many_languages": "Multi",
   "any": "Open a random manga",
+  "chosen": {
+    "one": "{} manga selected",
+    "other": "{} manga selected"
+  },
+  "choose_manga": "Select a manga first.",
+  "choose_others": "Invert selection",
+  "read_question": {
+    "one": "Mark all chapters of {} manga as read?",
+    "other": "Mark all chapters of {} manga as read?"
+  },
+  "unread_question": {
+    "one": "Mark all chapters of {} manga as unread?",
+    "other": "Mark all chapters of {} manga as unread?"
+  },
+  "download_each": "Download from each manga",
+  "drop_question": {
+    "one": "Remove {} manga from your library? Your reading progress is kept.",
+    "other": "Remove {} manga from your library? Your reading progress is kept."
+  },
+  "drop_keep": "Remove, and keep the downloads",
+  "drop_delete": "Remove, and delete the downloads",
+  "dropped": {
+    "one": "{} manga removed from your library",
+    "other": "{} manga removed from your library"
+  },
   "shown_only": "Filter: {}",
   "only_downloaded": "Downloaded",
   "only_unread": "Unread",

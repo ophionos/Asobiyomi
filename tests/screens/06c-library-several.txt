@@ -1,0 +1,126 @@
+# after 05b-downloads: three manga at once: read, unread, downloaded and removed. Then all of them, and the selection turned around.
+# library 6
+wait screen library: 7
+press right
+sleep 500
+press -
+wait menu: More
+sleep 400
+repeat 6 press down
+picture menu
+press A
+wait choosing manga
+sleep 300
+press right
+press A
+press right
+press A
+sleep 500
+picture three
+press Y
+wait menu: 3 manga
+sleep 400
+picture actions
+press A
+wait question: Mark all chapters of 3
+sleep 500
+picture question
+press right
+press A
+wait screen library: 7
+sleep 800
+picture read
+# The same three again: the focus is still on the third.
+press -
+wait menu: More
+sleep 400
+repeat 6 press down
+press A
+wait choosing manga
+sleep 300
+press left
+press A
+press left
+press A
+press Y
+wait menu: 3 manga
+sleep 400
+press down
+press A
+wait question: Mark all chapters of 3
+sleep 500
+press right
+press A
+wait screen library: 7
+sleep 800
+picture unread
+press -
+wait menu: More
+sleep 400
+repeat 6 press down
+press A
+wait choosing manga
+sleep 300
+press right
+press A
+press right
+press A
+press Y
+wait menu: 3 manga
+sleep 400
+repeat 2 press down
+press A
+wait menu: Download
+sleep 400
+picture download
+press A
+wait message: 1 chapter
+sleep 800
+press -
+wait menu: More
+sleep 400
+repeat 6 press down
+press A
+wait choosing manga
+sleep 300
+press left
+press A
+press left
+press A
+press Y
+wait menu: 3 manga
+sleep 400
+repeat 3 press down
+press A
+wait menu: Remove 3 manga
+sleep 400
+picture remove
+press down
+press A
+wait screen library: 4
+sleep 800
+picture removed
+# All, none, and B ends it.
+press -
+wait menu: More
+sleep 400
+repeat 6 press down
+press A
+wait choosing manga
+sleep 300
+press X
+sleep 300
+picture all
+press -
+press Y
+wait message: Select a manga
+press -
+press B
+wait chose manga
+sleep 500
+picture as before
+# The buttons do what they did before: X searches.
+type manga 3
+press X
+wait screen library: 1
+quit
