@@ -422,6 +422,10 @@ pub(crate) fn native_tables() -> Vec<&'static [NativeEntry]> {
     #[cfg(feature = "tachiyomi")]
     out.push(serialization::SERIALIZATION_TABLE);
     #[cfg(feature = "tachiyomi")]
+    out.extend(serialization::encoder::TABLES);
+    #[cfg(all(test, feature = "tachiyomi"))]
+    out.push(serialization::encoder::tests::TABLE);
+    #[cfg(feature = "tachiyomi")]
     out.push(proto::PROTO_TABLE);
     #[cfg(feature = "tachiyomi")]
     out.push(rx::RX_TABLE);

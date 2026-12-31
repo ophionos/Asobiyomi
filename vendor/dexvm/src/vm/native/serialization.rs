@@ -12,6 +12,8 @@
 use super::*;
 use crate::vm::object::JsonConfig;
 
+pub(crate) mod encoder;
+
 fn serialization_err(vm: &mut Vm, message: impl Into<String>) -> NatErr {
     let class = "Lkotlinx/serialization/SerializationException;";
     NatErr::Throw(vm.throwable_of(class, message))
@@ -1577,6 +1579,10 @@ fn run_serializer_encode(
     let kind = match payload(vm, serializer) {
         Some(Native::NullableSerializer { inner }) => EncodeKind::Nullable(*inner),
         Some(Native::JsonElementSerializer) => EncodeKind::Element,
+        Some(Native::EnumSerializer { values, names }) => {
+            let index = values.iter().position(|v| *v == value);
+            return Ok(JsonVal::Str(index.and_then(|i| names.get(i)).cloned().unwrap_or_default()));
+        }
         Some(Native::PrimitiveSerializer(kind)) => EncodeKind::Primitive(*kind),
         Some(Native::ArrayListSerializer { child }) => EncodeKind::List(*child),
         Some(Native::ReferenceArraySerializer { child, .. }) => EncodeKind::RefArray(*child),
@@ -3904,32 +3910,6 @@ fn json_element_serializer_serialize(vm: &mut Vm, args: &[JValue]) -> R {
     Ok(JValue::Null)
 }
 
-/// wasm: `EnumSerializer.serialize(encoder, value)` — writes the enum's serial
-/// name as a string, mirroring `deserialize`.
-fn enum_serializer_serialize(vm: &mut Vm, args: &[JValue]) -> R {
-    let (values, names) = match payload(vm, args[0]) {
-        Some(Native::EnumSerializer { values, names }) => (values.clone(), names.clone()),
-        _ => return Err(npe(vm)),
-    };
-    let value = args.get(2).copied().unwrap_or(JValue::Null);
-    let idx = values.iter().position(|v| match (v, value) {
-        (JValue::Obj(a), JValue::Obj(b)) => *a == b,
-        (a, b) => *a == b,
-    });
-    let name = idx
-        .and_then(|i| names.get(i).cloned())
-        .unwrap_or_default();
-    let name_obj = new_str(vm, &name);
-    inv_virt(
-        vm,
-        args[1],
-        "encodeString",
-        "(Ljava/lang/String;)V",
-        &[name_obj],
-    )?;
-    Ok(JValue::Null)
-}
-
 fn enum_serializer_deserialize(vm: &mut Vm, args: &[JValue]) -> R {
     let (values, names) = match payload(vm, args[0]) {
         Some(Native::EnumSerializer { values, names }) => (values.clone(), names.clone()),
@@ -4025,12 +4005,6 @@ fn linked_hash_map_deserialize(vm: &mut Vm, args: &[JValue]) -> R {
 /// `LinkedHashMapSerializer.serialize(encoder, value)` — encodes a Map into
 /// the encoder's JSON object slot.
 // wasm:
-fn linked_hash_map_serialize(vm: &mut Vm, args: &[JValue]) -> R {
-    let config = encoder_config(vm, args[1]);
-    let encoded = run_serializer_encode(vm, args[0], args[2], config)?;
-    encoder_set_value(vm, args[1], encoded)
-}
-
 fn linked_hash_map_descriptor(vm: &mut Vm, args: &[JValue]) -> R {
     alloc(
         vm,
@@ -4968,7 +4942,6 @@ pub(crate) const SERIALIZATION_TABLE: &[NativeEntry] = &[
     ),
     ne!("Lkotlinx/serialization/internal/LinkedHashMapSerializer;", "<init>", "(Lkotlinx/serialization/KSerializer;Lkotlinx/serialization/KSerializer;)V", true, linked_hash_map_init),
     ne!("Lkotlinx/serialization/internal/LinkedHashMapSerializer;", "deserialize", "(Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;", true, linked_hash_map_deserialize),
-    ne!("Lkotlinx/serialization/internal/LinkedHashMapSerializer;", "serialize", "(Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V", true, linked_hash_map_serialize),
     ne!("Lkotlinx/serialization/internal/StringSerializer;", "deserialize", "(Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;", true, primitive_serializer_deserialize),
     ne!("Lkotlinx/serialization/internal/IntSerializer;", "deserialize", "(Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;", true, primitive_serializer_deserialize),
     ne!("Lkotlinx/serialization/internal/LongSerializer;", "deserialize", "(Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;", true, primitive_serializer_deserialize),
@@ -5041,7 +5014,6 @@ pub(crate) const SERIALIZATION_TABLE: &[NativeEntry] = &[
     ne!("Lkotlinx/serialization/json/JsonPrimitiveSerializer;", "deserialize", "(Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;", true, json_element_serializer_deserialize),
     ne!("Lkotlinx/serialization/json/JsonPrimitiveSerializer;", "serialize", "(Lkotlinx/serialization/encoding/Encoder;Lkotlinx/serialization/json/JsonPrimitive;)V", true, json_element_serializer_serialize),
     ne!("Lkotlinx/serialization/json/JsonPrimitiveSerializer;", "serialize", "(Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V", true, json_element_serializer_serialize),
-    ne!("Lkotlinx/serialization/internal/EnumSerializer;", "serialize", "(Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V", true, enum_serializer_serialize),
     ne!("Lkotlinx/serialization/internal/EnumSerializer;", "deserialize", "(Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;", true, enum_serializer_deserialize),
     ne!("Lkotlinx/serialization/internal/EnumSerializer;", "getDescriptor", "()Lkotlinx/serialization/descriptors/SerialDescriptor;", true, enum_serializer_descriptor),
     ne!("Lkotlinx/serialization/internal/EnumsKt;", "createAnnotatedEnumSerializer", "(Ljava/lang/String;[Ljava/lang/Enum;[Ljava/lang/String;[[Ljava/lang/annotation/Annotation;[Ljava/lang/annotation/Annotation;)Lkotlinx/serialization/KSerializer;", false, enum_serializer_create),
@@ -5121,7 +5093,6 @@ pub(crate) const SERIALIZATION_TABLE: &[NativeEntry] = &[
     ne!("Lkotlinx/serialization/encoding/AbstractDecoder;", "decodeStringElement", "(Lkotlinx/serialization/descriptors/SerialDescriptor;I)Ljava/lang/String;", true, abstract_decoder_decode_string_elem),
     ne!("Lkotlinx/serialization/encoding/AbstractDecoder;", "decodeSerializableElement", "(Lkotlinx/serialization/descriptors/SerialDescriptor;ILkotlinx/serialization/DeserializationStrategy;Ljava/lang/Object;)Ljava/lang/Object;", true, abstract_decoder_decode_serializable_elem),
     ne!("Lkotlinx/serialization/encoding/AbstractDecoder;", "decodeNullableSerializableElement", "(Lkotlinx/serialization/descriptors/SerialDescriptor;ILkotlinx/serialization/DeserializationStrategy;Ljava/lang/Object;)Ljava/lang/Object;", true, abstract_decoder_decode_nullable_serializable_elem),
-    ne!("Lkotlinx/serialization/encoding/AbstractEncoder;", "<init>", "()V", true, abstract_decoder_init),
 ];
 
 // wasm: AbstractDecoder default implementations per kotlinx.serialization.encoding.AbstractDecoder.

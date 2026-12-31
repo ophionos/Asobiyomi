@@ -42,5 +42,6 @@ The behaviour to match is [Mihon](https://github.com/mihonapp/mihon)'s (Apache-2
 - `vendor/dexvm/src/vm/native/android/drawing.rs`: rectangles with fields, matrices, cropping, scaling, parts of a picture, and small calls.
 - `vendor/dexvm/src/vm/native/java`: `MessageDigest` knows the checksums that Android and Bouncy Castle know, and `Mac` two more.
 - `vendor/dexvm/src/vm/native/java/util/arraydeque.rs`: `ArrayDeque` (Java and Kotlin) and `LinkedList` are full lists.
+- `vendor/dexvm/src/vm/native/serialization/encoder.rs`: `AbstractEncoder`, for extensions that write a format of their own.
 - `vendor/dexvm/src/vm/native/serialization.rs`: a sealed class falls back on the default that the module gives for unknown kinds.
 - `vendor/dexvm-bridge/Cargo.toml`: paths, and no release profile.
