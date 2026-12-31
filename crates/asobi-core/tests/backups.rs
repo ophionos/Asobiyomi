@@ -1,0 +1,256 @@
+//! Restoring backups into the library and making them. The backup is invented (tests/backup.rs).
+
+mod app;
+use app::*;
+use asobi_core::backup::*;
+use serde_json::{json, Value};
+use std::fmt::Write as _;
+use std::path::Path;
+use std::time::Instant;
+
+const MIHON: &[u8] = include_bytes!("backup/mihon.tachibk");
+
+fn read(bytes: &[u8]) -> (Vec<Manga>, Others) {
+    let mut reader = Reader::new(bytes).unwrap();
+    let mut all = Vec::new();
+    while let Some(m) = reader.next_manga().unwrap() {
+        all.push(m);
+    }
+    (all, reader.others().unwrap())
+}
+
+fn put(app: &App, name: &str, bytes: &[u8]) {
+    std::fs::create_dir_all(app.dir.join("backups")).unwrap();
+    std::fs::write(app.dir.join("backups").join(name), bytes).unwrap();
+}
+
+/// All rows of the tables a restore may change. The app must not run.
+fn rows(dir: &Path) -> String {
+    let db = asobi_db::connect(&dir.join("library.db").to_string_lossy(), asobi_db::vfs::NAME).unwrap();
+    let mut all = String::new();
+    for table in ["manga", "chapter", "history", "category", "manga_category", "source", "extension_store", "manga_leftovers",
+        "chapter_leftovers", "backup_leftovers"]
+    {
+        let mut get = db.prepare(&format!("SELECT * FROM {table} ORDER BY 1, 2")).unwrap();
+        let columns = get.column_count();
+        let mut found = get.query([]).unwrap();
+        while let Some(row) = found.next().unwrap() {
+            let values: Vec<_> = (0..columns).map(|i| row.get_ref(i).unwrap()).collect();
+            writeln!(all, "{table} {values:?}").unwrap();
+        }
+    }
+    assert_eq!(db.query_row("PRAGMA integrity_check", [], |r| r.get::<_, String>(0)).unwrap(), "ok");
+    all
+}
+
+fn after(app: App) -> (App, String) {
+    let mut found = String::new();
+    let app = app.restart_after(|dir| found = rows(dir));
+    (app, found)
+}
+
+/// The last event, after those that tell how far it is.
+fn finished(app: &App, name: &str, mut facts: Value) -> Value {
+    facts["request"] = name.into();
+    let id = app.core.request(&facts.to_string());
+    let (mut e, mut done) = (app.wait(id), 0);
+    while e["event"] == "progress" {
+        assert!(e["done"].as_u64().unwrap() >= done && e["done"].as_u64() <= e["total"].as_u64(), "{e}");
+        done = e["done"].as_u64().unwrap();
+        e = app.wait(id);
+    }
+    assert_eq!(e["event"], "done", "{name}: {e}");
+    e
+}
+
+fn made(app: &App) -> (Vec<Manga>, Others) {
+    let done = finished(app, "make_backup", json!({}));
+    let bytes = std::fs::read(app.dir.join("backups").join(done["file"].as_str().unwrap())).unwrap();
+    let all = read(&bytes);
+    assert_eq!(done["manga"], all.0.len());
+    all
+}
+
+#[test]
+fn into_an_empty_library_and_back() {
+    let app = App::new("backup-empty");
+    assert_eq!(app.ok("backups", json!({}))["backups"], json!([]));
+    put(&app, "mihon.tachibk", MIHON);
+    put(&app, "notes.txt", b"not listed");
+    let list = app.ok("backups", json!({}))["backups"].clone();
+    assert_eq!((list.as_array().unwrap().len(), &list[0]["file"], &list[0]["bytes"]), (1, &json!("mihon.tachibk"), &json!(MIHON.len())));
+
+    let facts = app.ok("look_in_backup", json!({ "file": "mihon.tachibk" }));
+    assert_eq!((&facts["manga"], &facts["categories"]), (&json!(4), &json!(["Reading", "Later"])));
+    assert_eq!((&facts["missing"], &facts["app_settings"]), (&json!(["Invented Source", "2"]), &json!(true)));
+    let (app, before) = after(app);
+    assert_eq!(before, "", "looking changes nothing");
+
+    let done = finished(&app, "restore", json!({ "file": "mihon.tachibk" }));
+    assert_eq!((&done["manga"], &done["added"], &done["failed"]), (&json!(4), &json!(4), &json!([])));
+    assert_eq!(app.ok("library", json!({}))["total"], 3, "one was only read");
+    let categories = app.ok("categories", json!({}));
+    assert_eq!(categories["categories"].as_array().unwrap().iter().map(|c| c["count"].clone()).collect::<Vec<_>>(), [1, 1]);
+    let (app, once) = after(app);
+    assert_eq!(finished(&app, "restore", json!({ "file": "mihon.tachibk" }))["added"], 0);
+    let (app, twice) = after(app);
+    assert_eq!(once, twice, "the second time changes nothing");
+
+    // Mihon's own settings are nowhere, also not among what is kept.
+    let (manga, others) = read(MIHON);
+    let kept = std::fs::read(app.dir.join("library.db")).unwrap();
+    assert!(!others.app_settings.is_empty() && !kept.windows(others.app_settings.len()).any(|w| w == others.app_settings));
+
+    let (ours, back) = made(&app);
+    // The one that is neither in the library nor read stays out. Categories are counted without gaps, history is in order.
+    let mut expected: Vec<Manga> = manga.into_iter().filter(|m| m.favorite_at.is_some()).collect();
+    expected[0].categories = vec![0, 1];
+    assert_eq!(ours, expected);
+    assert_eq!(back.categories.iter().map(|c| (c.name.as_str(), c.order, c.flags)).collect::<Vec<_>>(), [("Reading", 0, 0), ("Later", 1, 68)]);
+    assert_eq!((&back.stores, &back.source_settings, &back.rest), (&others.stores, &others.source_settings, &others.rest));
+    assert!(back.app_settings.is_empty());
+    assert_eq!(back.sources.iter().find(|s| s.id < 0).unwrap().name, "Invented Source");
+    let there: Vec<_> = std::fs::read_dir(app.dir.join("backups")).unwrap().map(|f| f.unwrap().file_name()).collect();
+    assert_eq!(there.len(), 3, "nothing unfinished: {there:?}");
+    // Two in one minute.
+    assert_ne!(finished(&app, "make_backup", json!({}))["file"], finished(&app, "make_backup", json!({}))["file"]);
+}
+
+fn one(chapters: Vec<Chapter>) -> Manga {
+    Manga { source: 7, url: "/m".into(), title: "Theirs".into(), favorite_at: Some(2000), initialized: true, chapters, ..Default::default() }
+}
+
+fn ch(url: &str) -> Chapter {
+    Chapter { url: url.into(), name: url.into(), number: 1.0, ..Default::default() }
+}
+
+fn file(all: &[Manga], others: &Others) -> Vec<u8> {
+    let mut to = Writer::new(Vec::new());
+    all.iter().for_each(|m| to.manga(m).unwrap());
+    to.finish(others).unwrap()
+}
+
+/// What each side has is kept, and where both say something, the rules decide.
+#[test]
+fn into_a_library_that_has_some_of_it() {
+    let app = App::new("backup-some");
+    let category = |name: &str, order| Category { name: name.into(), order, ..Default::default() };
+    let first = Manga {
+        title: "Ours".into(),
+        reader_flags: 5,
+        favorite_at: Some(3000),
+        categories: vec![0],
+        memo: Some(r#"{"a":1,"b":1}"#.into()),
+        history: vec![History { url: "a".into(), read_at: 900, duration: 50 }],
+        rest: b"\xf2\x06\x04ours".to_vec(),
+        ..one(vec![Chapter { read: true, last_page: 3, ..ch("a") }, Chapter { fetched_at: 5, ..ch("b") }, ch("ours")])
+    };
+    put(&app, "1.tachibk", &file(&[first], &Others { categories: vec![category("One", 0), category("Two", 1)], ..Default::default() }));
+    finished(&app, "restore", json!({ "file": "1.tachibk" }));
+    let second = Manga {
+        reader_flags: 9,
+        categories: vec![0, 7],
+        memo: Some(r#"{"b":2,"c":2}"#.into()),
+        history: vec![
+            History { url: "a".into(), read_at: 800, duration: 30 },
+            History { url: "a".into(), read_at: 700, duration: 30 },
+            History { url: "gone".into(), read_at: 700, duration: 30 },
+        ],
+        rest: b"\xf2\x06\x06theirs".to_vec(),
+        ..one(vec![
+            Chapter { bookmark: true, last_page: 1, ..ch("a") },
+            Chapter { fetched_at: 9, last_page: 4, name: "Other".into(), ..ch("b") },
+            Chapter { read: true, ..ch("theirs") },
+            Chapter { bookmark: true, ..ch("theirs") },
+        ])
+    };
+    // The same category at another place, and a place that no category has.
+    let others = Others { categories: vec![category("Two", 0), category("Three", 3)], ..Default::default() };
+    put(&app, "2.tachibk", &file(&[second], &others));
+    assert_eq!(finished(&app, "restore", json!({ "file": "2.tachibk" }))["added"], 0);
+
+    let (all, others) = made(&app);
+    let m = &all[0];
+    assert_eq!((m.title.as_str(), m.reader_flags, m.favorite_at, m.memo.as_deref()), ("Ours", 5, Some(2000), Some(r#"{"b":1,"c":2,"a":1}"#)));
+    assert_eq!(others.categories.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["One", "Two", "Three"]);
+    assert_eq!((&m.categories, m.rest.as_slice()), (&vec![1], b"\xf2\x06\x04ours".as_slice()));
+    assert_eq!(m.history, [History { url: "a".into(), read_at: 900, duration: 60 }]);
+    let chapters: Vec<_> = m.chapters.iter().map(|c| (c.url.as_str(), c.name.as_str(), c.read, c.bookmark, c.last_page, c.fetched_at)).collect();
+    assert_eq!(chapters, [("a", "a", true, true, 3, 0), ("b", "b", false, false, 4, 5), ("ours", "ours", false, false, 0, 0),
+        ("theirs", "theirs", true, true, 0, 0)]);
+}
+
+fn large(manga: usize, chapters: usize) -> Vec<u8> {
+    let all: Vec<Manga> = (0..manga)
+        .map(|n| Manga {
+            url: format!("/{n}"),
+            title: format!("Title {n}"),
+            description: "Text ".repeat(60),
+            history: vec![History { url: "/c/0".into(), read_at: 5 + n as i64, duration: 1 }],
+            ..one((0..chapters).map(|c| Chapter { read: c % 2 == 0, order: c as i64, ..ch(&format!("/c/{c}")) }).collect())
+        })
+        .collect();
+    file(&all, &Others::default())
+}
+
+#[test]
+fn a_restore_that_is_stopped_in_the_middle() {
+    let bytes = large(500, 200);
+    let app = App::new("backup-whole");
+    put(&app, "large.tachibk", &bytes);
+    let started = Instant::now();
+    assert_eq!(finished(&app, "restore", json!({ "file": "large.tachibk" }))["added"], 500);
+    println!("500 manga with 200 chapters each restored in {:?}", started.elapsed());
+    let started = Instant::now();
+    assert_eq!(finished(&app, "make_backup", json!({}))["manga"], 500);
+    println!("and a backup of them made in {:?}", started.elapsed());
+    let (_, whole) = after(app);
+
+    for cancel in [true, false] {
+        let app = App::new(&format!("backup-stopped-{cancel}"));
+        put(&app, "large.tachibk", &bytes);
+        let id = app.core.request(&json!({ "request": "restore", "file": "large.tachibk" }).to_string());
+        let progress = app.wait(id);
+        assert_eq!(progress["event"], "progress", "{progress}");
+        assert_eq!(app.error("restore", json!({ "file": "large.tachibk" })), "busy");
+        if cancel {
+            app.core.cancel(id);
+            assert_eq!(app.ok("settings", json!({}))["event"], "settings", "the core goes on");
+        }
+        // Or the app is closed.
+        let (app, part) = after(app);
+        let count = part.lines().filter(|l| l.starts_with("manga ")).count();
+        assert!((25..500).contains(&count), "{count}");
+        assert_eq!(part.lines().filter(|l| l.starts_with("chapter ")).count(), count * 200, "no manga is there in part");
+        assert_eq!(finished(&app, "restore", json!({ "file": "large.tachibk" }))["added"], 500 - count);
+        assert_eq!(after(app).1, whole);
+    }
+}
+
+#[test]
+fn a_backup_that_is_cancelled_leaves_nothing() {
+    let app = App::new("backup-cancelled");
+    put(&app, "large.tachibk", &large(300, 100));
+    finished(&app, "restore", json!({ "file": "large.tachibk" }));
+    let id = app.core.request(&json!({ "request": "make_backup" }).to_string());
+    app.wait(id);
+    app.core.cancel(id);
+    let (app, _) = after(app);
+    assert_eq!(std::fs::read_dir(app.dir.join("backups")).unwrap().count(), 1);
+}
+
+#[test]
+fn what_is_refused_changes_nothing() {
+    let app = App::new("backup-refused");
+    put(&app, "cut.tachibk", &MIHON[..MIHON.len() - 9]);
+    put(&app, "old.tachibk", br#"{"version":2,"mangas":[]}"#);
+    std::fs::write(app.dir.join("outside.tachibk"), MIHON).unwrap();
+    let error = |file: Value| app.error("restore", json!({ "file": file }));
+    assert_eq!(error("cut.tachibk".into()), "not_a_backup");
+    assert_eq!(error("old.tachibk".into()), "old_backup");
+    for name in ["missing.tachibk", "../outside.tachibk", "", "."] {
+        assert_eq!(error(name.into()), "not_found", "{name}");
+    }
+    assert_eq!(error(Value::Null), "not_found");
+    assert_eq!(after(app).1, "");
+}

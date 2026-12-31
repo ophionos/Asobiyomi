@@ -1,7 +1,8 @@
 # Backups (0.3)
 
-Goal: a Mihon backup restores here, and one made here restores in Mihon. `crates/asobi-core/src/backup.rs` reads and writes the file; the
-library, the requests and the screen are issue #15.
+Goal: a Mihon backup restores here, and one made here restores in Mihon. `crates/asobi-core/src/backup.rs` reads and writes the file,
+`backups.rs` beside it has the requests, and `crates/asobi-db/src/backups.rs` what happens in the library. Not there yet (#15): the screen, and
+the settings of sources whose extension is installed.
 
 The file is a gzipped protobuf (`.tachibk`). Unzipped ones exist too, so look at the first bytes. Field numbers from Mihon 0.21.3, the
 newest release, read on 2026-12-31. "Later" is in its unreleased code of the day before:
@@ -41,7 +42,18 @@ As Mihon does it (`RestoreRepositoryImpl.kt`). It adds to what is there and neve
 - Memos are joined, ours wins.
 - Names of sources go to `source`, if we have none: without them, a missing extension has only a number.
 - 100 manga in one transaction. If that fails, one by one, and those that fail are named at the end.
-- App settings are not restored: they are Mihon's, not ours. They can hold passwords.
+- Stores are added unless we have one with the same address or key.
+- App settings are not restored: they are Mihon's, not ours. They can hold passwords. Nothing of them is kept.
+- Settings of sources are kept, not used yet. A manga that was only seen in a list here takes the backup's flags.
+- What we don't use (`rest`) goes to `manga_leftovers`, `chapter_leftovers` and `backup_leftovers`, unless there is some already. A chapter's
+  is dropped when the source changes the chapter's name, number or groups.
+- A restore that is cancelled keeps the parts that were done. Restoring again does the rest.
+
+## Making one
+
+The library, and what was read without being in it. A category's `order` is its place, counted from 0. The settings of a source are left out if
+its extension is installed, since they may have changed here. The file is written as `asobiyomi.new`, read back, and then gets its name, with
+the time in UTC. Both kinds are in `switch/asobiyomi/backups`.
 
 ## Testing
 

@@ -62,6 +62,8 @@ pub(crate) struct App {
     pub(crate) loads: Loads,
     pub(crate) downloads: Downloads,
     pub(crate) update: Update,
+    /// Held a second time while a backup is made or restored.
+    pub(crate) backup: Arc<()>,
     /// When to look again at what waits: a page to try once more, or the network.
     pub(crate) wake: Option<Instant>,
     /// For events that answer no request.
@@ -195,6 +197,7 @@ impl App {
             kept_lists: Vec::new(),
             downloads: Downloads::new(dir),
             update: Update::default(),
+            backup: Arc::default(),
             wake: None,
             news,
             headers: Arc::default(),
@@ -299,6 +302,7 @@ impl App {
                 let left = (self.extension_request(name, reply, &request))
                     .and_then(|reply| self.reading_request(name, reply, &request))
                     .and_then(|reply| self.category_request(name, reply, &request))
+                    .and_then(|reply| self.backup_request(name, reply, &request))
                     .and_then(|reply| self.download_request(name, reply, &request))
                     .and_then(|reply| self.update_request(name, reply, &request));
                 if let Some(reply) = left {

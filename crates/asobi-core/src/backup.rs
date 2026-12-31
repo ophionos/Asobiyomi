@@ -77,6 +77,18 @@ pub struct Others {
     pub rest: Vec<u8>,
 }
 
+impl Others {
+    /// As they are in the file, to be kept.
+    pub fn to_bytes(&self) -> Vec<u8> {
+        others_bytes(self)
+    }
+
+    /// `None` if [`Others::to_bytes`] didn't write this.
+    pub fn from_bytes(bytes: &[u8]) -> Option<Others> {
+        others(bytes)
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Category {
     pub name: String,

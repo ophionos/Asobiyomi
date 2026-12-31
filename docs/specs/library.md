@@ -22,6 +22,7 @@ SQLite, one file: `sdmc:/switch/asobiyomi/library.db`. The columns follow Mihon'
 | `download` | since 0.2: `chapter_id`, `state` (0 waits, 1 failed, 2 on the card), `place` (order), `file`, `bytes`, `pages`, `error` (JSON) |
 | `category` | since 0.3: `id`, `name`, `place` (the user's order), `flags` (Mihon's sorting of it, kept for backups) |
 | `manga_category` | since 0.3: `manga_id`, `category_id`. A manga in no category has no row; Mihon has a category 0 for those, we don't store one |
+| `manga_leftovers`, `chapter_leftovers`, `backup_leftovers` | since 0.3: what a backup had and we don't use, as it was in the file (docs/specs/backups.md) |
 | `history` | `id`, `manga_id`, `chapter_id` (unique), `read_at`, `read_duration` |
 | `source` | `id`, `name`, `language`: names for sources whose extension is gone |
 | `extension_store` | `index_url`, `name`, `badge_label`, `signing_key`, `contact_website`, `contact_discord`, `is_legacy`, `extension_list_url`, `icon_url` |

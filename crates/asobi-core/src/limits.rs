@@ -73,3 +73,6 @@ pub const LOCAL_PAGE: u64 = 64 * MB as u64;
 pub const LOCAL_ABOUT: u64 = MB as u64;
 /// The app's own file, unpacked. It has about 30 MB.
 pub const APP_FILE: u64 = 128 * MB as u64;
+/// A restore gives the core's thread so much at once. In between, it does other things.
+pub const RESTORE_MANGA: usize = 100;
+pub const RESTORE_CHAPTERS: usize = 5000;
