@@ -12,7 +12,7 @@ wait automatic backups: made
 press right
 # The row above Storage, counted from the end.
 repeat 40 press down
-repeat 5 press up
+repeat 6 press up
 sleep 500
 picture row
 press A
