@@ -1,4 +1,5 @@
 # The way of a new user: add a store, install, find a manga, keep it. Run by tools/test-screens.sh.
+# also for drafts
 wait screen library: 0
 sleep 600
 picture welcome

@@ -429,7 +429,7 @@ impl App {
                     let job = &mut self.loads.jobs[at];
                     (job.again, job.state) = (true, State::Waiting);
                 } else {
-                    log::line(&format!("page {} not shown: {} {}", job.index + 1, fail.code, fail.detail));
+                    log::line(&format!("page {} not shown: {} {}", job.index + 1, fail.code, log::named(&fail.detail)));
                     let job = self.loads.jobs.remove(at);
                     job.replies.iter().for_each(|r| r.fail(&fail));
                     if job.download {
@@ -551,7 +551,7 @@ impl Load {
             let (source, package) = (self.place.source, self.package.clone());
             self.back.run(move |app| {
                 if app.loads.whole.insert(source) {
-                    log::line(&format!("{package} loads its pages one by one"));
+                    log::line(&format!("{} loads its pages one by one", log::named(&package)));
                 }
             });
         }
