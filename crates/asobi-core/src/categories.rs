@@ -87,9 +87,12 @@ impl App {
         }
     }
 
-    /// The library, or only what is in the `category` a request names.
+    /// The library, or only what is in the `category` and from the `source` a request names.
     pub(crate) fn library_of(&mut self, r: &Value) -> Result<Vec<LibraryEntry>, Fail> {
         let mut all = self.library(|l| l.library())?;
+        if let Some(source) = r["source"].as_i64() {
+            all.retain(|e| e.manga.source == source);
+        }
         match r["category"].as_i64() {
             None => {}
             Some(0) => {

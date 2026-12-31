@@ -1,5 +1,14 @@
 {
   "title": "Move to another source",
+  "several": "Move manga to another source",
+  "choose_source": "Move manga from…",
+  "count": {
+    "one": "{} manga",
+    "other": "{} manga"
+  },
+  "gone": "Not installed",
+  "none": "Your library is empty",
+  "none_left": "None of your manga are from this source any more",
   "results": "Move to: “{}”",
   "search": "Search",
   "open": "Open this manga",

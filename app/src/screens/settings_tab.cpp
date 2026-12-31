@@ -12,6 +12,7 @@
 #include "categories.hpp"
 #include "diagnostics.hpp"
 #include "downloads.hpp"
+#include "extensions.hpp"
 #include "main_screen.hpp"
 #include "source.hpp"
 #include "stores.hpp"
@@ -273,6 +274,8 @@ SettingsTab::SettingsTab()
             });
         });
     }));
+
+    box->addView(cell("settings/delete_cookies"_i18n, "", [] { deleteCookies("settings/delete_cookies_question"_i18n); }));
 
     box->addView(heading("settings/about"_i18n));
     requests.send({ { "request", "ping" } }, [this](const Json& event) {

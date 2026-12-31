@@ -19,6 +19,8 @@
 | [libwebp](https://chromium.googlesource.com/webm/libwebp) 1.6.0 | downloaded by `app/suwayomi/images.cmake` | BSD-3-Clause | WebP images |
 | [libavif](https://github.com/AOMediaCodec/libavif) 1.4.2 | downloaded by `app/suwayomi/images.cmake` | BSD-2-Clause | AVIF images |
 | [dav1d](https://code.videolan.org/videolan/dav1d) 1.5.0 | from devkitPro | BSD-2-Clause | The pictures in AVIF files |
+| [libjxl](https://github.com/libjxl/libjxl) 0.13.0 | downloaded by `app/suwayomi/images.cmake` | BSD-3-Clause | JPEG XL images |
+| [Highway](https://github.com/google/highway) 1.2.0 | downloaded by `app/suwayomi/images.cmake` | Apache-2.0 or BSD-3-Clause | A part of the JPEG XL decoder |
 | [libjpeg-turbo](https://libjpeg-turbo.org) and [libpng](http://www.libpng.org) | from devkitPro | IJG, BSD-3-Clause, libpng | JPEG and PNG images |
 | [doctest](https://github.com/doctest/doctest) 2.4.12 | downloaded by the tests | MIT | C++ tests |
 | [libc](https://github.com/rust-lang/libc) 0.2.186 | downloaded by `switch/env.sh` | MIT or Apache-2.0 | C types |

@@ -9,6 +9,7 @@
 #include "../ui/keeping.hpp"
 #include "main_screen.hpp"
 #include "manga.hpp"
+#include "move.hpp"
 #include "source.hpp"
 
 using namespace brls::literals;
@@ -73,6 +74,7 @@ void BrowseTab::menu()
     if (!all.empty())
         choices.push_back({ "browse/choose_sources"_i18n, [this] { chooseSources(); } });
     choices.push_back({ "browse/languages"_i18n, [this] { chooseLanguages(requests, [this] { refresh(); }); } });
+    choices.push_back({ "moving/several"_i18n, [] { Screen::open(new MoveSourcesScreen()); } });
     popups::menu("browse/more"_i18n, choices);
 }
 

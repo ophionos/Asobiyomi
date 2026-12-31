@@ -140,7 +140,8 @@ static std::string timeDecoding(const std::string& path, const std::string& name
 
 std::vector<std::string> timeDecoding()
 {
-    return { timeDecoding(BRLS_ASSET("test-page.jpg"), "JPEG"), timeDecoding(BRLS_ASSET("test-page.avif"), "AVIF") };
+    return { timeDecoding(BRLS_ASSET("test-page.jpg"), "JPEG"), timeDecoding(BRLS_ASSET("test-page.avif"), "AVIF"),
+        timeDecoding(BRLS_ASSET("test-page.jxl"), "JPEG XL") };
 }
 
 } // namespace images
