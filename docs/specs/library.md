@@ -20,12 +20,14 @@ SQLite, one file: `sdmc:/switch/asobiyomi/library.db`. The columns follow Mihon'
 | `manga` | `id`, `source_id`, `remote_url`, `remote_title`, `remote_author`, `remote_artist`, `remote_description`, `remote_genre`, `remote_status`, `remote_cover`, `remote_update_strategy`, `remote_memo`, `user_favorite_at`, `user_reader_flags`, `user_chapter_flags`, `state_initialized`, `state_chapters`, `state_unread`, `state_asked_at` (since 0.2) |
 | `chapter` | `id`, `manga_id`, `remote_url`, `remote_name`, `remote_scanlators`, `remote_number`, `remote_date_upload`, `remote_order`, `remote_memo`, `user_read`, `user_bookmark`, `user_last_page_read`, `state_date_fetch`, `state_new_at` (since 0.2: when it was found as a new one, until the list of new chapters is emptied) |
 | `download` | since 0.2: `chapter_id`, `state` (0 waits, 1 failed, 2 on the card), `place` (order), `file`, `bytes`, `pages`, `error` (JSON) |
+| `category` | since 0.3: `id`, `name`, `place` (the user's order), `flags` (Mihon's sorting of it, kept for backups) |
+| `manga_category` | since 0.3: `manga_id`, `category_id`. A manga in no category has no row; Mihon has a category 0 for those, we don't store one |
 | `history` | `id`, `manga_id`, `chapter_id` (unique), `read_at`, `read_duration` |
 | `source` | `id`, `name`, `language`: names for sources whose extension is gone |
 | `extension_store` | `index_url`, `name`, `badge_label`, `signing_key`, `contact_website`, `contact_discord`, `is_legacy`, `extension_list_url`, `icon_url` |
 | `extension` | ours: `package`, `name`, `version_code`, `version_name`, `lib_version`, `store_url`, `signing_key`, `file`, `sources` (JSON), `user_preferences` (JSON) |
 
-Categories (#14) add `category` and `manga_category`; tracking (#18) adds `manga_track`. Mihon has more `remote_` columns (rating, banner,
+Tracking (#18) adds `manga_track`. Mihon has more `remote_` columns (rating, banner,
 links and others). Add them when a screen shows them; until then a backup import keeps what we can't store in
 `backup_leftovers`, so an export gives it back.
 

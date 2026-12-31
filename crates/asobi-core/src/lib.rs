@@ -11,12 +11,13 @@
 //! | `settings`; `set` with `values` | `settings` with `settings`; `done` |
 //! | `space`; `clear_cache` | `space` with bytes of `covers` and `pages`; `done` |
 //!
-//! extensions.rs, reading.rs, downloads.rs and updates.rs list the rest.
+//! extensions.rs, reading.rs, categories.rs, downloads.rs and updates.rs list the rest.
 //!
 //! Any request can end in `error` with a code in `error`, and sometimes `detail`: words from an extension or a site. Codes:
 //! `bad_request`, `unknown_request`, `busy`, `cancelled`, `no_thread`, `storage`, `no_library`, `not_found`; from the network
 //! `offline`, `no_such_site`, `certificate`, `clock`, `timeout`, `connection`, `too_large`, `bad_address`, `http` (`detail` is
-//! the status) and `browser`; from extensions `source`, `memory`, `not_installed`, `extension_broken`; and those in extensions.rs.
+//! the status) and `browser`; from extensions `source`, `memory`, `not_installed`, `extension_broken`; and those in extensions.rs and
+//! categories.rs.
 //!
 //! An event with `bytes` comes with that many bytes of data, which [`Core::take_bytes`] hands over. Events with id 0 come from the
 //! core itself: `autorun` with `run` (docs/TESTING.md), `downloads` (downloads.rs)
@@ -26,6 +27,7 @@ mod app;
 pub mod app_update;
 pub mod backup;
 mod cache;
+mod categories;
 mod chapter_file;
 mod chapter_names;
 mod diagnostics;
