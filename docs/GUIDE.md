@@ -40,6 +40,11 @@ The app picks pages or a strip by the shape of the pages. The reading settings c
 
 More is under **−**: go to a page, show two pages side by side, cut off empty borders, or make the screen darker than the console allows.
 
+## How manga are shown
+
+**− > View** in the library, or in a source: a compact grid with the title on the cover, a comfortable grid with the title below it, or a
+list. The library has its own choice, and all sources share another. Both stay after a restart.
+
 ## New chapters
 
 **New > X** asks the sources of all manga in your library. What they found is in the same list, newest first. A setting does this at each

@@ -1,4 +1,4 @@
-// The app's lists: rows under each other, or covers in a grid. Only what is on screen has views, so length doesn't matter.
+// The app's lists: rows under each other, or manga as covers or rows. Only what is on screen has views, so length doesn't matter.
 #pragma once
 
 #include <functional>
@@ -11,11 +11,11 @@ struct Item
 {
     std::string title;
     std::string subtitle {}; // rows only
-    std::string detail {};   // rows: at the right end; covers: a small tag on the picture
+    std::string detail {};   // rows: at the right end; manga: a small tag
     std::string picture {};  // a name from images.hpp
     std::string mark {};     // rows: small pictures before the detail
     bool chosen   = false;   // rows: one of several that were picked
-    int badge     = 0;       // covers: a number on the picture
+    int badge     = 0;       // manga: a number in a tag
     bool dim      = false;   // finished, or not to be used
     bool heading  = false;   // rows only: a title above others. It can't be chosen
 };
@@ -28,11 +28,17 @@ class List : public snx::ui::CoverGrid, private snx::ui::GridSource
         Rows,
         RowsWithIcons,  // square
         RowsWithCovers,
-        Covers
+        // Manga, in one of the ways that the user can choose (views.hpp).
+        CompactGrid,     // the title on the cover
+        ComfortableGrid, // the title below it
+        MangaRows
     };
 
     explicit List(Shape shape);
     ~List() override;
+
+    // From one of the ways to show manga to another. The focus stays on its item.
+    void reshape(Shape shape);
 
     // Shows other items, from the top or from where it was.
     void set(std::vector<Item> items, bool stay = false);
@@ -55,6 +61,7 @@ class List : public snx::ui::CoverGrid, private snx::ui::GridSource
     std::function<void()> onEnd;
 
   private:
+    bool showsManga() const { return shape >= CompactGrid; }
     size_t count() const override { return items.size(); }
     snx::ui::GridCell* makeCell() override;
     void bind(snx::ui::GridCell& cell, size_t index) override;

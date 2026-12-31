@@ -196,3 +196,7 @@ chapter gets its name. One chapter is fetched at a time, its pages several at on
 space that was allowed is used up (5 GB unless chosen), downloads stop and say so: nothing that was downloaded is ever removed by
 itself, unless the setting for chapters that were read is on. The pictures are stored without compression, so the holes known in `zip` (D38) still
 don't concern us. While something is fetched, the console doesn't fall asleep by itself.
+
+**D49. Two settings for how manga are shown, as in Mihon.** (2026-12-31) Compact grid, comfortable grid or list: one choice for the library, one
+shared by all sources. Mihon keeps them apart too. It starts with the compact grid; we start with the comfortable one, which was the only
+one until now, so an update changes nobody's screen. The search in all sources keeps its rows, because Mihon gives no choice there either.

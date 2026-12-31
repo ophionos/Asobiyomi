@@ -4,6 +4,7 @@
 
 #include "../images.hpp"
 #include "../settings.hpp"
+#include "../ui/views.hpp"
 #include "filters.hpp"
 #include "manga.hpp"
 #include "source_settings.hpp"
@@ -23,7 +24,7 @@ SourceScreen::SourceScreen(const Json& source, const std::string& query)
 
 brls::View* SourceScreen::content()
 {
-    list = new List(List::Covers);
+    list = new List(views::saved(views::SOURCES));
     list->onSelect = [this](size_t index) { Screen::open(new MangaScreen(ids[index])); };
     list->onEnd    = [this] {
         if (more && !loading)
@@ -201,7 +202,7 @@ void SourceScreen::show(const Json& event)
         page++;
         // A page with nothing new ends the list, or it would never stop.
         more = event.value("more", false) && seen.size() > before;
-        core::log("screen source: " + std::to_string(ids.size()) + " after page " + std::to_string(page) + core::memory());
+        core::log("screen source: " + std::to_string(ids.size()) + " after page " + std::to_string(page) + ", " + views::name(views::SOURCES) + core::memory());
         // All of this page is hidden, and nobody can scroll to the next one.
         if (more && ids.size() == shown)
             return load();
@@ -267,6 +268,7 @@ void SourceScreen::menu()
                                start(mode);
                            } });
     choices.push_back({ "source/reload"_i18n, [this] { start(mode, true); } });
+    choices.push_back({ "views/title"_i18n, [this] { views::choose(views::SOURCES, list); } });
     popups::menu(title, choices);
 }
 
