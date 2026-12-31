@@ -51,6 +51,7 @@ emulator, and `EMULATOR_SCRIPTS` chooses some. `app/src/script.hpp` lists the st
 | `# offline`, `# slow` | No network, or 5 seconds for each answer |
 | `# not in the log: words` | The run fails if they are in `log.txt`. One line for each. Only checked on a PC |
 | `# backup-look 300` | The app looks after 300 ms, and again and again, whether an automatic backup is due, not after a minute |
+| `# mihon backup` | The invented backup that Mihon made is on the card |
 | `# library 1000` | So many invented manga in the library |
 | `# from 0.1` | A library as version 0.1 left it |
 | `# only on a PC` | The emulator skips it: it passes no mouse on, so touch is tried on the PC only |

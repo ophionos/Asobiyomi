@@ -3,7 +3,7 @@
 # makes each answer take 5 seconds ("# slow 300": 300 ms), "# backup-look 300" makes an automatic backup so soon, "# library 1000" fills the library, "# behind 2" adds every manga that was
 # opened to the library and takes its two newest chapters away, "# weekly" adds them too and lets their chapters come once a week, "# nothing kept" removes the pages that other scripts
 # left, "# from 0.1" puts a library of version 0.1 there, "# crashed" and "# crashed often" pretend that the last run or runs did, "# awkward" puts awkward
-# content on the test site, "# big" very much of it, "# newer" newer extensions in the store. Used by test-screens.sh and run-emulator.sh.
+# content on the test site, "# big" very much of it, "# newer" newer extensions in the store, "# mihon backup" puts the invented one from Mihon among the backups. Used by test-screens.sh and run-emulator.sh.
 # Usage: tools/prepare-script.sh script folder
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -23,6 +23,7 @@ if grep -q '^# big' "$1"; then python3 tools/make-big-site.py "$2/test-sites"; f
 if grep -q '^# newer' "$1"; then
     sed -i -E 's/"code":[0-9]+/"code":999999999/g' "$2/test-sites/index.min.json"
 fi
+if grep -q '^# mihon backup$' "$1"; then mkdir -p "$2/backups" && cp crates/asobi-core/tests/backup/mihon.tachibk "$2/backups/"; fi
 if grep -q '^# crashed$' "$1"; then echo "an invented report" > "$2/crash.txt"; fi
 if grep -q '^# crashed often' "$1"; then echo 2 > "$2/running"; fi
 count="$(sed -n 's/^# library //p' "$1")"

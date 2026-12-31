@@ -1,0 +1,41 @@
+# after 02-reading: a backup of Mihon is restored, then one is made here, and both are in the list.
+# mihon backup
+wait screen library: 1
+repeat 5 press down
+wait screen settings
+press right
+# The row above how often, counted from the end.
+repeat 50 press down
+repeat 6 press up
+sleep 500
+picture row
+press A
+wait screen backups: 1
+sleep 500
+picture one
+press A
+wait screen backup: 4 manga, 2 extensions missing
+sleep 800
+picture what-is-in-it
+press A
+wait restored: 4 manga, 4 new, 0 failed
+sleep 800
+picture restored
+# A on the first row now does nothing.
+press A
+sleep 300
+never restored
+press B
+sleep 500
+press X
+wait backups: made
+wait screen backups: 2
+sleep 800
+picture two
+press B
+press left
+repeat 5 press up
+wait screen library: 4
+sleep 800
+picture library
+quit

@@ -8,6 +8,7 @@
 #include "../incognito.hpp"
 #include "../look.hpp"
 #include "../settings.hpp"
+#include "backups.hpp"
 #include "diagnostics.hpp"
 #include "downloads.hpp"
 #include "main_screen.hpp"
@@ -248,6 +249,7 @@ SettingsTab::SettingsTab()
     box->addView(toggle("dates_by_name", true));
 
     box->addView(heading("settings/backups"_i18n));
+    box->addView(cell("backups/open"_i18n, "", [] { Screen::open(new BackupsScreen()); }));
     box->addView(number("backup_hours", { 0, 6, 12, 24, 48, 168 }, 12, [](int hours) { return brls::getStr("settings/backup_every/" + std::to_string(hours)); }));
     box->addView(backups = note(""));
 
