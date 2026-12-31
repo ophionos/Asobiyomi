@@ -42,9 +42,9 @@ the engine would change (D3).
 
 ## Stage 3: daily use (0.2 to 0.5)
 
-- Downloads and offline reading
-- Library updates and categories
-- Import and export of Mihon backups
+- 0.2: downloads and offline reading, library updates, faster big lists ([what is still open](specs/version-0.2.md))
+- 0.3: categories, and import and export of Mihon backups
+- After that: local files, animated pages
 
 ## Stage 4: close to Mihon (1.0)
 

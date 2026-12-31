@@ -45,16 +45,27 @@ Status: `todo`, `doing`, `done`, `blocked`. `tools/check-docs.py` compares this 
 
 A good order: W201, W202, W204, W205, W203, W208, W210, W206, W207, W217, W209, W211, W212, W214, W213, W215, W219, W220, W221, W222, W223, W224, W225, W226, W227, W218, W216.
 
+## Stage 3: daily use, first part (0.2)
+
+What the owner still has to decide: [specs/version-0.2.md](specs/version-0.2.md).
+
+| Item | Title | Needs | Size | Status |
+|---|---|---|---|---|
+| [W300](work/W300-refinements-of-the-screens.md) | Refinements of the screens | - | M | todo |
+| [W301](work/W301-downloads-to-the-sd-card.md) | Downloads to the SD card | - | L | todo |
+| [W302](work/W302-reading-without-a-network.md) | Reading without a network | W301 | M | todo |
+| [W303](work/W303-library-updates.md) | Library updates, and the list of new chapters | - | L | todo |
+| [W308](work/W308-big-lists-open-faster.md) | Big lists open faster | - | M | todo |
+| [W309](work/W309-try-it-on-a-switch-and-release-0-2.md) | Try it on a Switch, and release 0.2 | W300, W301, W302, W303, W308 | M | todo |
+
+A good order: W308, W301, W302, W303, W300, W309.
+
 ## Later stages
 
 Outlines only. Write the item's file when its stage begins: what we learn before then will change it.
 
 | Item | Title | Stage |
 |---|---|---|
-| W300 | Refinements of the screens, from the use of 0.1 (D36) | 3 |
-| W301 | Downloads to the SD card, with a space limit | 3 |
-| W302 | Reading without a network | 3 |
-| W303 | Library updates, and the list of new chapters | 3 |
 | W304 | Categories | 3 |
 | W305 | Import and export of Mihon backups (docs/specs/backups.md) | 3 |
 | W306 | Local files: CBZ and folders | 3 |
