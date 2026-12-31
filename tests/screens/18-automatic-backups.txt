@@ -1,0 +1,25 @@
+# after 02-reading: the app makes a backup by itself, and Settings says so and offers how often.
+# backup-look 300
+wait screen library: 1
+sleep 1500
+press down
+press down
+press down
+press down
+press down
+wait screen settings
+wait automatic backups: made
+press right
+# The row above Storage, counted from the end.
+repeat 40 press down
+repeat 6 press up
+sleep 500
+picture row
+press A
+sleep 800
+picture how-often
+press down
+press A
+sleep 800
+picture every-day
+quit
