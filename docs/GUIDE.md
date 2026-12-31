@@ -22,7 +22,8 @@ Nothing in the list? Under **−** choose the languages you read.
 ## Buttons
 
 The bar at the bottom shows what each button does. B goes back, + closes the app, − opens more. By touch, tap the same things. In a long
-list, ZL and ZR go a screenful up or down.
+list, ZL and ZR go a screenful up or down. In a manga, L or R puts the oldest or the newest chapter on top; the line above the chapters says
+which. The app remembers it for each manga.
 
 While reading:
 

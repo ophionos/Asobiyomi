@@ -10,7 +10,7 @@ B always goes back, + quits, - opens the screen's menu. The bottom bar shows wha
 | History | Last read first, grouped by day | A continue, X remove |
 | Browse | Installed sources, by language | A open, X search all, Y pin |
 | Source | Popular, Latest, Search with filters | A open, X search, Y filter, L and R switch list |
-| Manga | Cover, details, chapters | A read, X library, Y one or several chapters, − download, sort, filter |
+| Manga | Cover, details, chapters | A read, X library, Y one or several chapters, L or R turn their order, − download, sort, filter |
 | Downloads | What waits, and what is on the card | A what to do with it, X stop and go on, − all of them |
 | Reader | One page, two pages, or a long strip | L and R turn, ZL and ZR zoom, Y rotate |
 | Extensions | Installed, updates, available | A install or update, X remove |
