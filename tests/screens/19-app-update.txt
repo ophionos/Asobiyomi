@@ -1,0 +1,30 @@
+# after 02-reading: the app finds a newer version of itself, fetches it, and has it in place when it has closed.
+# release 99.1.0
+# slow 3000
+wait screen library: 1
+repeat 5 press down
+wait screen settings
+press right
+# The last rows: version, new version, credits, notices.
+repeat 60 press down
+sleep 500
+repeat 2 press up
+sleep 500
+picture row
+press A
+wait screen app update: 99.1.0
+sleep 500
+picture offer
+repeat 4 press down
+picture notes
+repeat 4 press up
+press A
+sleep 3600
+picture progress
+wait screen app update: ready
+sleep 500
+picture ready
+press B
+sleep 800
+picture back
+quit

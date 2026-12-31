@@ -12,13 +12,13 @@
 //! | `incognito`, perhaps with `on`: `progress` writes nothing, and the log has no names | `incognito` with `on` |
 //! | `space`; `clear_cache` | `space` with bytes of `covers` and `pages`; `done` |
 //!
-//! extensions.rs, reading.rs, categories.rs, backups.rs, downloads.rs and updates.rs list the rest.
+//! extensions.rs, reading.rs, categories.rs, backups.rs, downloads.rs, updates.rs and own_file.rs list the rest.
 //!
 //! Any request can end in `error` with a code in `error`, and sometimes `detail`: words from an extension or a site. Codes:
 //! `bad_request`, `unknown_request`, `busy`, `cancelled`, `no_thread`, `storage`, `no_library`, `not_found`, `not_a_backup`, `old_backup`; from the network
 //! `offline`, `no_such_site`, `certificate`, `clock`, `timeout`, `connection`, `too_large`, `bad_address`, `http` (`detail` is
-//! the status) and `browser`; from extensions `source`, `memory`, `not_installed`, `extension_broken`; and those in extensions.rs and
-//! categories.rs.
+//! the status) and `browser`; from extensions `source`, `memory`, `not_installed`, `extension_broken`; and those in extensions.rs,
+//! categories.rs and own_file.rs.
 //!
 //! An event with `bytes` comes with that many bytes of data, which [`Core::take_bytes`] hands over. Events with id 0 come from the
 //! core itself: `autorun` with `run` (docs/TESTING.md), `downloads` (downloads.rs)
@@ -44,6 +44,7 @@ pub mod local;
 pub mod log;
 mod missing;
 mod network;
+mod own_file;
 mod page_loads;
 mod pool;
 mod proto;
@@ -57,7 +58,7 @@ mod workers;
 use app::Message;
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -78,11 +79,15 @@ pub struct Platform {
     pub memory_total: fn() -> usize,
     /// Whether there is an internet connection, where the system says so.
     pub online: Option<fn() -> bool>,
+    /// The program's own file, where the app can replace it.
+    pub own_file: fn() -> Option<PathBuf>,
+    /// Bytes that are free where the app writes, if the system says so.
+    pub free_space: fn() -> Option<u64>,
 }
 
 impl Default for Platform {
     fn default() -> Self {
-        Platform { name: "PC", memory_used: || 0, memory_total: || 0, online: None }
+        Platform { name: "PC", memory_used: || 0, memory_total: || 0, online: None, own_file: || None, free_space: || None }
     }
 }
 

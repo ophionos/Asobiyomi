@@ -9,6 +9,7 @@
 # EMULATOR_RUN=gives-up makes the app give up in two ways, and expects a crash report of both
 # EMULATOR_RUN=network runs the extensions over real HTTPS, against a server on this machine with made-up answers
 # EMULATOR_RUN=screens walks through the screens as tests/screens/*.txt say, with an invented store and invented sites
+# EMULATOR_RUN=update  the app replaces itself by an invented release, once to the end, and is killed at each step
 # EMULATOR_RUN=live    the same on the four real sites. By hand only: they are other people's servers
 #
 # It proves that the app starts and draws, that the extensions run on the Switch's processor code, that files work and that
@@ -42,7 +43,7 @@ if [ "$MODE" = tests ]; then
     echo tests > "$CARD/autorun"
 elif [ "$MODE" = kills ]; then
     echo writes > "$CARD/autorun"
-elif [ "$MODE" = screens ]; then
+elif [ "$MODE" = screens ] || [ "$MODE" = update ]; then
     cargo run -q --release --locked -p asobi-core --example make-test-store -- fixtures "$CARD/test-sites"
 elif [ "$MODE" = live ]; then
     cp fixtures/*"${EMULATOR_ONLY:-}"*.apk "$CARD/extensions/"
@@ -67,12 +68,26 @@ elif [ "$MODE" = network ]; then
     echo "{\"proxy\": \"http://127.0.0.1:$(cat "$PROXY.port")\", \"certificates\": \"ca.pem\"}" > "$CARD/network.json"
 fi
 
+if [ "$MODE" = update ]; then
+    # The app is on the card, as on a console. The release is the same program with another number of the same length.
+    OWN="$CARD/../asobiyomi.nro"
+    cp "$NRO" "$OWN" && NRO="$(realpath "$OWN")"
+    cp "$NRO" "$WORK/old.nro"
+    old="$(sed -n 's/^version = "\(.*\)"/\1/p' crates/asobi-core/Cargo.toml | head -1)"
+    NEW="$(tr 0-9 9 <<< "$old")"
+    python3 -c 'import sys; a, b, old, new = sys.argv[1:]; open(b, "wb").write(open(a, "rb").read().replace(old.encode(), new.encode()))' \
+        "$NRO" "$WORK/new.nro" "$old" "$NEW"
+    python3 tools/make-release.py "$CARD/test-sites" "$NEW" "$WORK/new.nro"
+    # The emulator doesn't tell an app which file it is. The console does.
+    echo sdmc:/switch/asobiyomi.nro > "$CARD/test-sites/own-file"
+fi
+
 # Ryubing refuses to run as root, which is what cloud machines and containers often are: then an ordinary user runs it.
 AS_USER=()
 if [ "$(id -u)" = 0 ]; then
     id asobi-emulator >/dev/null 2>&1 || useradd --system --create-home asobi-emulator
     # Its own copy: the user may not be able to read the repository.
-    cp "$NRO" "$WORK/app.nro" && NRO="$WORK/app.nro"
+    [ "$MODE" = update ] || { cp "$NRO" "$WORK/app.nro" && NRO="$WORK/app.nro"; }
     chown -R asobi-emulator "$WORK"
     AS_USER=(setpriv --reuid=asobi-emulator --regid=asobi-emulator --clear-groups env HOME=/home/asobi-emulator)
 fi
@@ -171,6 +186,77 @@ elif [ "$MODE" = gives-up ]; then
         RUN=
         [ ! -f "$CARD/crash.txt" ] || mv "$CARD/crash.txt" "$CARD/crash-$how.txt"
     done
+elif [ "$MODE" = update ]; then
+    # What is on the card, as one word: the app, the version before, and the new one that waits.
+    state() {
+        local all= name
+        for name in asobiyomi.nro asobiyomi-before-update.nro asobiyomi.nro.new; do
+            if [ ! -f "$CARD/../$name" ]; then all+=-; elif cmp -s "$CARD/../$name" "$WORK/old.nro"; then all+=o
+            elif cmp -s "$CARD/../$name" "$WORK/new.nro"; then all+=n; else all+=X; fi
+        done
+        echo "$all"
+    }
+    start_app() {
+        rm -f "$CARD/log.txt"
+        "${AS_USER[@]}" "$EMULATOR" --no-gui --memory-manager-mode SoftwarePageTable "$(realpath "$CARD/..")/$1" > "$WORK/emulator.log" 2>&1 &
+        RUN=$!
+    }
+    kill_app() { kill -KILL $RUN 2>/dev/null || true; wait $RUN 2>/dev/null || true; RUN=; cat "$CARD/log.txt" >> "$WORK/update.txt"; }
+    # Waits until a command says so.
+    until_so() {
+        local end=$((SECONDS + 120))
+        until "$@"; do
+            { [ $SECONDS -lt $end ] && kill -0 $RUN 2>/dev/null; } || { echo "WRONG waited in vain: $*, the card has $(state)"; tail -20 "$CARD/log.txt"; return 1; }
+            sleep 0.1
+        done
+    }
+    logged() { [ "$(said "$1")" -gt 0 ]; }
+    has() { [ "$(state)" = "$1" ]; }
+    rm -f "$WORK/update.txt"
+    wrong=0
+    # Where it is killed: a line in the log, or what is on the card. "end" is an update that nobody disturbs.
+    for at in end fetching ready closing half done; do
+        rm -f "$CARD"/../asobiyomi*.nro* && cp "$WORK/old.nro" "$CARD/../asobiyomi.nro"
+        echo sdmc:/switch/asobiyomi.nro > "$CARD/test-sites/own-file"
+        rm -f "$CARD/test-sites/slow" "$CARD/test-sites/slow-replacing"
+        [ $at != fetching ] || echo 6000 > "$CARD/test-sites/slow"
+        case $at in closing|half|done) touch "$CARD/test-sites/slow-replacing" ;; esac
+        printf '%s\n' "wait screen library" "repeat 5 press down" "wait screen settings" "press right" "repeat 60 press down" "sleep 500" \
+            "repeat 2 press up" "sleep 300" "press A" "wait screen app update: $NEW" "sleep 500" "press A" "wait screen app update: ready" \
+            "sleep 3000" "press A" > "$CARD/script"
+        chmod -R a+rwX "$CARD/.."
+        start_app asobiyomi.nro
+        case $at in
+            end) until_so logged '^core stopped' && has no- || wrong=1 ;;
+            # The checksums take 6 seconds, and then the app itself.
+            fetching) until_so logged '^the newest version' && sleep 9 && has o-- && ! logged 'error|ready' || wrong=1 ;;
+            ready) until_so logged '^screen app update: ready' && has o-n || wrong=1 ;;
+            closing) until_so logged '^interface closed' && sleep 1 && has o-n || wrong=1 ;;
+            half) until_so has -on || wrong=1 ;;
+            done) until_so has no- || wrong=1 ;;
+        esac
+        kill_app
+        left="$(state)"
+        # What the Homebrew Menu would show.
+        next=asobiyomi.nro ; [ -f "$CARD/../$next" ] || next=asobiyomi-before-update.nro
+        rm -f "$CARD/script"
+        echo "sdmc:/switch/$next" > "$CARD/test-sites/own-file"
+        start_app $next
+        until_so logged '^interface ready' || wrong=1
+        # The other places with the number may be part of an instruction, where new.nro still has the old one.
+        says="$(sed -nE 's/^Asobiyomi ([0-9.]+) on .*/\1/p' "$CARD/log.txt" | head -1)"
+        if [ $next = asobiyomi.nro ] && [ "${left:1:1}" = o ]; then until_so has n-- || wrong=1; fi
+        kill_app
+        now="$(state)"
+        case "$at $next $says $now" in
+            "end asobiyomi.nro $NEW n--"|"done asobiyomi.nro $NEW n--"|"half asobiyomi-before-update.nro $old no-") word="ok   " ;;
+            "fetching asobiyomi.nro $old o--"|"ready asobiyomi.nro $old o--"|"closing asobiyomi.nro $old o--") word="ok   " ;;
+            *) word=WRONG wrong=1 ;;
+        esac
+        echo "$word stopped at \"$at\": the card had $left, $next started as $says, and then it had $now"
+    done
+    ! grep -E 'PANIC|FAILED' "$WORK/update.txt" || wrong=1
+    exit $wrong
 elif [ "$MODE" = starts ]; then
     for i in $(seq "${EMULATOR_STARTS:-20}"); do
         run_once start-$i yes

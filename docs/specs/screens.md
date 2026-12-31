@@ -16,7 +16,7 @@ B always goes back, + asks whether to close the app, - opens the screen's menu. 
 | Reader | One page, two pages, or a long strip | L and R turn, ZL and ZR zoom, Y rotate. A opens the menu: L and R another chapter, left and right the page slider, X bookmark |
 | Extensions | Installed, updates, available | A install or update, X search, Y remove |
 | Source settings | What the extension offers | as the extension defines |
-| Settings | Stores, reader, storage, about | A change |
+| Settings | Stores, reader, storage, about, a new version of the app | A change |
 
 X searches on every tab that can search, and never removes anything.
 
