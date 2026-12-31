@@ -15,7 +15,7 @@ From the Album it starts too, but gets little memory and may close by itself. Th
 1. **Extensions > − > Stores > Add**: type the address of an extension store. Use only one that you trust: its extensions run in the
    app, and they see what you type into their settings.
 2. **Extensions**: press A on an extension to install it. The app installs it only if the store's key signed it.
-3. **Browse**: open a source, then a manga. **X** puts it in your library.
+3. **Browse**: open a source, then a manga. **X** puts it in your library. In a source's list, **− > Add to library** does it at once.
 
 Nothing in the list? Under **−** choose the languages you read.
 
@@ -45,6 +45,11 @@ More is under **−**: go to a page, show two pages side by side, cut off empty 
 
 **− > View** in the library, or in a source: a compact grid with the title on the cover, a comfortable grid with the title below it, or a
 list. The library has its own choice, and all sources share another. Both stay after a restart.
+
+## Finding manga
+
+**Browse > −** hides a source that you don't need, and "Shown sources" there brings it back. In a search in all sources, **−** limits it to
+the pinned ones, or hides those without results. On a manga's page, choose the author or the genres to search the source for them.
 
 ## Finding something in the library
 
