@@ -3,6 +3,7 @@
 // The rest is in app/src/ui/notifications.cpp.
 #pragma once
 
+#include <algorithm>
 #include <borealis/core/box.hpp>
 #include <borealis/core/time.hpp>
 #include <deque>
@@ -14,7 +15,11 @@ namespace brls
 class NotificationManager : public Box
 {
   public:
-    NotificationManager() { this->setFocusable(false); }
+    NotificationManager()
+    {
+        the = this;
+        this->setFocusable(false);
+    }
 
     void notify(const std::string& text)
     {
@@ -26,7 +31,17 @@ class NotificationManager : public Box
     // One message at a time, in a rounded box above the bottom bar.
     void frame(FrameContext* ctx) override;
 
+    // What it said is no longer so.
+    static void withdraw(const std::string& text)
+    {
+        auto& waiting = the->waiting;
+        if (!waiting.empty() && waiting.front() == text)
+            the->since = 0;
+        waiting.erase(std::remove(waiting.begin(), waiting.end(), text), waiting.end());
+    }
+
   private:
+    inline static NotificationManager* the = nullptr;
     std::deque<std::string> waiting;
     Time since = 0;
 };

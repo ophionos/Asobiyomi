@@ -3,6 +3,7 @@
 #include <unordered_map>
 #include <unordered_set>
 
+#include "../ui/moving.hpp"
 #include "screen.hpp"
 
 // One source: what is popular, what is new, and a search.
@@ -10,7 +11,8 @@ class SourceScreen : public Screen
 {
   public:
     // As in the answer to the request `sources`. With a query it starts with a search. A genre is looked for in the source's filters first.
-    explicit SourceScreen(const Json& source, const std::string& query = "", bool genre = false);
+    // With a plan, what is chosen is where a manga moves to.
+    explicit SourceScreen(const Json& source, const std::string& query = "", bool genre = false, const moving::Plans& plan = nullptr);
     brls::View* content() override;
     void onContentAvailable() override;
     void onResume() override;
@@ -39,6 +41,7 @@ class SourceScreen : public Screen
 
     Json source;
     std::string query;
+    moving::Plans plan;
     std::string byGenre; // the genre that the filters stand for, if they came from a manga's page
     Json filters = Json::array(); // as changed by the user
     Mode mode;
