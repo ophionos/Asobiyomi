@@ -176,6 +176,8 @@ elif [ "$MODE" = screens ]; then
     taken=0 pictures=0
     for script in $EMULATOR_SCRIPTS; do
         tools/prepare-script.sh "$script" "$CARD" && chmod -R a+rwX "$CARD"
+        # How long an answer keeps the interface busy says nothing here: an empty one takes up to 0.4 s.
+        sed -i '/^never steps of an answer/d' "$CARD/script"
         run_once "$(basename "$script" .txt)" no
     done
 else

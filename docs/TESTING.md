@@ -101,7 +101,7 @@ contacted. `EMULATOR_RUN` chooses something else:
 | `kills` | Kills the app at a random moment while it changes a database, 200 times, and checks the database each time | 25 min |
 | `gives-up` | Makes the app give up in two ways, one of them without memory, and expects a crash report of both | 1 min |
 | `network` | The four extensions over real HTTPS, against `tools/test-proxy.py` on the same machine. One accepts only TLS 1.3, one has a wrong certificate | 1 min |
-| `screens` | Walks through every screen (`tests/screens`) and takes pictures | 9 min |
+| `screens` | Walks through every screen (`tests/screens`) and takes pictures. Times of frames are only checked on a PC | 20 min |
 | `live` | The four extensions on their real sites. By hand only: they are other people's servers | 1 min |
 
 - On GitHub: put `[emulator]` in a commit message, `[kills]` or `[live]` for those. It takes the newest `asobiyomi.nro` of the branch, so build that first

@@ -54,6 +54,13 @@ jobs:
         run: |
           mkdir -p .emulator-starts && cp -r .emulator/app .emulator-starts/
           EMULATOR_DIR="$PWD/.emulator-starts" tools/run-emulator.sh built/asobiyomi.nro built/asobiyomi.elf
+      - name: A walk through all screens
+        if: success() || failure()
+        env:
+          EMULATOR_RUN: screens
+        run: |
+          mkdir -p .emulator-screens && cp -r .emulator/app .emulator-screens/
+          EMULATOR_DIR="$PWD/.emulator-screens" tools/run-emulator.sh built/asobiyomi.nro built/asobiyomi.elf
       - name: HTTPS, against a server on this machine
         if: success() || failure()
         env:
@@ -78,6 +85,7 @@ jobs:
           path: |
             .emulator/screen-*.png
             .emulator-starts/screen-*.png
+            .emulator-screens/screen-*.png
             .emulator-net/screen-*.png
           include-hidden-files: true
           retention-days: 14
