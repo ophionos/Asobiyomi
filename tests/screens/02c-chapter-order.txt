@@ -1,0 +1,47 @@
+# after 02-reading: L or R turns the order of the chapters, and the app remembers it
+wait screen library
+sleep 500
+press right
+press A
+wait newest first
+sleep 800
+picture newest
+press L
+wait oldest first
+sleep 500
+picture oldest
+press R
+wait newest first
+press R
+wait oldest first
+press L
+wait newest first
+press L
+wait oldest first
+# While choosing several, what was chosen stays.
+press right
+press down
+press Y
+sleep 500
+repeat 4 press down
+press A
+wait choosing chapters
+sleep 500
+press L
+wait newest first
+press L
+wait oldest first
+sleep 500
+picture choosing
+press B
+wait oldest first
+sleep 500
+# It is still so at the next visit.
+press B
+wait screen library
+sleep 500
+press A
+wait oldest first
+sleep 800
+picture next-visit
+quit
