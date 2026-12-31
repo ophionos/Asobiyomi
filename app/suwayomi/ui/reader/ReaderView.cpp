@@ -106,6 +106,11 @@ void ReaderView::addButton(brls::View* button, std::function<void()> action) {
     buttons_.push_back({button, std::move(action)});
 }
 
+void ReaderView::setSlider(brls::View* slider, std::function<void(float x)> moved) {
+    slider_ = slider;
+    onSlide_ = std::move(moved);
+}
+
 brls::View* ReaderView::hitTest(brls::Point point) {
     // Portrait: no borealis tap may land on a child at its unturned place, so this view takes them all.
     return core::isPortrait(orientation_) ? brls::View::hitTest(point) : brls::Box::hitTest(point);
@@ -503,16 +508,26 @@ void ReaderView::onFinger(const brls::TouchState& touch) {
                 multiTouch_ = false;  // a fresh touch
             }
             fingers_[id] = Finger{at, pass_};
+            if (fingers_.size() == 1 && slider_ != nullptr && shown(slider_) &&
+                slider_->getFrame().pointInside(brls::Point{getX() + at.x, getY() + at.y})) {
+                multiTouch_ = true;  // nothing else counts until it lifts
+                pendingTap_.reset();
+                slidingFinger_ = id;
+                onSlide_(getX() + at.x - slider_->getFrame().getMinX());
+            }
             if (fingers_.size() >= 2) {
                 multiTouch_ = true;  // from now on until every finger has lifted, no tap, drag or swipe counts
                 pendingTap_.reset();
-                if (!pinch_ && fingers_.size() == 2 && (strip_ ? strip_->ready() : placed_ && hasPage())) {
+                if (!pinch_ && !slidingFinger_ && fingers_.size() == 2 && (strip_ ? strip_->ready() : placed_ && hasPage())) {
                     startPinch();
                 }
             }
             break;
         case brls::TouchPhase::STAY: {
             fingers_[id] = Finger{at, pass_};
+            if (slidingFinger_ == id) {
+                onSlide_(getX() + at.x - slider_->getFrame().getMinX());
+            }
             if (pinch_ && (id == pinch_->a || id == pinch_->b) && fingers_.count(pinch_->a) && fingers_.count(pinch_->b) &&
                 strip_) {
                 strip_->pinchTo(fingers_[pinch_->a].at, fingers_[pinch_->b].at);  // the strip's own pinch (WP-13d)
@@ -527,6 +542,9 @@ void ReaderView::onFinger(const brls::TouchState& touch) {
         }
         case brls::TouchPhase::END:
             fingers_.erase(id);
+            if (slidingFinger_ == id) {
+                slidingFinger_.reset();
+            }
             if (pinch_ && (id == pinch_->a || id == pinch_->b)) {
                 endPinch();  // one finger lifted: the pinch ends; the other does nothing until it lifts too
             }
@@ -665,6 +683,9 @@ void ReaderView::tick() {
         if (it->second.pass != pass_) {
             const int id = it->first;
             it = fingers_.erase(it);
+            if (slidingFinger_ == id) {
+                slidingFinger_.reset();
+            }
             if (pinch_ && (id == pinch_->a || id == pinch_->b)) {
                 endPinch();
             }

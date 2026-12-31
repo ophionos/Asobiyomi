@@ -73,7 +73,13 @@ class StripModel {
 
     // Opens chapter `chapterId` at page `page` (kept inside the chapter). Only once; the neighbours join by scrolling.
     void open(std::int64_t chapterId, int page);
-    void goTo(int page);  // the top of a page of the chapter being read
+    // A page of the chapter being read: its top, or its middle if it is so short that another page would be under the middle line.
+    void goTo(int page);
+    // Ours: the next chapter (+1) or the previous one (-1) at once, where it was left. This one doesn't count as read by it.
+    bool openBeside(int by);
+    // The chapters beside the one being read, nullptr: none, or not known yet.
+    const Chapter* nextChapter() const;
+    const Chapter* previousChapter() const;
     void retry();  // after Failed: the page list again
     // A failed page, or the strip's end band whose chapter list failed, at layout item `item`: loads it again. False if
     // there is nothing to retry there.
@@ -165,7 +171,7 @@ class StripModel {
         net::CancelToken cancel;
     };
 
-    void load(std::int64_t chapterId, int page);
+    void load(std::int64_t chapterId, int page);  // kWhereLeft: where it was left, or the start if it is read
     void onOpened(int page, const ChapterPages& list);
     Part makePart(const ChapterPages& list) const;
     std::vector<core::StripItem> itemsFor(const Part& part) const;
@@ -208,6 +214,8 @@ class StripModel {
     ReaderError error_;
     std::int64_t openChapter_ = 0;  // for retry
     int openPage_ = 0;
+    Chapter opening_;  // its name while it loads
+    static constexpr int kWhereLeft = -1;
     net::CancelToken listCancel_;
 
     std::vector<Part> parts_;  // the chapters in the strip, top to bottom (in reading order)

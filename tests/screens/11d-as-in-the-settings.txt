@@ -11,7 +11,6 @@ wait reader: page 1 / 40
 sleep 1000
 press -
 wait menu: Reading settings
-press down
 press A
 sleep 500
 repeat 3 press down
@@ -28,7 +27,6 @@ press -
 wait menu: Reading settings
 sleep 500
 picture a-strip
-press down
 press A
 sleep 500
 repeat 3 press up
