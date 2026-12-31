@@ -73,8 +73,13 @@ struct Own
     int64_t flags = 0;
     int direction() const { return static_cast<int>(flags & 3) - 1; } // -1: none
     int fit() const { return static_cast<int>(flags >> 2 & 7) - 1; }
-    void setDirection(ReadingDirection d) { flags = (flags & ~int64_t(3)) | (static_cast<int>(d) + 1); }
-    void setFit(PageFit f) { flags = (flags & ~int64_t(7 << 2)) | int64_t(static_cast<int>(f) + 1) << 2; }
+    // Nobody chose a strip, but its first page was one. So the next chapter opens as one at once.
+    static constexpr int64_t TALL = 0x100;
+    bool tall() const { return flags & TALL; }
+    void setTall() { flags |= TALL; }
+    // -1: as in the settings. The app then looks at the pages again.
+    void setDirection(int d) { flags = (flags & ~(TALL | 3)) | (d + 1); }
+    void setFit(int f) { flags = (flags & ~int64_t(7 << 2)) | int64_t(f + 1) << 2; }
 };
 
 class FromCore : public Backend
@@ -214,6 +219,9 @@ class ReaderScreen : public brls::Activity
 
     void ask();
     void begin(int64_t chapter, int page);
+    // Why this manga is a long strip, or nothing.
+    const char* whyStrip() const;
+    void setDirection(int chosen);
     void startStrip(int64_t chapter, int page, const char* why);
     void stopStrip();
     void checkShape();
@@ -251,11 +259,14 @@ class ReaderScreen : public brls::Activity
     bool inUse() const { return !closing && isInside(brls::Application::getCurrentFocus(), view); }
     math::PointF stick() const;
     ReadingDirection direction() const { return own.direction() < 0 ? reader.direction : static_cast<ReadingDirection>(own.direction()); }
+    bool decidesItself() const { return own.direction() < 0 && settings::get("reader_auto_strip", true).get<bool>(); }
     PageFit fit() const { return own.fit() < 0 ? reader.fit : static_cast<PageFit>(own.fit()); }
     const Chapter& chapter() const { return strip ? strip->chapter() : model->chapter(); }
     std::vector<std::string> stripText(int item);
     std::string skippedText(const Chapter& chapter);
     brls::Button* button(const std::string& label, std::function<void()> run);
+    // For this manga alone: -1 is "as in the settings".
+    void chooseOwn(const std::string& name, const std::vector<std::string>& values, int now, std::function<void(int)> chosen);
     template <typename T>
     void choose(const std::string& name, const std::vector<std::string>& values, T now, std::function<void(T)> chosen);
 
@@ -525,15 +536,40 @@ void ReaderScreen::begin(int64_t chapter, int page)
     model = std::make_unique<ReaderModel>(backend, images::loader(), direction(), fit(), options);
     model->setListener([this] { changed(); });
     followScreen();
-    const bool byItself = own.direction() < 0 && settings::get("reader_auto_strip", true).get<bool>();
-    shapeChecked        = !byItself;
-    if (direction() == ReadingDirection::Vertical)
-        startStrip(chapter, page, "chosen");
-    else if (byItself && math::looksLikeStrip(backend.manga["genres"].get<std::vector<std::string>>()))
-        startStrip(chapter, page, "tagged");
+    shapeChecked = !decidesItself();
+    if (const char* why = whyStrip())
+        startStrip(chapter, page, why);
     else
         model->open(chapter, page);
     changed();
+}
+
+const char* ReaderScreen::whyStrip() const
+{
+    if (direction() == ReadingDirection::Vertical)
+        return "chosen";
+    if (!decidesItself())
+        return nullptr;
+    if (own.tall())
+        return "tall pages before";
+    return math::looksLikeStrip(backend.manga["genres"].get<std::vector<std::string>>()) ? "tagged" : nullptr;
+}
+
+// What the user chose for this manga, or -1: as in the settings.
+void ReaderScreen::setDirection(int chosen)
+{
+    own.setDirection(chosen);
+    shapeChecked = !decidesItself();
+    keep();
+    const char* why = whyStrip();
+    if (why && !strip)
+        startStrip(model->chapter().id, std::clamp(model->position(), 0, std::max(0, model->pageCount() - 1)), why);
+    else if (!why)
+    {
+        model->setDirection(direction());
+        if (strip)
+            stopStrip();
+    }
 }
 
 // ---- The strip ----
@@ -549,8 +585,6 @@ void ReaderScreen::startStrip(int64_t chapter, int page, const char* why)
     canvas->textFor      = [this](int item) { return stripText(item); };
     view->setStrip(canvas.get());
     loggedGap = 0;
-    own.setDirection(ReadingDirection::Vertical);
-    keep();
     look();
     strip->setListener([this] { changed(); });
     followScreen();
@@ -578,7 +612,11 @@ void ReaderScreen::checkShape()
         return;
     shapeChecked = true;
     if (page.image && math::isStripPage(page.image->sourceSize()))
+    {
+        own.setTall();
+        keep();
         startStrip(model->chapter().id, model->position(), "tall pages");
+    }
 }
 
 std::vector<std::string> ReaderScreen::stripText(int item)
@@ -898,6 +936,17 @@ void ReaderScreen::choose(const std::string& name, const std::vector<std::string
     });
 }
 
+void ReaderScreen::chooseOwn(const std::string& name, const std::vector<std::string>& values, int now, std::function<void(int)> chosen)
+{
+    std::vector<std::string> labels { "reader/as_in_settings"_i18n };
+    for (const std::string& value : values)
+        labels.push_back(brls::getStr("settings/" + name + "/" + value));
+    popups::choose(brls::getStr("settings/" + name + "/title"), labels, now + 1, [this, chosen](int which) {
+        chosen(which - 1);
+        changed();
+    });
+}
+
 // L and R in the menu. Which chapter that is, the core says, as when reading over the end (D32).
 void ReaderScreen::besideChapter(math::Side side)
 {
@@ -976,22 +1025,10 @@ void ReaderScreen::settingsMenu()
     std::vector<popups::Choice> choices;
     const auto labelOf = [](const std::string& name, const std::vector<std::string>& values, auto now) {
         return brls::getStr("reader/setting", brls::getStr("settings/" + name + "/title"),
-            brls::getStr("settings/" + name + "/" + values[static_cast<size_t>(now)]));
+            static_cast<int>(now) < 0 ? "reader/as_in_settings"_i18n : brls::getStr("settings/" + name + "/" + values[static_cast<size_t>(now)]));
     };
-    choices.push_back({ labelOf("reader_direction", { "left_to_right", "right_to_left", "vertical" }, direction()), [this] {
-        choose<ReadingDirection>("reader_direction", { "left_to_right", "right_to_left", "vertical" }, direction(), [this](ReadingDirection chosen) {
-            own.setDirection(chosen);
-            shapeChecked = true;
-            keep();
-            if (chosen == ReadingDirection::Vertical && !strip)
-                startStrip(model->chapter().id, std::clamp(model->position(), 0, std::max(0, model->pageCount() - 1)), "chosen");
-            else if (chosen != ReadingDirection::Vertical)
-            {
-                model->setDirection(chosen);
-                if (strip)
-                    stopStrip();
-            }
-        });
+    choices.push_back({ labelOf("reader_direction", { "left_to_right", "right_to_left", "vertical" }, own.direction()), [this] {
+        chooseOwn("reader_direction", { "left_to_right", "right_to_left", "vertical" }, own.direction(), [this](int chosen) { setDirection(chosen); });
     } });
     if (strip)
         choices.push_back({ labelOf("reader_strip_width", { "half", "three_quarters", "full" }, reader.stripWidth), [this] {
@@ -1002,11 +1039,11 @@ void ReaderScreen::settingsMenu()
         } });
     else
     {
-        choices.push_back({ labelOf("reader_fit", { "screen", "width", "height", "original" }, fit()), [this] {
-            choose<PageFit>("reader_fit", { "screen", "width", "height", "original" }, fit(), [this](PageFit chosen) {
+        choices.push_back({ labelOf("reader_fit", { "screen", "width", "height", "original" }, own.fit()), [this] {
+            chooseOwn("reader_fit", { "screen", "width", "height", "original" }, own.fit(), [this](int chosen) {
                 own.setFit(chosen);
                 keep();
-                model->setFit(chosen);
+                model->setFit(fit());
             });
         } });
         choices.push_back({ labelOf("reader_split", { "portrait", "always", "never" }, reader.splitSpreads), [this] {
