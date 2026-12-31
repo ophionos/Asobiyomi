@@ -208,3 +208,8 @@ share one: a strong blue on light, a pale one on dark, so that both can be read.
 **D51. + always asks before it closes the app.** (2026-12-31, the owner) borealis can close the app at once with + on every screen, and 0.1 did,
 even in the middle of a page. One slip ended reading, and stopped downloads until the next start. Now one question stands before it everywhere,
 also over menus and other questions, and Cancel is chosen first. B on the first screen asks the same one.
+
+**D52. In the reader's menu, buttons have new jobs instead of a focus.** (2026-12-31) L and R go to the chapter beside, left and right move the slider, X
+is the bookmark, and each button on the screen shows its own. Held upright, a focus would have to move the other way than borealis moves
+it, and this is one press instead of several. The slider opens its page once it has rested for a moment, so that the pages it
+passes aren't asked of the site. A chapter that is left through the menu doesn't count as read, and the other one opens where it was left.

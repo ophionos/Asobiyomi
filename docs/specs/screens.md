@@ -12,7 +12,7 @@ B always goes back, + asks whether to close the app, - opens the screen's menu. 
 | Source | Popular, Latest, Search with filters | A open, X search, Y filter, L and R switch list |
 | Manga | Cover, details, chapters | A read, X library, Y one or several chapters, L or R turn their order, − download, sort, filter |
 | Downloads | What waits, and what is on the card | A what to do with it, X stop and go on, − all of them |
-| Reader | One page, two pages, or a long strip | L and R turn, ZL and ZR zoom, Y rotate |
+| Reader | One page, two pages, or a long strip | L and R turn, ZL and ZR zoom, Y rotate. A opens the menu: L and R another chapter, left and right the page slider, X bookmark |
 | Extensions | Installed, updates, available | A install or update, X remove |
 | Source settings | What the extension offers | as the extension defines |
 | Settings | Stores, reader, storage, about | A change |

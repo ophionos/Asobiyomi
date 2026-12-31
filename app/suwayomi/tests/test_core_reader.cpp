@@ -139,6 +139,20 @@ TEST_SUITE("core") {
         CHECK_FALSE(nearChapterEnd(9, 10, 0));
     }
 
+    TEST_CASE("ReaderMath: the slider runs from right to left in such a manga") {
+        const auto rtl = ReadingDirection::RightToLeft, ltr = ReadingDirection::LeftToRight;
+        for (int page = 0; page < 57; ++page) {
+            CHECK(sliderPage(sliderShare(page, 57, rtl), 57, rtl) == page);
+            CHECK(sliderPage(sliderShare(page, 57, ltr), 57, ltr) == page);
+        }
+        CHECK(sliderPage(0, 10, rtl) == 9);
+        CHECK(sliderPage(0, 10, ltr) == 0);
+        CHECK(sliderPage(-3, 10, ltr) == 0);
+        CHECK(sliderPage(7, 10, ltr) == 9);
+        CHECK(sliderPage(0.5f, 1, rtl) == 0);
+        CHECK(sliderShare(12, 10, ltr) == 1);
+    }
+
     TEST_CASE("ReaderMath: orientation in effect, quick rotate, the reader's screen") {
         CHECK(effectiveOrientation(ReaderOrientation::PortraitLeft, true) == ReaderOrientation::PortraitLeft);
         CHECK(effectiveOrientation(ReaderOrientation::PortraitLeft, false) == ReaderOrientation::Landscape);  // docked

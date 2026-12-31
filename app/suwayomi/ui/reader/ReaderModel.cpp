@@ -293,6 +293,16 @@ void ReaderModel::goTo(int page) {
     changed();
 }
 
+bool ReaderModel::openBeside(int by) {
+    const Chapter* beside = by > 0 ? nextChapter() : previousChapter();
+    if (state_ != State::Ready || beside == nullptr) {
+        return false;
+    }
+    load(beside->id, Start{Start::Kind::Resume, 0});
+    changed();
+    return true;
+}
+
 void ReaderModel::setTwoPages(bool on) {
     if (on == options_.twoPages) {
         return;

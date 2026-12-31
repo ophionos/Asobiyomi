@@ -1,0 +1,62 @@
+# after 01-first-steps: the reader's menu with buttons: the slider, a bookmark, and the chapters beside. In pages, held upright, and in a strip.
+wait screen library: 1
+sleep 500
+press right
+press A
+wait screen manga: 500 chapters
+press right
+repeat 14 press down
+press A
+wait reader: page 1 /
+sleep 1500
+press A
+wait reader: page menu 1 /
+# Right to left: the left button goes on.
+repeat 3 press left
+wait reader: page menu 4 /
+sleep 1000
+picture slider
+press X
+wait on
+picture bookmarked
+press L
+wait read chapter
+wait reader: page menu 1 /
+press R
+wait read chapter
+wait reader: page menu 4 /
+# Turned to the left, the button that points to the right of the page is another one.
+press Y
+sleep 500
+press down
+wait reader: page menu 3 /
+sleep 1000
+picture upright
+press Y
+press -
+press A
+sleep 500
+press down
+press A
+wait reader: strip menu
+sleep 1000
+repeat 4 press right
+wait reader: strip menu 7 /
+sleep 1000
+picture strip
+press X
+wait off
+press R
+wait read chapter
+wait reader: strip menu 1 /
+press L
+wait read chapter
+wait reader: strip menu 7 /
+press Y
+sleep 1000
+picture strip-upright
+press Y
+press B
+press B
+wait screen manga
+quit

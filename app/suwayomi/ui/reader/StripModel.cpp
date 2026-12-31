@@ -212,7 +212,7 @@ bool StripModel::sharpLoading() const {
 const Chapter& StripModel::chapter() const {
     static const Chapter kNone;
     const Chapter* chapter = chapterById(readingId_);
-    return chapter != nullptr ? *chapter : kNone;
+    return chapter != nullptr ? *chapter : opening_.id == readingId_ ? opening_ : kNone;
 }
 
 int StripModel::pageCount() const {
@@ -302,8 +302,45 @@ void StripModel::open(std::int64_t chapterId, int page) {
 
 void StripModel::goTo(int page) {
     if (const int item = layout_.find(readingId_, page); state_ == State::Ready && item >= 0) {
-        scrollTo(layout_.itemTop(item));
+        const double height = layout_.itemBottom(item) - layout_.itemTop(item);
+        const bool isShort = height < layout_.viewHeight() / 2;
+        scrollTo(layout_.itemTop(item) - (isShort ? (layout_.viewHeight() - height) / 2 : 0));
     }
+}
+
+const Chapter* StripModel::nextChapter() const {
+    const Part* part = partOf(readingId_);
+    return part != nullptr && part->next ? &*part->next : nullptr;
+}
+
+const Chapter* StripModel::previousChapter() const {
+    const Part* part = partOf(readingId_);
+    return part != nullptr && part->previous ? &*part->previous : nullptr;
+}
+
+bool StripModel::openBeside(int by) {
+    const Chapter* beside = by > 0 ? nextChapter() : previousChapter();
+    if (state_ != State::Ready || beside == nullptr) {
+        return false;
+    }
+    opening_ = Chapter(*beside);
+    // The strip begins anew: scrolling there would pass this chapter's last page, and it would count as read.
+    progress_.leave();
+    for (Part& part : parts_) {
+        for (Slot& slot : part.slots) {
+            resetSlot(slot);
+        }
+    }
+    parts_.clear();
+    layout_.clear();
+    for (Edge* edge : {&above_, &below_}) {
+        edge->cancel.cancel();
+        *edge = Edge{};
+    }
+    page_ = -1;
+    load(opening_.id, kWhereLeft);
+    changed();
+    return true;
 }
 
 void StripModel::retry() {
@@ -349,6 +386,9 @@ StripModel::Part StripModel::makePart(const ChapterPages& list) const {
 void StripModel::onOpened(int page, const ChapterPages& list) {
     Part part = makePart(list);
     const int count = static_cast<int>(part.slots.size());
+    if (page == kWhereLeft) {
+        page = list.chapter.read ? 0 : list.chapter.lastPage;
+    }
     const int at = count == 0 ? 0 : std::clamp(page, 0, count - 1);
 
     parts_.clear();
