@@ -13,4 +13,5 @@ class SettingsTab : public Tab
     brls::Box* box;
     brls::DetailCell* used;
     brls::DetailCell* downloads;
+    brls::Label* backups;
 };

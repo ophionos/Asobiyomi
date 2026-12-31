@@ -58,6 +58,7 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Download ahead while reading, remove after reading | Yes | No | Done, off unless chosen (#8) |
 | Categories | Yes | No | #14 (0.3) |
 | Backups | Yes | No | #15 (0.3) |
+| Automatic backups | Every 12 hours, keeps 4 | The same, while the app is open | Done (#31) |
 | Mark several chapters | Yes | One, or all before it | Done (#11) |
 | Leave out groups | Yes | No | 0.3 |
 | Warn when a manga is already there from another source | Yes | No | Done (#11) |
