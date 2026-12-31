@@ -1,0 +1,34 @@
+name: An extension or source doesn't work
+description: It installs in Mihon, but fails here
+labels: [bug, extension]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Everyone can read this. Name the extension only if you don't mind. Don't post the address of an extension store or an extension file.
+        Sources that need a browser to log in or to pass a check can't work: see the README.
+  - type: input
+    id: extension
+    attributes:
+      label: Extension and its version
+      description: Or the kind of site, if you'd rather not name it.
+  - type: textarea
+    id: what
+    attributes:
+      label: Which step fails, and what does the message say?
+      description: For example the list, search, a manga's chapters, or the pages. Does the same thing work in Mihon?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of Asobiyomi
+      description: It is under Settings > Version.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: The lines around the error in `/switch/asobiyomi/log.txt`. They often name what is missing.
+      render: text

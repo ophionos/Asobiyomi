@@ -91,6 +91,6 @@ CREATE TABLE extension (
     file TEXT NOT NULL,
     -- The sources in it as JSON, so that the list needs no extension to be opened.
     sources TEXT NOT NULL DEFAULT '[]',
-    -- What the user changed in its settings, as JSON (W215).
+    -- What the user changed in its settings, as JSON.
     user_preferences TEXT NOT NULL DEFAULT '{}'
 );

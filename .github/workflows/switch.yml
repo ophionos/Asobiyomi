@@ -1,6 +1,6 @@
 name: Switch app
 
-# Builds asobiyomi.nro. It takes a while and private repositories have limited free minutes, so it only runs by
+# Builds asobiyomi.nro. It takes a while, so it only runs by
 # hand (Actions > Switch app > Run workflow) or for a commit with [nro] in its message.
 on:
   push:
