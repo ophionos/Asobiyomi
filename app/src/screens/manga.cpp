@@ -297,11 +297,11 @@ void MangaScreen::show(const Json& event)
     manga             = event;
     manga["chapters"] = std::exchange(chapters, Json::array());
     frame->setTitle(manga["title"]);
-    name->setText(fitted(name, manga["title"], 5));
+    snx::ui::setFitted(name, fitted(name, manga["title"], 5));
     cover->show(images::cover(id));
     const std::string author = manga["author"], artist = manga["artist"];
     const std::string both   = author == artist || artist.empty() ? author : author + ", " + artist;
-    people->setText(fitted(people, both, 2));
+    snx::ui::setFitted(people, fitted(people, both, 2));
     people->setVisibility(both.empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
     const std::string known  = words::find("manga/status/" + std::to_string(manga["status"].get<int>()));
     const std::string source = manga["source_name"];

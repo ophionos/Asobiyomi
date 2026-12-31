@@ -2,6 +2,10 @@
 
 #include <string>
 
+namespace brls {
+class Label;
+}
+
 // Text that fits a number of lines (WP-09, shared since WP-10): borealis labels only shorten single lines with "…", so
 // cover titles (two lines) and the manga description (a few lines until opened) are cut here. Main thread only (it measures
 // with the window's NanoVG context).
@@ -17,6 +21,9 @@ void dropLast(std::string& text);
 
 // `text` broken into lines of `width` at this font, size and line height; at most `maxLines` of them.
 FittedText fitLines(const std::string& text, float width, int font, float fontSize, float lineHeight, int maxLines);
+
+// Asobiyomi: sets a fitted text. nanovg puts several lines on the side where their language starts; this does the same for a single one.
+void setFitted(brls::Label* label, const std::string& text);
 
 // How wide `text` is on one line.
 float textWidth(const std::string& text, int font, float fontSize);

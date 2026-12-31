@@ -2,6 +2,8 @@
 
 #include <borealis.hpp>
 
+#include "Shaping.hpp"
+
 namespace snx::ui {
 
 void dropLast(std::string& text) {
@@ -31,6 +33,8 @@ FittedText fitLines(const std::string& text, float width, int font, float fontSi
     fitted.text.clear();
     const char* at = text.c_str();
     const char* const end = at + text.size();
+    // Each line is a paragraph of its own from here on. If its first word runs the other way than the text's first, a sign says so.
+    const char* paragraph = at;
     for (int line = 0; at < end; ++line) {
         while (*at == ' ') {
             ++at;
@@ -47,8 +51,13 @@ FittedText fitLines(const std::string& text, float width, int font, float fontSi
         while (last > row.start && last[-1] == ' ') {
             --last;
         }
-        fitted.text.append(line > 0 ? "\n" : "").append(row.start, last);
+        const bool fromRight = text::runsFromRight(paragraph, end);
+        const char* sign = fromRight == text::runsFromRight(row.start, last) ? "" : fromRight ? "\u200F" : "\u200E";
+        fitted.text.append(line > 0 ? "\n" : "").append(sign).append(row.start, last);
         at = row.next;
+        if (at > row.start && at[-1] == '\n') {
+            paragraph = at;
+        }
     }
     if (fitted.cut) {
         const std::string ellipsis = "…";
@@ -61,6 +70,12 @@ FittedText fitLines(const std::string& text, float width, int font, float fontSi
     }
     nvgRestore(vg);
     return fitted;
+}
+
+void setFitted(brls::Label* label, const std::string& text) {
+    const bool right = text.find('\n') == std::string::npos && text::runsFromRight(text.data(), text.data() + text.size());
+    label->setHorizontalAlign(right ? brls::HorizontalAlign::RIGHT : brls::HorizontalAlign::LEFT);
+    label->setText(text);
 }
 
 float textWidth(const std::string& text, int font, float fontSize) {

@@ -91,7 +91,7 @@ class MangaCell : public GridCell
         }
         else if (shape == List::CompactGrid)
         {
-            onCover->setText(fit(onCover, COVER_WIDTH - 2 * SHADE_PADDING, 2).text);
+            snx::ui::setFitted(onCover, fit(onCover, COVER_WIDTH - 2 * SHADE_PADDING, 2).text);
             shade->invalidate(); // a detached view lays itself out
         }
         else
@@ -101,7 +101,7 @@ class MangaCell : public GridCell
             const bool one = !fitted.cut;
             if (!one)
                 fitted = fit(below, COVER_WIDTH, 2);
-            below->setText(fitted.text);
+            snx::ui::setFitted(below, fitted.text);
             const float title = one ? TITLE_HEIGHT - TITLE_SIZE * TITLE_LINE : TITLE_HEIGHT;
             below->setHeight(title);
             // The label gave it up if the cell had one line before, and this has two.

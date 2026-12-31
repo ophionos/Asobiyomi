@@ -1,0 +1,259 @@
+diff --git a/library/include/borealis/extern/nanovg/fontstash.h b/library/include/borealis/extern/nanovg/fontstash.h
+index 774a954d..d555b660 100644
+--- a/library/include/borealis/extern/nanovg/fontstash.h
++++ b/library/include/borealis/extern/nanovg/fontstash.h
+@@ -19,6 +19,8 @@
+ #ifndef FONS_H
+ #define FONS_H
+ 
++#include "shaped_text.h"
++
+ #define FONS_INVALID -1
+ 
+ enum FONSflags {
+@@ -84,6 +86,10 @@ struct FONStextIter {
+ 	const char* end;
+ 	unsigned int utf8state;
+ 	int bitmapOption;
++	// Asobiyomi: the pieces of a text whose letters join, move or run from the right. None for other texts.
++	const struct ShapedPiece* pieces;
++	int npieces, piece;
++	const char* text;
+ };
+ typedef struct FONStextIter FONStextIter;
+ 
+@@ -1460,6 +1466,9 @@ static void fons__dilate(FONScontext* stash, unsigned char* dst, int w, int h, i
+ 	}
+ }
+ 
++// Asobiyomi: with this bit, a "codepoint" is the number of a shape in the font itself.
++#define FONS_SHAPE 0x80000000u
++
+ static FONSglyph* fons__getGlyph(FONScontext* stash, FONSfont* font, unsigned int codepoint,
+ 								 short isize, short iblur, short idilate, int bitmapOption)
+ {
+@@ -1501,9 +1510,9 @@ static FONSglyph* fons__getGlyph(FONScontext* stash, FONSfont* font, unsigned in
+ 	}
+ 
+ 	// Create a new glyph or rasterize bitmap data for a cached glyph.
+-	g = fons__tt_getGlyphIndex(&font->font, codepoint);
++	g = codepoint & FONS_SHAPE ? (int)(codepoint & ~FONS_SHAPE) : fons__tt_getGlyphIndex(&font->font, codepoint);
+ 	// Try to find the glyph in fallback fonts.
+-	if (g == 0) {
++	if (g == 0 && !(codepoint & FONS_SHAPE)) {
+ 		for (i = 0; i < font->nfallbacks; ++i) {
+ 			FONSfont* fallbackFont = stash->fonts[font->fallbacks[i]];
+ 			int fallbackIndex = fons__tt_getGlyphIndex(&fallbackFont->font, codepoint);
+@@ -1719,6 +1728,42 @@ static float fons__getVertAlign(FONScontext* stash, FONSfont* font, int align, s
+ 	return 0.0;
+ }
+ 
++// Asobiyomi: one piece of a shaped text, and how far it moves x. NULL if there is no room for its picture.
++static FONSglyph* fons__getPiece(FONScontext* stash, FONSfont* font, const struct ShapedPiece* piece, short isize, short iblur,
++								 short idilate, int bitmapOption, float spacing, float x, float y, float* nextx, FONSquad* q)
++{
++	FONSglyph* glyph;
++	float size = isize/10.0f;
++	if (piece->font < 0 || piece->font >= stash->nfonts) {
++		float nexty = y;
++		*nextx = x;
++		glyph = fons__getGlyph(stash, font, piece->code, isize, iblur, idilate, bitmapOption);
++		if (glyph != NULL)
++			fons__getQuad(stash, font, -1, glyph, 1.0f, spacing, nextx, &nexty, q);
++	} else {
++		*nextx = x + piece->advance * size;
++		if (bitmapOption == FONS_GLYPH_BITMAP_OPTIONAL) {
++			// Only measured: the first letter of a shape stands for all of it, so its number is no shape's.
++			q->x0 = x; q->x1 = *nextx;
++			q->y0 = q->y1 = y;
++			q->s0 = q->t0 = q->s1 = q->t1 = 0;
++			glyph = fons__getGlyph(stash, stash->fonts[piece->font], FONS_SHAPE, isize, iblur, idilate, bitmapOption);
++		} else {
++			float px = x + piece->x * size, sx = px, sy;
++			sy = stash->params.flags & FONS_ZERO_TOPLEFT ? y - piece->y * size : y + piece->y * size;
++			glyph = fons__getGlyph(stash, stash->fonts[piece->font], FONS_SHAPE | piece->code, isize, iblur, idilate, bitmapOption);
++			if (glyph != NULL) {
++				float part = px - floorf(px);
++				fons__getQuad(stash, font, -1, glyph, 1.0f, 0, &sx, &sy, q);
++				// Between two pixels, or letters that join would part or overlap.
++				q->x0 += part;
++				q->x1 += part;
++			}
++		}
++	}
++	return glyph;
++}
++
+ float fonsDrawText(FONScontext* stash,
+ 				   float x, float y,
+ 				   const char* str, const char* end)
+@@ -1784,6 +1829,9 @@ float fonsDrawText(FONScontext* stash,
+ 	return x;
+ }
+ 
++// Asobiyomi: the direction of the paragraph that a line belongs to, for nvgTextBox. -1: the line decides.
++static int fons__fromRight = -1;
++
+ int fonsTextIterInit(FONScontext* stash, FONStextIter* iter,
+ 					 float x, float y, const char* str, const char* end, int bitmapOption)
+ {
+@@ -1827,6 +1875,9 @@ int fonsTextIterInit(FONScontext* stash, FONStextIter* iter,
+ 	iter->codepoint = 0;
+ 	iter->prevGlyphIndex = -1;
+ 	iter->bitmapOption = bitmapOption;
++	iter->text = str;
++	if (textShaper.shape != NULL)
++		iter->npieces = textShaper.shape(str, end, bitmapOption == FONS_GLYPH_BITMAP_REQUIRED, fons__fromRight, &iter->pieces);
+ 
+ 	return 1;
+ }
+@@ -1837,6 +1888,22 @@ int fonsTextIterNext(FONScontext* stash, FONStextIter* iter, FONSquad* quad)
+ 	const char* str = iter->next;
+ 	iter->str = iter->next;
+ 
++	if (iter->npieces > 0) {
++		const struct ShapedPiece* piece = &iter->pieces[iter->piece];
++		if (iter->piece == iter->npieces)
++			return 0;
++		iter->x = iter->nextx;
++		iter->y = iter->nexty;
++		glyph = fons__getPiece(stash, iter->font, piece, iter->isize, iter->iblur, iter->idilate, iter->bitmapOption, iter->spacing,
++							   iter->x, iter->y, &iter->nextx, quad);
++		iter->prevGlyphIndex = glyph != NULL ? glyph->index : -1;
++		iter->codepoint = piece->letter;
++		iter->str = iter->text + piece->start;
++		iter->next = iter->text + piece->next;
++		iter->piece++;
++		return 1;
++	}
++
+ 	if (str == iter->end)
+ 		return 0;
+ 
+@@ -1943,6 +2010,17 @@ float fonsTextBounds(FONScontext* stash,
+ 	if (end == NULL)
+ 		end = str + strlen(str);
+ 
++	{
++		const struct ShapedPiece* pieces = NULL;
++		int i, npieces = textShaper.shape != NULL ? textShaper.shape(str, end, 0, -1, &pieces) : 0;
++		for (i = 0; i < npieces; i++)
++			fons__getPiece(stash, font, &pieces[i], isize, iblur, idilate, FONS_GLYPH_BITMAP_OPTIONAL, state->spacing, x, y, &x, &q);
++		if (npieces > 0) {
++			maxx = x;
++			str = end;
++		}
++	}
++
+ 	for (; str != end; ++str) {
+ 		if (fons__decutf8(&utf8state, &codepoint, *(const unsigned char*)str))
+ 			continue;
+diff --git a/library/lib/extern/nanovg/nanovg.c b/library/lib/extern/nanovg/nanovg.c
+index 8db38447..84835f04 100644
+--- a/library/lib/extern/nanovg/nanovg.c
++++ b/library/lib/extern/nanovg/nanovg.c
+@@ -25,6 +25,25 @@
+ #define FONTSTASH_IMPLEMENTATION
+ #include "fontstash.h"
+ 
++// Asobiyomi: see shaped_text.h.
++struct TextShaper textShaper = { NULL, NULL };
++
++// Where a line of the paragraph starts that begins at `paragraph`: from the right, text that would stand on the left stands on the right.
++static float nvg__startLine(int haling, float breakRowWidth, const NVGtextRow* row, const char* paragraph, const char* end)
++{
++	fons__fromRight = textShaper.runsFromRight != NULL ? textShaper.runsFromRight(paragraph, end) : -1;
++	if (haling & NVG_ALIGN_CENTER)
++		return breakRowWidth*0.5f - row->width*0.5f;
++	if ((haling & NVG_ALIGN_RIGHT) || fons__fromRight == 1)
++		return breakRowWidth - row->width;
++	return 0;
++}
++
++static const char* nvg__paragraphAfter(const NVGtextRow* row, const char* paragraph)
++{
++	return row->next > paragraph && row->next[-1] == '\n' ? row->next : paragraph;
++}
++
+ #ifndef NVG_NO_STB
+ #define STB_IMAGE_IMPLEMENTATION
+ #include "stb_image.h"
+@@ -2693,17 +2712,18 @@ void nvgTextBox(NVGcontext* ctx, float x, float y, float breakRowWidth, const ch
+ 
+ 	nvgTextMetrics(ctx, NULL, NULL, &lineh);
+ 
++	const char* paragraph = string;
++	if (end == NULL)
++		end = string + strlen(string);
++
+ 	state->textAlign = NVG_ALIGN_LEFT | valign;
+ 
+ 	while ((nrows = nvgTextBreakLines(ctx, string, end, breakRowWidth, rows, 2))) {
+ 		for (i = 0; i < nrows; i++) {
+ 			NVGtextRow* row = &rows[i];
+-			if (haling & NVG_ALIGN_LEFT)
+-				nvgText(ctx, x, y, row->start, row->end);
+-			else if (haling & NVG_ALIGN_CENTER)
+-				nvgText(ctx, x + breakRowWidth*0.5f - row->width*0.5f, y, row->start, row->end);
+-			else if (haling & NVG_ALIGN_RIGHT)
+-				nvgText(ctx, x + breakRowWidth - row->width, y, row->start, row->end);
++			nvgText(ctx, x + nvg__startLine(haling, breakRowWidth, row, paragraph, end), y, row->start, row->end);
++			fons__fromRight = -1;
++			paragraph = nvg__paragraphAfter(row, paragraph);
+ 			y += lineh * state->lineHeight;
+ 		}
+ 		string = rows[nrows-1].next;
+@@ -2728,6 +2748,10 @@ void nvgTextBoxWithCursor(NVGcontext* ctx, float x, float y, float breakRowWidth
+ 
+ 	nvgTextMetrics(ctx, NULL, NULL, &lineh);
+ 
++	const char* paragraph = string;
++	if (end == NULL)
++		end = string + strlen(string);
++
+ 	state->textAlign = NVG_ALIGN_LEFT | valign;
+ 
+ 	while ((nrows = nvgTextBreakLines(ctx, string, end, breakRowWidth, rows, 2))) {
+@@ -2742,12 +2766,9 @@ void nvgTextBoxWithCursor(NVGcontext* ctx, float x, float y, float breakRowWidth
+ 					cursorPosition = cursor;
+ 				}
+ 			}
+-			if (haling & NVG_ALIGN_LEFT)
+-				nvgTextWithCursor(ctx, x, y, row->start, row->end, cursorPosition);
+-			else if (haling & NVG_ALIGN_CENTER)
+-				nvgTextWithCursor(ctx, x + breakRowWidth*0.5f - row->width*0.5f, y, row->start, row->end, cursorPosition);
+-			else if (haling & NVG_ALIGN_RIGHT)
+-				nvgTextWithCursor(ctx, x + breakRowWidth - row->width, y, row->start, row->end, cursorPosition);
++			nvgTextWithCursor(ctx, x + nvg__startLine(haling, breakRowWidth, row, paragraph, end), y, row->start, row->end, cursorPosition);
++			fons__fromRight = -1;
++			paragraph = nvg__paragraphAfter(row, paragraph);
+ 			y += lineh * state->lineHeight;
+ 		}
+ 		string = rows[nrows-1].next;
+@@ -3091,6 +3112,10 @@ void nvgTextBoxBounds(NVGcontext* ctx, float x, float y, float breakRowWidth, co
+ 
+ 	nvgTextMetrics(ctx, NULL, NULL, &lineh);
+ 
++	const char* paragraph = string;
++	if (end == NULL)
++		end = string + strlen(string);
++
+ 	state->textAlign = NVG_ALIGN_LEFT | valign;
+ 
+ 	minx = maxx = x;
+@@ -3111,12 +3136,9 @@ void nvgTextBoxBounds(NVGcontext* ctx, float x, float y, float breakRowWidth, co
+ 			NVGtextRow* row = &rows[i];
+ 			float rminx, rmaxx, dx = 0;
+ 			// Horizontal bounds
+-			if (haling & NVG_ALIGN_LEFT)
+-				dx = 0;
+-			else if (haling & NVG_ALIGN_CENTER)
+-				dx = breakRowWidth*0.5f - row->width*0.5f;
+-			else if (haling & NVG_ALIGN_RIGHT)
+-				dx = breakRowWidth - row->width;
++			dx = nvg__startLine(haling, breakRowWidth, row, paragraph, end);
++			fons__fromRight = -1;
++			paragraph = nvg__paragraphAfter(row, paragraph);
+ 			rminx = x + row->minx + dx;
+ 			rmaxx = x + row->maxx + dx;
+ 			minx = nvg__minf(minx, rminx);
