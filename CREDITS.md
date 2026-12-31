@@ -7,10 +7,11 @@
 | [wotlk-nx](https://github.com/nx-mod/wotlk-nx) at `fa0e20b` | `switch/aarch64-nintendo-switch-newlib.json`, `switch/libc-0.2.186-switch.patch`, `switch/env.sh`, the thread-pointer part of `switch/nx.c` | MIT or Apache-2.0 | Rust's standard library on the Switch |
 | [borealis](https://github.com/xfangfang/borealis) by natinusala, xfangfang and others, at `8eb473b` | downloaded by `app/CMakeLists.txt`; `switch/startup.c` is adapted from its `switch_wrapper.c`, `app/src/ui/button_bar.cpp` from its `hint.cpp` | Apache-2.0 | The interface. It contains nanovg, yoga, fmt, tweeny, tinyxml2, nlohmann/json, glfw and libpulsar, under MIT, zlib, ISC and similar licences. Its two GPL files are left out (D20) |
 | [Material Icons](https://github.com/google/material-design-icons) | from borealis | Apache-2.0 | Icons |
-| [Noto Sans](https://github.com/googlei18n/noto-fonts) | `app/resources/font` | OFL-1.1 | Text where the console's font is missing. The letters in `buttons.ttf` too: `tools/make-button-font.py` makes it |
+| [Noto Sans](https://github.com/googlei18n/noto-fonts) | `app/resources/font` | OFL-1.1 | Text where the console's font is missing, and letters it lacks. The letters in `buttons.ttf` too: `tools/make-button-font.py` makes it |
+| Noto Sans [Thai](https://github.com/notofonts/thai), [Symbols, Symbols 2](https://github.com/notofonts/symbols) and [Math](https://github.com/notofonts/math), and [Noto Emoji](https://github.com/googlefonts/noto-emoji) | `app/resources/font/more.ttf`, which `tools/make-more-letters.py` makes | OFL-1.1 | Signs, emoji and Thai |
 | [glm](https://github.com/g-truc/glm) 1.0.3 | downloaded by `app/CMakeLists.txt` | MIT | borealis's deko3d part |
 | [SQLite](https://sqlite.org), through [rusqlite](https://github.com/rusqlite/rusqlite) 0.44 | downloaded by cargo | public domain, MIT | The library |
-| [curl](https://curl.se) 8.12.1 | downloaded by `switch/curl.sh` | curl's own (like MIT) | The network on the Switch |
+| [curl](https://curl.se) 8.24.0 | downloaded by `switch/curl.sh` | curl's own (like MIT) | The network on the Switch |
 | [mbedTLS](https://github.com/Mbed-TLS/mbedtls) 3.6.8 | downloaded by `switch/mbedtls.sh` | Apache-2.0 | HTTPS on the Switch |
 | Mozilla's certificates, as [webpki-root-certs](https://github.com/rustls/webpki-roots) | downloaded by cargo | CDLA-Permissive-2.0 | Whom HTTPS trusts |
 | [rsa](https://github.com/RustCrypto/RSA) 0.10 and [p256](https://github.com/RustCrypto/elliptic-curves) 0.14 | downloaded by cargo | MIT or Apache-2.0 | Checking who signed an extension |
@@ -38,4 +39,5 @@ The behaviour to match is [Mihon](https://github.com/mihonapp/mihon)'s (Apache-2
   above a limit.
 - `vendor/dexvm/src/vm/native/android/graphics.rs`: parts of pictures are drawn row by row, without copying the pictures first.
 - `vendor/dexvm/src/vm/native/android/mod.rs` and `class.rs`: `Resources.getConfiguration`, which describes the device.
+- `vendor/dexvm/src/vm/native/java`: `MessageDigest` knows the checksums that Android and Bouncy Castle know, and `Mac` two more.
 - `vendor/dexvm-bridge/Cargo.toml`: paths, and no release profile.

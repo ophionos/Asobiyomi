@@ -8,7 +8,7 @@ A version that others can use.
 
 ## Do
 
-- Fix what W218 finds.
+- Fix what W218 finds: defects only. Refinements go to 0.2, W300 (D36).
 - Set the version in `crates/asobi-core/Cargo.toml` to 0.1.0, build, then `tools/release.sh 0.1.0`. It makes the zip for the SD card,
   and keeps the `.elf` that turns crash addresses into function names.
 - A check of the name. (Crash handling, the Album, the guide, the licences and the packing are done: W219.)
@@ -17,7 +17,7 @@ A version that others can use.
 
 ## Done when
 
-- [ ] Every row of PLAN.md's stage 2 works on the owner's console for a week.
+- [ ] Every row of PLAN.md's stage 2 works on the owner's console. No fixed week of use (D36).
 
 ## Good to know
 

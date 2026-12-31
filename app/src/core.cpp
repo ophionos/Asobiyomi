@@ -1,6 +1,7 @@
 #include "core.hpp"
 
 #include "asobi_core.h"
+#include "letters.hpp"
 #include "script.hpp"
 
 namespace core
@@ -90,6 +91,7 @@ void poll()
         // What goes wrong on one screen must not end the app.
         try
         {
+            letters::check(event);
             handler(event);
         }
         catch (const std::exception& e)

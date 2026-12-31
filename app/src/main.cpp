@@ -9,6 +9,7 @@
 
 #include "core.hpp"
 #include "images.hpp"
+#include "letters.hpp"
 #include "screens/diagnostics.hpp"
 #include "screens/main_screen.hpp"
 #include "script.hpp"
@@ -25,37 +26,6 @@ static std::string dataFolder()
 #else
     const char* dir = std::getenv("ASOBIYOMI_DIR");
     return dir ? dir : "asobiyomi-data";
-#endif
-}
-
-// Text in the console's own font, or ours where there is none: on a PC, and in an emulator without the console's firmware.
-static void chooseFont()
-{
-#ifdef __SWITCH__
-    PlFontData font;
-    if (R_SUCCEEDED(plGetSharedFontByType(&font, PlSharedFontType_Standard)) && font.size > 0)
-        return;
-    const u32 v = hosversionGet();
-    core::log(fmt::format("no fonts from system {}.{}.{}: using our own", HOSVER_MAJOR(v), HOSVER_MINOR(v), HOSVER_MICRO(v)));
-#endif
-    brls::FontLoader::USER_FONT_PATH = BRLS_ASSET("font/NotoSans-Regular.ttf");
-    brls::FontLoader::USER_ICON_PATH = BRLS_ASSET("font/buttons.ttf");
-}
-
-// The same for the pictures of the buttons, once the window is there.
-static void chooseButtons()
-{
-#ifdef __SWITCH__
-    PlFontData font;
-    if (R_SUCCEEDED(plGetSharedFontByType(&font, PlSharedFontType_NintendoExt)) && font.size > 0)
-        return;
-    // Before borealis's icons, which use the same numbers for other pictures.
-    NVGcontext* vg = brls::Application::getNVGContext();
-    const int text = brls::Application::getFont(brls::FONT_REGULAR);
-    nvgResetFallbackFontsId(vg, text);
-    if (brls::Application::loadFontFromFile("buttons", BRLS_ASSET("font/buttons.ttf")))
-        nvgAddFallbackFontId(vg, text, brls::Application::getFont("buttons"));
-    nvgAddFallbackFontId(vg, text, brls::Application::getFont(brls::FONT_MATERIAL_ICONS));
 #endif
 }
 
@@ -171,12 +141,12 @@ int main(int, char**)
         core::stop();
         return EXIT_FAILURE;
     }
-    chooseFont();
+    letters::chooseFont();
     chooseLook();
     images::start();
     brls::Application::createWindow("app/title"_i18n);
     ButtonBar::use();
-    chooseButtons();
+    letters::addFonts();
     brls::Application::setGlobalQuit(true);
 #ifndef __SWITCH__
     addKeys();

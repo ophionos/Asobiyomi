@@ -123,3 +123,9 @@ TLS 1.3, which the first run on a console showed. We build 3.6, the version with
 **D34. AVIF with libavif and dav1d.** (2026-12-31) More and more sites send AVIF. libavif comes from its authors, because devkitPro's is
 from 2023 and our images come from strangers; dav1d, the part that does the work, is devkitPro's 1.5.0. It makes the app 0.8 MB larger.
 A full page must be decoded at full size, unlike JPEG and WebP.
+
+**D35. Our own fonts behind the console's.** (2026-12-31) The console's fonts have Latin, Japanese, Chinese and Korean letters. Signs,
+emoji and Thai showed as boxes. Fonts of the Noto family fill that in, for 1.5 MB. The console's own still come first.
+
+**D36. Only defects before 0.1.** (2026-12-31, the owner) Refinements of the screens wait for 0.2, or this version never ends. The owner
+goes on using it and reports what fails; the planned week of daily use is dropped.

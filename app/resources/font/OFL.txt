@@ -1,6 +1,12 @@
 Noto Sans Regular. Copyright 2010, 2012-2020 Google Inc., 2015-2020 Google LLC.
 https://github.com/googlei18n/noto-fonts
 
+more.ttf is made from Noto Sans Thai, Noto Sans Symbols, Symbols 2, Noto Sans Math and Noto Emoji:
+Copyright 2022 The Noto Project Authors (https://github.com/notofonts/thai)
+Copyright 2022 The Noto Project Authors (https://github.com/notofonts/symbols)
+Copyright 2022 The Noto Project Authors (https://github.com/notofonts/math)
+Copyright 2013 Google LLC
+
 SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
 
 PREAMBLE

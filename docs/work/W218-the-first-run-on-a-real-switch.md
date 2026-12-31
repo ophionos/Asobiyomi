@@ -44,4 +44,6 @@ Under way. Seen so far, with 0.0.4 or 0.0.5:
 - A book on Sankaku Complex wants a login in a browser, which PLAN.md leaves out. The message says so since 0.0.7.
 - Koakuma failed at every chapter: it asks Android about the device (`Resources.getConfiguration`), which dexvm couldn't answer. It can
   since 0.0.7, tested without the extension. It may ask for something else next.
+- Many letters showed as boxes. Repaired in 0.0.8 (W227). The log names those that are left.
+- J-Novel failed at every manga: no BLAKE2b-256 checksum. dexvm has all the usual checksums since 0.0.8, tested without the extension.
 - Asked for and done in 0.0.7: tabs in the title bar and the chapter in the button (W225), a limit for the space on the card (W226).

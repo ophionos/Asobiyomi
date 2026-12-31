@@ -40,9 +40,10 @@ MANGA = [
     ('Supercalifragilisticexpialidocious' * 2, '', [], 0, 'none', None),
     ('Éclair & Žluťoučký kůň: “Déjà vu” – №1 <b>½</b>', 'Short.', ['Ö'], 1, 'one', (1200, 500)),
     ('A', 'One line that is just a little longer than the column on the left is wide.', ['B'], 3, 'strip', (300, 1200)),
+    ('Signs ♥★♪ → 😀✨ ไทย 𝐁𝐨𝐥𝐝\u200b\ufe0f end', 'Việt Nam: ấm áp, ữ. ☆ ♡ 【ok】 \u200bnothing\u2060 to\ufeff see', ['ŁŞ'], 1, 'one', None),
     ('Лучшая книга о море и ветре, которую никто не читал', WORDS, ['Иван'], 5, 'odd', (60, 90)),
     ('The cover is gone', 'It answers 404.', ['C'], 2, 'odd', 'gone'),
-] + [(f'Ordinary Manga, Volume {i}', 'Text.', ['D'], 4, 'odd', (512, 728)) for i in range(7, 21)]
+] + [(f'Ordinary Manga, Volume {i}', 'Text.', ['D'], 4, 'odd', (512, 728)) for i in range(8, 21)]
 COLORS = ['#d9b38c', '#8cb3d9', '#b3d98c', '#d98cb3', '#b38cd9', '#8cd9b3']
 
 

@@ -4,7 +4,7 @@ The handoff note. Every session reads it first and updates it last. Keep it unde
 
 **Stage:** 2, first usable version. **Now:** W218, the first run on a real Switch (the owner). **Next:** W216, the release.
 
-**No console until 0.1** (D15): that moment is now. Everything planned for 0.1 is built.
+**Only defects go into 0.1** (D36): refinements wait for W300. Everything planned for 0.1 is built.
 
 ## Last session (2026-12-30 and 31)
 
@@ -19,6 +19,7 @@ The handoff note. Every session reads it first and updates it last. Keep it unde
 - W223: MangaDex accepts only TLS 1.3, and the Switch app ended at 1.2. The first finding on a console, repaired in 0.0.6 (D33).
 - W224 to W226, from what the owner found and asked for: AVIF, a web page in place of a picture, tabs in the title bar, a limit for the
   space on the card.
+- W227: signs, emoji and Thai showed as boxes on the console. Newer curl; all other libraries looked at.
 - Scripts walk through every screen, on a PC and in the emulator (docs/TESTING.md, "Walking through the screens").
 
 ## Not proven yet
@@ -32,9 +33,10 @@ The handoff note. Every session reads it first and updates it last. Keep it unde
 
 - Scrolling through covers stutters in the emulator: borealis waits for the graphics chip at each new picture, and the emulator draws
   without one. Not seen on a PC. If W218 sees it on a console, the upload in borealis's deko3d part must change.
-- Extensions may ask for parts of Android that dexvm lacks. Each shows up only when one is used (Koakuma did): the survey of W217 with
+- Extensions may ask for parts of Android that dexvm lacks. Each shows up only when one is used (Koakuma and J-Novel did): the survey of W217 with
   the owner's store would find many at once.
 - After a pause, the strip goes on at the top of the page, not at the exact spot.
+- Arabic, Hebrew and Indian scripts are boxes everywhere (W227).
 - On a PC and in the emulator, Japanese, Chinese and Korean titles are boxes: our own font has none of them. A console has its own
   fonts for them (W218 checks it).
 - No JPEG XL images. The survey counts who names them.

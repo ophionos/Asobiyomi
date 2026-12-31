@@ -62,6 +62,14 @@ press B
 sleep 800
 press B
 sleep 800
+press right
+press A
+wait screen manga: 1 chapters
+sleep 1500
+picture signs
+press B
+sleep 800
+press left
 press left
 press left
 press left

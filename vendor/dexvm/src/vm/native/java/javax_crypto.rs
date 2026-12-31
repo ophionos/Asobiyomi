@@ -426,7 +426,7 @@ fn secret_key_factory_generate_secret(vm: &mut Vm, args: &[JValue]) -> R {
 
 fn mac_get_instance(vm: &mut Vm, args: &[JValue]) -> R {
     let algorithm = jstr(vm, args[0])?;
-    let known = ["HMACSHA256", "HMACSHA512", "HMACSHA1", "HMACMD5"];
+    let known = ["HMACSHA256", "HMACSHA512", "HMACSHA384", "HMACSHA224", "HMACSHA1", "HMACMD5"];
     if !known.contains(&algorithm.to_ascii_uppercase().as_str()) {
         let message = format!("Algorithm {algorithm} not available");
         return Err(crypto_err(vm, NO_SUCH_ALGORITHM, message));
@@ -510,6 +510,16 @@ fn mac_compute(vm: &mut Vm, receiver: JValue, extra: &[u8]) -> R {
             .map_err(|_| iae(vm, "invalid HMAC key"))?;
         mac.update(&data);
         mac.finalize().into_bytes().to_vec()
+    } else if algo_upper.contains("SHA384") {
+        let mut mac = <Hmac<sha2::Sha384> as HmacKeyInit>::new_from_slice(&key)
+            .map_err(|_| iae(vm, "invalid HMAC key"))?;
+        mac.update(&data);
+        mac.finalize().into_bytes().to_vec()
+    } else if algo_upper.contains("SHA224") {
+        let mut mac = <Hmac<sha2::Sha224> as HmacKeyInit>::new_from_slice(&key)
+            .map_err(|_| iae(vm, "invalid HMAC key"))?;
+        mac.update(&data);
+        mac.finalize().into_bytes().to_vec()
     } else if algo_upper.contains("SHA1") {
         let mut mac = <Hmac<Sha1> as HmacKeyInit>::new_from_slice(&key)
             .map_err(|_| iae(vm, "invalid HMAC key"))?;
@@ -550,6 +560,8 @@ fn mac_get_mac_length(vm: &mut Vm, args: &[JValue]) -> R {
         48
     } else if algorithm.contains("SHA256") {
         32
+    } else if algorithm.contains("SHA224") {
+        28
     } else if algorithm.contains("SHA1") {
         20
     } else if algorithm.contains("MD5") {
