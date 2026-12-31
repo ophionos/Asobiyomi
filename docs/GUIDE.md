@@ -46,10 +46,12 @@ More is under **−**: go to a page, show two pages side by side, cut off empty 
 **− > View** in the library, or in a source: a compact grid with the title on the cover, a comfortable grid with the title below it, or a
 list. The library has its own choice, and all sources share another. Both stay after a restart.
 
-## New chapters
+## Finding manga
 
 **Browse > −** hides a source that you don't need, and "Shown sources" there brings it back. In a search in all sources, **−** limits it to
 the pinned ones, or hides those without results. On a manga's page, choose the author or the genres to search the source for them.
+
+## New chapters
 
 **Updates > X** asks the sources of all manga in your library. What they found is in the same list, newest first. A setting does this at each
 start of the app. Manga that are completed are left out, unless you choose otherwise. If some could not be asked, **−** says which, and why.
