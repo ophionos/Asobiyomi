@@ -20,6 +20,9 @@ B always goes back, + asks whether to close the app, - opens the screen's menu. 
 The library and the lists of a source show manga as a compact grid, a comfortable grid or a list (− > View, D49).
 In the library, the list also names the chapter that was read last. Titles are sorted with their numbers by value: 2 comes before 10.
 
+Where a source left chapters out, the manga's list has a line that says how many, and so has the reader between two chapters. The
+list has none when it is sorted by date, or with the setting that hides them.
+
 Every screen has four states, and each needs a design: loading, empty (with what to do next), error (with Retry), and filled.
 
 First start: explain in one screen that the app has no sources, and lead to the stores. Don't name a store.

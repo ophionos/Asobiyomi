@@ -18,6 +18,7 @@ struct Item
     int badge     = 0;       // manga: a number in a tag
     bool dim      = false;   // finished, or not to be used
     bool heading  = false;   // rows only: a title above others. It can't be chosen
+    bool note     = false;   // rows only: a remark between others. It can't be chosen either
 };
 
 class List : public snx::ui::CoverGrid, private snx::ui::GridSource
@@ -61,13 +62,15 @@ class List : public snx::ui::CoverGrid, private snx::ui::GridSource
     std::function<void()> onEnd;
 
   private:
+    // The next item that takes the focus, or else the last one before it.
+    size_t takesFocus(size_t index) const;
     bool showsManga() const { return shape >= CompactGrid; }
     size_t count() const override { return items.size(); }
     snx::ui::GridCell* makeCell() override;
     void bind(snx::ui::GridCell& cell, size_t index) override;
     void unbind(snx::ui::GridCell& cell) override;
     void select(size_t index) override;
-    bool focusable(size_t index) const override { return !items[index].heading; }
+    bool focusable(size_t index) const override { return !items[index].heading && !items[index].note; }
     void showing(size_t first, size_t last) override;
 
     Shape shape;
