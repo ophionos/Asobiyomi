@@ -560,9 +560,11 @@ std::vector<std::string> ReaderScreen::stripText(int item)
     std::vector<std::string> lines;
     lines.push_back(band.above ? brls::getStr("reader/finished", nameOf(band.above)) : "reader/no_previous"_i18n);
     const std::string waited = nameOf(item == 0 ? band.above : band.below);
+    const Chapter* chapter = band.below ? strip->chapterById(band.below) : nullptr;
+    const bool missing     = chapter && chapter->missing;
     if (band.edge == StripBand::Edge::Loading)
         lines.push_back(brls::getStr("reader/loading", waited));
-    else if (band.edge == StripBand::Edge::Failed)
+    else if (band.edge == StripBand::Edge::Failed && !missing)
     {
         lines.push_back(brls::getStr("reader/chapter_failed", waited));
         lines.push_back(problem(band.error).title);
@@ -570,8 +572,10 @@ std::vector<std::string> ReaderScreen::stripText(int item)
     }
     else
         lines.push_back(band.below ? brls::getStr("reader/next", nameOf(band.below)) : "reader/no_next"_i18n);
-    if (const Chapter* chapter = band.below ? strip->chapterById(band.below) : nullptr; chapter && chapter->missing)
+    if (missing)
         lines.push_back("reader/missing"_i18n);
+    if (missing && band.edge == StripBand::Edge::Failed)
+        lines.push_back("reader/touch_to_retry"_i18n);
     return lines;
 }
 

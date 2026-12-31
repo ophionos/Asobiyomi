@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Puts a script of tests/screens into the app's folder, with what its comments ask for: "# offline" cuts the invented network, "# slow"
 # makes each answer take 5 seconds ("# slow 300": 300 ms), "# library 1000" fills the library, "# behind 2" adds every manga that was
-# opened to the library and takes its two newest chapters away, "# crashed" and "# crashed often" pretend that the last run or runs did,
-# "# awkward" puts awkward content on the test site, "# big" very much of it. Used by test-screens.sh and run-emulator.sh.
+# opened to the library and takes its two newest chapters away, "# nothing kept" removes the pages that other scripts
+# left, "# crashed" and "# crashed often" pretend that the last run or runs did, "# awkward" puts awkward
+# content on the test site, "# big" very much of it. Used by test-screens.sh and run-emulator.sh.
 # Usage: tools/prepare-script.sh script folder
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -15,6 +16,7 @@ done
 if grep -qE '^# (slow|offline|awkward|big)' "$1" && [ -d "$2/cache/pages" ]; then
     { grep -rlZ '^{"at":' "$2/cache/pages" || true; } | xargs -0r rm -f
 fi
+if grep -q '^# nothing kept' "$1"; then rm -rf "$2/cache/pages"; fi
 if grep -q '^# awkward' "$1"; then python3 tools/make-awkward-sites.py "$2/test-sites" ${ASOBI_PAGES:+"$ASOBI_PAGES"}; fi
 if grep -q '^# big' "$1"; then python3 tools/make-big-site.py "$2/test-sites"; fi
 if grep -q '^# crashed$' "$1"; then echo "an invented report" > "$2/crash.txt"; fi

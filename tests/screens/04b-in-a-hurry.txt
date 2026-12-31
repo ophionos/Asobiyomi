@@ -38,11 +38,17 @@ press A
 press Y
 press Y
 press Y
+# No "wait": each button forgets the lines before it, and the filters may be there after the first.
+sleep 8000
+picture filters
+press B
+sleep 1000
+picture no-second-filters
+press Y
 wait screen filters
 sleep 1000
 press B
 sleep 1000
-picture no-second-filters
 # Its answer takes a while.
 press right
 press A
