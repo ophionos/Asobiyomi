@@ -11,6 +11,8 @@ typedef struct {
     // Requests with the right code, since the server started.
     int requests;
     bool form_shown, logged_in, welcome_shown, finished;
+    // The word that the form asks for arrived: typing on the page works.
+    bool typed;
     // Both of the site's cookies are here, and one of them is the HttpOnly one.
     bool cookies_kept;
     // The browser sent one of the site's cookies: then the relay leaked it.

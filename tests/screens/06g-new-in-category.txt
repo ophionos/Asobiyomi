@@ -58,7 +58,7 @@ sleep 500
 repeat 5 press down
 wait screen settings
 press right
-repeat 23 press down
+repeat 24 press down
 sleep 500
 picture settings
 press A

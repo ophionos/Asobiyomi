@@ -94,7 +94,8 @@ of them have an update. In the history, **X** searches and **−** removes one c
 
 - In a manga, press **−** and choose "Download…", or press **Y** on a chapter. With Y you can also choose several.
 - A small arrow marks a chapter that is on the SD card, a clock one that waits.
-- **Library > − > Downloads** shows what is left to fetch and what takes up space. X stops it for a while.
+- **Library > − > Downloads** shows what is left to fetch and what takes up space. X stops it for a while. A on a chapter that waits moves it, or all of its manga, to
+  the top or the end; **−** sorts them all.
 - Downloads go on while you read or look around, but only while the app is open. Close it at any time: the rest comes at the next start.
 - They may take 5 GB. In **Settings** you allow more or less, fetch the next chapters while you read, or remove what was read.
   You can also have every new chapter that **Updates** finds downloaded, and downloads deleted when you mark a chapter as read.

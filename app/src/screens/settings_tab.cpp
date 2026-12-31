@@ -180,6 +180,7 @@ SettingsTab::SettingsTab()
     box->addView(choice("reader_strip_width", { "half", "three_quarters", "full" }, 0));
     box->addView(toggle("reader_two_pages", false));
     box->addView(toggle("reader_crop", false));
+    box->addView(toggle("reader_between", true));
     box->addView(cell("settings/reader_reset"_i18n, "", [this] {
         popups::ask("settings/reader_reset_question"_i18n, "settings/reader_reset_yes"_i18n, [this] {
             requests.send({ { "request", "reset_reading" } },

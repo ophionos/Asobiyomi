@@ -35,6 +35,7 @@ struct ReaderSettings {
     StripWidth stripWidth = StripWidth::Half;
     std::optional<ReaderOrientation> stripOrientation;
     bool twoPages = false;  // side by side, when the screen is wide
+    bool between = true;  // the page between two chapters also when nothing asks for it
     bool crop = false;  // cut off empty borders of pages
     int dim = 0;        // percent darker than the console
 };
