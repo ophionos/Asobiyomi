@@ -11,7 +11,7 @@
 //! | `reset_reading`: no manga is read in a way of its own any more | `done` |
 //! | `read` with `chapters` (ids), `on` | `done` |
 //! | `bookmark` with `chapters` (ids), `on` | `done` |
-//! | `library` with `sort`: `title`, `added`, `read` or `unread`, `down`, `query`, and perhaps `category` (categories.rs), `downloaded`, `unread`, `started`, `bookmarked`, `completed`: true for only those, false for only the others | `library`: a list of `id`, `title`, `unread`, `last_read` (a chapter's name, or null), `started`; `total`: how many there are without `query` and the filters |
+//! | `library` with `sort`: `title`, `added`, `read`, `unread`, `chapters`, `latest` (its latest chapter), `found` (when one was found) or `random` with `seed`: the same number gives the same order; `down`, `query`, and perhaps `category` (categories.rs), `downloaded`, `unread`, `started`, `bookmarked`, `completed`: true for only those, false for only the others | `library`: a list of `id`, `title`, `unread`, `last_read` (a chapter's name, or null), `started`, `downloaded` (how many chapters), `language` (of its source, or null); `total`: how many there are without `query` and the filters |
 //! | `history` with `before` | `history`: a list, newest first; `more` |
 //! | `forget` with `manga`, or none for all | `done` |
 //! | `pages` with `chapter` | `pages` with `count`, and `chapter`, `previous`, `next`, `manga`, `online`; `skipped` in `chapter` and `next`: how many are missing before it |
@@ -41,6 +41,7 @@ use asobi_db::{now_ms, Chapter, DownloadState, ChapterInfo, LibraryEntry, Manga,
 use asobi_engine::{Error, Extension, Page};
 use serde_json::{json, Value};
 use std::cmp::Ordering::Equal;
+use std::collections::{hash_map::Entry, HashMap};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -62,7 +63,7 @@ const HOW_SHOWN: i64 = 0x37F;
 /// What the library can be narrowed down to: only those that fit, or only those that don't.
 type Fits = fn(&LibraryEntry) -> bool;
 const FILTERS: &[(&str, Fits)] = &[
-    ("downloaded", |e| e.downloaded),
+    ("downloaded", |e| e.downloaded > 0),
     ("unread", |e| e.manga.unread > 0),
     ("started", started),
     ("bookmarked", |e| e.bookmarked),
@@ -72,6 +73,14 @@ const COMPLETED: i64 = 2;
 
 fn started(e: &LibraryEntry) -> bool {
     e.manga.unread < e.manga.chapters || e.last_read_at.is_some()
+}
+
+/// A place among others that looks like chance, and is the same each time for one seed (SplitMix64).
+fn shuffled(id: i64, seed: i64) -> u64 {
+    let mut x = (id as u64).wrapping_add((seed as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15));
+    x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    x = (x ^ (x >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    x ^ (x >> 31)
 }
 
 fn stored(m: asobi_engine::Manga) -> MangaInfo {
@@ -539,16 +548,34 @@ impl App {
             Some("added") => all.sort_by_key(|e| std::cmp::Reverse(e.manga.favorite_at)),
             Some("read") => all.sort_by_key(|e| std::cmp::Reverse(e.last_read_at)),
             Some("unread") => all.sort_by_key(|e| std::cmp::Reverse(e.manga.unread)),
+            Some("chapters") => all.sort_by_key(|e| std::cmp::Reverse(e.manga.chapters)),
+            Some(by @ ("latest" | "found")) => {
+                let times = self.library(|l| l.latest_chapters())?;
+                all.sort_by_key(|e| {
+                    let (latest, found) = times.get(&e.manga.id).copied().unwrap_or_default();
+                    std::cmp::Reverse(if by == "latest" { latest } else { found })
+                });
+            }
+            Some("random") => {
+                let seed = r["seed"].as_i64().unwrap_or_default();
+                all.sort_by_cached_key(|e| shuffled(e.manga.id, seed));
+            }
             _ => all.sort_by_cached_key(|e| titles::sort_key(&e.manga.info.title)),
         }
         if r["down"] == true {
             all.reverse();
         }
+        let mut languages = HashMap::new();
+        for e in &all {
+            if let Entry::Vacant(new) = languages.entry(e.manga.source) {
+                new.insert(self.library(|l| l.source_name(e.manga.source))?.map(|(_, language)| language));
+            }
+        }
         let list: Value = all
             .iter()
             .map(|e| {
                 json!({ "id": e.manga.id, "title": e.manga.info.title, "unread": e.manga.unread, "last_read": e.last_read,
-                    "started": started(e) })
+                    "started": started(e), "downloaded": e.downloaded, "language": languages[&e.manga.source] })
             })
             .collect();
         Ok(json!({ "library": list, "total": total }))

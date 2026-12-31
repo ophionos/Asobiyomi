@@ -84,7 +84,8 @@ pub struct LibraryEntry {
     /// The name of the chapter that was read last.
     pub last_read: Option<String>,
     pub bookmarked: bool,
-    pub downloaded: bool,
+    /// How many of its chapters are on the card.
+    pub downloaded: i64,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -299,10 +300,12 @@ impl Library {
             .prepare_cached(&format!(
                 "SELECT {columns}, (SELECT max(read_at) FROM history h WHERE h.manga_id = m.id),
                     EXISTS (SELECT 1 FROM chapter c WHERE c.manga_id = m.id AND c.user_bookmark <> 0),
-                    m.id IN (SELECT c.manga_id FROM download d JOIN chapter c ON c.id = d.chapter_id WHERE d.state = 2),
+                    coalesce(there.count, 0),
                     (SELECT c.remote_name FROM history h JOIN chapter c ON c.id = h.chapter_id WHERE h.manga_id = m.id
                         ORDER BY h.read_at DESC, h.id DESC LIMIT 1)
-                 FROM manga m WHERE user_favorite_at IS NOT NULL ORDER BY remote_title COLLATE NOCASE, id"
+                 FROM manga m LEFT JOIN (SELECT c.manga_id, count(*) AS count FROM download d JOIN chapter c ON c.id = d.chapter_id
+                    WHERE d.state = 2 GROUP BY c.manga_id) there ON there.manga_id = m.id
+                 WHERE user_favorite_at IS NOT NULL ORDER BY remote_title COLLATE NOCASE, id"
             ))?
             .query_map([], |r| {
                 Ok(LibraryEntry {
@@ -313,6 +316,18 @@ impl Library {
                     last_read: r.get(22)?,
                 })
             })?
+            .collect()
+    }
+
+    /// Of each manga in the library that has chapters: when its latest one was published, and when one was last found. Apart from
+    /// [`Library::library`], because it looks at every chapter.
+    pub fn latest_chapters(&self) -> Result<HashMap<i64, (i64, i64)>> {
+        self.db
+            .prepare_cached(
+                "SELECT c.manga_id, max(c.remote_date_upload), max(c.state_date_fetch) FROM manga m JOIN chapter c ON c.manga_id = m.id
+                 WHERE m.user_favorite_at IS NOT NULL GROUP BY c.manga_id",
+            )?
+            .query_map([], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?))))?
             .collect()
     }
 
