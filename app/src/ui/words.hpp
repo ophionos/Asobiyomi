@@ -25,7 +25,10 @@ Problem problem(const core::Json& event);
 
 // Milliseconds since 1970. An empty text for 0.
 std::string date(int64_t ms);
-// Today, yesterday, tomorrow, or the date.
+// In one of the ways that the setting "date_format" chooses from.
+constexpr int DATE_FORMS = 7;
+std::string date(int64_t ms, int form);
+// Today, yesterday, tomorrow, or the date. The user may want only the date.
 std::string day(int64_t ms);
 std::string time(int64_t ms);
 // Which day it is, to compare.
