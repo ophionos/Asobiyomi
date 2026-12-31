@@ -97,10 +97,17 @@ PointF clampPosition(PointF wanted, SizeF page, SizeF screen) {
     return {clampAxis(wanted.x, page.width, screen.width), clampAxis(wanted.y, page.height, screen.height)};
 }
 
-PointF startPosition(SizeF page, SizeF screen, ReadingDirection direction) {
+PointF startPosition(SizeF page, SizeF screen, ReadingDirection direction, PageStart start, bool atEnd) {
+    if (start == PageStart::Middle && !atEnd) {
+        return clampPosition({(screen.width - page.width) / 2, 0}, page, screen);
+    }
+    bool right = start == PageStart::Right || (start != PageStart::Left && direction == ReadingDirection::RightToLeft);
+    if (atEnd) {
+        right = !right;
+    }
     // The right edge for right to left: the corner as far left as it goes. The top: the corner as low as it goes (0).
-    const float x = direction == ReadingDirection::RightToLeft ? screen.width - page.width : 0.0f;
-    return clampPosition({x, 0}, page, screen);
+    const float x = right ? screen.width - page.width : 0.0f;
+    return clampPosition({x, atEnd ? screen.height - page.height : 0.0f}, page, screen);
 }
 
 bool canMoveToward(PointF position, SizeF page, SizeF screen, Side side) {
@@ -321,10 +328,39 @@ bool splitsSpread(SpreadSplit mode, ReaderOrientation orientation, bool spread) 
             return spread && isPortrait(orientation);
         case SpreadSplit::Always:
             return spread;
-        case SpreadSplit::Never:
+        default:
             break;
     }
     return false;
+}
+
+PageLook pageLook(SpreadSplit mode, ReaderOrientation orientation, PageFit fit, ImageSize source, ImageSize screen) {
+    PageLook look{fit, 0, false};
+    if (!isSpread(source)) {
+        return look;
+    }
+    if ((mode == SpreadSplit::TurnLeft || mode == SpreadSplit::TurnRight) && isPortrait(orientation)) {
+        look.turned = mode == SpreadSplit::TurnLeft ? -1 : 1;
+    } else if (mode == SpreadSplit::Enlarge && fit == PageFit::Screen) {
+        // Whichever of the two leaves no empty border.
+        const auto wide = static_cast<std::int64_t>(source.width) * screen.height;
+        const auto tall = static_cast<std::int64_t>(source.height) * screen.width;
+        look.fit = wide > tall ? PageFit::Height : PageFit::Width;
+        look.enlarged = true;
+    }
+    return look;
+}
+
+Arrow onwardArrow(int by, SizeF page, SizeF screen, ReadingDirection direction, PageStart start) {
+    if (page.width <= screen.width + 0.5f) {
+        return by > 0 ? Arrow::Down : Arrow::Up;
+    }
+    const bool fromRight = start == PageStart::Right || (start != PageStart::Left && direction == ReadingDirection::RightToLeft);
+    return fromRight == (by > 0) ? Arrow::Left : Arrow::Right;
+}
+
+PageFit turnedFit(PageFit fit) {
+    return fit == PageFit::Width ? PageFit::Height : fit == PageFit::Height ? PageFit::Width : fit;
 }
 
 Side spreadHalfSide(int half, ReadingDirection direction) {

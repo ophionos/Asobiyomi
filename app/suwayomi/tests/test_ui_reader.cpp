@@ -323,6 +323,37 @@ TEST_SUITE("reader") {
         CHECK_FALSE(r.model.split());
     }
 
+    TEST_CASE("a double page that is turned or enlarged is one page, and sharp enough for its size") {
+        for (const auto direction : {core::ReadingDirection::RightToLeft, core::ReadingDirection::LeftToRight}) {
+            Paged r(direction);
+            r.wide = {"1/3"};
+            r.model.setScreen({720, 1280}, core::ReaderOrientation::PortraitLeft);
+            r.model.setSpreadSplit(core::SpreadSplit::Never);
+            r.open(1, 3);
+            const auto size = [&r] { return r.model.shownImage()->size(); };
+            const int whole = size().width;
+            CHECK(whole <= 720);
+            r.model.setSpreadSplit(core::SpreadSplit::TurnLeft);
+            r.settle();
+            CHECK(r.model.look().turned == -1);
+            CHECK_FALSE(r.model.split());
+            CHECK(size().width > whole);
+            CHECK(size().height <= 720);  // which is the screen's width
+            const int turned = size().width;
+            r.model.setSpreadSplit(core::SpreadSplit::Enlarge);
+            r.settle();
+            CHECK(r.model.look().enlarged);
+            CHECK(size().width >= turned);
+            r.model.step(1);
+            CHECK(r.model.position() == 4);
+            CHECK_FALSE(r.model.look().enlarged);
+            CHECK_FALSE(r.model.cameBack());
+            r.model.step(-1);
+            CHECK(r.model.position() == 3);
+            CHECK(r.model.cameBack());
+        }
+    }
+
     TEST_CASE("two pages side by side: the cover alone, then two at a time, and a double page alone") {
         Paged r;
         r.wide = {"1/5"};
