@@ -1,0 +1,79 @@
+# after 01-first-steps: what can happen to a double page, and where a page starts that is larger than the screen.
+# awkward
+wait screen library
+repeat 3 press down
+wait screen browse
+press right
+press down
+press A
+wait screen source: 20
+sleep 2000
+repeat 6 press right
+press A
+wait screen manga: 6 chapters
+sleep 1000
+press right
+press A
+wait reader: page 1 / 8
+sleep 1000
+press A
+press left
+wait reader: page menu 2 / 8
+press A
+sleep 1500
+# Enlarged: right to left it starts on the right, goes down (it is not as wide as the screen), and then turns.
+press -
+repeat 2 press down
+press A
+sleep 500
+repeat 5 press down
+press A
+sleep 1500
+picture enlarged
+press left
+sleep 1000
+never reader: page
+picture enlarged-further
+press left
+wait reader: page 3 / 8
+sleep 1000
+press right
+wait reader: page 2 / 8
+sleep 1500
+picture from-behind
+# Held upright it is wider than the screen.
+press Y
+sleep 1500
+picture upright-enlarged
+press down
+sleep 500
+press -
+repeat 10 press down
+press A
+sleep 500
+repeat 3 press down
+press A
+sleep 1500
+picture upright-from-the-middle
+press -
+repeat 2 press down
+press A
+sleep 500
+press up
+press A
+sleep 1500
+picture turned-right
+press -
+repeat 2 press down
+press A
+sleep 500
+press up
+press A
+sleep 1500
+picture turned-left
+repeat 2 press ZR
+sleep 1500
+picture turned-left-zoomed
+press B
+wait screen manga
+quit

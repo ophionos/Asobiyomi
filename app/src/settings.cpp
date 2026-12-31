@@ -95,7 +95,8 @@ snx::core::ReaderSettings reader()
     r.orientation    = static_cast<ReaderOrientation>(one("reader_orientation", 0, 2));
     r.lastPortrait   = static_cast<ReaderOrientation>(one("reader_last_portrait", 1, 2));
     r.zoomOnTurn     = static_cast<ZoomOnTurn>(one("reader_zoom_on_turn", 0, 1));
-    r.splitSpreads   = static_cast<SpreadSplit>(one("reader_split", 0, 2));
+    r.splitSpreads   = static_cast<SpreadSplit>(one("reader_split", 0, 5));
+    r.start          = static_cast<PageStart>(one("reader_start", 0, 3));
     r.stripWidth     = static_cast<StripWidth>(one("reader_strip_width", 0, 2));
     r.twoPages       = get("reader_two_pages", false).get<bool>();
     r.between        = get("reader_between", true).get<bool>();
