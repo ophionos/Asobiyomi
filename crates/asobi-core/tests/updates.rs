@@ -79,6 +79,31 @@ fn two_hundred_manga_are_updated_and_a_broken_site_stops_nobody() {
     assert_eq!((ids.len(), list.len() as u64), (list.len(), total * 2), "each once");
     assert!(list.windows(2).all(|w| w[0]["at"].as_i64() >= w[1]["at"].as_i64()));
 
+    // The number on the tab: what came since the list was seen, also after a restart.
+    let count = |app: &App| app.ok("counts", json!({}))["new"].clone();
+    assert_eq!(count(&app), total * 2);
+    app.ok("new_seen", json!({ "at": list[9]["at"] }));
+    assert!((1..total * 2).contains(&count(&app).as_u64().unwrap()), "those found later still count");
+    app.ok("new_seen", json!({ "at": app.ok("new_chapters", json!({}))["newest"] }));
+    let app = app.restart();
+    assert_eq!(count(&app), 0);
+
+    // Filters: all of those that are on must fit.
+    let only = |names: Value| {
+        let list = app.ok("new_chapters", json!({ "only": names }))["new_chapters"].clone();
+        list.as_array().unwrap().iter().map(|c| c["chapter"].clone()).collect::<Vec<_>>()
+    };
+    let oldest: Vec<Value> = list.iter().rev().take(3).map(|c| c["chapter"].clone()).collect();
+    app.ok("bookmark", json!({ "chapters": oldest[..2], "on": true }));
+    app.ok("read", json!({ "chapters": oldest[..1], "on": true }));
+    app.ok("progress", json!({ "chapter": oldest[1], "page": 2, "finished": false, "seconds": 1 }));
+    app.ok("progress", json!({ "chapter": oldest[2], "page": 2, "finished": false, "seconds": 1 }));
+    // Newest first.
+    assert_eq!(only(json!(["bookmarked"])), [oldest[1].clone(), oldest[0].clone()]);
+    assert_eq!(only(json!(["bookmarked", "unread"])), oldest[1..2]);
+    assert_eq!(only(json!(["started"])), [oldest[2].clone(), oldest[1].clone()]);
+    assert!(only(json!(["downloaded"])).is_empty() && !only(json!(["unread"])).contains(&oldest[0]));
+
     // One site is gone. The others go on, and it isn't asked sixty times.
     let app = app.restart_after(|dir| {
         forget_newest(dir, 1);

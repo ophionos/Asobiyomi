@@ -5,7 +5,8 @@
 //! | `update_library`, perhaps with `category` (categories.rs): starts, unless it runs already | `done` with `total`: how many manga it will ask for |
 //! | `stop_update` | `done` |
 //! | `update` | `update`: how it stands, and `failures`: a list of `manga`, `title`, `error`, `detail` |
-//! | `new_chapters` with `before`: `at` and `chapter` of the last one | `new_chapters`: a list, newest first; `more` |
+//! | `new_chapters` with `before`: `at` and `chapter` of the last one, and perhaps `only`: names of [`FILTERS`] that must all fit | `new_chapters`: a list, newest first; `more`; `newest`: when the newest one was found, whatever fits |
+//! | `new_seen` with `at`: the user has seen those found until then, so they no longer count (`counts` in extensions.rs) | `done` |
 //! | `forget_new`: empties that list | `done` |
 //!
 //! The core tells by itself how it stands, with the event `update`: `running`, `done` of `total` manga, how many chapters are `new`,
@@ -18,7 +19,7 @@ use crate::app::App;
 use crate::limits::{NEW_CHAPTERS, OPEN_EXTENSIONS, SITE_IS_GONE};
 use crate::network::Stop;
 use crate::{log, Fail, Reply};
-use asobi_db::Manga;
+use asobi_db::{DownloadState, Manga, NewChapter};
 use serde_json::{json, Value};
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::Ordering;
@@ -27,6 +28,15 @@ use std::time::Instant;
 /// As Mihon calls them.
 const COMPLETED: i64 = 2;
 const ONLY_ONCE: &str = "ONLY_FETCH_ONCE";
+
+/// What the list of new chapters can be narrowed down to.
+type Filter = (&'static str, fn(&NewChapter) -> bool);
+const FILTERS: &[Filter] = &[
+    ("downloaded", |c| c.download == Some(DownloadState::There)),
+    ("unread", |c| !c.read),
+    ("started", |c| !c.read && c.last_page > 0),
+    ("bookmarked", |c| c.bookmark),
+];
 
 /// The manga of one extension, or of a source without one.
 struct Lane {
@@ -97,8 +107,9 @@ impl App {
             }
             "new_chapters" => {
                 let before = (r["before"]["at"].as_i64().unwrap_or(i64::MAX), r["before"]["chapter"].as_i64().unwrap_or_default());
-                let list = self.library(|l| l.new_chapters(before, NEW_CHAPTERS));
-                reply.end("new_chapters", list.map(|list| {
+                let only: Vec<_> = FILTERS.iter().filter(|(name, _)| r["only"].as_array().is_some_and(|o| o.iter().any(|n| n == name))).collect();
+                let list = self.library(|l| Ok((l.new_chapters(before, NEW_CHAPTERS, |c| only.iter().all(|(_, fits)| fits(c)))?, l.newest_new()?)));
+                reply.end("new_chapters", list.map(|(list, newest)| {
                     let more = list.len() == NEW_CHAPTERS;
                     let list: Value = (list.iter())
                         .map(|c| {
@@ -106,8 +117,12 @@ impl App {
                                 "read": c.read, "at": c.at, "download": c.download.map(crate::downloads::state) })
                         })
                         .collect();
-                    json!({ "new_chapters": list, "more": more })
+                    json!({ "new_chapters": list, "more": more, "newest": newest })
                 }));
+            }
+            "new_seen" => {
+                let at = r["at"].as_i64().unwrap_or_default();
+                if at == self.setting("new_seen", 0) { reply.send("done", json!({})) } else { self.set(reply, &json!({ "new_seen": at })) }
             }
             "forget_new" => {
                 let result = self.library(|l| l.forget_new());

@@ -58,6 +58,7 @@ void MainScreen::onContentAvailable()
         const bool little         = event.value("little_memory", false);
         settings::load([this, library, last, little] {
             addTabs();
+            count();
             hear();
             if (settings::get("update_at_start", false).get<bool>())
                 requests.send({ { "request", "update_library" } }, complain);
@@ -142,6 +143,7 @@ void MainScreen::hear()
         stayAwake(fetching || updating);
         if (updating)
             return;
+        count();
         if (event.contains("stuck"))
             return popups::message(words::problem(event["stuck"]).title);
         // Not when the user stopped it.
@@ -159,6 +161,47 @@ void MainScreen::onResume()
 {
     if (tab)
         tab->refresh();
+    count();
+}
+
+void MainScreen::showCount(Name tab, int count)
+{
+    brls::Label*& number = numbers[tab];
+    if (!number)
+    {
+        if (count == 0)
+            return;
+        // At the end of the tab's label. As the number of unread chapters in the library.
+        brls::Theme theme = brls::Application::getTheme();
+        auto* box         = new brls::Box();
+        box->setBackgroundColor(theme["brls/accent"]);
+        box->setCornerRadius(5);
+        box->setPadding(3, 8, 1, 8); // letters sit high in their line
+        box->setAlignSelf(brls::AlignSelf::CENTER);
+        box->setMarginRight(12);
+        number = new brls::Label();
+        number->setFontSize(18);
+        number->setSingleLine(true);
+        number->setTextColor(theme["brls/button/primary_enabled_text"]);
+        box->addView(number);
+        static_cast<brls::Sidebar*>(tabs->getView("brls/tab_frame/sidebar"))->getItem(tab)->addView(box);
+    }
+    number->setText(count > 999 ? "999+" : std::to_string(count));
+    number->getParent()->setVisibility(count == 0 ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
+}
+
+void MainScreen::count()
+{
+    if (!shown || !shown->tabs)
+        return;
+    shown->requests.send({ { "request", "counts" } }, [](const Json& event) {
+        if (failed(event) || !shown)
+            return;
+        const int fresh = event["new"], updates = event["extensions"];
+        core::log(fmt::format("on the tabs: {} new chapters, {} updates", fresh, updates));
+        shown->showCount(New, fresh);
+        shown->showCount(Extensions, updates);
+    });
 }
 
 void MainScreen::refreshTab()
