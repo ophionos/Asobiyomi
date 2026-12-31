@@ -17,6 +17,8 @@
   "show_number": "Show page number",
   "two_pages": "Show two pages side by side",
   "one_page": "Show one page at a time",
+  "always_between": "Always show a page between chapters",
+  "seldom_between": "Go straight to the next chapter",
   "cut_borders": "Crop empty borders",
   "keep_borders": "Keep empty borders",
   "darker": "Extra dimming",

@@ -586,7 +586,7 @@ void StripCanvas::drawItem(NVGcontext* vg, int item, float left, float top, floa
     const float cx = (visibleLeft + visibleRight) / 2;
     const float textWidth = std::max(visibleRight - visibleLeft - 40, 200.0f);
     if (it.kind == core::StripItemKind::Band) {
-        if (textFor) {
+        if (textFor && height > 0) {
             drawText(vg, textFor(item), cx, middle, textWidth);
         }
         return;

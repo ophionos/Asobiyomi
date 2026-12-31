@@ -1,0 +1,75 @@
+# after 04-every-source: two manga wait to be downloaded. The second one goes to the top, then the queue is sorted.
+# behind 0
+# slow 3000
+wait screen library: 4
+press right
+press A
+wait screen manga: 500 chapters
+sleep 1000
+press -
+repeat 4 press down
+press A
+wait menu: Download
+sleep 400
+press down
+press A
+wait message: 5 chapters
+press -
+repeat 4 press down
+press A
+wait menu: Download
+repeat 6 press down
+press A
+wait screen downloads: 
+press X
+sleep 800
+press B
+wait screen manga: 500 chapters
+sleep 500
+press B
+wait screen library: 4
+sleep 500
+press right
+press right
+press A
+wait screen manga: 300 chapters
+sleep 1000
+press -
+repeat 4 press down
+press A
+wait menu: Download
+sleep 400
+press down
+press A
+wait message: 5 chapters
+press -
+repeat 4 press down
+press A
+wait menu: Download
+repeat 6 press down
+press A
+wait screen downloads: 
+sleep 800
+picture queue
+repeat 7 press down
+press A
+sleep 500
+picture chapter-menu
+repeat 2 press down
+press A
+wait another one first
+sleep 1000
+picture manga-on-top
+press -
+wait menu: More
+sleep 500
+press A
+wait menu: Sort
+sleep 500
+picture orders
+press down
+press A
+wait screen downloads: 
+sleep 1000
+picture highest-first
+quit

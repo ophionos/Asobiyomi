@@ -67,15 +67,17 @@ files, so a change is never missed (D43). `ASOBI_CACHE=no` in front of a build d
 ## The test of the hidden browser
 
 `switch/browser-test` is a small app of its own for #29: can the console's hidden browser, or a phone, log in for Asobiyomi? It uses an
-invented site inside the app. `switch/browser-test/build.sh` builds it (with Docker if there is no devkitPro), and `switch/browser-test/test.sh`
-tests its pages on a PC. GitHub does neither. An emulator has no such browser: there, only the check at the start and the phone work.
+invented site inside the app. It is in each "Switch app" run on the Actions page, as `asobiyomi-browser-test`.
+`switch/browser-test/build.sh` builds it by hand (with Docker if there is no devkitPro), and `switch/browser-test/test.sh`
+tests its pages on a PC. GitHub doesn't run that test. An emulator has no such browser: there, only the check at the start and the phone work.
 
-On a console: copy `build/browser-test/asobiyomi-browser-test.nro` to `/switch/`, hold R while starting a game, and open it from there.
+On a console, about ten minutes: copy `asobiyomi-browser-test.nro` to `/switch/`, hold R while starting a game, and open it from there.
+Press A, X and Y, one after the other. If the browser never closes, press HOME and close the game: what was found so far is in the file.
 
 | Button | Does |
 |---|---|
-| A | Opens the browser. Press "Log in" there, then "Back to the app" |
-| X | Starts the browser out of sight, for up to 30 seconds. Note whether the screen changes |
+| A | Opens the browser. Type the word it asks for, press "Log in", then "Back to the app" |
+| X | Starts the browser out of sight, for up to 30 seconds. Watch the screen: the app asks afterwards whether anything showed |
 | Y | Shows an address for a phone in the same Wi-Fi |
 | − | If the browser can't reach the page: use the console's Wi-Fi address, then A and X again |
 | + | Quits |

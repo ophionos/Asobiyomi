@@ -9,7 +9,7 @@ namespace snx::core {
 
 namespace {
 
-constexpr double kMinItemHeight = 1;  // an item is never flat: every strip y belongs to exactly one item
+constexpr double kMinItemHeight = 1;  // an item is never flat: every strip y belongs to exactly one item. Only a band can be left out
 
 double widthShare(StripWidth setting) {
     switch (setting) {
@@ -206,7 +206,8 @@ void StripLayout::setHeight(int index, double height) {
         return;
     }
     const Anchor a = anchor();
-    items_[static_cast<std::size_t>(index)].height = std::max(kMinItemHeight, height);
+    StripItem& it = items_[static_cast<std::size_t>(index)];
+    it.height = std::max(it.kind == StripItemKind::Band ? 0 : kMinItemHeight, height);
     rebuild();
     restore(a);
 }
