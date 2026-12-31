@@ -25,4 +25,5 @@ class SettingsTab : public Tab
     Json all = Json::array(); // the categories
     brls::DetailCell *categories, *forNew, *checked, *fetched;
     brls::View* numbers;
+    brls::Label* backups;
 };

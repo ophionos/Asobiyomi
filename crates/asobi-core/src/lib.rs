@@ -12,7 +12,7 @@
 //! | `incognito`, perhaps with `on`: `progress` writes nothing, and the log has no names | `incognito` with `on` |
 //! | `space`; `clear_cache` | `space` with bytes of `covers` and `pages`; `done` |
 //!
-//! extensions.rs, reading.rs, moving.rs, categories.rs, backups.rs, downloads.rs and updates.rs list the rest.
+//! extensions.rs, reading.rs, moving.rs, categories.rs, backups.rs, automatic_backups.rs, downloads.rs and updates.rs list the rest.
 //!
 //! Any request can end in `error` with a code in `error`, and sometimes `detail`: words from an extension or a site. Codes:
 //! `bad_request`, `unknown_request`, `busy`, `cancelled`, `no_thread`, `storage`, `no_library`, `not_found`, `not_a_backup`, `old_backup`; from the network
@@ -26,6 +26,7 @@
 
 mod app;
 pub mod app_update;
+mod automatic_backups;
 pub mod backup;
 mod backups;
 mod cache;
