@@ -42,7 +42,8 @@ the engine would change (D3).
 
 ## Stage 3: daily use (0.2 to 0.5)
 
-- 0.2: downloads and offline reading, library updates, faster big lists ([what is still open](specs/version-0.2.md))
+- 0.2: as fast as Mihon, downloads and offline reading, library updates, and the small things Mihon users expect
+  ([what is still open](specs/version-0.2.md), [the comparison](specs/mihon-comparison.md))
 - 0.3: categories, and import and export of Mihon backups
 - After that: local files, animated pages
 

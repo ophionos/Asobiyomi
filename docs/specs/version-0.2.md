@@ -5,7 +5,7 @@ yet, we build what is recommended.
 
 | # | Question | Recommended | Changes | Answer |
 |---|---|---|---|---|
-| 1 | What belongs to 0.2? | Faster big lists, downloads, reading without a network, library updates, refinements. Categories and Mihon backups come in 0.3 | Everything | |
+| 1 | What belongs to 0.2? | Speed, downloads, reading without a network, library updates, small things from Mihon, refinements. Categories and Mihon backups come in 0.3 | Everything | 2026-12-31: also close the gap to Mihon in functions and speed, with its good ideas and our own. Whether categories and backups wait is open |
 | 2 | Which refinements did you put off? | - (only the owner knows) | W300 | |
 | 3 | Which list and which manga were slow, and for about how many seconds? | - (only the owner knows) | W308 | |
 | 4 | What happens when the space for downloads is full? | Stop and say so. Never delete by itself. 5 GB unless changed | W301 | |
@@ -13,6 +13,7 @@ yet, we build what is recommended.
 | 6 | May the console stay awake while it downloads? | Yes, until the queue is empty. The power button still works | W301 | |
 | 7 | When does the library update? | Only when the user asks. At the start as an option, off | W303 | |
 | 8 | Which manga does an update leave out? | Only finished series | W303 | |
+| 9 | Which small things from Mihon matter most to you, and which don't? | The order in W311 | W311 | |
 
 ## Why backups are not in it
 
@@ -21,6 +22,9 @@ downloads, swap them: neither needs the other.
 
 ## Risks
 
+- **It is a lot.** If it takes too long, W311 stops after any of its points, and 0.2 is released with what is done.
+- **Several pages at a time (W310)** changes how extensions fetch pictures. It rests on an idea that nobody has tried yet. If it fails,
+  pages load as they do today.
 - **The database changes for the first time** since people use it. A copy is made first and tests start from 0.1's version, but no update of
   a real library has been tried.
 - **An extension does one thing at a time.** Downloads, updates and reading from the same source wait for each other. Reading must go

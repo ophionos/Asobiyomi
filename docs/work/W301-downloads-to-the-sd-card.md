@@ -1,6 +1,6 @@
 # W301 Downloads to the SD card
 
-Status: todo · Size: L · Needs: - · Who: AI, the owner tries it on the console
+Status: todo · Size: L · Needs: W310 · Who: AI, the owner tries it on the console
 
 ## Goal
 
@@ -14,6 +14,7 @@ Chapters can be downloaded, stay until the user removes them, and never fill the
   complete (rule 6 in ARCHITECTURE.md).
 - A limit for the space, on its own and not shared with the covers and pages of W226. When it is reached, downloading stops and says so.
 - Remove one, those already read, or all of a manga.
+- Two settings that are off at first, as in Mihon: download the next chapters while reading, and remove a chapter after reading.
 - The page being read goes before downloads: an extension does one thing at a time.
 - The database gets its second version: a table for downloads, tested from the first version.
 - A chapter that the source no longer lists stays if it is downloaded (docs/specs/library.md).

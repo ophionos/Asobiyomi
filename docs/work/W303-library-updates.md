@@ -11,7 +11,8 @@ One button asks all sources for new chapters, and one list shows what is new.
 - "Update library" in the library, and for one manga as today. It can be cancelled, and reading goes on meanwhile.
 - Its progress, and at the end how many are new and which manga failed, with the reason.
 - A list of new chapters, newest first, grouped by day. A opens one.
-- Go through the library source by source, because at most four extensions are open at once.
+- Go through the library source by source, several sources at once, the one with the most manga first, as Mihon does. At most four
+  extensions are open, and one stays free for whoever reads.
 - Be polite to sites: one request at a time for each extension.
 - Leave out what the user's settings say, such as finished series.
 
@@ -32,6 +33,7 @@ One button asks all sources for new chapters, and one list shows what is new.
   fill the list.
 - Mihon can leave out four kinds: finished series, those with unread chapters, those never started, and those not expected to have
   anything new yet.
+- Mihon asks 5 sources at once, and in each one manga after the other (`LibraryUpdateWorker.kt`).
 - A refresh of one manga exists (`refresh` in `reading.rs`), and so does the merge that keeps progress.
 
 ## Result

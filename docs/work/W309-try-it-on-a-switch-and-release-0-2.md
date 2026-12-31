@@ -1,6 +1,6 @@
 # W309 Try it on a Switch, and release 0.2
 
-Status: todo · Size: M · Needs: W300, W301, W302, W303, W308 · Who: The owner on the console, AI
+Status: todo · Size: M · Needs: W300, W301, W302, W303, W308, W310, W311 · Who: The owner on the console, AI
 
 ## Goal
 

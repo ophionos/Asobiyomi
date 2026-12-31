@@ -12,6 +12,8 @@ A source with a very long list, and a manga with very many chapters, open notice
 - Keep what sites answered on the card, as Mihon does, so that a second visit needs no download. Today it is lost when the extension
   closes.
 - `SourceScreen::show`: look up known manga in a set, not by going through the list for each.
+- Don't ask the site at each visit to a manga (`MangaScreen::load`). Mihon asks only when details or chapters are missing, or when told.
+  Ours keeps the extension busy, so the first page waits for it. Proposal: ask if the last time was more than a day ago, or on Refresh.
 - A list that was open before shows at once from the library, and is brought up to date behind it, if the measurement says it helps.
 - Hand a very long list to the screen in parts, if the measurement says it helps.
 
@@ -23,6 +25,7 @@ A source with a very long list, and a manga with very many chapters, open notice
 
 - [ ] The log shows the time of each step, and this file has a table from the console: before and after.
 - [ ] A PC test with 18,000 manga in one list and one with 5,000 chapters keep the interface from waiting more than 50 ms.
+- [ ] A test opens a manga twice and then a page: the second visit asks the site for nothing but the page.
 - [ ] A second visit to the same list asks the site only if its answer is too old. A test counts the requests.
 
 ## Good to know

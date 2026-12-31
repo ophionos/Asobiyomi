@@ -10,13 +10,12 @@ What the owner noticed while using 0.1, and left for later (D36), is better.
 
 - The owner's list. **Still open:** only the owner has it.
 - Candidates from our own notes. Each needs the owner's yes:
-  - Bookmarks: the library stores them, but no button sets them.
   - A long strip goes on at the exact spot, not at the top of the page (W213).
   - Scrolling through covers without stutter, if the console shows it (STATUS.md).
 
 ## Not here
 
-- New features of other items.
+- What Mihon has and we don't: W311.
 - Playing animated pages: W307.
 
 ## Done when
