@@ -4,7 +4,7 @@ repeat 5 press down
 wait screen settings
 press right
 repeat 50 press down
-repeat 7 press up
+repeat 8 press up
 sleep 500
 press A
 wait menu: Theme
