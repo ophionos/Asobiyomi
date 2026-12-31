@@ -5,7 +5,7 @@
 | PC tests | Wrong results, memory growth | every push |
 | Desktop app | A screen that doesn't open, wrong labels | every push |
 | Emulator | Start-up, crashes, files, closing | for every work item that touches the app |
-| A real Switch | Real speed, memory, network, sleep | at 0.1 (W218, D15) |
+| A real Switch | Real speed, memory, network, sleep | before each release (#3, D15) |
 
 An emulator's speed and memory say nothing about the console's.
 
@@ -111,9 +111,9 @@ the app brings its own certificates (D22). Without firmware there are no system 
 Ryubing itself crashes in about one of twelve runs while an app closes its window, also when nothing is going on: 2 of 21 quiet runs and
 3 of 36 busy ones. The check says so when it happens, and doesn't count it against the app.
 
-## On Claude's cloud machine
+## On a cloud machine
 
-Checked on 2026-12-30. Everything above works there, without waiting for GitHub:
+Checked on 2026-12-30 on the machine Claude works on. Everything above works there, without waiting for GitHub:
 
 | What | Result |
 |---|---|
@@ -124,11 +124,11 @@ Checked on 2026-12-30. Everything above works there, without waiting for GitHub:
 
 A new machine needs this first:
 
-- Network: the environment must allow `git.ryujinx.app`, or the emulator can't be downloaded. The owner allowed it on 2026-12-30,
-  with `ryujinx.app`, `apt.devkitpro.org` and `pkg.devkitpro.org`. The build itself needs none of devkitPro's servers.
+- Network: the environment must allow `git.ryujinx.app`, or the emulator can't be downloaded. The build itself needs none of
+  devkitPro's servers.
 - Rust: `rustup toolchain install nightly-2026-07-02 --profile minimal --component rust-src`. The image has none, so the build
   borrows the machine's.
 - Packages, after `apt-get update`: those that `pc.yml` and `emulator.yml` in `.github/workflows` install.
 - Its network reaches only MangaDex's lists, not its pictures: `EMULATOR_RUN=live EMULATOR_ONLY=mangadex` gets as far as "popular".
-- The emulator refuses to run as root, which Claude is there. The script makes an ordinary user, `asobi-emulator`, for it.
+- The emulator refuses to run as root, which is the user there. The script makes an ordinary user, `asobi-emulator`, for it.
 - `EMULATOR_DIR` names another folder for the emulator, so that two runs can go on side by side.

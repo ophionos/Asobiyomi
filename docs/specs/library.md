@@ -24,7 +24,7 @@ SQLite, one file: `sdmc:/switch/asobiyomi/library.db`. The columns follow Mihon'
 | `extension_store` | `index_url`, `name`, `badge_label`, `signing_key`, `contact_website`, `contact_discord`, `is_legacy`, `extension_list_url`, `icon_url` |
 | `extension` | ours: `package`, `name`, `version_code`, `version_name`, `lib_version`, `store_url`, `signing_key`, `file`, `sources` (JSON), `user_preferences` (JSON) |
 
-Stage 3 adds `category` and `manga_category`; stage 4 adds `manga_track`. Mihon has more `remote_` columns (rating, banner,
+Categories (#14) add `category` and `manga_category`; tracking (#18) adds `manga_track`. Mihon has more `remote_` columns (rating, banner,
 links and others). Add them when a screen shows them; until then a backup import keeps what we can't store in
 `backup_leftovers`, so an export gives it back.
 

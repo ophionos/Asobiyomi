@@ -41,14 +41,14 @@ from its own server at a fixed version and checksum. It can't judge speed or mem
 instead of a guess.
 
 **D13. We check an extension's signature ourselves.** (2026-12-30) Android does this for Mihon. dexvm doesn't, and nothing else
-on the Switch would. See docs/specs/extension-stores.md and W207.
+on the Switch would. See docs/specs/extension-stores.md.
 
-**D14. Documents that a new session can start from.** (2026-12-30) STATUS.md says where we are, ROADMAP.md what there is to do,
+**D14. Documents that a new session can start from.** (2026-12-30, replaced by D39) STATUS.md says where we are, ROADMAP.md what there is to do,
 one file for each item what done means. The idea comes from suwayomi-nx, whose code held up well in our review.
 
 **D15. The console waits until 0.1.** (2026-12-30, owner) A real Switch isn't easy for the owner to set up now, so stage 2 is built
 on the PC tests and the emulator. The price: a problem with speed, memory or sleep may show up late. So everything unproven is
-listed in PLAN.md with a stand-in, work items keep within fixed budgets, and W218 checks all of it before 0.1 is released.
+listed in issue #3 with a stand-in, work keeps within fixed budgets, and #3 checks all of it before 0.1 is released.
 
 **D16. Labels in JSON files, one folder for each language.** (2026-12-30, owner) English first. borealis reads this format itself, so
 no other library is needed. The core sends codes, never sentences. See docs/specs/languages.md.
@@ -56,7 +56,7 @@ no other library is needed. The core sends codes, never sentences. See docs/spec
 **D17. C++ has the `main`, and borealis draws with deko3d.** (2026-12-30) borealis expects to own the program, and linking the
 core into it worked at the first try. borealis is xfangfang's version at a fixed commit, downloaded by CMake. deko3d and OpenGL
 both work in the emulator. deko3d is the Switch's own way, and its file is 12 MB instead of 18 MB. OpenGL stays as a build option
-(`ASOBI_OPENGL=ON`) until W218 has shown deko3d on a console.
+(`ASOBI_OPENGL=ON`) until #3 has shown deko3d on a console.
 
 **D18. The exception code is changed after linking.** (2026-12-30) GCC 15 puts instructions for newer processors into C++'s
 exception code. The console skips them; Ryubing 1.4.0 stops with an error. `switch/patch-unwinder.py` replaces them with
@@ -68,12 +68,12 @@ Nintendo's.
 
 **D20. borealis without its two GPL files.** (2026-12-30) borealis is under Apache-2.0, but its pop-up messages
 (`notification_manager`) are under the GPL. The build deletes both files after the download, uses an empty stand-in from
-`app/replacements`, and stops if another file in borealis's own code names the GPL. Our messages come with W208.
+`app/replacements`, and stops if another file in borealis's own code names the GPL. Our own messages are in `app/replacements`.
 
 **D21. SQLite with our own file code, and a second file for changes.** (2026-12-30) The Switch has no file locks and no mapped
 files. So SQLite gets a small file layer of ours, and only the core's thread opens the database. A change first goes to the end of a
 second file (`library.db-wal`), each part with a checksum, and counts as saved when the card has confirmed it. Both 200 kills in the
-emulator and 3,000 simulated power cuts left it whole. The card's own faults are the rest: W218.
+emulator and 3,000 simulated power cuts left it whole. The card's own faults are the rest: #3.
 
 **D22. Our own curl, with our own certificates.** (2026-12-30) devkitPro's curl is from 2020 and asks the console's system for
 certificates, so HTTPS would depend on the firmware and couldn't be tested in the emulator. We build a current curl with devkitPro's
@@ -131,7 +131,17 @@ emoji and Thai showed as boxes. Fonts of the Noto family fill that in, for 1.5 M
 goes on using it and reports what fails; the planned week of daily use is dropped.
 
 **D37. Extensions are cleaned up in the middle of a request too.** (2026-12-31) dexvm threw away unused objects only between requests.
-Coomer's site sends its whole catalogue at once, and four million objects piled up until the console had no memory left. Now it also
+One site sends its whole catalogue at once, and four million objects piled up until the console had no memory left. Now it also
 cleans up while a request runs. Native code in dexvm holds objects that nobody else sees, so whatever was there when such code
 calls the extension stays, except for the parts that say what they hold (JSON and coroutines, `run_open`). An extension that still needs more than
 half of all memory gets an error, and the app goes on.
+
+**D38. `zip` stays at 8.6 for now.** (2026-12-31) Seven holes are known in it (RUSTSEC-2026-0367 to 0369 and 0545 to 0548), repaired in 9.
+None is in a part we use: they are about unpacking to a disk, reading as a stream, encryption, and old kinds of compression. We read APKs
+from memory, with "deflate" only. Version 9 doesn't compile for the Switch, whose `libc` lacks two names it wants. Downloads (#8) will
+write zip files: look at this again then.
+
+**D39. Work is on GitHub, knowledge is in `docs/`.** (2026-12-31, owner) Issues say what there is to do, milestones in which version,
+and pull requests what was done and tested. Before, a status note, a roadmap and a file for each work item said it, and all had to be kept
+in step by hand. `docs/` keeps what stays true: how the app is built, why, and how to test it. Before this change, work items were called
+W101 to W405. Old commit messages still use those names.

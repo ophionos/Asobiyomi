@@ -26,6 +26,6 @@ in a layout. The app follows the console's language and falls back to `en-US`, l
 
 ## Check
 
-`tools/check-labels.py` (W208) runs with the PC tests. It fails for a label that is used but missing in English, one that is never
+`tools/check-labels.py` runs with the PC tests. It fails for a label that is used but missing in English, one that is never
 used, and a translation whose places for values differ. It lists what a translation lacks, without failing. A made-up language with
 longer text (`qps`) shows in the emulator what doesn't fit.

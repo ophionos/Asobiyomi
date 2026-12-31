@@ -14,7 +14,7 @@
    +---------------------> asobi-engine   the only user of dexvm (D3)
 ```
 
-All of these exist. `asobi-testsites` adds invented answers for tests. What is still to come: [ROADMAP.md](ROADMAP.md).
+All of these exist. `asobi-testsites` adds invented answers for tests. What is still to come: the issues on GitHub.
 
 `app/` holds the program's `main` and links the core as a static library: `libasobi_core.a` on a PC, and `libasobi_switch.a` from
 `switch/core` on the Switch. That one adds what only the console has: memory numbers, whether it is online, and random numbers. The C files
@@ -49,7 +49,7 @@ other threads share the second and third.
 
 ## Memory
 
-Over a game an app has about 3.2 GB; from the Album about 260 MB. First budgets, to be measured in W216:
+Over a game an app has about 3.2 GB; from the Album about 260 MB. First budgets, to be measured on a console (#3):
 
 | Use | Budget |
 |---|---|
