@@ -2,7 +2,8 @@
 # Asks Mihon itself about our backups (docs/specs/backups.md). It builds Mihon's own backup classes from its released code, lets them
 #   1. write an invented backup,
 #   2. read that one after our code has read and written it: both must say the same,
-#   3. read one of ours in which everything is empty.
+#   3. read it after it was restored into our library and a backup was made from that,
+#   4. read one of ours in which everything is empty.
 # Usage: tools/mihon-backup/run.sh [--keep]    --keep makes the invented backup the test file of the Rust tests.
 # Needs Java, unzip and about 300 MB in build/. By hand only: GitHub runs the Rust tests with the kept file.
 # For a new Mihon version: change VERSION and the numbers below to those in its gradle/libs.versions.toml, and the checksums.
@@ -47,11 +48,16 @@ mihon() { java -cp "$B/judge.jar:$CLASSES" MainKt "$@"; }
 mihon make $B/made.tachibk
 [ "${1:-}" != --keep ] || { mkdir -p "$(dirname $KEPT)"; cp $B/made.tachibk $KEPT; }
 cmp <(gunzip -c < $B/made.tachibk) <(gunzip -c < $KEPT) || { echo "the kept file is another one: --keep"; exit 1; }
-cargo build -q --release -p asobi-core --example copy-backup
+cargo build -q --release -p asobi-core --example copy-backup --example through-library
 target/release/examples/copy-backup $B/made.tachibk $B/ours.tachibk
+target/release/examples/through-library $B/made.tachibk $B/library.tachibk
 target/release/examples/copy-backup --empty $B/empty.tachibk
 mihon show $B/made.tachibk > $B/made.txt
 mihon show $B/ours.tachibk > $B/ours.txt
+mihon show $B/library.tachibk > $B/library.txt
 mihon show $B/empty.tachibk > $B/empty.txt
 diff $B/made.txt $B/ours.txt
-echo "Mihon $VERSION finds the same in our copy, $(wc -l < $B/ours.txt) lines, and reads our empty one"
+# On the way through our library only this may change: a manga that was neither read nor in the library, Mihon's own settings, and the
+# numbers of categories. If the invented backup is a new one, look at the difference and keep it: that is what the file is.
+diff <(diff $B/made.txt $B/library.txt || true) tools/mihon-backup/through-library.diff
+echo "Mihon $VERSION finds the same in our copy, $(wc -l < $B/ours.txt) lines, what it should in one from our library, and reads our empty one"

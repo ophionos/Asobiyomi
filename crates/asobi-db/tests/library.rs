@@ -180,6 +180,30 @@ fn categories_and_what_is_in_them() {
 }
 
 #[test]
+fn what_a_backup_had_is_kept_until_the_chapter_changes() {
+    let mut l = new("leftovers");
+    let chapter = |url: &str| RestoredChapter {
+        info: ch(url, 1.0), order: 0, read: false, bookmark: false, last_page: 0, date_fetch: 1, leftovers: url.into(),
+    };
+    let r = Restored { source: 1, info: info("/a", "A"), chapters: vec![chapter("/1"), chapter("/2"), chapter("/3")], leftovers: b"m".to_vec(),
+        ..Default::default() };
+    assert_eq!(l.restore(&[r]).unwrap(), 1);
+    assert!(l.to_back_up().unwrap().is_empty(), "neither in the library nor read");
+    let kept = |l: &Library| {
+        let w = l.whole(1).unwrap().unwrap();
+        assert_eq!(w.leftovers, b"m");
+        w.chapters.iter().filter(|c| w.chapter_leftovers.contains_key(&c.id)).map(|c| c.info.url.clone()).collect::<Vec<_>>()
+    };
+    assert_eq!(kept(&l), ["/1", "/2", "/3"]);
+    // The first is only at another place, the second has another name, the third is gone.
+    let second = ChapterInfo { name: "New".into(), ..ch("/2", 1.0) };
+    l.merge_chapters(1, &[second, ch("/1", 1.0)]).unwrap();
+    assert_eq!(kept(&l), ["/1"]);
+    l.set_read(&[l.chapters(1).unwrap()[1].id], true).unwrap();
+    assert_eq!((kept(&l), l.to_back_up().unwrap()), (vec!["/1".to_string()], vec![1]));
+}
+
+#[test]
 fn stores_and_extensions() {
     let mut l = new("stores");
     let mut store = Store { index_url: "https://store.example/index.pb".into(), name: "S".into(), ..Default::default() };

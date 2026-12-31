@@ -29,6 +29,8 @@
   "not_a_picture": "The site sent a web page instead of the picture.",
   "not_a_store": "There is no extension store at this address.",
   "known_store": "You already have this store.",
+  "not_a_backup": "This is not a backup of Mihon, or the file is damaged.",
+  "old_backup": "This backup is from an old version that Mihon can't read any more either.",
   "name_missing": "Enter a name.",
   "name_taken": "You already have a category with this name.",
   "lib_version": "The extension was made for a version of Mihon that this app doesn't support.",

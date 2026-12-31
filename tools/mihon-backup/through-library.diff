@@ -1,0 +1,108 @@
+104c104
+<         2
+---
+>         1
+175,205d174
+<     "url": "/manga/two",
+<     "title": "Second",
+<     "artist": null,
+<     "author": null,
+<     "description": null,
+<     "genre": [],
+<     "status": 0,
+<     "thumbnailUrl": null,
+<     "dateAdded": 0,
+<     "viewer": 0,
+<     "chapters": [],
+<     "categories": [],
+<     "tracking": [],
+<     "favorite": false,
+<     "chapterFlags": 0,
+<     "viewer_flags": 0,
+<     "history": [],
+<     "updateStrategy": "ONLY_FETCH_ONCE",
+<     "favoriteModifiedAt": null,
+<     "excludedScanlators": [],
+<     "notes": "",
+<     "initialized": false,
+<     "memo": [
+<         123,
+<         125
+<     ],
+<     "nextUpdate": 0
+< }
+< Manga(id=-1, source=2, lastUpdate=null, nextUpdate=null, fetchInterval=0, favoriteAt=null, viewerFlags=0, chapterFlags=0, coverLastModified=null, url=/manga/two, title=Second, artist=null, author=null, description=null, genre=[], status=0, thumbnailUrl=null, updateStrategy=ONLY_FETCH_ONCE, initialized=false, notes=, memo={})
+< {
+<     "source": 2,
+272c241
+<             "id": 4,
+---
+>             "id": 1,
+277,278c246,247
+<             "order": 2,
+<             "id": 9,
+---
+>             "order": 1,
+>             "id": 2,
+289,305c258
+<             "sourceId": 2
+<         }
+<     ],
+<     "backupPreferences": [
+<         {
+<             "key": "int",
+<             "value": {
+<                 "type": "eu.kanade.tachiyomi.data.backup.models.IntPreferenceValue",
+<                 "value": -3
+<             }
+<         },
+<         {
+<             "key": "long",
+<             "value": {
+<                 "type": "eu.kanade.tachiyomi.data.backup.models.LongPreferenceValue",
+<                 "value": 5000000000
+<             }
+---
+>             "sourceId": 0
+308,343c261,262
+<             "key": "float",
+<             "value": {
+<                 "type": "eu.kanade.tachiyomi.data.backup.models.FloatPreferenceValue",
+<                 "value": 1.5
+<             }
+<         },
+<         {
+<             "key": "text",
+<             "value": {
+<                 "type": "eu.kanade.tachiyomi.data.backup.models.StringPreferenceValue",
+<                 "value": ""
+<             }
+<         },
+<         {
+<             "key": "switch",
+<             "value": {
+<                 "type": "eu.kanade.tachiyomi.data.backup.models.BooleanPreferenceValue",
+<                 "value": false
+<             }
+<         },
+<         {
+<             "key": "texts",
+<             "value": {
+<                 "type": "eu.kanade.tachiyomi.data.backup.models.StringSetPreferenceValue",
+<                 "value": [
+<                     "en",
+<                     "de"
+<                 ]
+<             }
+<         },
+<         {
+<             "key": "none",
+<             "value": {
+<                 "type": "eu.kanade.tachiyomi.data.backup.models.StringSetPreferenceValue",
+<                 "value": []
+<             }
+---
+>             "name": "",
+>             "sourceId": 2
+345a265
+>     "backupPreferences": [],
