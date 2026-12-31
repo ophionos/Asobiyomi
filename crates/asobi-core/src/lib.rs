@@ -36,6 +36,7 @@ mod chapter_file;
 mod chapter_names;
 mod diagnostics;
 mod downloads;
+mod expected;
 mod extensions;
 pub mod ffi;
 mod following;

@@ -318,7 +318,8 @@ impl App {
                     .and_then(|reply| self.category_request(name, reply, &request))
                     .and_then(|reply| self.backup_request(name, reply, &request))
                     .and_then(|reply| self.download_request(name, reply, &request))
-                    .and_then(|reply| self.update_request(name, reply, &request));
+                    .and_then(|reply| self.update_request(name, reply, &request))
+                    .and_then(|reply| self.expected_request(name, reply));
                 if let Some(reply) = left {
                     reply.error("unknown_request");
                 }

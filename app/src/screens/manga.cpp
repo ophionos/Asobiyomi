@@ -98,6 +98,7 @@ brls::View* MangaScreen::content()
     upcoming->setTextColor(brls::Application::getTheme()["brls/button/primary_enabled_text"]);
     left->addView(keep = wide([this] { favorite(); }));
     next->setStyle(&brls::BUTTONSTYLE_PRIMARY);
+    left->addView(expected = text(18, 16));
     left->addView(genres = text(18, 16));
     left->addView(about = text(18, 10));
     genres->setTextColor(faint);
@@ -301,6 +302,10 @@ void MangaScreen::show(const Json& event)
     const std::string known  = words::find("manga/status/" + std::to_string(manga["status"].get<int>()));
     const std::string source = words::source(manga["source_name"]);
     facts->setText(known.empty() ? source : brls::getStr("manga/facts", known, source));
+    const bool guessed = manga["expected"].is_number();
+    if (guessed)
+        expected->setText(brls::getStr("manga/expected", words::day(manga["expected"])));
+    expected->setVisibility(guessed ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
     genres->setText(joined(manga["genres"], ", "));
     genres->setVisibility(manga["genres"].empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
     about->setText(fitted(about, manga["description"], 1000, TEXT));

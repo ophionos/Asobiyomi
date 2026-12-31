@@ -22,7 +22,8 @@
 //!
 //! `manga` holds what is stored about it, its `chapters` in the order to show them, and `next`: the chapter to continue with. `missing`:
 //! how many chapters the source left out, and `skipped` in a chapter: how many of them before it (missing.rs). Both only where the order
-//! goes by number or source, and not with the setting `hide_missing`. `unreadable`: names of files that can't be opened. `old`: a visit should ask the source. `others`: sources from which the library has a manga of the same title.
+//! goes by number or source, and not with the setting `hide_missing`. `unreadable`: names of files that can't be opened. `expected`: a
+//! moment of the day on which the next one is likely to come (expected.rs), or null. `old`: a visit should ask the source. `others`: sources from which the library has a manga of the same title.
 //!
 //! With `parts`, long lists of manga (`browse`) and chapters (`manga`, `flags`) come as several events `part`, and what is left in
 //! the last one, so that the interface can draw in between.
@@ -514,7 +515,8 @@ impl App {
             "installed": m.source == SOURCE || self.sources.contains_key(&m.source), "unreadable": self.local.unreadable(id), "title": m.info.title, "author": m.info.author,
             "artist": m.info.artist, "description": plain_text(&m.info.description), "genres": genres(&m), "status": m.info.status,
             "favorite": m.favorite_at.is_some(), "complete": m.initialized, "old": is_old(&m, now_ms()), "total": m.chapters, "unread": m.unread,
-            "missing": if says_missing { missing::in_all(&chapters) } else { 0 }, "downloads": downloads, "chapter_flags": flags, "reader_flags": m.reader_flags, "chapters": list, "next": next, "others": others }))
+            "missing": if says_missing { missing::in_all(&chapters) } else { 0 }, "downloads": downloads, "chapter_flags": flags, "reader_flags": m.reader_flags, "chapters": list, "next": next,
+            "expected": self.expected(&m, &chapters), "others": others }))
     }
 
     /// A source's name and language. Files on the card have none: what they are called is up to the interface.
