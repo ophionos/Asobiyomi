@@ -31,6 +31,9 @@ In the library, the list also names the chapter that was read last. Titles are s
 Where a source left chapters out, the manga's list has a line that says how many, and so has the reader between two chapters. The
 list has none when it is sorted by date, or with the setting that hides them.
 
+Reading mode and page size are "as in the settings" until the user chooses for a manga (`reader_flags`, D26; 0x100: its pages were tall, so
+it opens as a strip). The order and filter of a manga's chapters can be used for all: new manga start with them.
+
 Every screen has four states, and each needs a design: loading, empty (with what to do next), error (with Retry), and filled.
 
 First start: explain in one screen that the app has no sources, and lead to the stores. Don't name a store.

@@ -36,7 +36,7 @@ press Y
 press -
 press A
 sleep 500
-press down
+repeat 3 press down
 press A
 wait reader: strip menu
 sleep 1000
