@@ -59,6 +59,11 @@ press A
 wait reader: 
 sleep 3000
 picture tall
+repeat 9 press down
+wait reader: an animated page moves
+picture moving-in-a-strip
+sleep 500
+picture moving-in-a-strip-later
 press B
 sleep 800
 # The app remembers what it saw.
@@ -121,7 +126,7 @@ press left
 sleep 3000
 picture long
 press left
-sleep 1000
+wait reader: an animated page moves
 picture moving
 press left
 sleep 1200

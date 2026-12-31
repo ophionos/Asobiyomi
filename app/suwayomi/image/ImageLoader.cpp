@@ -209,10 +209,12 @@ void ImageLoader::decode(const JobPtr& job, std::shared_ptr<const std::string> b
                 if (!pixels.ok() && pixels.error().kind != ImageErrorKind::Cancelled) {
                     out.problem = pixels.error().message;
                 }
+                const bool moves = info.header.animated && waiter.kind == ImageKind::Page;
                 ImageResult result = pixels.ok()
                     ? ImageResult(std::make_shared<const DecodedImage>(std::move(pixels).value(), profile_.maxTextureSide,
                                                                        info.header.format, info.header.size,
-                                                                       waiter.kind == ImageKind::Page))
+                                                                       waiter.kind == ImageKind::Page,
+                                                                       moves ? bytes : nullptr))
                     : ImageResult(imageError(pixels.error().kind, imageErrorKindName(pixels.error().kind)));
                 found = done.emplace(key, std::move(result)).first;
             }
@@ -222,6 +224,15 @@ void ImageLoader::decode(const JobPtr& job, std::shared_ptr<const std::string> b
         std::lock_guard<std::mutex> lock(mutex_);
         decoded_.push_back(std::move(out));
     });
+}
+
+std::unique_ptr<Player> ImageLoader::play(const ImagePtr& image) {
+    if (!image || !image->animation()) {
+        return nullptr;
+    }
+    return std::make_unique<Player>(
+        image, [this](std::function<void()> work) { pool_.post(static_cast<int>(net::Priority::Interactive), std::move(work)); },
+        decodeLimitsFrom(profile_), profile_.maxTextureSide);
 }
 
 void ImageLoader::clearMemory() {
