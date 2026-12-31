@@ -42,7 +42,7 @@ brls::View* MainScreen::createContentView()
     return frame;
 }
 
-void MainScreen::onContentAvailable()
+void MainScreen::takeB()
 {
     // There is no screen before this one. borealis would ask with a dialog of its own.
     registerAction(
@@ -51,6 +51,11 @@ void MainScreen::onContentAvailable()
             return true;
         },
         false, false, brls::SOUND_BACK);
+}
+
+void MainScreen::onContentAvailable()
+{
+    takeB();
     const bool sent = coreRuns && 0 != requests.send({ { "request", "ping" } }, [this](const Json& event) {
         core::log("interface ready, core version " + event.value("version", ""));
         const std::string library = event.value("library", "ok");
@@ -171,6 +176,20 @@ void MainScreen::sayIncognito()
 {
     if (shown && shown->hidden)
         shown->hidden->setVisibility(incognito::on() ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
+}
+
+void MainScreen::rebuild(Name tab)
+{
+    if (!shown || !shown->tabs)
+        return;
+    brls::View* frame = shown->createContentView();
+    // The focus moves to the new tabs, before the old ones go.
+    shown->addTabs();
+    shown->setContentView(frame);
+    frame->willAppear(true);
+    shown->takeB();
+    go(tab);
+    core::log("first screen: made anew");
 }
 
 void MainScreen::go(Name tab)

@@ -3,6 +3,8 @@
 #include <chrono>
 #include <ctime>
 
+#include "../settings.hpp"
+
 using namespace brls::literals;
 
 namespace words
@@ -69,7 +71,18 @@ static std::string format(const std::tm& time, const std::string& pattern)
 
 std::string date(int64_t ms)
 {
-    return ms <= 0 ? "" : format(local(ms), "dates/date"_i18n);
+    return ms <= 0 ? "" : date(ms, settings::get("date_format", 0));
+}
+
+std::string date(int64_t ms, int form)
+{
+    // The first is the language's own. The month's name is ours: strftime knows only English ones.
+    static const std::vector<std::string> FORMS = { "", "%Y-%m-%d", "%d/%m/%Y", "%m/%d/%Y", "%d.%m.%Y", "%d MONTH %Y", "MONTH %d, %Y" };
+    const std::tm time  = local(ms);
+    std::string pattern = form > 0 && form < static_cast<int>(FORMS.size()) ? FORMS[form] : "dates/date"_i18n;
+    if (const size_t at = pattern.find("MONTH"); at != std::string::npos)
+        pattern.replace(at, 5, brls::getStr("dates/months/" + std::to_string(time.tm_mon + 1)));
+    return format(time, pattern);
 }
 
 std::string time(int64_t ms)
@@ -88,6 +101,8 @@ int64_t dayNumber(int64_t ms)
 
 std::string day(int64_t ms)
 {
+    if (!settings::get("dates_by_name", true).get<bool>())
+        return date(ms);
     const auto now = std::chrono::system_clock::now().time_since_epoch();
     const int64_t ago = dayNumber(std::chrono::duration_cast<std::chrono::milliseconds>(now).count()) - dayNumber(ms);
     return ago == 0 ? "dates/today"_i18n : ago == 1 ? "dates/yesterday"_i18n : date(ms);

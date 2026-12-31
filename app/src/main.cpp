@@ -19,6 +19,7 @@ extern "C" void asobi_give_up(const char* why); // switch/crash.c
 #include "ui/button_bar.hpp"
 #include "ui/leaving.hpp"
 #include "ui/picture.hpp"
+#include "look.hpp"
 #include "settings.hpp"
 
 using namespace brls::literals;
@@ -33,33 +34,8 @@ static std::string dataFolder()
 #endif
 }
 
-static void chooseLook()
+static void chooseSizes()
 {
-    brls::Theme light = brls::Theme::getLightTheme(), dark = brls::Theme::getDarkTheme();
-    light.addColor("asobi/faint", nvgRGB(95, 95, 100));
-    dark.addColor("asobi/faint", nvgRGB(175, 175, 182));
-    // borealis's own are hardly readable: "Off", and a button that can't be used yet.
-    light.addColor("brls/text_disabled", nvgRGB(112, 112, 116));
-    dark.addColor("brls/text_disabled", nvgRGB(150, 150, 156));
-    light.addColor("brls/button/primary_disabled_text", nvgRGB(120, 120, 128));
-    dark.addColor("brls/button/primary_disabled_text", nvgRGB(165, 168, 170));
-    light.addColor("asobi/line", nvgRGB(200, 200, 204));
-    dark.addColor("asobi/line", nvgRGB(85, 85, 90));
-    light.addColor("asobi/placeholder", nvgRGB(205, 205, 210));
-    dark.addColor("asobi/placeholder", nvgRGB(62, 62, 67));
-    // One accent for all that is chosen or has the focus. borealis has blue tabs with a cyan focus, or mint ones in the dark.
-    const auto accent = [](brls::Theme& theme, NVGcolor color, NVGcolor text, NVGcolor glow) {
-        for (const char* name : { "brls/accent", "brls/sidebar/active_item", "brls/highlight/color1", "brls/button/primary_enabled_background",
-                 "brls/button/highlight_enabled_text", "brls/button/highlight_disabled_text", "brls/list/listItem_value_color",
-                 "brls/slider/line_filled" })
-            theme.addColor(name, color);
-        theme.addColor("brls/button/primary_enabled_text", text);
-        theme.addColor("brls/highlight/color2", glow); // runs around the focus
-        color.a = 0.15f;
-        theme.addColor("brls/click_pulse", color);
-    };
-    accent(light, nvgRGB(49, 79, 235), nvgRGB(255, 255, 255), nvgRGB(120, 160, 255));
-    accent(dark, nvgRGB(122, 162, 255), nvgRGB(25, 28, 40), nvgRGB(190, 212, 255));
     // Around the main button, so that a focus of the same color can be told from it.
     brls::getStyle().addMetric("brls/button/primary_highlight_padding", 4);
     // More room for covers.
@@ -168,9 +144,11 @@ int main(int, char**)
         return EXIT_FAILURE;
     }
     letters::chooseFont();
-    chooseLook();
+    chooseSizes();
     images::start();
     brls::Application::createWindow("app/title"_i18n);
+    // Only now: on the console, borealis writes the background into the graphics chip's commands.
+    look::start(dataFolder());
     ButtonBar::use();
     letters::addFonts();
     leaving::usePlus();

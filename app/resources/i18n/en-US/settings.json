@@ -56,6 +56,17 @@
   "downloads_megabytes": "Space limit for downloads",
   "downloads_ahead": "Download ahead while reading",
   "downloads_remove_read": "Delete downloads after reading",
+  "appearance": "Appearance",
+  "look": {
+    "title": "Theme",
+    "console": "Same as the console",
+    "light": "Light",
+    "dark": "Dark",
+    "black": "Black"
+  },
+  "date_format": "Date format",
+  "date_by_language": "Automatic ({})",
+  "dates_by_name": "Show “Today” and “Yesterday” instead of dates",
   "storage": "Storage",
   "card_megabytes": "Space limit for saved covers and pages",
   "cache": "Saved covers and pages",

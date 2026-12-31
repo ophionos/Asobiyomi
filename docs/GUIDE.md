@@ -46,6 +46,10 @@ More is under **−**: go to a page, show two pages side by side, cut off empty 
 **− > View** in the library, or in a source: a compact grid with the title on the cover, a comfortable grid with the title below it, or a
 list. The library has its own choice, and all sources share another. Both stay after a restart.
 
+## How the app looks
+
+**Settings > Theme**: light, dark, black, or the same as the console. Black is for reading at night. Below it you choose how dates are written.
+
 ## Finding manga
 
 **Browse > −** hides a source that you don't need, and "Shown sources" there brings it back. In a search in all sources, **−** limits it to
