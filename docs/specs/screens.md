@@ -19,6 +19,8 @@ B always goes back, + asks whether to close the app, - opens the screen's menu. 
 | Source settings | What the extension offers | as the extension defines |
 | Settings | Stores, reader, storage, about, a new version of the app | A change |
 
+The library's manga of one source are under **Browse > −**, to move them to another source one after the other.
+
 X searches on every tab that can search, and never removes anything.
 
 The tabs "Updates" and "Extensions" carry a number: chapters found since the list was last looked at that aren't read, and extensions with an
