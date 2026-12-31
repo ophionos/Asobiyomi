@@ -89,7 +89,7 @@ run() {
 
 # Its finger knows only where the English buttons are.
 if [ -n "${LONG:-}" ]; then
-    for script in "$@"; do shift; [[ "$script" == *10-touch* ]] || set -- "$@" "$script"; done
+    for script in "$@"; do shift; [[ "$script" == */10* ]] || set -- "$@" "$script"; done
 fi
 for script in "$@"; do touch "$state/$(basename "$script" .txt).asked"; done
 number=100 all=() failed=0

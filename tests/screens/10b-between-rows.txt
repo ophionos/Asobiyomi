@@ -1,0 +1,13 @@
+# after 02-reading: a tap exactly between two chapters opens the one above.
+# only on a PC: the emulator without its own window menu passes no mouse on.
+wait screen library: 1
+tap 130 286
+wait screen history
+tap 130 140
+wait screen library
+tap 405 190
+wait screen manga: 500 chapters
+sleep 1000
+tap 900 426
+wait reader: 
+quit
