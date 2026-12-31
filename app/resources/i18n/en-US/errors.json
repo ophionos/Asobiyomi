@@ -29,6 +29,8 @@
   "not_a_picture": "The site sent a web page instead of the picture.",
   "not_a_store": "There is no extension store at this address.",
   "known_store": "You already have this store.",
+  "name_missing": "Enter a name.",
+  "name_taken": "You already have a category with this name.",
   "lib_version": "The extension was made for a version of Mihon that this app doesn't support.",
   "damaged": "The file is damaged.",
   "unsigned": "The extension is not signed, so nobody can tell who made it.",
