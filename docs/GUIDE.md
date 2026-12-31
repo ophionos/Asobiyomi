@@ -81,7 +81,9 @@ unread, downloads their next chapters, puts them into categories, or removes the
 
 **Library > − > Categories** adds, renames, orders and deletes them. **L** and **R** then go from one to the next above your library, or tap
 one. To sort manga into them, select several, then **Y > Set categories**. A manga can be in more than one; those in none are under "Default".
-**− > Check this category for new chapters** asks only for what is in the open one. Deleting a category keeps its manga in your library.
+Adding a manga asks for its categories: **A** chooses, **X** adds it, **B** doesn't. Later you change them on its page, under **− > Set categories**.
+**Settings > Library** has one category for all new manga instead, and which categories a check for new chapters includes or leaves out: leaving
+out wins. Under **Downloads** there is the same choice for downloading new chapters. **− > Check this category for new chapters** asks only for what is in the open one, whatever that setting says. Deleting a category keeps its manga in your library.
 
 ## To another source
 
