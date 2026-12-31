@@ -1,4 +1,4 @@
-// AVIF through libavif and dav1d. Ours, not from suwayomi-nx (W224). Full size only: AV1 can't decode at a smaller one. Of an animation
+// AVIF through libavif and dav1d. Ours, not from suwayomi-nx. Full size only: AV1 can't decode at a smaller one. Of an animation
 // the first picture shows.
 
 #include <cstddef>

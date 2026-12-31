@@ -50,9 +50,10 @@ Deleting the folder removes everything.
 | The source needs your user name and password | Open the source, press − (More), then "Settings of this source". Enter them there |
 | The site wants you to log in with a browser | The app can't do this yet. Use another source, or a manga there that needs no account |
 | The site wants to check your browser | The app can't do this yet. Use another source |
+| A new chapter or manga is missing | The app asks a site again only after a while: a day for a manga, up to an hour for a list. In a manga press − (More), then "Refresh"; in a source − (More), then "Load again" |
 | Site errors | Wait, or look for an update of the extension |
 | Secure connections don't work | Set the console's date and time |
-| The app crashed | Send the developers `crash-last.txt` and `log.txt` from the app's folder. They name the extensions and manga you opened |
+| The app crashed | [Report it](https://github.com/ophionos/Asobiyomi/issues/new/choose), with `crash-last.txt` and `log.txt` from the app's folder. They name the extensions and manga you opened, and everyone can read a report: take out what you don't want to show |
 | It crashes at every start | After two times it clears its stored pictures and offers to reset the settings. The library stays |
 
 Not there yet: downloads, automatic updates of the library, categories, backups from Mihon, tracking.

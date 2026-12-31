@@ -17,14 +17,14 @@ SQLite, one file: `sdmc:/switch/asobiyomi/library.db`. The columns follow Mihon'
 
 | Table | Columns |
 |---|---|
-| `manga` | `id`, `source_id`, `remote_url`, `remote_title`, `remote_author`, `remote_artist`, `remote_description`, `remote_genre`, `remote_status`, `remote_cover`, `remote_update_strategy`, `remote_memo`, `user_favorite_at`, `user_reader_flags`, `user_chapter_flags`, `state_initialized`, `state_chapters`, `state_unread` |
+| `manga` | `id`, `source_id`, `remote_url`, `remote_title`, `remote_author`, `remote_artist`, `remote_description`, `remote_genre`, `remote_status`, `remote_cover`, `remote_update_strategy`, `remote_memo`, `user_favorite_at`, `user_reader_flags`, `user_chapter_flags`, `state_initialized`, `state_chapters`, `state_unread`, `state_asked_at` (since 0.2) |
 | `chapter` | `id`, `manga_id`, `remote_url`, `remote_name`, `remote_scanlators`, `remote_number`, `remote_date_upload`, `remote_order`, `remote_memo`, `user_read`, `user_bookmark`, `user_last_page_read`, `state_date_fetch` |
 | `history` | `id`, `manga_id`, `chapter_id` (unique), `read_at`, `read_duration` |
 | `source` | `id`, `name`, `language`: names for sources whose extension is gone |
 | `extension_store` | `index_url`, `name`, `badge_label`, `signing_key`, `contact_website`, `contact_discord`, `is_legacy`, `extension_list_url`, `icon_url` |
 | `extension` | ours: `package`, `name`, `version_code`, `version_name`, `lib_version`, `store_url`, `signing_key`, `file`, `sources` (JSON), `user_preferences` (JSON) |
 
-Stage 3 adds `category` and `manga_category`; stage 4 adds `manga_track`. Mihon has more `remote_` columns (rating, banner,
+Categories (#14) add `category` and `manga_category`; tracking (#18) adds `manga_track`. Mihon has more `remote_` columns (rating, banner,
 links and others). Add them when a screen shows them; until then a backup import keeps what we can't store in
 `backup_leftovers`, so an export gives it back.
 

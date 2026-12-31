@@ -2,12 +2,16 @@
 
 | Layer | Finds | When |
 |---|---|---|
-| PC tests | Wrong results, memory growth | every push |
-| Desktop app | A screen that doesn't open, wrong labels | every push |
+| PC tests | Wrong results, memory growth | every pull request that touches them |
+| Desktop app | A screen that doesn't open, wrong labels | every pull request that touches it |
 | Emulator | Start-up, crashes, files, closing | for every work item that touches the app |
-| A real Switch | Real speed, memory, network, sleep | at 0.1 (W218, D15) |
+| A real Switch | Real speed, memory, network, sleep | before each release (#3, D15) |
 
 An emulator's speed and memory say nothing about the console's.
+
+On GitHub, `tools/tests-needed.sh` picks the tests from the files a pull request changes: documents need none of the long ones. The same
+happens once more on `main` after a merge. A branch without a pull request: **Actions > PC tests > Run workflow**, which runs all.
+A new folder or tool runs everything until it has a line in that script.
 
 ## The PC tests
 
@@ -20,7 +24,7 @@ misbehaves.
 ## The desktop app
 
 `tools/build-desktop.sh` builds the same app for Linux, and `tools/test-desktop.sh` starts it on a virtual screen, reads the
-text in a picture of it, closes it, and starts it 20 times. GitHub does both after each push and keeps the pictures.
+text in a picture of it, closes it, and starts it 20 times. GitHub does both for a pull request that touches the app or the core, and keeps the pictures.
 
 To use it: `cd build/desktop && ./asobiyomi`. Arrows, Enter and Escape work, and the keys `=` `-` `X` `Y` are the buttons
 + − X Y, and `Q` `E` `1` `3` are L R ZL ZR. It writes in `asobiyomi-data` there, or in the folder named by `ASOBIYOMI_DIR`. It uses your real network.
@@ -31,6 +35,7 @@ To use it: `cd build/desktop && ./asobiyomi`. Arrows, Enter and Escape work, and
 pictures in `build/screens` (`DARK=1` for the dark look). `EMULATOR_RUN=screens tools/run-emulator.sh` runs the same ones in the
 emulator, and `EMULATOR_SCRIPTS` chooses some. `app/src/script.hpp` lists the steps. A script's comments prepare its run:
 
+`12-big` opens a list of 18,000 manga and a manga with 5,000 chapters, and fails if an answer keeps the interface busy.
 `11-awkward` uses content like that of real sites. To see it with real pages, put some in a folder outside the repository and run
 `ASOBI_PAGES=/that/folder tools/test-screens.sh tests/screens/01* tests/screens/02* tests/screens/11*`.
 
@@ -111,9 +116,9 @@ the app brings its own certificates (D22). Without firmware there are no system 
 Ryubing itself crashes in about one of twelve runs while an app closes its window, also when nothing is going on: 2 of 21 quiet runs and
 3 of 36 busy ones. The check says so when it happens, and doesn't count it against the app.
 
-## On Claude's cloud machine
+## On a cloud machine
 
-Checked on 2026-12-30. Everything above works there, without waiting for GitHub:
+Checked on 2026-12-30 on the machine Claude works on. Everything above works there, without waiting for GitHub:
 
 | What | Result |
 |---|---|
@@ -124,11 +129,11 @@ Checked on 2026-12-30. Everything above works there, without waiting for GitHub:
 
 A new machine needs this first:
 
-- Network: the environment must allow `git.ryujinx.app`, or the emulator can't be downloaded. The owner allowed it on 2026-12-30,
-  with `ryujinx.app`, `apt.devkitpro.org` and `pkg.devkitpro.org`. The build itself needs none of devkitPro's servers.
+- Network: the environment must allow `git.ryujinx.app`, or the emulator can't be downloaded. The build itself needs none of
+  devkitPro's servers.
 - Rust: `rustup toolchain install nightly-2026-07-02 --profile minimal --component rust-src`. The image has none, so the build
   borrows the machine's.
 - Packages, after `apt-get update`: those that `pc.yml` and `emulator.yml` in `.github/workflows` install.
 - Its network reaches only MangaDex's lists, not its pictures: `EMULATOR_RUN=live EMULATOR_ONLY=mangadex` gets as far as "popular".
-- The emulator refuses to run as root, which Claude is there. The script makes an ordinary user, `asobi-emulator`, for it.
+- The emulator refuses to run as root, which is the user there. The script makes an ordinary user, `asobi-emulator`, for it.
 - `EMULATOR_DIR` names another folder for the emulator, so that two runs can go on side by side.

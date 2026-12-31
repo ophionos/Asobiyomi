@@ -14,7 +14,7 @@
    +---------------------> asobi-engine   the only user of dexvm (D3)
 ```
 
-All of these exist. `asobi-testsites` adds invented answers for tests. What is still to come: [ROADMAP.md](ROADMAP.md).
+All of these exist. `asobi-testsites` adds invented answers for tests. What is still to come: the issues on GitHub.
 
 `app/` holds the program's `main` and links the core as a static library: `libasobi_core.a` on a PC, and `libasobi_switch.a` from
 `switch/core` on the Switch. That one adds what only the console has: memory numbers, whether it is online, and random numbers. The C files
@@ -39,7 +39,7 @@ in `switch/` set up threads and system services.
 | Core | Takes requests, owns the database, sends events |
 | One for each open extension, at most 4 | Runs it |
 | Pool (4) | Covers, stores, files on the card |
-| Pages (5, from the Album 2) | Fetch pages for the extensions (D38) |
+| Pages (5, from the Album 2) | Fetch pages for the extensions (D40) |
 | Image workers (2) | Decode and scale pages |
 
 Memory is asked for through `crates/asobi-engine/src/memory.rs` (D30). A thread calls `give_back` before it ends. A thread that has ended must be joined: the Switch frees its stack only then.
@@ -50,7 +50,7 @@ other threads share the second and third.
 
 ## Memory
 
-Over a game an app has about 3.2 GB; from the Album about 260 MB. First budgets, to be measured in W216:
+Over a game an app has about 3.2 GB; from the Album about 260 MB. First budgets, to be measured on a console (#3):
 
 | Use | Budget |
 |---|---|
@@ -66,7 +66,7 @@ Over a game an app has about 3.2 GB; from the Album about 260 MB. First budgets,
   JSON or base64.
 - `asobi_request(json) -> id`, `asobi_cancel(id)`, and `asobi_next_event()`, which the interface calls once a frame.
 - `crates/asobi-core/src/lib.rs` lists the requests and their events. A request can send several events; the last one is never a
-  `line`. In C++, a screen owns a `core::Requests`: when the screen goes, its requests are cancelled.
+  `line` or a `part`. Long lists come in parts of 250, and the interface stops taking answers after 6 ms of a frame. In C++, a screen owns a `core::Requests`: when the screen goes, its requests are cancelled.
 - A panic in Rust ends the app. So the core returns errors, and only a bug panics.
 
 ## What comes from elsewhere

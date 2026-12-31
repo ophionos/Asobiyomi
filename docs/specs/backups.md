@@ -1,4 +1,4 @@
-# Backups (stage 3)
+# Backups (0.3)
 
 Goal: a Mihon backup restores here, and one made here restores in Mihon. The file is a gzipped protobuf (`.tachibk`). Unzipped
 ones exist too, so look at the first bytes. Field numbers from Mihon's code, 2026-12-30:
@@ -20,4 +20,4 @@ Rules:
 - App settings are not restored: they are Mihon's, not ours.
 - Never commit a real backup as a test file. It shows what someone reads.
 
-Before starting W305, check these numbers against the Mihon version of that day.
+Before starting issue #15, check these numbers against the Mihon version of that day.

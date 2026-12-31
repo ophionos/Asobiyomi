@@ -530,6 +530,28 @@ mod tests {
     }
 
     #[test]
+    fn the_library_of_0_1_opens() {
+        let dir = std::env::temp_dir().join(format!("asobi-db-0-1-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("library.db");
+        let (old, _) = Library::open_with(&path, &MIGRATIONS[..1]).unwrap();
+        old.db.execute_batch(
+            "INSERT INTO manga (source_id, remote_url, remote_title, user_favorite_at, state_initialized) VALUES (1, '/a', 'A', 5, 1);
+             INSERT INTO chapter (manga_id, remote_url, remote_name, user_read) VALUES (1, '/1', 'One', 1), (1, '/2', 'Two', 0);",
+        ).unwrap();
+        drop(old);
+        let (library, opened) = Library::open(&path).unwrap();
+        assert_eq!(opened, Opened::Normally);
+        let m = library.manga(1).unwrap().unwrap();
+        assert_eq!((m.favorite_at, m.initialized, m.chapters, m.unread, m.asked_at), (Some(5), true, 2, 1, 0));
+        assert!(library.chapters(1).unwrap()[0].read);
+        assert_eq!(titles(&dir.join("library.db.bak")), 1);
+        drop(library);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
     fn an_older_library_is_copied_and_then_updated() {
         let dir = std::env::temp_dir().join(format!("asobi-db-old-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);

@@ -447,7 +447,7 @@ impl App {
     }
 }
 
-/// One after the other they took 10.1 and 10.5 seconds (W310).
+/// One after the other they took 10.1 and 10.5 seconds (#6).
 #[test]
 fn twenty_pages_of_a_slow_site() {
     for package in [PILL, JUMP] {
