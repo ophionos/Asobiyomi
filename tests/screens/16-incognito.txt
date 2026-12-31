@@ -1,0 +1,55 @@
+# after 02-reading: nothing of what is read in incognito mode is remembered, and the log doesn't name it.
+# not in the log: Dex Title
+# not in the log: The chapter
+# not in the log: mangadex
+wait screen library: 1
+repeat 2 press down
+wait screen history: 2
+repeat 3 press down
+wait screen settings
+press right
+picture off
+press A
+wait incognito: on
+sleep 500
+picture on
+press left
+repeat 2 press up
+wait screen browse
+press right
+press A
+wait screen source: 20
+sleep 1500
+press right
+press A
+wait screen manga: 500 chapters
+sleep 1000
+press Y
+sleep 300
+press right
+press Y
+wait menu: (incognito)
+press B
+sleep 500
+press left
+press A
+wait reader: page 1
+sleep 1000
+press L
+wait reader: page 2
+sleep 500
+press B
+wait progress: 
+wait screen manga
+sleep 800
+picture as-before
+press B
+sleep 800
+press B
+wait screen browse
+sleep 500
+picture not-last-used
+press left
+press up
+wait screen history: 2
+quit

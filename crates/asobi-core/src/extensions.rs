@@ -457,7 +457,7 @@ impl App {
                     if let Some(kept) = kept {
                         app.library(|l| l.save_preferences(&package, &kept))?;
                         app.workers.keep_preferences(&package, kept);
-                        log::line(&format!("settings kept: {package}"));
+                        log::line(&format!("settings kept: {}", log::named(&package)));
                         app.forget_answers();
                     }
                     let list: Value = (list.iter())

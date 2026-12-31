@@ -361,6 +361,8 @@ impl App {
             }
             "forget" => done(self.library(|l| l.forget_history(r["manga"].as_i64())), &reply),
             "pages" => self.pages(reply, id("chapter")),
+            // Nothing is downloaded ahead or removed then either.
+            "progress" if self.incognito => done(Ok(()), &reply),
             "progress" => {
                 let (page, seconds) = (id("page"), id("seconds"));
                 let (chapter, finished) = (id("chapter"), r["finished"] == true);

@@ -1,4 +1,7 @@
 {
+  "privacy": "Privacy",
+  "incognito": "Incognito mode",
+  "incognito_note": "While this is on, your history, your page and read chapters are not saved. It turns off when you close the app. Covers and pages are still saved on the SD card. You can delete them under Storage.",
   "sources": "Sources",
   "adult": "Show 18+ extensions",
   "hide_in_library": "Hide manga already in your library when browsing",

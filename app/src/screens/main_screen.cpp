@@ -1,5 +1,6 @@
 #include "main_screen.hpp"
 
+#include "../incognito.hpp"
 #include "../settings.hpp"
 #include "../ui/leaving.hpp"
 #include "browse.hpp"
@@ -94,6 +95,19 @@ void MainScreen::addTabs()
     add("app/extensions"_i18n, [] { return new ExtensionsTab(); });
     add("app/settings"_i18n, [] { return new SettingsTab(); });
     tabs->setGrow(1);
+    brls::Theme theme = brls::Application::getTheme();
+    // Over all tabs, so that nobody forgets it.
+    hidden = new brls::Box();
+    hidden->setBackgroundColor(theme["brls/accent"]);
+    hidden->setJustifyContent(brls::JustifyContent::CENTER);
+    hidden->setPadding(8, 0, 6, 0);
+    auto* text = new brls::Label();
+    text->setText("app/incognito"_i18n);
+    text->setFontSize(18);
+    text->setTextColor(theme["brls/button/primary_enabled_text"]);
+    hidden->addView(text);
+    place->addView(hidden);
+    sayIncognito();
     place->addView(tabs);
     brls::Application::giveFocus(tabs->getDefaultFocus());
     place->removeView(status);
@@ -151,6 +165,12 @@ void MainScreen::refreshTab()
 {
     if (shown && shown->tab)
         shown->tab->refresh();
+}
+
+void MainScreen::sayIncognito()
+{
+    if (shown && shown->hidden)
+        shown->hidden->setVisibility(incognito::on() ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
 }
 
 void MainScreen::go(Name tab)

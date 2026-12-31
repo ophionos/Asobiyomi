@@ -3,6 +3,7 @@
 #include <borealis.hpp>
 
 #include "../core.hpp"
+#include "../incognito.hpp"
 #include "../script.hpp"
 
 using namespace brls::literals;
@@ -12,7 +13,7 @@ namespace popups
 
 void choose(const std::string& title, const std::vector<std::string>& values, int selected, std::function<void(int)> chosen)
 {
-    core::log("menu: " + title);
+    core::log("menu: " + incognito::named(title));
     // The action waits until the menu is gone: it may open a screen, and the focus must have come back first.
     auto* dropdown = new brls::Dropdown(
         title, values, [](int) {}, selected, [chosen](int which) {
@@ -102,20 +103,20 @@ class ManyScreen : public brls::Activity
 void chooseMany(const std::string& title, const std::vector<std::string>& values, std::vector<bool> on,
     std::function<void(std::vector<bool>)> chosen)
 {
-    core::log("choices: " + title);
+    core::log("choices: " + incognito::named(title));
     brls::Application::pushActivity(new ManyScreen<std::vector<bool>>(title, values, std::move(on), std::move(chosen)));
 }
 
 void chooseStates(const std::string& title, const std::vector<std::string>& values, std::vector<int> states,
     std::function<void(std::vector<int>)> chosen)
 {
-    core::log("choices: " + title);
+    core::log("choices: " + incognito::named(title));
     brls::Application::pushActivity(new ManyScreen<std::vector<int>>(title, values, std::move(states), std::move(chosen)));
 }
 
 void ask(const std::string& question, const std::string& yes, std::function<void()> run)
 {
-    core::log("question: " + question);
+    core::log("question: " + incognito::named(question));
     auto* dialog = new brls::Dialog(question);
     dialog->addButton("hints/cancel"_i18n, [] {});
     dialog->addButton(yes, run);
@@ -124,7 +125,7 @@ void ask(const std::string& question, const std::string& yes, std::function<void
 
 void inform(const std::string& text)
 {
-    core::log("told: " + text);
+    core::log("told: " + incognito::named(text));
     auto* dialog = new brls::Dialog(text);
     dialog->addButton("hints/ok"_i18n, [] {});
     dialog->open();
@@ -132,7 +133,7 @@ void inform(const std::string& text)
 
 void message(const std::string& text)
 {
-    core::log("message: " + text);
+    core::log("message: " + incognito::named(text));
     brls::Application::notify(text);
 }
 

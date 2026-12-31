@@ -1,5 +1,6 @@
 #include "status.hpp"
 
+#include "../incognito.hpp"
 #include "words.hpp"
 
 using namespace brls::literals;
@@ -84,7 +85,7 @@ void StatusView::loading()
 void StatusView::error(const std::string& where, const core::Json& event, std::function<void()> retry)
 {
     const words::Problem problem = words::problem(event);
-    core::log(where + ": error " + event.value("error", "") + " " + problem.detail);
+    core::log(where + ": error " + event.value("error", "") + " " + incognito::named(problem.detail));
     // Before the call: std::move in the same call may empty it first.
     const std::string action = retry ? "status/retry"_i18n : "";
     show(problem.title, problem.detail, action, std::move(retry));
