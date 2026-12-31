@@ -14,7 +14,7 @@ while IFS= read -r file || [ -n "$file" ]; do
         CREDITS.md|LICENSE) screens=true ;;
         # Checked by the quick job, which always runs, or by nobody.
         *.md|.gitignore|.github/ISSUE_TEMPLATE/*|.github/workflows/switch.yml|.github/workflows/emulator.yml) ;;
-        tools/check-docs.py|tools/check-labels.py|tools/notices.py|tools/notices/*) ;;
+        tools/check.sh|tools/check-docs.py|tools/check-labels.py|tools/notices.py|tools/notices/*) ;;
         # Only for the Switch, the emulator, or used by hand.
         switch/*|tools/run-emulator.sh|tools/check-emulator-run.py|tools/test-proxy.py|tools/release.sh) ;;
         tools/make-button-font.py|tools/make-more-letters.py|tools/make-testsites.py|tools/mihon-backup/*|vendor/*.patch) ;;
@@ -22,6 +22,8 @@ while IFS= read -r file || [ -n "$file" ]; do
         app/suwayomi/*) pictures=true screens=true ;;
         app/*|tests/screens/*|tools/build-desktop.sh|tools/test-desktop.sh|tools/test-screens.sh) screens=true ;;
         tools/prepare-script.sh|tools/script-wishes.sh|tools/make-awkward-sites.py|tools/make-big-site.py|tools/make-old-library.py) core=true screens=true ;;
+        tools/check-prepared.py|tools/share-scripts.py) screens=true ;;
+        tools/test-core.sh) core=true ;;
         tools/test-cpp.sh) pictures=true ;;
         *) core=true pictures=true screens=true ;;
     esac

@@ -53,6 +53,8 @@ pub(crate) struct App {
     pub(crate) covers: Cache,
     pub(crate) pages_on_card: Cache,
     pub(crate) settings: Value,
+    /// Nothing that is read is remembered. Never stored: it ends with the app.
+    pub(crate) incognito: bool,
     /// Installed sources, by id.
     pub(crate) sources: HashMap<i64, crate::extensions::Source>,
     /// What each store offered last.
@@ -156,6 +158,7 @@ fn room_on_card(settings: &Value) -> u64 {
 
 impl App {
     fn new(dir: &Path, platform: Platform, back: Back, news: Sender<String>) -> App {
+        log::leave_names_out(false);
         // First: it may clear what is stored.
         let last_run = LastRun::read(dir);
         for file in ["cookies.json", "settings.json", "stores.json"] {
@@ -191,6 +194,7 @@ impl App {
             covers: Cache::new(&cache.join("covers"), covers),
             pages_on_card: Cache::new(&cache.join("pages"), pages),
             settings,
+            incognito: false,
             sources: HashMap::new(),
             offers: Vec::new(),
             lists: Vec::new(),
@@ -279,6 +283,13 @@ impl App {
                 self.set(reply, &json!({}));
             }
             Some("set") => self.set(reply, &request["values"]),
+            Some("incognito") => {
+                if let Some(on) = request["on"].as_bool() {
+                    self.incognito = on;
+                    log::leave_names_out(on);
+                }
+                reply.send("incognito", json!({ "on": self.incognito }));
+            }
             Some("space") => {
                 let (covers, pages) = (self.covers.clone(), self.pages_on_card.clone());
                 let room = covers_and_pages(room_on_card(&self.settings));

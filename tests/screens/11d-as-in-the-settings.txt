@@ -109,7 +109,7 @@ press left
 repeat 2 press down
 wait screen settings
 press right
-repeat 14 press down
+repeat 15 press down
 sleep 500
 picture reset
 press A

@@ -4,9 +4,11 @@
 #include <fstream>
 #include <iterator>
 
+#include "../incognito.hpp"
 #include "../settings.hpp"
 #include "diagnostics.hpp"
 #include "downloads.hpp"
+#include "main_screen.hpp"
 #include "source.hpp"
 #include "stores.hpp"
 
@@ -123,6 +125,16 @@ static brls::View* number(const std::string& key, const std::vector<int>& number
     return cell;
 }
 
+static brls::Label* note(const std::string& text)
+{
+    auto* note = new brls::Label();
+    note->setText(text);
+    note->setFontSize(18);
+    note->setTextColor(brls::Application::getTheme()["asobi/faint"]);
+    note->setMargins(16, 16, 0, 16);
+    return note;
+}
+
 static std::string megabytes(int count)
 {
     return words::size(static_cast<uint64_t>(count) << 20);
@@ -136,6 +148,16 @@ void SettingsTab::refresh()
 SettingsTab::SettingsTab()
 {
     addView(column(box));
+
+    box->addView(heading("settings/privacy"_i18n));
+    auto* hidden = new brls::BooleanCell();
+    hidden->init("settings/incognito"_i18n, incognito::on(), [](bool on) {
+        incognito::set(on);
+        MainScreen::sayIncognito();
+    });
+    hidden->setMinHeight(72);
+    box->addView(hidden);
+    box->addView(note("settings/incognito_note"_i18n));
 
     box->addView(heading("settings/sources"_i18n));
     box->addView(cell("stores/title"_i18n, "", [] { Screen::open(new StoresScreen()); }));
@@ -195,12 +217,7 @@ SettingsTab::SettingsTab()
         }));
         box->addView(cell("settings/licences"_i18n, "", [] { Screen::open(new TextScreen("settings/licences"_i18n, readAll(BRLS_ASSET("licences.txt")))); }));
         box->addView(cell("settings/notices"_i18n, "", [] { Screen::open(new NoticesScreen()); }));
-        auto* note = new brls::Label();
-        note->setText("settings/note"_i18n);
-        note->setFontSize(18);
-        note->setTextColor(brls::Application::getTheme()["asobi/faint"]);
-        note->setMargins(16, 16, 0, 16);
-        box->addView(note);
+        box->addView(note("settings/note"_i18n));
     });
     space();
     core::log("screen settings");
