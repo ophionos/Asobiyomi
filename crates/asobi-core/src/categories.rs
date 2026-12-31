@@ -18,7 +18,7 @@
 //!
 //! The settings `update_only` and `update_not`, lists of ids, say which categories an update of the whole library asks for: those, or
 //! all if it names none; and never what is in one of the others. 0 again means the manga in none. A category that was removed
-//! doesn't count.
+//! doesn't count. `downloads_new_only` and `downloads_new_not` say the same for downloading what an update finds.
 
 use crate::app::App;
 use crate::downloads::ids;
@@ -131,30 +131,37 @@ impl App {
     /// What an update asks for: one category, or the library without what the settings leave out.
     pub(crate) fn to_update(&mut self, r: &Value) -> Result<Vec<LibraryEntry>, Fail> {
         let mut all = self.library_of(r)?;
-        if r["category"].is_i64() {
-            return Ok(all);
+        if !r["category"].is_i64() {
+            let wanted = self.wanted("update", all.iter().map(|e| e.manga.id).collect())?;
+            all.retain(|e| wanted.contains(&e.manga.id));
         }
+        Ok(all)
+    }
+
+    /// Those of these manga that the settings `{what}_only` and `{what}_not` want.
+    pub(crate) fn wanted(&mut self, what: &str, mut manga: HashSet<i64>) -> Result<HashSet<i64>, Fail> {
         let there: Vec<i64> = self.library(|l| l.categories())?.iter().map(|c| c.id).collect();
-        let named = |key: &str| -> Vec<i64> {
-            ids(&self.settings["values"][key]).into_iter().filter(|id| *id == 0 && !there.is_empty() || there.contains(id)).collect()
+        let named = |end: &str| -> Vec<i64> {
+            let named = ids(&self.settings["values"][format!("{what}_{end}")]);
+            named.into_iter().filter(|id| *id == 0 && !there.is_empty() || there.contains(id)).collect()
         };
-        let (only, not) = (named("update_only"), named("update_not"));
+        let (only, not) = (named("only"), named("not"));
         if only.is_empty() && not.is_empty() {
-            return Ok(all);
+            return Ok(manga);
         }
         let sorted = self.library(|l| l.categorized(None))?;
         let mut inside = |categories: &[i64]| -> Result<HashSet<i64>, Fail> {
-            let mut manga = HashSet::new();
+            let mut found = HashSet::new();
             for &id in categories {
                 match id {
-                    0 => manga.extend(all.iter().map(|e| e.manga.id).filter(|id| !sorted.contains(id))),
-                    _ => manga.extend(self.library(|l| l.categorized(Some(id)))?),
+                    0 => found.extend(manga.difference(&sorted)),
+                    _ => found.extend(self.library(|l| l.categorized(Some(id)))?),
                 }
             }
-            Ok(manga)
+            Ok(found)
         };
         let (wanted, unwanted) = (inside(&only)?, inside(&not)?);
-        all.retain(|e| (only.is_empty() || wanted.contains(&e.manga.id)) && !unwanted.contains(&e.manga.id));
-        Ok(all)
+        manga.retain(|id| (only.is_empty() || wanted.contains(id)) && !unwanted.contains(id));
+        Ok(manga)
     }
 }

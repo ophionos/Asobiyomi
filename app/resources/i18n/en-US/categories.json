@@ -25,6 +25,7 @@
   "for_new": "Category for new manga",
   "always_ask": "Always ask",
   "checked": "Categories checked for new chapters",
+  "fetched": "Categories to download new chapters of",
   "all": "All",
   "all_but": "All except {}",
   "these_but": "{}, except {}",

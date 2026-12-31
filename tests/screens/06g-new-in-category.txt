@@ -81,6 +81,18 @@ sleep 500
 picture chosen
 press down
 press A
+# The same choice for downloads: all but the first.
+repeat 5 press down
+sleep 500
+press A
+wait choices: Categories to download
+sleep 500
+press down
+press A
+press A
+press B
+sleep 500
+picture downloads
 press left
 repeat 2 press up
 wait screen browse

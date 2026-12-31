@@ -227,6 +227,45 @@ fn chapters_come_and_go_while_reading() {
     assert!(app.ok("pages", json!({ "chapter": next }))["chapter"]["download"].is_null());
 }
 
+/// An update that finds two chapters: as if the newest had not been there the last time.
+fn update(app: App) -> App {
+    let app = app.restart_after(|dir| {
+        let db = asobi_db::connect(&dir.join("library.db").to_string_lossy(), asobi_db::vfs::NAME).unwrap();
+        db.execute("DELETE FROM chapter WHERE remote_order < 2", []).unwrap();
+    });
+    app.ok("update_library", json!({}));
+    let started = Instant::now();
+    while app.ok("update", json!({}))["running"] == true {
+        assert!(started.elapsed() < Duration::from_secs(60));
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(app.ok("update", json!({}))["new"], 2);
+    app
+}
+
+#[test]
+fn what_an_update_finds_is_downloaded_only_of_some_categories() {
+    let (mut app, chapter) = opened("found-in-categories", PILL);
+    let manga = manga_of(&app, &chapter);
+    app.ok("favorite", json!({ "manga": manga, "on": true }));
+    let add = |name: &str| app.ok("add_category", json!({ "name": name }))["category"].clone();
+    let (wanted, unwanted) = (add("Wanted"), add("Unwanted"));
+    app.ok("set", json!({ "values": { "downloads_new": true, "downloads_paused": true, "downloads_new_only": [wanted], "downloads_new_not": [unwanted] } }));
+    let both = [wanted.clone(), unwanted.clone()];
+    for (inside, waiting) in [(vec![], 0), (vec![&wanted], 2), (vec![&unwanted], 0), (vec![&wanted, &unwanted], 0)] {
+        app.ok("categorize", json!({ "manga": [manga], "remove": both }));
+        app.ok("categorize", json!({ "manga": [manga], "add": inside }));
+        app = update(app);
+        assert_eq!(app.ok("downloads", json!({}))["now"]["waiting"], waiting, "in {inside:?}");
+        app.ok("cancel_downloads", json!({}));
+    }
+    // "Default": those in none.
+    app.ok("set", json!({ "values": { "downloads_new_only": [0], "downloads_new_not": [] } }));
+    app.ok("categorize", json!({ "manga": [manga], "remove": both }));
+    let app = update(app);
+    assert_eq!(app.ok("downloads", json!({}))["now"]["waiting"], 2);
+}
+
 #[test]
 fn what_an_update_finds_is_downloaded_if_wanted() {
     let (app, chapter) = opened("found", PILL);
@@ -234,21 +273,6 @@ fn what_an_update_finds_is_downloaded_if_wanted() {
     app.ok("favorite", json!({ "manga": manga, "on": true }));
     app.ok("download", json!({ "manga": manga, "next": 1 }));
     let one = until(&app, "done", idle)["bytes"].as_u64().unwrap();
-    // As if the two newest chapters had not been there the last time.
-    let update = |app: App| {
-        let app = app.restart_after(|dir| {
-            let db = asobi_db::connect(&dir.join("library.db").to_string_lossy(), asobi_db::vfs::NAME).unwrap();
-            db.execute("DELETE FROM chapter WHERE remote_order < 2", []).unwrap();
-        });
-        app.ok("update_library", json!({}));
-        let started = Instant::now();
-        while app.ok("update", json!({}))["running"] == true {
-            assert!(started.elapsed() < Duration::from_secs(60));
-            std::thread::sleep(Duration::from_millis(20));
-        }
-        assert_eq!(app.ok("update", json!({}))["new"], 2);
-        app
-    };
     let app = update(app);
     assert!(idle(&app.ok("downloads", json!({}))), "not unless the user wants it");
 
