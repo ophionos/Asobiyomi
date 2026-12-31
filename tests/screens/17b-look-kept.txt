@@ -1,0 +1,28 @@
+# after 17-look: the app was closed. It is black from the start, on every main screen.
+wait screen library: 1
+sleep 800
+picture black-library
+press right
+press A
+wait screen manga
+sleep 800
+picture black-manga
+press B
+sleep 500
+press left
+repeat 3 press down
+wait screen browse
+press right
+picture black-browse
+press A
+wait screen source: 
+sleep 1500
+picture black-source
+press B
+sleep 500
+press left
+press down
+wait screen extensions
+sleep 500
+picture black-extensions
+quit

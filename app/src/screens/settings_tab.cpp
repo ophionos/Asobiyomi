@@ -1,10 +1,12 @@
 #include "settings_tab.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <fstream>
 #include <iterator>
 
 #include "../incognito.hpp"
+#include "../look.hpp"
 #include "../settings.hpp"
 #include "diagnostics.hpp"
 #include "downloads.hpp"
@@ -140,6 +142,35 @@ static std::string megabytes(int count)
     return words::size(static_cast<uint64_t>(count) << 20);
 }
 
+// The whole screen is made anew in the other colors, and this tab with it.
+brls::View* SettingsTab::lookCell()
+{
+    std::vector<std::string> names;
+    for (const char* name : { "console", "light", "dark", "black" })
+        names.push_back(brls::getStr("settings/look/" + std::string(name)));
+    const int now = std::clamp(settings::get("look", 0).get<int>(), 0, 3);
+    return cell("settings/look/title"_i18n, names[now], [names, now] {
+        popups::choose("settings/look/title"_i18n, names, now, [now](int which) {
+            if (which == now)
+                return;
+            settings::set("look", which);
+            // Later: this belongs to what will be deleted.
+            brls::sync([which] {
+                ::look::use(which);
+                MainScreen::rebuild(MainScreen::Settings);
+                if (open)
+                    brls::Application::giveFocus(open->look);
+            });
+        });
+    });
+}
+
+SettingsTab::~SettingsTab()
+{
+    if (open == this)
+        open = nullptr;
+}
+
 void SettingsTab::refresh()
 {
     space();
@@ -147,6 +178,7 @@ void SettingsTab::refresh()
 
 SettingsTab::SettingsTab()
 {
+    open = this;
     addView(column(box));
 
     box->addView(heading("settings/privacy"_i18n));
@@ -201,6 +233,18 @@ SettingsTab::SettingsTab()
     box->addView(toggle("downloads_new_unread", false));
     box->addView(toggle("downloads_remove_read", false));
     box->addView(toggle("downloads_remove_marked", false));
+
+    box->addView(heading("settings/appearance"_i18n));
+    box->addView(look = lookCell());
+    std::vector<int> forms;
+    for (int i = 0; i < words::DATE_FORMS; i++)
+        forms.push_back(i);
+    const int64_t now = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+    // Each as today's date.
+    box->addView(number("date_format", forms, 0, [now](int form) {
+        return form == 0 ? brls::getStr("settings/date_by_language", words::date(now, form)) : words::date(now, form);
+    }));
+    box->addView(toggle("dates_by_name", true));
 
     box->addView(heading("settings/backups"_i18n));
     box->addView(number("backup_hours", { 0, 6, 12, 24, 48, 168 }, 12, [](int hours) { return brls::getStr("settings/backup_every/" + std::to_string(hours)); }));

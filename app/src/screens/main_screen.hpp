@@ -31,8 +31,11 @@ class MainScreen : public brls::Activity
     static void count();
     // Shows or hides the line that says that incognito mode is on.
     static void sayIncognito();
+    // Makes everything on this screen anew, in other colors. Only while no other screen lies over it.
+    static void rebuild(Name tab);
 
   private:
+    void takeB();
     void addTabs();
     void hear();
     void showCount(Name tab, int count);

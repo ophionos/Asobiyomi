@@ -64,6 +64,17 @@
   "downloads_new_unread": "Skip new chapters whose number was already read",
   "downloads_remove_read": "Delete downloads after reading",
   "downloads_remove_marked": "Delete downloads after marking as read",
+  "appearance": "Appearance",
+  "look": {
+    "title": "Theme",
+    "console": "Same as the console",
+    "light": "Light",
+    "dark": "Dark",
+    "black": "Black"
+  },
+  "date_format": "Date format",
+  "date_by_language": "Automatic ({})",
+  "dates_by_name": "Show “Today” and “Yesterday” instead of dates",
   "backups": "Backups",
   "backup_hours": "Back up the library automatically",
   "backup_every": {
