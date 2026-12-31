@@ -1,0 +1,53 @@
+# after 02-reading: + asks before it closes the app, wherever it is pressed, and Cancel changes nothing.
+# That Exit does close it is in tools/test-desktop.sh: a script has to reach its own end.
+wait screen library: 1
+sleep 500
+press +
+wait question: Exit Asobiyomi?
+picture first-screen
+# Again: neither an answer nor a second question.
+press +
+sleep 500
+never question
+press A
+sleep 500
+# B on the first screen asks the same.
+press B
+wait question: Exit Asobiyomi?
+press B
+sleep 500
+press right
+press A
+wait screen manga: 500 chapters
+sleep 500
+press +
+wait question: Exit Asobiyomi?
+press B
+sleep 500
+# Over a menu, which is still there afterwards.
+press -
+wait menu: 
+press +
+wait question: Exit Asobiyomi?
+picture over-a-menu
+press A
+sleep 500
+picture menu-again
+press B
+sleep 500
+press A
+wait reader: 
+sleep 2000
+picture reader
+press +
+wait question: Exit Asobiyomi?
+picture over-the-reader
+press A
+sleep 800
+picture reader-again
+press B
+wait screen manga
+sleep 500
+press B
+wait screen library
+quit

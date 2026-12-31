@@ -1,7 +1,7 @@
 # Screens
 
 Made for a 1280 x 720 screen held sideways, and for the TV. Everything works with a controller, and by touch in handheld mode.
-B always goes back, + quits, - opens the screen's menu. The bottom bar shows what the buttons do.
+B always goes back, + asks whether to close the app, - opens the screen's menu. The bottom bar shows what the buttons do.
 
 | Screen | Shows | Main actions |
 |---|---|---|

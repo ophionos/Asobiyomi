@@ -17,6 +17,7 @@ extern "C" void asobi_give_up(const char* why); // switch/crash.c
 #include "screens/main_screen.hpp"
 #include "script.hpp"
 #include "ui/button_bar.hpp"
+#include "ui/leaving.hpp"
 #include "ui/picture.hpp"
 #include "settings.hpp"
 
@@ -172,7 +173,7 @@ int main(int, char**)
     brls::Application::createWindow("app/title"_i18n);
     ButtonBar::use();
     letters::addFonts();
-    brls::Application::setGlobalQuit(true);
+    leaving::usePlus();
 #ifndef __SWITCH__
     addKeys();
 #endif

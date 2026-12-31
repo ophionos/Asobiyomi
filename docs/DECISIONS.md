@@ -204,3 +204,7 @@ one until now, so an update changes nobody's screen. The search in all sources k
 **D50. One accent color, and it is the blue.** (2026-12-31, owner asked for one; the color is our choice) borealis marks what is chosen in blue and the
 focus in cyan, or mint and cyan in the dark, and our tags had a third color. Now the open tab, the focus, the main button and the unread count
 share one: a strong blue on light, a pale one on dark, so that both can be read. Neutral tags ("In library") stay dark. The logo keeps its yellow (D40).
+
+**D51. + always asks before it closes the app.** (2026-12-31, the owner) borealis can close the app at once with + on every screen, and 0.1 did,
+even in the middle of a page. One slip ended reading, and stopped downloads until the next start. Now one question stands before it everywhere,
+also over menus and other questions, and Cancel is chosen first. B on the first screen asks the same one.
