@@ -49,6 +49,10 @@ More is under **−**: go to a page, show two pages side by side, cut off empty 
 **− > View** in the library, or in a source: a compact grid with the title on the cover, a comfortable grid with the title below it, or a
 list. The library has its own choice, and all sources share another. Both stay after a restart.
 
+## How the app looks
+
+**Settings > Theme**: light, dark, black, or the same as the console. Black is for reading at night. Below it you choose how dates are written.
+
 ## Finding manga
 
 **Browse > −** hides a source that you don't need, and "Shown sources" there brings it back. In a search in all sources, **−** limits it to
@@ -71,7 +75,19 @@ It turns off when you close the app. Covers and pages are still saved on the SD 
 ## Several manga at once
 
 **− > Select several** in the library. **A** picks a manga, **X** all of them, and **−** turns the selection around. **Y** then marks them as read or
-unread, downloads their next chapters, or removes them from the library, with or without their downloads. **B** ends it.
+unread, downloads their next chapters, puts them into categories, or removes them from the library, with or without their downloads. **B** ends it.
+
+## Categories
+
+**Library > − > Categories** adds, renames, orders and deletes them. **L** and **R** then go from one to the next above your library, or tap
+one. To sort manga into them, select several, then **Y > Set categories**. A manga can be in more than one; those in none are under "Default".
+**− > Check this category for new chapters** asks only for what is in the open one. Deleting a category keeps its manga in your library.
+
+## To another source
+
+When a source is gone or falls behind: **− > Move to another source** on a manga's page in your library. The app searches your sources for the
+title, and **X** searches for another one. Choose a result: the app compares the chapters and asks. What you have read, bookmarks, the page, the history
+and the settings for this manga go along. **Keep both** leaves the old one in the library too. It is never deleted: search for it at its source, and you can move back.
 
 ## New chapters
 
@@ -86,7 +102,8 @@ of them have an update. In the history, **X** searches and **−** removes one c
 
 - In a manga, press **−** and choose "Download…", or press **Y** on a chapter. With Y you can also choose several.
 - A small arrow marks a chapter that is on the SD card, a clock one that waits.
-- **Library > − > Downloads** shows what is left to fetch and what takes up space. X stops it for a while.
+- **Library > − > Downloads** shows what is left to fetch and what takes up space. X stops it for a while. A on a chapter that waits moves it, or all of its manga, to
+  the top or the end; **−** sorts them all.
 - Downloads go on while you read or look around, but only while the app is open. Close it at any time: the rest comes at the next start.
 - They may take 5 GB. In **Settings** you allow more or less, fetch the next chapters while you read, or remove what was read.
   You can also have every new chapter that **Updates** finds downloaded, and downloads deleted when you mark a chapter as read.
@@ -125,4 +142,4 @@ Deleting the folder removes everything.
 | An update was cut short, and Asobiyomi is missing in the Homebrew Menu | Open `asobiyomi-before-update.nro` there. It puts the new version in its place |
 | It crashes at every start | After two times it clears its stored pictures and offers to reset the settings. The library stays |
 
-Not there yet: categories, backups from Mihon, tracking.
+Not there yet: backups from Mihon, tracking.

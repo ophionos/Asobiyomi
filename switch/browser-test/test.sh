@@ -18,6 +18,7 @@ is "without the code" "$(status "$ROOT_URL/form")" 404
 is "with a wrong code" "$(status "$ROOT_URL/0000000/form")" 404
 is "not logged in" "$(status "${URL}welcome")" 403
 is "a wrong password" "$(status -d 'user=test&password=no' "${URL}login")" 403
+is "without the word" "$(status -d 'user=test&password=test&word=' "${URL}login")" 302
 is "too long" "$(status -H "X: $(head -c 9000 /dev/zero | tr '\0' x)" "${URL}form" || true)" 000
 # Silent connections, more than there are places for.
 PORT="${ROOT_URL##*:}"
@@ -28,11 +29,11 @@ exec 5<>"/dev/tcp/127.0.0.1/$PORT"
 printf 'GET /%s/fo' "$(basename "$URL")" >&5; sleep 0.3; printf 'rm HTTP/1.1\r\n\r\n' >&5
 read -r first <&5
 is "in two pieces" "${first%$'\r'}" "HTTP/1.1 200 OK"
-is "the login, with its redirect" "$(curl --noproxy '*' -s -L -A Tester -c "$WORK/jar" -d 'user=test&password=test' "${URL}login" | grep -o 'You are logged in' | head -1)" "You are logged in"
+is "the login, with its redirect" "$(curl --noproxy '*' -s -L -A Tester -c "$WORK/jar" -d 'user=test&password=test&word=Manga+' "${URL}login" | grep -o 'You are logged in' | head -1)" "You are logged in"
 is "cookies that the browser got" "$(grep -c asobi_ "$WORK/jar" || true)" 0
 is "the script's result" "$(status "${URL}script?sum=5050")" 200
 is "a wrong result" "$(status "${URL}script?sum=1")" 404
 exec 4>&-
 read -r END <&3
-is "what it saw" "${END#* }" "form=1 login=1 welcome=1 kept=1 leaked=0 script=1 agent=Tester"
+is "what it saw" "${END#* }" "form=1 login=1 welcome=1 typed=1 kept=1 leaked=0 script=1 agent=Tester"
 echo "the pages of the browser test: all passed"

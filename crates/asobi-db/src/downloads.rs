@@ -1,7 +1,7 @@
 //! Chapters on the card, the queue of those to fetch, and the list of new chapters.
 
 use crate::{now_ms, Library, Result};
-use rusqlite::{params, OptionalExtension, Row};
+use rusqlite::{params, Connection, OptionalExtension, Row};
 use std::collections::HashMap;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,10 +34,14 @@ pub struct Download {
     pub error: String,
     pub read: bool,
     pub bookmark: bool,
+    /// Negative: nobody knows.
+    pub number: f64,
+    /// 0: nobody knows.
+    pub uploaded: i64,
 }
 
 const DOWNLOAD: &str = "SELECT d.chapter_id, c.manga_id, m.remote_title, c.remote_name, d.state, d.file, d.bytes, d.pages, d.error,
-    c.user_read, c.user_bookmark FROM download d JOIN chapter c ON c.id = d.chapter_id JOIN manga m ON m.id = c.manga_id";
+    c.user_read, c.user_bookmark, c.remote_number, c.remote_date_upload FROM download d JOIN chapter c ON c.id = d.chapter_id JOIN manga m ON m.id = c.manga_id";
 
 fn download(r: &Row) -> Result<Download> {
     Ok(Download {
@@ -52,6 +56,8 @@ fn download(r: &Row) -> Result<Download> {
         error: r.get(8)?,
         read: r.get(9)?,
         bookmark: r.get(10)?,
+        number: r.get(11)?,
+        uploaded: r.get(12)?,
     })
 }
 
@@ -77,6 +83,22 @@ pub struct NewChapter {
     pub last_page: i64,
     pub at: i64,
     pub download: Option<DownloadState>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DownloadOrder {
+    /// By the chapter's number.
+    Number,
+    /// By when the source got it.
+    Uploaded,
+}
+
+fn put_in_order<'a>(db: &Connection, queue: impl Iterator<Item = &'a Download>) -> Result<()> {
+    let mut put = db.prepare_cached("UPDATE download SET place = ?2 WHERE chapter_id = ?1 AND place <> ?2")?;
+    for (place, d) in queue.enumerate() {
+        put.execute([d.chapter, place as i64])?;
+    }
+    Ok(())
 }
 
 impl Library {
@@ -161,14 +183,34 @@ impl Library {
         self.db.execute("UPDATE download SET state = 0, error = '' WHERE state = 1", []).map(drop)
     }
 
-    /// To the front of the queue.
-    pub fn download_first(&self, chapter: i64) -> Result<()> {
-        self.db
-            .execute(
-                "UPDATE download SET place = (SELECT min(place) FROM download) - 1, state = 0, error = '' WHERE chapter_id = ?1 AND state < 2",
-                [chapter],
-            )
-            .map(drop)
+    /// Moves chapters to the front or the end of the queue. Among themselves they stay as they were. A failed one waits again.
+    pub fn move_downloads(&mut self, which: impl Fn(&Download) -> bool, first: bool) -> Result<()> {
+        let queue = self.download_queue()?;
+        let (moved, others): (Vec<_>, Vec<_>) = queue.into_iter().partition(which);
+        let change = self.db.transaction()?;
+        for d in &moved {
+            change.prepare_cached("UPDATE download SET state = 0, error = '' WHERE chapter_id = ?1")?.execute([d.chapter])?;
+        }
+        let order = if first { moved.iter().chain(&others) } else { others.iter().chain(&moved) };
+        put_in_order(&change, order)?;
+        change.commit()
+    }
+
+    /// Puts the whole queue in order. What has no number or date comes last, and equal ones stay as they were.
+    pub fn sort_downloads(&mut self, by: DownloadOrder, down: bool) -> Result<()> {
+        let mut queue = self.download_queue()?;
+        let key = |d: &Download| match by {
+            DownloadOrder::Number => Some(d.number).filter(|n| *n >= 0.0),
+            DownloadOrder::Uploaded => Some(d.uploaded as f64).filter(|t| *t > 0.0),
+        };
+        queue.sort_by(|a, b| match (key(a), key(b)) {
+            (Some(a), Some(b)) if down => b.total_cmp(&a),
+            (Some(a), Some(b)) => a.total_cmp(&b),
+            (a, b) => b.is_some().cmp(&a.is_some()),
+        });
+        let change = self.db.transaction()?;
+        put_in_order(&change, queue.iter())?;
+        change.commit()
     }
 
     /// Forgets them. The files are the caller's.

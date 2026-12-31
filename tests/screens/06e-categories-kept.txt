@@ -1,0 +1,32 @@
+# after 06d-categories: the category that was open is open again. By touch from one to the next, and one that is deleted keeps its manga.
+wait screen library: 2, comfortable, category 3 of 3
+sleep 800
+press right
+sleep 300
+press L
+wait screen library: 3, comfortable, category 2 of 3
+sleep 500
+press -
+wait menu: More
+sleep 400
+picture menu
+repeat 8 press down
+press A
+wait screen categories: 2
+sleep 500
+press down
+press A
+wait menu: Later
+sleep 400
+repeat 2 press down
+press A
+wait question: Delete the category
+sleep 500
+picture question
+press right
+press A
+wait screen categories: 1
+sleep 500
+press B
+wait screen library: 3, comfortable, category 2 of 2
+quit

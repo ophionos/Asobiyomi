@@ -1,0 +1,63 @@
+# after 02-reading: black, dark and light, whatever the console says, and dates in another way. 17b looks whether they are still there.
+wait screen library: 1
+repeat 5 press down
+wait screen settings
+press right
+repeat 50 press down
+repeat 8 press up
+sleep 500
+press A
+wait menu: Theme
+sleep 500
+repeat 3 press down
+press A
+wait look: black
+wait first screen: made anew
+sleep 800
+picture black-settings
+# The focus is on the same setting again.
+press A
+wait menu: Theme
+sleep 500
+picture black-menu
+press up
+press A
+wait look: dark
+wait first screen: made anew
+sleep 800
+picture dark-settings
+press A
+wait menu: Theme
+sleep 500
+press up
+press A
+wait look: light
+wait first screen: made anew
+sleep 800
+picture light-settings
+press down
+press A
+sleep 500
+picture dates
+repeat 5 press down
+press A
+sleep 500
+press down
+press A
+sleep 500
+press up
+press up
+press A
+wait menu: Theme
+sleep 500
+repeat 2 press down
+press A
+wait look: black
+sleep 800
+picture dates-chosen
+press left
+repeat 3 press up
+wait screen history: 2
+sleep 500
+picture black-history
+quit

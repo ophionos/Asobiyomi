@@ -25,16 +25,17 @@ void UpdateLine::show(const core::Json& event)
     setVisibility(running ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
 }
 
-void updateLibrary(core::Requests& requests)
+void updateLibrary(core::Requests& requests, std::optional<int64_t> category)
 {
-    requests.send({ { "request", "update" } }, [&requests](const core::Json& event) {
-        if (event.value("running", false))
-            return popups::ask("new/stop_question"_i18n, "new/stop"_i18n, [] { core::lasting().send({ { "request", "stop_update" } }, [](const core::Json&) {}); });
-        requests.send({ { "request", "update_library" } }, [](const core::Json& event) {
-            if (event.value("event", "") == "error")
-                popups::message(words::problem(event).title);
-            else if (event["total"] == 0)
-                popups::message("new/nothing_to_ask"_i18n);
-        });
+    core::Json request = { { "request", "update_library" } };
+    if (category)
+        request["category"] = *category;
+    requests.send(request, [](const core::Json& event) {
+        if (event.value("event", "") == "error")
+            popups::message(words::problem(event).title);
+        else if (event.value("already", false))
+            popups::ask("new/stop_question"_i18n, "new/stop"_i18n, [] { core::lasting().send({ { "request", "stop_update" } }, [](const core::Json&) {}); });
+        else if (event["total"] == 0)
+            popups::message("new/nothing_to_ask"_i18n);
     });
 }

@@ -2,6 +2,7 @@
 
 #include <set>
 
+#include "../ui/tab_row.hpp"
 #include "screen.hpp"
 
 class LibraryTab : public Tab
@@ -24,12 +25,23 @@ class LibraryTab : public Tab
     void pick(size_t index);
     void pickAll(bool around);
     void sayAbove();
+    // The categories. Without any there is no row, and all manga are shown.
+    void sayTabs();
+    void open(size_t tab);
+    void step(int by);
     void chosenMenu();
     void downloadChosen();
+    void sortChosen();
     void removeChosen();
     void change(Json request, std::function<void(const Json&)> after = nullptr);
 
     std::string query;
+    // Of the last answer: `id`, `name` and `count` of each, and which one is open.
+    Json tabs     = Json::array();
+    size_t tab    = 0;
+    int64_t total = 0; // of the whole library
+    bool turned   = false; // to another category, whose manga aren't here yet
+    TabRow* row;
     // For each of FILTERS: 0 both, 1 only these, 2 not these.
     std::vector<int> filters;
     brls::Label* shownOnly;

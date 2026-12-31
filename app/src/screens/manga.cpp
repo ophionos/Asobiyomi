@@ -5,6 +5,8 @@
 #include "../images.hpp"
 #include "../settings.hpp"
 #include "../ui/keeping.hpp"
+#include "../ui/moving.hpp"
+#include "browse.hpp"
 #include "downloads.hpp"
 #include "ui/TextFit.hpp"
 #include "reader.hpp"
@@ -98,6 +100,7 @@ brls::View* MangaScreen::content()
     upcoming->setTextColor(brls::Application::getTheme()["brls/button/primary_enabled_text"]);
     left->addView(keep = wide([this] { favorite(); }));
     next->setStyle(&brls::BUTTONSTYLE_PRIMARY);
+    left->addView(expected = text(18, 16));
     left->addView(genres = text(18, 16));
     left->addView(about = text(18, 10));
     genres->setTextColor(faint);
@@ -301,6 +304,10 @@ void MangaScreen::show(const Json& event)
     const std::string known  = words::find("manga/status/" + std::to_string(manga["status"].get<int>()));
     const std::string source = manga["source_name"];
     facts->setText(known.empty() ? source : brls::getStr("manga/facts", known, source));
+    const bool guessed = manga["expected"].is_number();
+    if (guessed)
+        expected->setText(brls::getStr("manga/expected", words::day(manga["expected"])));
+    expected->setVisibility(guessed ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
     genres->setText(joined(manga["genres"], ", "));
     genres->setVisibility(manga["genres"].empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
     about->setText(fitted(about, manga["description"], 1000, TEXT));
@@ -596,13 +603,28 @@ void MangaScreen::menu()
         popups::choose("manga/sort"_i18n, { "manga/by_source"_i18n, "manga/by_number"_i18n, "manga/by_date"_i18n }, selected,
             [this](int which) { setFlags(SORT_BY, which == 1 ? BY_NUMBER : which == 2 ? BY_DATE : 0); });
     };
-    popups::menu("manga/more"_i18n,
+    std::vector<popups::Choice> choices =
         { { "manga/refresh"_i18n, [this] { ask(); } },
             { flags & ASCENDING ? "manga/newest_first"_i18n : "manga/oldest_first"_i18n, [this] { turnOrder(); } },
             { "manga/sort"_i18n, sort },
             { "manga/show"_i18n, show },
             { "downloads/menu"_i18n, [this] { downloadMenu(); } },
-            { "manga/for_all"_i18n, [this] { forAll(); } } });
+            { "manga/for_all"_i18n, [this] { forAll(); } } };
+    if (manga["favorite"].get<bool>())
+        choices.push_back({ "moving/title"_i18n, [this] { move(); } });
+    popups::menu("manga/more"_i18n, choices);
+}
+
+// To another source. This screen then shows the manga there.
+void MangaScreen::move()
+{
+    const auto moved = [this](int64_t to) {
+        id    = to;
+        manga = Json();
+        asked = placed = false;
+        list->set({});
+    };
+    searchEverywhere(requests, manga["title"], std::make_shared<moving::Plan>(moving::Plan { id, this, moved }));
 }
 
 // The order and filter of this manga's chapters for others too.

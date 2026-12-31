@@ -1,0 +1,89 @@
+//! Moving a manga of the library to another source. crates/asobi-db/src/moving.rs says what goes along.
+//!
+//! | Request | Events |
+//! |---|---|
+//! | `compare` with `from`, `to`: asks the new source for its chapters if they aren't known | `compared` with `from` and `to`, each with `title`, `source_name`, `language`, `chapters`, `last` (the highest number, or null) and `downloads`; `read`: how many chapters of the new one will be marked as read, `lost`: how many that were read aren't there |
+//! | `move` with `from`, `to`, and perhaps `both`: the old one stays in the library, `downloads`: what is on the card and in the queue of the old one is deleted | `done` |
+//!
+//! Both end in `empty` when the new source has no chapters.
+
+use crate::app::App;
+use crate::reading::{ask_for_update, is_old};
+use crate::{log, Fail, Reply};
+use asobi_db::{carried, now_ms};
+use serde_json::{json, Value};
+use std::collections::HashSet;
+
+impl App {
+    /// Gives the request back when it isn't one of these.
+    pub(crate) fn moving_request(&mut self, name: &str, reply: Reply, r: &Value) -> Option<Reply> {
+        let id = |key: &str| r[key].as_i64().unwrap_or_default();
+        let (from, to) = (id("from"), id("to"));
+        match name {
+            "compare" | "move" if from == to => reply.error("bad_request"),
+            "compare" => self.compare(reply, from, to),
+            "move" => {
+                let moved = self.move_manga(from, to, r["both"] == true, r["downloads"] == true);
+                reply.end("done", moved.map(|()| json!({})));
+            }
+            _ => return Some(reply),
+        }
+        None
+    }
+
+    fn compare(&mut self, reply: Reply, from: i64, to: i64) {
+        let manga = match self.stored_manga(to) {
+            Ok(manga) => manga,
+            Err(fail) => return reply.fail(&fail),
+        };
+        if !is_old(&manga, now_ms()) {
+            let facts = self.compared(from, to);
+            return reply.end("compared", facts);
+        }
+        let package = match self.package_of(manga.source) {
+            Ok(package) => package,
+            Err(fail) => return reply.fail(&fail),
+        };
+        let back = self.back.clone();
+        self.workers.run(&package, reply.stop.clone(), move |extension| match ask_for_update(extension, &manga) {
+            Err(e) => reply.fail(&e.into()),
+            Ok((details, chapters)) => back.run(move |app| {
+                let facts = app.take_update(&manga, details, chapters).and_then(|_| app.compared(from, to));
+                reply.end("compared", facts);
+            }),
+        });
+    }
+
+    fn compared(&mut self, from: i64, to: i64) -> Result<Value, Fail> {
+        let (old, new) = self.library(|l| Ok((l.chapters(from)?, l.chapters(to)?)))?;
+        if new.is_empty() {
+            return Err(Fail::new("empty"));
+        }
+        let all = carried(&old, &new, |_| true);
+        let found: HashSet<i64> = all.iter().flat_map(|c| &c.from).copied().collect();
+        let mut facts = json!({
+            "read": all.iter().zip(&new).filter(|(c, n)| c.read && !n.read).count(),
+            "lost": old.iter().filter(|c| c.read && !found.contains(&c.id)).count(),
+        });
+        for (side, id, chapters) in [("from", from, &old), ("to", to, &new)] {
+            let manga = self.stored_manga(id)?;
+            let (source, language) = self.library(|l| l.source_name(manga.source))?.unwrap_or_default();
+            let last = chapters.iter().map(|c| c.info.number).filter(|n| *n >= 0.0).reduce(f64::max);
+            facts[side] = json!({ "title": manga.info.title, "source_name": source, "language": language,
+                "chapters": chapters.len(), "last": last, "downloads": self.library(|l| l.download_states(id))?.len() });
+        }
+        Ok(facts)
+    }
+
+    fn move_manga(&mut self, from: i64, to: i64, both: bool, downloads: bool) -> Result<(), Fail> {
+        self.stored_manga(from)?;
+        if self.stored_manga(to)?.chapters == 0 {
+            return Err(Fail::new("empty"));
+        }
+        let languages = self.languages();
+        let all = self.library(|l| l.move_manga(from, to, both, |c| languages.fits(c)))?;
+        let count = |fits: fn(&asobi_db::Carried) -> bool| all.iter().filter(|c| fits(c)).count();
+        log::line(&format!("a manga was moved: {} chapters, {} known, {} read", all.len(), count(|c| !c.from.is_empty()), count(|c| c.read)));
+        if downloads { self.drop_downloads(&[from]) } else { Ok(()) }
+    }
+}
