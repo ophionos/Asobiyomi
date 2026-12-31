@@ -89,6 +89,8 @@ of them have an update. In the history, **X** searches and **−** removes one c
 - **Library > − > Downloads** shows what is left to fetch and what takes up space. X stops it for a while.
 - Downloads go on while you read or look around, but only while the app is open. Close it at any time: the rest comes at the next start.
 - They may take 5 GB. In **Settings** you allow more or less, fetch the next chapters while you read, or remove what was read.
+  You can also have every new chapter that **Updates** finds downloaded, and downloads deleted when you mark a chapter as read.
+- When you take a manga with downloads out of your library, the app asks whether to keep or delete them.
 - Each chapter is a `.cbz` file in `switch/asobiyomi/downloads`, which other readers open too.
 
 Without a connection the library, the history and downloaded chapters work as always. **Library > − > Filter** finds the manga with downloads.

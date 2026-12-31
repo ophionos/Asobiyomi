@@ -67,7 +67,8 @@ fn a_new_chapter_list_keeps_what_the_user_did() {
     let mut l = new("merge");
     let id = l.remember(1, &[info("/a", "A")]).unwrap()[0].id;
     let first = [ch("/3", 3.0), ch("/2", 2.0), ch("/1", 1.0), ch("/x", -1.0)];
-    assert_eq!(l.merge_chapters(id, &first).unwrap(), Merged { added: 4, removed: 0, moved: 0 });
+    let merged = l.merge_chapters(id, &first).unwrap();
+    assert_eq!((merged.added, merged.removed, merged.moved, merged.new.len()), (4, 0, 0, 4));
     let c = l.chapters(id).unwrap();
     assert_eq!(c.iter().map(|c| c.info.url.as_str()).collect::<Vec<_>>(), ["/3", "/2", "/1", "/x"]);
     assert_eq!(c[0].info.memo.as_deref(), Some("memo /3"));
@@ -83,7 +84,8 @@ fn a_new_chapter_list_keeps_what_the_user_did() {
     let mut two = ch("/2", 2.0);
     two.name = "New name".into();
     let second = [ch("/4", 4.0), ch("/3", 3.0), two, ch("/one", 1.0), ch("/y", -1.0), ch("/4", 4.0)];
-    assert_eq!(l.merge_chapters(id, &second).unwrap(), Merged { added: 3, removed: 2, moved: 1 });
+    let merged = l.merge_chapters(id, &second).unwrap();
+    assert_eq!((merged.added, merged.removed, merged.moved, merged.new.len()), (3, 2, 1, 2));
     let c = l.chapters(id).unwrap();
     assert_eq!(c.iter().map(|c| c.info.url.as_str()).collect::<Vec<_>>(), ["/4", "/3", "/2", "/one", "/y"]);
     assert_eq!((c[2].info.name.as_str(), c[2].last_page, c[2].read), ("New name", 7, false));

@@ -10,7 +10,8 @@
 //! | `download_first` with `chapter` | `done` |
 //! | `remove_downloads` with `chapters`, or `manga` and perhaps `read`: only those, without bookmarked ones; or none for all | `done` with `count` |
 //!
-//! The setting `downloads_paused` pauses them.
+//! The setting `downloads_paused` pauses them. With `downloads_new`, chapters that an update of the library finds are added (`downloads_new_unread`:
+//! not if one with that number was read), and `downloads_remove_marked` removes those that are marked as read by hand.
 //!
 //! The core tells by itself how it stands, with the event `downloads`: `chapter` and `manga` being fetched, `done` of `count` pages,
 //! how many are `waiting`, whether it is `paused`, `stuck` with a code when it can't go on, and `changes`: another number when the
@@ -22,7 +23,7 @@
 use crate::app::App;
 use crate::cache::Cache;
 use crate::chapter_file::{about, pack, place, remove};
-use crate::following::{next_chapter, step};
+use crate::following::{next_chapter, step, worth_downloading};
 use crate::limits::{DOWNLOADS, DOWNLOADS_WAIT, DOWNLOAD_AGAIN};
 use crate::local::SOURCE;
 use crate::network::Stop;
@@ -579,6 +580,35 @@ impl App {
             self.downloads_changed();
         }
         Ok(())
+    }
+
+    /// What the settings want for chapters that an update of the library found.
+    pub(crate) fn download_new(&mut self, manga: i64, new: &[i64]) -> Result<(), Fail> {
+        if new.is_empty() || !self.is_on("downloads_new") {
+            return Ok(());
+        }
+        let manga = self.stored_manga(manga)?;
+        // It may have left the library since the update began.
+        if manga.favorite_at.is_none() {
+            return Ok(());
+        }
+        let chapters = in_reading_order(self.library(|l| l.chapters(manga.id))?, manga.chapter_flags);
+        let wanted = worth_downloading(&chapters, new, &self.languages(), self.is_on("downloads_new_unread"));
+        if !wanted.is_empty() {
+            self.library(|l| l.queue_downloads(&wanted))?;
+            self.downloads_changed();
+        }
+        Ok(())
+    }
+
+    /// The user marked these chapters, or all of these manga, as read.
+    pub(crate) fn marked_as_read(&mut self, chapters: &[i64], manga: &[i64]) -> Result<(), Fail> {
+        if !self.is_on("downloads_remove_marked") {
+            return Ok(());
+        }
+        let mut there = self.library(|l| l.downloads(None))?;
+        there.retain(|d| d.read && !d.bookmark && (chapters.contains(&d.chapter) || manga.contains(&d.manga)));
+        if there.is_empty() { Ok(()) } else { self.remove_downloads(there).map(drop) }
     }
 
     /// The reader was closed.
