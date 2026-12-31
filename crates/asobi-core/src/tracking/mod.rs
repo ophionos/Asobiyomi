@@ -2,8 +2,8 @@
 //!
 //! | Request | Events |
 //! |---|---|
-//! | `trackers` | `trackers`: a list of `service`, `name`, `user` (null: not logged in), `ended`: the service no longer accepts the login, `waiting`: how many manga it wasn't told about yet, `login`: the address of the page to log in |
-//! | `track_login` with `service`, `token` | `done` with `user` |
+//! | `trackers` | `trackers`: a list of `service`, `name`, `user` (null: not logged in), `ended`: the service no longer accepts the login, `waiting`: how many manga it wasn't told about yet |
+//! | `track_login` with `service`, `token`: for a service that shows one | `done` with `user` |
 //! | `track_door` with `service` and `words` (`title`, `open`, `paste`, `button`, `sent`): a page for a phone in the same Wi-Fi, until someone has logged in there or this is cancelled | `part` with `address`, to be typed on the phone; `part` with `error` for each login that is no good; `done` with `user` |
 //! | `track_logout` with `service`: the links stay | `done` |
 //! | `track_find` with `service`, `query` | `found`: a list of `id`, `title`, `cover`, `kind`, `year`, `chapters` (0: nobody knows) |
@@ -17,9 +17,14 @@
 //! A `status` is `reading`, `completed`, `on_hold`, `dropped`, `planned` or `rereading`.
 //! Errors of their own: `not_logged_in`, `login_ended`, `no_wifi`, `no_door`.
 
+mod accounts;
 mod anilist;
+mod myanimelist;
 
-use crate::app::{read_json, replace_file, App};
+pub(crate) use accounts::ACCOUNTS;
+use accounts::Accounts;
+
+use crate::app::App;
 use crate::door::Door;
 use crate::limits::{TRACKING_BUSY, TRACKING_WAIT};
 use crate::network::Stop;
@@ -27,6 +32,7 @@ use crate::{log, Fail, Reply};
 use asobi_db::{now_ms, Pending, Track};
 use asobi_engine::{Host, HttpRequest};
 use serde_json::{json, Value};
+use std::hash::{BuildHasher, Hasher};
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -34,9 +40,10 @@ use std::time::{Duration, Instant};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Service {
     AniList,
+    MyAnimeList,
 }
 
-const SERVICES: [Service; 1] = [Service::AniList];
+const SERVICES: [Service; 2] = [Service::AniList, Service::MyAnimeList];
 const STATUSES: [&str; 6] = ["reading", "completed", "on_hold", "dropped", "planned", "rereading"];
 const READING: i64 = 1;
 const COMPLETED: i64 = 2;
@@ -66,10 +73,6 @@ struct Entry {
     private: bool,
 }
 
-struct User {
-    name: String,
-}
-
 impl Service {
     fn named(name: &Value) -> Result<Service, Fail> {
         SERVICES.into_iter().find(|s| *name == s.key()).ok_or_else(|| Fail::new("bad_request"))
@@ -78,49 +81,73 @@ impl Service {
     fn key(self) -> &'static str {
         match self {
             Service::AniList => "anilist",
+            Service::MyAnimeList => "myanimelist",
         }
     }
     fn name(self) -> &'static str {
         match self {
             Service::AniList => "AniList",
+            Service::MyAnimeList => "MyAnimeList",
         }
     }
-    /// The page where someone allows this app to change their list. The number says which app asks; it is no secret.
-    fn login(self) -> &'static str {
+    /// The page where someone allows this app to change their list. The number in it says which app asks; it is no secret.
+    fn login(self, secret: &str) -> String {
         match self {
             // Afterwards AniList shows the token, to be copied.
-            Service::AniList => "https://anilist.co/api/v2/oauth/authorize?client_id=62523&response_type=token",
+            Service::AniList => "https://anilist.co/api/v2/oauth/authorize?client_id=62523&response_type=token".into(),
+            Service::MyAnimeList => myanimelist::login(secret),
+        }
+    }
+    /// What the file with the accounts needs, from what someone pasted.
+    fn enter(self, http: &mut Ask, pasted: &str, secret: &str) -> Result<Value, Fail> {
+        match self {
+            Service::AniList => Ok(json!({ "token": value_in(pasted, "access_token") })),
+            Service::MyAnimeList => myanimelist::enter(http, &value_in(pasted, "code"), secret),
+        }
+    }
+    fn renew(self, http: &mut Ask, refresh: &str) -> Result<Value, Fail> {
+        match self {
+            // It can't be renewed.
+            Service::AniList => Err(Fail::new("login_ended")),
+            Service::MyAnimeList => myanimelist::renew(http, refresh),
         }
     }
     /// In the library: Mihon's number.
     fn number(self) -> i64 {
         match self {
             Service::AniList => 2,
+            Service::MyAnimeList => 1,
         }
     }
-    fn user(self, http: &mut Ask) -> Result<User, Fail> {
+    fn user(self, http: &mut Ask) -> Result<String, Fail> {
         match self {
             Service::AniList => anilist::user(http),
+            Service::MyAnimeList => myanimelist::user(http),
         }
     }
     fn find(self, http: &mut Ask, words: &str) -> Result<Vec<Found>, Fail> {
         match self {
             Service::AniList => anilist::find(http, words),
+            Service::MyAnimeList => myanimelist::find(http, words),
         }
     }
     fn entry(self, http: &mut Ask, id: i64) -> Result<(Found, Option<Entry>), Fail> {
         match self {
             Service::AniList => anilist::entry(http, id),
+            Service::MyAnimeList => myanimelist::entry(http, id),
         }
     }
     fn save(self, http: &mut Ask, id: i64, e: &Entry) -> Result<i64, Fail> {
         match self {
             Service::AniList => anilist::save(http, id, e),
+            Service::MyAnimeList => myanimelist::save(http, id, e),
         }
     }
+    /// Takes the entry with this number out of the list.
     fn remove(self, http: &mut Ask, entry: i64) -> Result<(), Fail> {
         match self {
             Service::AniList => anilist::remove(http, entry),
+            Service::MyAnimeList => myanimelist::remove(http, entry),
         }
     }
 }
@@ -129,16 +156,48 @@ impl Service {
 struct Ask<'a> {
     host: &'a mut dyn Host,
     token: String,
+    /// Where a login that has ended is renewed. Not while someone logs in.
+    renew: Option<(Service, Accounts)>,
 }
 
 impl Ask<'_> {
+    fn new<'a>(host: &'a mut dyn Host, service: Service, accounts: &Accounts) -> Result<Ask<'a>, Fail> {
+        Ok(Ask { host, token: accounts.token(service)?, renew: Some((service, accounts.clone())) })
+    }
+
+    /// The same way without a login.
+    fn stranger<'a>(host: &'a mut dyn Host) -> Ask<'a> {
+        Ask { host, token: String::new(), renew: None }
+    }
+
     fn json(&mut self, method: &str, address: &str, kind: &str, body: Option<String>) -> Result<Value, Fail> {
-        let headers = vec![
-            ("Authorization".into(), format!("Bearer {}", self.token)),
+        self.renewed(false)?;
+        match self.once(method, address, kind, body.clone()) {
+            Err(fail) if fail.code == "login_ended" && self.renew.is_some() => {
+                self.renewed(true)?;
+                self.once(method, address, kind, body)
+            }
+            answer => answer,
+        }
+    }
+
+    fn renewed(&mut self, refused: bool) -> Result<(), Fail> {
+        if let Some((service, accounts)) = &self.renew {
+            let renew = |refresh: &str| service.renew(&mut Ask::stranger(&mut *self.host), refresh);
+            self.token = accounts.renewed(*service, &self.token, refused, renew)?;
+        }
+        Ok(())
+    }
+
+    fn once(&mut self, method: &str, address: &str, kind: &str, body: Option<String>) -> Result<Value, Fail> {
+        let mut headers = vec![
             ("Accept".into(), "application/json".into()),
             ("Content-Type".into(), kind.into()),
             ("User-Agent".into(), concat!("Asobiyomi/", env!("CARGO_PKG_VERSION")).into()),
         ];
+        if !self.token.is_empty() {
+            headers.push(("Authorization".into(), format!("Bearer {}", self.token)));
+        }
         let request = HttpRequest { method: method.into(), url: address.into(), headers, body: body.map(String::into_bytes), follow: false };
         let answer = self.host.http(&request).map_err(|e| {
             let (code, detail) = e.split_once(": ").unwrap_or(("connection", &e));
@@ -158,12 +217,10 @@ impl Ask<'_> {
 }
 
 /// The login in what someone copied: the login alone, or the address of the page that they were sent to.
-fn token_in(text: &str) -> String {
+fn value_in(text: &str, name: &str) -> String {
     let text: String = text.split_whitespace().collect();
-    match text.split_once("access_token=") {
-        Some((_, rest)) => rest.split('&').next().unwrap_or_default().into(),
-        None => text,
-    }
+    let found = text.split(['?', '#', '&']).find_map(|part| part.strip_prefix(name)?.strip_prefix('='));
+    found.unwrap_or(&text).into()
 }
 
 fn whole(v: &Value) -> i64 {
@@ -192,10 +249,8 @@ fn from_day(year: i64, month: i64, day: i64) -> i64 {
     (era * 146_097 + of_era * 365 + of_era / 4 - of_era / 100 + of_year - 719_468) * DAY
 }
 
-#[derive(Default)]
 pub(crate) struct Tracking {
-    /// By service: `token`, `user`, `ended`. In a file of its own: it must be in no log and no backup.
-    accounts: Value,
+    accounts: Accounts,
     /// One is told at a time.
     sending: bool,
     /// Set when the app closes.
@@ -208,20 +263,9 @@ pub(crate) struct Tracking {
 
 impl Tracking {
     pub fn new(dir: &Path) -> Tracking {
-        Tracking { accounts: read_json(&dir.join(ACCOUNTS)), ..Default::default() }
-    }
-
-    fn token(&self, s: Service) -> Result<String, Fail> {
-        let account = &self.accounts[s.key()];
-        match account["token"].as_str() {
-            _ if account["ended"] == true => Err(Fail::new("login_ended")),
-            Some(token) => Ok(token.into()),
-            None => Err(Fail::new("not_logged_in")),
-        }
+        Tracking { accounts: Accounts::new(dir), sending: false, stop: Stop::default(), until: None, door: None }
     }
 }
-
-pub(crate) const ACCOUNTS: &str = "accounts.json";
 
 fn entry_of(t: &Track) -> Entry {
     Entry { id: t.entry, status: t.status, read: t.read, score: t.score, started_at: t.started_at, finished_at: t.finished_at, private: t.private }
@@ -285,7 +329,7 @@ impl App {
             "track_login" => self.track_login(reply, service, r["token"].as_str().unwrap_or_default().trim().to_string()),
             "track_door" => self.track_door(reply, service, &r["words"]),
             "track_logout" => {
-                let saved = self.set_account(service, Value::Null);
+                let saved = self.tracking.accounts.set(service, Value::Null);
                 reply.end("done", saved.map(|()| json!({})));
             }
             "track_find" => {
@@ -321,48 +365,25 @@ impl App {
         what: impl FnOnce(&mut Ask) -> Result<T, Fail> + Send + 'static,
         then: impl FnOnce(&mut App, Reply, T) + Send + 'static,
     ) {
-        let token = match self.tracking.token(service) {
-            Ok(token) => token,
-            Err(fail) => return reply.fail(&fail),
-        };
+        if let Err(fail) = self.tracking.accounts.token(service) {
+            return reply.fail(&fail);
+        }
+        let accounts = self.tracking.accounts.clone();
         let back = self.back.clone();
         self.pool.run(reply.stop.clone(), move |host| {
-            let answer = what(&mut Ask { host, token });
+            let answer = asked(host, service, &accounts, what);
             back.run(move |app| match answer {
                 Ok(answer) => then(app, reply, answer),
-                Err(fail) => {
-                    app.login_may_have_ended(service, &fail);
-                    reply.fail(&fail);
-                }
+                Err(fail) => reply.fail(&fail),
             });
         });
-    }
-
-    fn set_account(&mut self, service: Service, account: Value) -> Result<(), Fail> {
-        if !self.tracking.accounts.is_object() {
-            self.tracking.accounts = json!({});
-        }
-        self.tracking.accounts[service.key()] = account;
-        replace_file(&self.dir.join(ACCOUNTS), self.tracking.accounts.to_string().as_bytes()).map_err(|e| {
-            log::line(&format!("accounts not saved: {e}"));
-            Fail::new("storage")
-        })
-    }
-
-    fn login_may_have_ended(&mut self, service: Service, fail: &Fail) {
-        if fail.code == "login_ended" && self.tracking.token(service).is_ok() {
-            log::line(&format!("{}: the login has ended", service.name()));
-            let mut account = self.tracking.accounts[service.key()].clone();
-            account["ended"] = true.into();
-            let _ = self.set_account(service, account);
-        }
     }
 
     fn trackers(&mut self) -> Result<Value, Fail> {
         let pending = self.library(|l| l.tracks_pending())?;
         let one = |s: &Service| {
-            let account = &self.tracking.accounts[s.key()];
-            json!({ "service": s.key(), "name": s.name(), "user": account["user"], "ended": account["ended"] == true, "login": s.login(),
+            let account = self.tracking.accounts.get(*s);
+            json!({ "service": s.key(), "name": s.name(), "user": account["user"], "ended": account["ended"] == true,
                 "waiting": pending.iter().filter(|t| t.service == s.number()).count() })
         };
         Ok(json!({ "trackers": SERVICES.iter().map(one).collect::<Vec<_>>() }))
@@ -373,11 +394,15 @@ impl App {
         let Some(address) = (self.platform.address)() else { return reply.error("no_wifi") };
         let reply = Arc::new(reply);
         let (back, answer) = (self.back.clone(), reply.clone());
+        let random = || std::hash::RandomState::new().build_hasher().finish();
+        let secret = format!("{:016x}{:016x}{:016x}{:016x}", random(), random(), random(), random());
+        let known = secret.clone();
         let pasted = move |text: String| {
             let answer = answer.clone();
-            back.run(move |app| app.track_pasted(answer, service, &text));
+            let secret = known.clone();
+            back.run(move |app| app.track_pasted(answer, service, text, secret));
         };
-        let open = Door::open(address, service.login(), words, reply.clone(), pasted);
+        let open = Door::open(address, &service.login(&secret), words, reply.clone(), pasted);
         match open {
             Ok(door) => self.tracking.door = Some(door),
             Err(fail) => reply.fail(&fail),
@@ -389,11 +414,11 @@ impl App {
     }
 
     /// Someone pasted a login on their phone.
-    fn track_pasted(&mut self, reply: Arc<Reply>, service: Service, text: &str) {
+    fn track_pasted(&mut self, reply: Arc<Reply>, service: Service, text: String, secret: String) {
         if reply.cancelled() {
             return;
         }
-        self.check_login(reply.stop.clone(), service, token_in(text), move |app, done| match done {
+        self.check_login(reply.stop.clone(), service, text, secret, move |app, done| match done {
             Ok(facts) => {
                 if let Some(door) = &app.tracking.door {
                     door.end();
@@ -405,17 +430,30 @@ impl App {
     }
 
     fn track_login(&mut self, reply: Reply, service: Service, token: String) {
-        self.check_login(reply.stop.clone(), service, token, move |_, done| reply.end("done", done));
+        self.check_login(reply.stop.clone(), service, token, String::new(), move |_, done| reply.end("done", done));
     }
 
-    fn check_login(&mut self, stop: Stop, service: Service, token: String, then: impl FnOnce(&mut App, Result<Value, Fail>) + Send + 'static) {
+    fn check_login(
+        &mut self,
+        stop: Stop,
+        service: Service,
+        pasted: String,
+        secret: String,
+        then: impl FnOnce(&mut App, Result<Value, Fail>) + Send + 'static,
+    ) {
         let back = self.back.clone();
         self.pool.run(stop, move |host| {
-            let user = service.user(&mut Ask { host, token: token.clone() });
+            let mut http = Ask::stranger(host);
+            let account = service.enter(&mut http, &pasted, &secret).and_then(|mut account| {
+                http.token = account["token"].as_str().unwrap_or_default().into();
+                account["user"] = service.user(&mut http)?.into();
+                Ok(account)
+            });
             back.run(move |app| {
-                let done = user.and_then(|user| {
-                    app.set_account(service, json!({ "token": token, "user": user.name }))?;
-                    Ok(json!({ "user": user.name }))
+                let done = account.and_then(|account| {
+                    let user = account["user"].clone();
+                    app.tracking.accounts.set(service, account)?;
+                    Ok(json!({ "user": user }))
                 });
                 log::line(&format!("{}: {}", service.name(), if done.is_ok() { "logged in" } else { "not logged in" }));
                 then(app, done);
@@ -447,15 +485,16 @@ impl App {
         let ask: Vec<_> = (links.iter().filter(|t| refresh && t.pending == Pending::Nothing))
             .filter_map(|t| {
                 let s = SERVICES.into_iter().find(|s| s.number() == t.service)?;
-                Some((s, t.remote, self.tracking.token(s).ok()?))
+                self.tracking.accounts.token(s).ok()?;
+                Some((s, t.remote))
             })
             .collect();
-        let back = self.back.clone();
+        let (back, accounts) = (self.back.clone(), self.tracking.accounts.clone());
         if ask.is_empty() {
             return self.end_with_tracks(reply, manga, Ok(()));
         }
         self.pool.run(reply.stop.clone(), move |host| {
-            let answers: Vec<_> = (ask.into_iter()).map(|(s, id, token)| (s, id, s.entry(&mut Ask { host: &mut *host, token }, id))).collect();
+            let answers: Vec<_> = (ask.into_iter()).map(|(s, id)| (s, id, asked(&mut *host, s, &accounts, |http| s.entry(http, id)))).collect();
             back.run(move |app| {
                 let mut result = Ok(());
                 for (s, id, answer) in answers {
@@ -469,9 +508,6 @@ impl App {
                             _ => Ok(()),
                         }
                     }));
-                    if let Err(fail) = &result {
-                        app.login_may_have_ended(s, fail);
-                    }
                 }
                 app.end_with_tracks(reply, manga, result);
             });
@@ -567,14 +603,14 @@ impl App {
         let pending = self.library(|l| l.tracks_pending()).unwrap_or_default();
         let next = pending.into_iter().find_map(|t| {
             let s = SERVICES.into_iter().find(|s| s.number() == t.service)?;
-            Some((s, self.tracking.token(s).ok()?, t))
+            self.tracking.accounts.token(s).ok()?;
+            Some((s, t))
         });
-        let Some((service, token, sent)) = next else { return };
+        let Some((service, sent)) = next else { return };
         self.tracking.sending = true;
-        let back = self.back.clone();
+        let (back, accounts) = (self.back.clone(), self.tracking.accounts.clone());
         self.pool.run(self.tracking.stop.clone(), move |host| {
-            let mut http = Ask { host, token };
-            let told = tell(&mut http, service, sent.clone());
+            let told = asked(host, service, &accounts, |http| tell(http, service, sent.clone()));
             back.run(move |app| {
                 app.tracking.sending = false;
                 app.track_told(service, sent, told);
@@ -586,7 +622,6 @@ impl App {
         let told = match told {
             Ok(told) => told,
             Err(fail) => {
-                self.login_may_have_ended(service, &fail);
                 let hopeless = fail.code == "not_found" || fail.code == "http" && matches!(fail.detail.as_str(), "400" | "403" | "422");
                 log::line(&format!("{} was not told: {} {}", service.name(), fail.code, fail.detail));
                 if hopeless {
@@ -619,6 +654,16 @@ impl App {
         }
         self.library(|l| l.save_track(now))
     }
+}
+
+/// Asks a service as the one who is logged in, and notes when it no longer accepts that.
+fn asked<T>(host: &mut dyn Host, service: Service, accounts: &Accounts, what: impl FnOnce(&mut Ask) -> Result<T, Fail>) -> Result<T, Fail> {
+    let mut http = Ask::new(host, service, accounts)?;
+    let answer = what(&mut http);
+    if answer.as_ref().is_err_and(|fail| fail.code == "login_ended") {
+        accounts.ended(service, &http.token);
+    }
+    answer
 }
 
 /// Tells a service about one manga. What is known afterwards.
@@ -655,8 +700,9 @@ mod tests {
     #[test]
     fn what_was_copied() {
         for text in ["abc.def", " abc.\n def ", "https://anilist.co/api/v2/oauth/pin#access_token=abc.def&token_type=Bearer"] {
-            assert_eq!(token_in(text), "abc.def");
+            assert_eq!(value_in(text, "access_token"), "abc.def");
         }
+        assert_eq!(value_in("http://localhost/oauth?state=1&code=abc", "code"), "abc");
     }
 
     #[test]

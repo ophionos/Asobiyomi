@@ -1,6 +1,6 @@
 //! AniList: one address, and questions in GraphQL (docs.anilist.co).
 
-use super::{day, from_day, whole, Ask, Entry, Found, User};
+use super::{day, from_day, whole, Ask, Entry, Found};
 use crate::Fail;
 use serde_json::{json, Value};
 
@@ -43,10 +43,10 @@ fn fuzzy(ms: i64) -> Value {
     json!({ "year": year, "month": month, "day": day })
 }
 
-pub(super) fn user(http: &mut Ask) -> Result<User, Fail> {
+pub(super) fn user(http: &mut Ask) -> Result<String, Fail> {
     let data = ask(http, "query { Viewer { id name } }", json!({}))?;
     match data["Viewer"]["name"].as_str() {
-        Some(name) => Ok(User { name: name.into() }),
+        Some(name) => Ok(name.into()),
         None => Err(Fail::new("login_ended")),
     }
 }
