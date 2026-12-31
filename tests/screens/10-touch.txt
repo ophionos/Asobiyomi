@@ -9,8 +9,10 @@ tap 405 190
 wait screen manga: 500 chapters
 picture manga
 swipe 900 560 900 160
+sleep 1500
 picture chapters
 tap 900 400
+wait reader: 
 sleep 1500
 picture reader
 swipe 640 600 640 150

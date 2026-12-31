@@ -37,10 +37,12 @@ pub fn number(name: &str, title: &str) -> f64 {
     first
 }
 
-/// Without the manga's title in front, which many sources repeat.
+/// Without the manga's title in front, which many sources repeat, and without loose signs at the ends. As in Mihon: an extension may
+/// read its chapter's number back out of the name ("1 - " for a chapter without a title), so what it gets must look the same.
 pub fn short(name: &str, title: &str) -> String {
     let name = name.trim();
-    let rest = name.strip_prefix(title.trim()).map(|r| r.trim_start_matches([' ', '-', ':', ',', '_', '–'])).unwrap_or(name);
+    let rest = name.strip_prefix(title.trim()).unwrap_or(name);
+    let rest = rest.trim_matches(|c: char| c.is_whitespace() || "-_,:–".contains(c));
     if rest.is_empty() { name } else { rest }.to_string()
 }
 
@@ -74,5 +76,8 @@ mod tests {
         assert_eq!(short(" Title - Chapter 3 ", "Title"), "Chapter 3");
         assert_eq!(short("Title", "Title"), "Title");
         assert_eq!(short("Chapter 3", "Title"), "Chapter 3");
+        assert_eq!(short("1 - ", "Title"), "1");
+        assert_eq!(short("1 - The start", "Title"), "1 - The start");
+        assert_eq!(short(" - ", "Title"), "-");
     }
 }
