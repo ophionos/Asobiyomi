@@ -13,9 +13,21 @@ in plain words, and say what was not tested.
    If it grows, finish at a point where the tests pass, and open a new issue for the rest. An issue has a goal, what to do, and "done when" with the test that checks it.
 3. Test it the way the issue says. Something only the console can show becomes a row in the open "needs console" issue of the milestone.
 4. Work on a branch. The pull request says what was done, how it was tested and what was not, and `Closes #number`. If you made a
-   decision, add a file to `docs/decisions`. Run `tools/check.sh` before each push. The owner decides what goes into `main`.
+   decision, add a file to `docs/decisions`. Run `tools/check.sh` before each push. Merging: see below.
 5. Tick the boxes that are done, and take the label off. Comment on the issue if the next session must know something.
    Status and plans go into issues, not into new files in `docs/`.
+
+## Merging
+
+The owner decides what goes into `main`. A session may merge its own pull request without asking only if all of this is true, and tells the
+owner afterwards (docs/decisions/2026-12-31-who-merges.md):
+
+- Nothing the owner can see or notice in the app changes: no screen, label, button or behaviour.
+- The stored library, settings and backups aren't affected: no new database version, and nothing that writes to them differently.
+- All checks passed on the newest commit, in the full run after it left draft. GitHub says "mergeable" before that run has even started.
+- It doesn't change this section, and nobody has an open question or objection on it.
+
+In doubt, ask.
 
 ## Rules
 
