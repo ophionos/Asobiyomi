@@ -40,7 +40,7 @@ Needs Rust. The first command downloads four test extensions, which are not part
 
 ```sh
 tools/fetch-fixtures.sh
-cargo test --release -- --nocapture --test-threads=1
+tools/test-core.sh
 ```
 
 ## Try the app on a Switch

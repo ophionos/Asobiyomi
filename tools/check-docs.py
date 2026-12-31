@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Checks that every link between the documents leads somewhere, and that nothing names an old work item (D39)."""
+"""Checks that every link between the documents leads somewhere, that nothing names an old work item (D39),
+and that new decisions have files of their own (docs/decisions)."""
 import pathlib
 import re
 import subprocess
@@ -24,5 +25,11 @@ for name in filter(None, files):
         continue
     for item in re.findall(r"\bW[1-4]\d\d\b", text):
         problems.append(f"{name}: names {item}, which is an issue on GitHub now")
+for number in re.findall(r"^\*\*D(\d+)\.", (root / "docs/DECISIONS.md").read_text(), re.M):
+    if int(number) > 51:
+        problems.append(f"docs/DECISIONS.md: D{number} is new, so it goes into a file in docs/decisions")
+for path in (root / "docs/decisions").iterdir():
+    if not re.fullmatch(r"\d{4}-\d\d-\d\d-[a-z0-9-]+\.md", path.name):
+        problems.append(f"docs/decisions/{path.name}: the name should be like 2026-12-31-subject.md")
 print("\n".join(problems) or "the documents are consistent")
 sys.exit(1 if problems else 0)

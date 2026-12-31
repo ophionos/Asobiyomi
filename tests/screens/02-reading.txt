@@ -1,4 +1,5 @@
 # after 01-first-steps
+# also for drafts
 wait screen library: 1
 sleep 500
 press right

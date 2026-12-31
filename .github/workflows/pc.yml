@@ -2,10 +2,12 @@ name: PC tests
 
 # Runs for pull requests and for main, not for each push to a branch: that would test everything twice. A branch without a
 # pull request is tested by hand (Actions > PC tests > Run workflow). tools/tests-needed.sh says which tests a change needs.
+# A draft walks through a few important screens only. All of them follow when it is ready: merge after that run, not after the draft's.
 on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 permissions:
@@ -27,6 +29,7 @@ jobs:
       core: ${{ steps.needed.outputs.core }}
       pictures: ${{ steps.needed.outputs.pictures }}
       screens: ${{ steps.needed.outputs.screens }}
+      shares: ${{ steps.shares.outputs.shares }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -44,12 +47,14 @@ jobs:
             files=$(git diff --name-only --no-renames "$BEFORE" HEAD)
           fi
           tools/tests-needed.sh <<< "$files" | tee -a "$GITHUB_OUTPUT"
-      - name: The documents are consistent
-        run: python3 tools/check-docs.py
-      - name: No label is missing or unused
-        run: python3 tools/check-labels.py
-      - name: The notices name every library
-        run: python3 tools/notices.py --check
+      - name: Which screens
+        id: shares
+        env:
+          DRAFT: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft }}
+        run: |
+          if [ "$DRAFT" = true ]; then echo 'shares=["few"]'; else echo 'shares=["1/2", "2/2"]'; fi | tee -a "$GITHUB_OUTPUT"
+      - name: Documents, labels and notices
+        run: tools/check.sh
 
   pictures:
     needs: quick
@@ -98,13 +103,18 @@ jobs:
           key: compiled-test-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: compiled-test-
       - name: Test
-        run: source tools/compiler-cache.sh && cargo test --release --locked -- --nocapture --test-threads=1
+        run: tools/test-core.sh
 
   desktop:
     needs: quick
     if: needs.quick.outputs.screens == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # The scripts are shared between two machines: one would be too busy for them all.
+    strategy:
+      fail-fast: false
+      matrix:
+        share: ${{ fromJSON(needs.quick.outputs.shares) }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -121,18 +131,21 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cache/sccache
-          key: compiled-desktop-${{ github.run_id }}-${{ github.run_attempt }}
+          key: compiled-desktop-${{ github.run_id }}-${{ github.run_attempt }}-${{ strategy.job-index }}
           restore-keys: compiled-desktop-
       - name: Build
         run: tools/build-desktop.sh
       - name: Look at the first screen
+        if: strategy.job-index == 0
         run: tools/test-desktop.sh
-      - name: Walk through every screen
+      - name: Walk through the screens
+        env:
+          SHARE: ${{ matrix.share }}
         run: tools/fetch-fixtures.sh && tools/test-screens.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: desktop-pictures
+          name: desktop-pictures-${{ strategy.job-index }}
           path: |
             build/desktop/screen*.png
             build/screens/*.png
