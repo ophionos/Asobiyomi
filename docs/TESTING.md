@@ -74,6 +74,11 @@ On a console: copy `build/browser-test/asobiyomi-browser-test.nro` to `/switch/`
 
 `/switch/asobiyomi-browser-test.txt` then has the answers as rows for the table in #29. No passwords and no addresses are in it.
 
+## Backups
+
+`tools/mihon-backup/run.sh` asks Mihon's own code whether it reads our backups as we meant them (docs/specs/backups.md). By hand, half a
+minute, needs Java. The Rust tests cover the other direction, with a file that this script made.
+
 ## After changing a library
 
 `tools/notices.py` writes the notices that the app shows. GitHub fails if they don't fit `switch/core/Cargo.lock`. A C or C++ library's

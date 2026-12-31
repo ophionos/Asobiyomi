@@ -37,3 +37,5 @@ pub fn covers_and_pages(all: u64) -> (u64, u64) {
 pub const PAGE_LISTS: usize = 20;
 /// History entries sent at once.
 pub const HISTORY: usize = 100;
+/// One manga of a backup with its chapters, and all the rest of it together. 10,000 chapters are about 3 MB.
+pub const BACKUP_PART: u64 = 32 * MB as u64;
