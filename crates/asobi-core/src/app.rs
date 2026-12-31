@@ -8,6 +8,7 @@ use crate::last_run::{LastRun, HEALTHY};
 use crate::local_source::Local;
 use crate::limits::{covers_and_pages, LITTLE_MEMORY, ON_CARD, POOL_THREADS};
 use crate::network::{MakeHost, Real, Stop, TestSites};
+use crate::own_file::OwnFile;
 use crate::page_loads::{List, Loads};
 use crate::pool::Pool;
 use crate::stores::Offer;
@@ -47,6 +48,7 @@ pub(crate) struct App {
     pub(crate) pool: Pool,
     pub(crate) back: Back,
     test: Option<JoinHandle<()>>,
+    pub(crate) login: Option<crate::login::Running>,
     /// What cookies.json holds.
     cookies: String,
     library: Option<Library>,
@@ -68,6 +70,7 @@ pub(crate) struct App {
     pub(crate) downloads: Downloads,
     pub(crate) update: Update,
     pub(crate) tracking: Tracking,
+    pub(crate) own: Option<OwnFile>,
     pub(crate) local: Local,
     /// Held a second time while a backup is made or restored.
     pub(crate) backup: Arc<()>,
@@ -105,6 +108,9 @@ pub(crate) fn run(inbox: Receiver<Message>, to_self: Sender<Message>, news: Send
                 let now = Instant::now();
                 if healthy.is_some_and(|at| at <= now) {
                     app.last_run.healthy();
+                    if let Some(own) = &app.own {
+                        own.healthy();
+                    }
                     healthy = None;
                 }
                 if app.wake.is_some_and(|at| at <= now) {
@@ -126,6 +132,7 @@ pub(crate) fn run(inbox: Receiver<Message>, to_self: Sender<Message>, news: Send
             Message::Quit => break,
         }
     }
+    app.end_login();
     app.loads.stop();
     app.update.stop();
     app.tracking.stop.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -145,6 +152,9 @@ pub(crate) fn run(inbox: Receiver<Message>, to_self: Sender<Message>, news: Send
     }
     app.save_cookies();
     app.last_run.ended();
+    if let Some(own) = &app.own {
+        own.replace();
+    }
 }
 
 /// `network.json`, which the user may write: `{"proxy": "http://...", "certificates": "a PEM file beside it"}`.
@@ -195,6 +205,7 @@ impl App {
             back,
             host,
             test: None,
+            login: None,
             cookies,
             library,
             library_state,
@@ -210,6 +221,7 @@ impl App {
             downloads: Downloads::new(dir),
             update: Update::default(),
             tracking: Tracking::new(dir),
+            own: OwnFile::of((platform.own_file)(), dir),
             local: Local::new(dir),
             backup: Arc::default(),
             automatic: Automatic::new(dir),
@@ -237,6 +249,12 @@ impl App {
     pub(crate) fn online(&self) -> bool {
         let sites = self.dir.join("test-sites");
         if sites.exists() { !sites.join("offline").exists() } else { self.platform.online.is_none_or(|online| online()) }
+    }
+
+    /// Bytes that are free on the card, if the system says so.
+    pub(crate) fn free_space(&self) -> Option<u64> {
+        let test = std::fs::read_to_string(self.dir.join("test-sites/free")).ok().and_then(|t| t.trim().parse().ok());
+        test.or_else(self.platform.free_space)
     }
 
     /// A setting's number, or what counts without one.
@@ -327,6 +345,7 @@ impl App {
             }
             Some(name) => {
                 let left = (self.extension_request(name, reply, &request))
+                    .and_then(|reply| self.login_request(name, reply, &request))
                     .and_then(|reply| self.reading_request(name, reply, &request))
                     .and_then(|reply| self.moving_request(name, reply, &request))
                     .and_then(|reply| self.category_request(name, reply, &request))
@@ -335,7 +354,8 @@ impl App {
                     .and_then(|reply| self.download_request(name, reply, &request))
                     .and_then(|reply| self.update_request(name, reply, &request))
                     .and_then(|reply| self.tracking_request(name, reply, &request))
-                    .and_then(|reply| self.expected_request(name, reply));
+                    .and_then(|reply| self.expected_request(name, reply))
+                    .and_then(|reply| self.own_file_request(name, reply));
                 if let Some(reply) = left {
                     reply.error("unknown_request");
                 }
