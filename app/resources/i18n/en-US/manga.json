@@ -7,6 +7,12 @@
   "search_people": "Search the source for",
   "search_genre": "Search the source for a genre",
   "drop_question": "Remove this manga from your library? Your reading progress is kept.",
+  "drop_downloads_question": {
+    "one": "Remove this manga from your library? It has {} download. Your reading progress is kept.",
+    "other": "Remove this manga from your library? It has {} downloads. Your reading progress is kept."
+  },
+  "keep_downloads": "Keep downloads",
+  "delete_downloads": "Delete downloads",
   "known_question": "Your library already has a manga with this name, from {}. Add this one too?",
   "continue": "Continue",
   "start": "Start reading",

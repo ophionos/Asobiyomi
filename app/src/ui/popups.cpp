@@ -116,10 +116,16 @@ void chooseStates(const std::string& title, const std::vector<std::string>& valu
 
 void ask(const std::string& question, const std::string& yes, std::function<void()> run)
 {
+    ask(question, { { yes, std::move(run) } });
+}
+
+void ask(const std::string& question, std::vector<Choice> answers)
+{
     core::log("question: " + incognito::named(question));
     auto* dialog = new brls::Dialog(question);
     dialog->addButton("hints/cancel"_i18n, [] {});
-    dialog->addButton(yes, run);
+    for (Choice& answer : answers)
+        dialog->addButton(answer.label, std::move(answer.run));
     dialog->open();
 }
 

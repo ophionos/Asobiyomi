@@ -11,7 +11,7 @@
 //! | `reset_reading`: no manga is read in a way of its own any more | `done` |
 //! | `read` with `chapters` (ids), or `manga` (one id or several) for all their chapters, `on` | `done` |
 //! | `bookmark` with `chapters` (ids), `on` | `done` |
-//! | `library` with `sort`: `title`, `added`, `read`, `unread`, `chapters`, `latest` (its latest chapter), `found` (when one was found) or `random` with `seed`: the same number gives the same order; `down`, `query`, and perhaps `category` (categories.rs), `downloaded`, `unread`, `started`, `bookmarked`, `completed`: true for only those, false for only the others | `library`: a list of `id`, `title`, `unread`, `last_read` (a chapter's name, or null), `started`, `downloaded` (how many chapters), `language` (of its source, or null); `total`: how many there are without `query` and the filters |
+//! | `library` with `sort`: `title`, `added`, `read`, `unread`, `chapters`, `latest` (its latest chapter), `found` (when one was found) or `random` with `seed`: the same number gives the same order; `down`, `query`, and perhaps `category` or `tab` (categories.rs), `downloaded`, `unread`, `started`, `bookmarked`, `completed`: true for only those, false for only the others | `library`: a list of `id`, `title`, `unread`, `last_read` (a chapter's name, or null), `started`, `downloaded` (how many chapters), `language` (of its source, or null); `total`: how many there are without `query` and the filters |
 //! | `history` with `before`, and perhaps `query`: words in the manga's title | `history`: a list, newest first; `more` |
 //! | `forget` with `chapter`, or `manga`, or none for all | `done` |
 //! | `pages` with `chapter` | `pages` with `count`, and `chapter`, `previous`, `next`, `manga`, `online`; `skipped` in `chapter` and `next`: how many are missing before it |
@@ -336,7 +336,9 @@ impl App {
             "reset_reading" => done(self.library(|l| l.reset_reader_flags()), &reply),
             "read" => {
                 let (manga, on) = (ids(&r["manga"]), r["on"] == true);
-                done(self.library(|l| if manga.is_empty() { l.set_read(&ids(&r["chapters"]), on) } else { l.set_manga_read(&manga, on) }), &reply);
+                let chapters = ids(&r["chapters"]);
+                let marked = self.library(|l| if manga.is_empty() { l.set_read(&chapters, on) } else { l.set_manga_read(&manga, on) });
+                done(marked.and_then(|()| if on { self.marked_as_read(&chapters, &manga) } else { Ok(()) }), &reply);
             }
             "bookmark" => done(self.library(|l| l.set_bookmark(&ids(&r["chapters"]), r["on"] == true)), &reply),
             "reading_ended" => done(self.reading_ended(), &reply),
@@ -476,6 +478,7 @@ impl App {
             }
         }
         let flags = m.chapter_flags;
+        let downloads = self.library(|l| l.download_states(id))?.len();
         let chapters = in_reading_order(self.library(|l| l.chapters(id))?, flags);
         let next = next_chapter(&chapters, &self.languages()).map(|c| json!({ "id": c.id, "name": c.info.name, "page": c.last_page }));
         let says_missing = matches!(flags & SORT_BY, 0 | BY_NUMBER) && !self.is_on("hide_missing");
@@ -498,8 +501,8 @@ impl App {
             "installed": self.sources.contains_key(&m.source), "title": m.info.title, "author": m.info.author,
             "artist": m.info.artist, "description": plain_text(&m.info.description), "genres": genres(&m), "status": m.info.status,
             "favorite": m.favorite_at.is_some(), "complete": m.initialized, "old": is_old(&m, now_ms()), "total": m.chapters, "unread": m.unread,
-            "missing": if says_missing { missing::in_all(&chapters) } else { 0 }, "chapter_flags": flags, "reader_flags": m.reader_flags, "chapters": list, "next": next, "expected": self.expected(&m, &chapters),
-            "others": others }))
+            "missing": if says_missing { missing::in_all(&chapters) } else { 0 }, "downloads": downloads, "chapter_flags": flags, "reader_flags": m.reader_flags, "chapters": list, "next": next,
+            "expected": self.expected(&m, &chapters), "others": others }))
     }
 
     fn refresh(&mut self, reply: Reply, id: i64, parts: bool) {
@@ -559,6 +562,7 @@ impl App {
                 all.retain(|e| fits(e) == wanted);
             }
         }
+        let tabs = self.only_tab(r, &mut all)?;
         match r["sort"].as_str() {
             Some("added") => all.sort_by_key(|e| std::cmp::Reverse(e.manga.favorite_at)),
             Some("read") => all.sort_by_key(|e| std::cmp::Reverse(e.last_read_at)),
@@ -593,7 +597,11 @@ impl App {
                     "started": started(e), "downloaded": e.downloaded, "language": languages[&e.manga.source] })
             })
             .collect();
-        Ok(json!({ "library": list, "total": total }))
+        let mut facts = json!({ "library": list, "total": total });
+        if let (Value::Object(facts), Value::Object(tabs)) = (&mut facts, tabs) {
+            facts.extend(tabs);
+        }
+        Ok(facts)
     }
 
     fn pages(&mut self, reply: Reply, id: i64) {

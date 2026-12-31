@@ -200,3 +200,68 @@ fn chapters_come_and_go_while_reading() {
     app.ok("reading_ended", json!({}));
     assert!(app.ok("pages", json!({ "chapter": next }))["chapter"]["download"].is_null());
 }
+
+#[test]
+fn what_an_update_finds_is_downloaded_if_wanted() {
+    let (app, chapter) = opened("found", PILL);
+    let manga = manga_of(&app, &chapter);
+    app.ok("favorite", json!({ "manga": manga, "on": true }));
+    app.ok("download", json!({ "manga": manga, "next": 1 }));
+    let one = until(&app, "done", idle)["bytes"].as_u64().unwrap();
+    // As if the two newest chapters had not been there the last time.
+    let update = |app: App| {
+        let app = app.restart_after(|dir| {
+            let db = asobi_db::connect(&dir.join("library.db").to_string_lossy(), asobi_db::vfs::NAME).unwrap();
+            db.execute("DELETE FROM chapter WHERE remote_order < 2", []).unwrap();
+        });
+        app.ok("update_library", json!({}));
+        let started = Instant::now();
+        while app.ok("update", json!({}))["running"] == true {
+            assert!(started.elapsed() < Duration::from_secs(60));
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert_eq!(app.ok("update", json!({}))["new"], 2);
+        app
+    };
+    let app = update(app);
+    assert!(idle(&app.ok("downloads", json!({}))), "not unless the user wants it");
+
+    // Room for one and a half: nothing that is there goes, and the rest waits.
+    let most = (one * 3 / 2) >> 20;
+    assert!(most << 20 >= one, "{one}");
+    app.ok("set", json!({ "values": { "downloads_new": true, "downloads_megabytes": most } }));
+    let app = update(app);
+    let d = until(&app, "full", |d| d["now"]["stuck"]["error"] == "downloads_full");
+    assert_eq!((&d["there"][0]["chapters"], &d["now"]["waiting"]), (&json!(1), &json!(2)), "{d}");
+    let found: Vec<Value> = app.ok("new_chapters", json!({}))["new_chapters"].as_array().unwrap().iter().map(|c| c["chapter"].clone()).collect();
+    assert_eq!([&d["queue"][1]["chapter"], &d["queue"][0]["chapter"]], [&found[0], &found[1]], "the older one first");
+    app.ok("set", json!({ "values": { "downloads_megabytes": 5000 } }));
+    assert_eq!(until(&app, "done", idle)["there"][0]["chapters"], 3);
+
+    // Marked as read by hand: only if the user wants it, and none with a bookmark.
+    app.ok("read", json!({ "chapters": [chapter], "on": true }));
+    assert_eq!(app.ok("downloads", json!({}))["there"][0]["chapters"], 3);
+    app.ok("set", json!({ "values": { "downloads_remove_marked": true } }));
+    app.ok("bookmark", json!({ "chapters": [found[0]], "on": true }));
+    app.ok("read", json!({ "chapters": found, "on": false }));
+    assert_eq!(app.ok("downloads", json!({}))["there"][0]["chapters"], 3);
+    app.ok("read", json!({ "chapters": found, "on": true }));
+    assert_eq!(app.ok("downloads", json!({}))["there"][0]["chapters"], 2);
+    // Also when the whole manga is marked. Only the one with a bookmark is left.
+    app.ok("read", json!({ "manga": [manga], "on": true }));
+    assert_eq!(app.ok("downloads", json!({}))["there"][0]["chapters"], 1);
+
+    // The manga leaves the library: its downloads stay, or go with what waits.
+    app.ok("set", json!({ "values": { "downloads_paused": true } }));
+    app.ok("read", json!({ "chapters": found, "on": false }));
+    app.ok("download", json!({ "chapters": found }));
+    assert_eq!(app.ok("manga", json!({ "id": manga }))["downloads"], 2);
+    app.ok("favorite", json!({ "manga": manga, "on": false }));
+    let d = app.ok("downloads", json!({}));
+    assert_eq!((&d["there"][0]["chapters"], &d["now"]["waiting"]), (&json!(1), &json!(1)));
+    app.ok("favorite", json!({ "manga": manga, "on": false, "downloads": true }));
+    let d = app.ok("downloads", json!({}));
+    assert_eq!((&d["there"], &d["queue"]), (&json!([]), &json!([])));
+    let app = app.restart();
+    assert!(files(&app).is_empty(), "{:?}", files(&app));
+}
