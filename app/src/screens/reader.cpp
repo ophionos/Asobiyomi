@@ -14,6 +14,7 @@
 #include "../images.hpp"
 #include "../script.hpp"
 #include "../settings.hpp"
+#include "../ui/page_slider.hpp"
 #include "screen.hpp"
 #include "ui/reader/ReaderModel.hpp"
 #include "ui/reader/ReaderView.hpp"
@@ -33,6 +34,7 @@ namespace
 constexpr int64_t ZOOM_SETTLES  = 150; // ms without a change before a zoomed page is decoded again, sharper
 constexpr int64_t FIRST_REPEAT  = 250;
 constexpr int64_t NEXT_REPEAT   = 100;
+constexpr int64_t SLIDER_RESTS  = 300; // ms without a change before the slider's page opens: those it passes aren't loaded
 constexpr float DEAD_ZONE       = 0.15f;
 const brls::ControllerButton DPAD[] = { brls::BUTTON_UP, brls::BUTTON_DOWN, brls::BUTTON_LEFT, brls::BUTTON_RIGHT };
 
@@ -136,7 +138,8 @@ class FromCore : public Backend
     {
         if (json.is_null())
             return std::nullopt;
-        return Chapter { .id = json["id"], .name = json["name"], .read = json["read"], .lastPage = json["page"], .skipped = json.value("skipped", 0) };
+        return Chapter { .id = json["id"], .name = json["name"], .read = json["read"], .lastPage = json["page"],
+            .skipped = json.value("skipped", 0), .bookmark = json["bookmark"] };
     }
 
     core::Requests requests;
@@ -228,13 +231,22 @@ class ReaderScreen : public brls::Activity
     void look();
     void layout();
     void followScreen();
+    // How the chapter goes on: to the right in a strip.
+    ReadingDirection across() const { return strip || !model ? ReadingDirection::Vertical : model->direction(); }
     void turn(math::Side side) { if (!strip && model) step(math::pageStep(side, model->direction())); }
     void step(int by);
     void retry();
     void close();
     void rotate();
     void settingsMenu();
-    void goToPage();
+    void besideChapter(math::Side side);
+    void bookmark();
+    void slide(int page);
+    void slideHeld();
+    void endSlide();
+    bool marked() const;
+    int shownPage() const { return strip ? strip->page() : model->position(); }
+    int pageCount() const { return strip ? strip->pageCount() : model->pageCount(); }
     void keep();
     void poll();
     void pollPages(float seconds);
@@ -280,11 +292,20 @@ class ReaderScreen : public brls::Activity
     brls::Label* book      = nullptr;
     brls::Box* bottom      = nullptr;
     brls::Label* where     = nullptr;
+    PageSlider* slider     = nullptr;
+    brls::Box* slideBox    = nullptr;
+    brls::Box* bottomRows[2] = {};
     brls::Button* turnScreen = nullptr;
+    brls::Button* mark       = nullptr;
+    brls::Button* beside[2]  = {}; // the chapter to the left, and to the right
     std::vector<brls::Button*> buttons;
 
     bool menu = false, closing = false, shapeChecked = false, inHand = true;
     Hold holds[4];
+    // The menu's slider: the page it shows until that one opens (-1: the page on the screen), and the button that moves it.
+    int slid = -1, slideHeldBy = 0;
+    int64_t slidAt = 0, slideSince = 0, slideRepeat = 0;
+    std::map<int64_t, bool> bookmarks; // what was changed here: the models keep what they were told
     int64_t lastFrame = -1;
     bool pushing = false, stickTurned = false, panning = false, edgeLeft = false, edgeRight = false;
     unsigned seenZoom = 0, usedZoom = 0;
@@ -390,19 +411,35 @@ brls::View* ReaderScreen::createContentView()
     top->addView(names);
     place(top, true);
 
-    bottom = new brls::Box(brls::Axis::ROW);
-    bottom->setHeight(96);
-    bottom->setAlignItems(brls::AlignItems::CENTER);
-    bottom->setJustifyContent(brls::JustifyContent::SPACE_BETWEEN);
+    bottom = new brls::Box(brls::Axis::COLUMN);
     bottom->setBackgroundColor(bar);
-    buttons    = { button("reader/close"_i18n, [this] { close(); }), button("reader/rotate"_i18n, [this] { rotate(); }),
-           button("reader/settings_button"_i18n, [this] { settingsMenu(); }) };
-    turnScreen = buttons[1];
-    where      = text(22);
-    bottom->addView(buttons[0]);
-    bottom->addView(where);
-    bottom->addView(buttons[1]);
-    bottom->addView(buttons[2]);
+    bottom->setPaddingTop(12);
+    bottom->setPaddingBottom(12);
+    for (brls::Box*& row : bottomRows)
+    {
+        row = new brls::Box(brls::Axis::ROW);
+        row->setAlignItems(brls::AlignItems::CENTER);
+        row->setJustifyContent(brls::JustifyContent::SPACE_BETWEEN);
+        bottom->addView(row);
+    }
+    bottomRows[1]->setMarginTop(12);
+    beside[0] = button("", [this] { besideChapter(math::Side::Left); });
+    beside[1] = button("", [this] { besideChapter(math::Side::Right); });
+    // The number above it belongs to what a finger may touch.
+    slideBox = new brls::Box(brls::Axis::COLUMN);
+    slideBox->setAlignItems(brls::AlignItems::CENTER);
+    slideBox->setHeight(72);
+    slideBox->addView(where = text(20));
+    slideBox->addView(slider = new PageSlider());
+    slider->setGrow(1);
+    view->setSlider(slideBox, [this](float x) { slide(slider->pageAt(x)); });
+    for (brls::View* v : std::initializer_list<brls::View*> { beside[0], slideBox, beside[1] })
+        bottomRows[0]->addView(v);
+    mark       = button("", [this] { bookmark(); });
+    turnScreen = button("reader/rotate"_i18n, [this] { rotate(); });
+    buttons    = { button("reader/close"_i18n, [this] { close(); }), mark, turnScreen, button("reader/settings_button"_i18n, [this] { settingsMenu(); }) };
+    for (brls::Button* b : buttons)
+        bottomRows[1]->addView(b);
     place(bottom, false);
     return view;
 }
@@ -420,16 +457,17 @@ void ReaderScreen::onContentAvailable()
     // The D-pad and the sticks are read once a frame (poll). Taken here, they don't move the focus.
     for (const auto which : { brls::BUTTON_NAV_LEFT, brls::BUTTON_NAV_RIGHT, brls::BUTTON_NAV_UP, brls::BUTTON_NAV_DOWN })
         action(which, [] {}, true);
-    action(brls::BUTTON_LB, [this] { turn(math::Side::Left); });
-    action(brls::BUTTON_RB, [this] { turn(math::Side::Right); });
+    action(brls::BUTTON_LB, [this] { menu ? besideChapter(math::Side::Left) : turn(math::Side::Left); });
+    action(brls::BUTTON_RB, [this] { menu ? besideChapter(math::Side::Right) : turn(math::Side::Right); });
     action(brls::BUTTON_RT, [this] { zoom(1); }, true);
     action(brls::BUTTON_LT, [this] { zoom(-1); }, true);
     const auto toggle = [this] {
         menu = !menu;
+        endSlide();
         updateBars();
     };
     action(brls::BUTTON_A, toggle);
-    action(brls::BUTTON_X, [this] { retry(); });
+    action(brls::BUTTON_X, [this] { menu ? bookmark() : retry(); });
     action(brls::BUTTON_Y, [this] { rotate(); });
     action(brls::BUTTON_BACK, [this] { settingsMenu(); });
     action(brls::BUTTON_B, [this, toggle] { menu ? toggle() : close(); });
@@ -723,11 +761,28 @@ void ReaderScreen::updateBars()
         count = brls::getStr("reader/page_of", model->position() + 1, model->pageCount());
     if (model)
     {
-        name->setText(chapter().name);
+        name->setText((marked() ? std::string(words::BOOKMARK) + " " : "") + chapter().name);
         book->setText(backend.manga["title"]);
     }
     numberText->setText(count);
-    where->setText(count);
+    if (menu && model)
+    {
+        const int pages = pageCount(), at = slid >= 0 ? slid : std::clamp(shownPage(), 0, std::max(0, pages - 1));
+        slider->show(at, pages, across());
+        where->setText(pages == 0 ? "" : slid >= 0 || count.empty() ? brls::getStr("reader/page_of", at + 1, pages) : count);
+        mark->setText(marked() ? "reader/no_bookmark"_i18n : "reader/bookmark"_i18n);
+        const auto of = [this](bool next) { return next ? (strip ? strip->nextChapter() : model->nextChapter()) : strip ? strip->previousChapter() : model->previousChapter(); };
+        const bool upright = math::isPortrait(view->orientation());
+        for (const auto side : { math::Side::Left, math::Side::Right })
+        {
+            const bool next = math::pageStep(side, across()) > 0;
+            brls::Button* b = beside[side == math::Side::Right];
+            b->setText(brls::getStr(side == math::Side::Left ? "reader/left_button" : "reader/right_button",
+                upright ? (next ? "reader/next_chapter_short"_i18n : "reader/previous_chapter_short"_i18n)
+                        : (next ? "reader/next_chapter"_i18n : "reader/previous_chapter"_i18n)));
+            b->setAlpha(of(next) ? 1.0f : 0.35f); // borealis draws a disabled button like any other
+        }
+    }
     if (!menu && isInside(brls::Application::getCurrentFocus(), bottom))
         brls::Application::giveFocus(view);
     setShown(number, reader.showPageNumber && !menu && !count.empty());
@@ -770,7 +825,14 @@ void ReaderScreen::layout()
     for (brls::Label* label : { name, book })
         label->setWidth(screen.width - 2 * side);
     for (brls::Button* b : buttons)
-        b->setWidth(upright ? 168 : 200);
+        b->setWidth(upright ? 162 : 200);
+    const float chapterWidth = upright ? 162 : 240;
+    for (brls::Button* b : beside)
+        b->setWidth(chapterWidth);
+    for (brls::Box* row : bottomRows)
+        row->setWidth(screen.width - 2 * side);
+    slideBox->setWidth(screen.width - 2 * side - 2 * chapterWidth - 40);
+    slider->setWidth(screen.width - 2 * side - 2 * chapterWidth - 40);
 }
 
 // How the console is held, and whether it is in the dock, can change at any time.
@@ -885,17 +947,74 @@ void ReaderScreen::chooseOwn(const std::string& name, const std::vector<std::str
     });
 }
 
-void ReaderScreen::goToPage()
+// L and R in the menu. Which chapter that is, the core says, as when reading over the end (D32).
+void ReaderScreen::besideChapter(math::Side side)
 {
-    const int count = strip ? strip->pageCount() : model->pageCount();
-    std::vector<std::string> pages;
-    for (int i = 1; i <= count; i++)
-        pages.push_back(std::to_string(i));
-    // Before the first page and behind the last one there are screens too.
-    const int now = std::clamp(strip ? strip->page() : model->position(), 0, count - 1);
-    popups::choose("reader/go_to_page"_i18n, pages, now, [this](int page) {
-        strip ? strip->goTo(page) : model->goTo(page);
-    });
+    if (!model)
+        return;
+    slid = -1;
+    if (canvas)
+        canvas->scroll(0); // a glide would go on in the next chapter
+    const int by = math::pageStep(side, across());
+    if (strip ? strip->openBeside(by) : model->openBeside(by))
+        core::log(fmt::format("read chapter {}", chapter().id));
+}
+
+bool ReaderScreen::marked() const
+{
+    const auto changed = bookmarks.find(chapter().id);
+    return changed == bookmarks.end() ? chapter().bookmark : changed->second;
+}
+
+void ReaderScreen::bookmark()
+{
+    if (!model || chapter().id == 0)
+        return;
+    const int64_t id = chapter().id;
+    const bool on    = !marked();
+    bookmarks[id]    = on;
+    core::log(fmt::format("bookmark: chapter {} {}", id, on ? "on" : "off"));
+    core::lasting().send({ { "request", "bookmark" }, { "chapters", { id } }, { "on", on } }, complain);
+    updateBars();
+}
+
+void ReaderScreen::slide(int page)
+{
+    if (!model || pageCount() == 0)
+        return;
+    slid   = std::clamp(page, 0, pageCount() - 1);
+    slidAt = now();
+    updateBars();
+}
+
+// Left and right on the D-pad while the menu is open. Held for long, in bigger steps.
+void ReaderScreen::slideHeld()
+{
+    int by = 0;
+    for (int i = 0; i < 4; i++)
+        if (isDown(DPAD[i]))
+            if (const auto side = math::arrowSide(math::readerArrow(view->orientation(), static_cast<Arrow>(i))))
+                by = math::pageStep(*side, across());
+    const int64_t time = now();
+    if (by != slideHeldBy)
+        slideSince = slideRepeat = time;
+    slideHeldBy = by;
+    if (by == 0 || time < slideRepeat)
+        return;
+    slideRepeat    = time + (time == slideSince ? FIRST_REPEAT : NEXT_REPEAT);
+    const int step = time - slideSince < 2000 ? 1 : std::max(1, pageCount() / 40);
+    slide((slid >= 0 ? slid : shownPage()) + by * step);
+}
+
+void ReaderScreen::endSlide()
+{
+    const int page = std::exchange(slid, -1);
+    if (page < 0 || page >= pageCount())
+        return;
+    if (canvas)
+        canvas->scroll(0);
+    strip ? strip->goTo(page) : model->goTo(page);
+    updateBars();
 }
 
 void ReaderScreen::settingsMenu()
@@ -908,8 +1027,6 @@ void ReaderScreen::settingsMenu()
         return brls::getStr("reader/setting", brls::getStr("settings/" + name + "/title"),
             static_cast<int>(now) < 0 ? "reader/as_in_settings"_i18n : brls::getStr("settings/" + name + "/" + values[static_cast<size_t>(now)]));
     };
-    if ((strip ? strip->pageCount() : model->pageCount()) > 1)
-        choices.push_back({ "reader/go_to_page"_i18n, [this] { goToPage(); } });
     choices.push_back({ labelOf("reader_direction", { "left_to_right", "right_to_left", "vertical" }, own.direction()), [this] {
         chooseOwn("reader_direction", { "left_to_right", "right_to_left", "vertical" }, own.direction(), [this](int chosen) { setDirection(chosen); });
     } });
@@ -986,6 +1103,10 @@ void ReaderScreen::poll()
     followScreen();
     if (!model)
         return;
+    if (menu && inUse())
+        slideHeld();
+    if (slid >= 0 && !view->sliding() && time - slidAt >= SLIDER_RESTS)
+        endSlide();
     if (strip)
     {
         if (inUse())
@@ -1009,7 +1130,8 @@ void ReaderScreen::pollPages(float seconds)
     for (int i = 0; i < 4; i++)
     {
         Hold& hold = holds[i];
-        if (!isDown(DPAD[i]))
+        const bool slides = menu && math::arrowSide(math::readerArrow(view->orientation(), static_cast<Arrow>(i)));
+        if (!isDown(DPAD[i]) || slides)
         {
             hold = Hold {};
             continue;
@@ -1102,12 +1224,12 @@ void ReaderScreen::pollStrip(float seconds)
         const Arrow arrow = math::readerArrow(view->orientation(), static_cast<Arrow>(i));
         if (arrow == Arrow::Up || arrow == Arrow::Down)
             wanted[0] = arrow == Arrow::Up ? -1 : 1;
-        else if (zoomed)
+        else if (zoomed && !menu)
             wanted[1] = arrow == Arrow::Left ? -1 : 1;
     }
-    if (isDown(brls::BUTTON_LB))
+    if (!menu && isDown(brls::BUTTON_LB))
         wanted[0] = -1;
-    if (isDown(brls::BUTTON_RB))
+    if (!menu && isDown(brls::BUTTON_RB))
         wanted[0] = 1;
     for (int way = 0; way < 2; way++)
     {

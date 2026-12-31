@@ -22,5 +22,6 @@
   "failures": "Problems in the last check",
   "no_failures": "There were no problems in the last check.",
   "clear": "Clear list",
-  "clear_question": "Clear the list of new chapters? The chapters themselves are kept."
+  "clear_question": "Clear the list of new chapters? The chapters themselves are kept.",
+  "none_fit": "No new chapters match your filter"
 }

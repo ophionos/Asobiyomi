@@ -24,12 +24,12 @@ HistoryTab::HistoryTab()
     };
     place = new Switcher(list);
     addView(place);
+    button("library/search"_i18n, brls::BUTTON_X, [this] { search(); });
     button("history/details"_i18n, brls::BUTTON_Y, [this] {
         if (const auto index = list->current())
             Screen::open(new MangaScreen(entries[*index].manga));
     });
-    button("history/remove"_i18n, brls::BUTTON_X, [this] { forget(); });
-    button("history/clear"_i18n, brls::BUTTON_BACK, [this] { menu(); });
+    button("library/more"_i18n, brls::BUTTON_BACK, [this] { menu(); });
     refresh();
 }
 
@@ -44,7 +44,7 @@ void HistoryTab::refresh()
 void HistoryTab::load()
 {
     loading      = true;
-    Json request = { { "request", "history" } };
+    Json request = { { "request", "history" }, { "query", query } };
     if (!entries.empty())
         request["before"] = entries.back().at;
     requests.send(request, [this](const Json& event) { show(event); });
@@ -80,6 +80,11 @@ void HistoryTab::show(const Json& event)
     {
         core::log("screen history: 0");
         list->set({});
+        if (!query.empty())
+            return place->status()->message(brls::getStr("library/nothing_found", query), "", "library/show_all"_i18n, [this] {
+                query.clear();
+                refresh();
+            });
         return place->status()->message("history/empty"_i18n, "history/empty_hint"_i18n);
     }
     if (first)
@@ -90,26 +95,36 @@ void HistoryTab::show(const Json& event)
     place->showContent();
 }
 
-void HistoryTab::forget()
+void HistoryTab::search()
 {
-    const auto index = list->current();
-    if (!index)
-        return;
-    const int64_t manga = entries[*index].manga;
-    popups::ask("history/remove_question"_i18n, "history/remove"_i18n, [this, manga] {
-        requests.send({ { "request", "forget" }, { "manga", manga } }, [this](const Json& event) {
-            complain(event);
-            refresh();
-        });
+    popups::keyboard("history/search"_i18n, query, [this](const std::string& text) {
+        query = text;
+        refresh();
+    });
+}
+
+void HistoryTab::forget(Json what)
+{
+    what["request"] = "forget";
+    requests.send(what, [this](const Json& event) {
+        complain(event);
+        refresh();
     });
 }
 
 void HistoryTab::menu()
 {
-    popups::ask("history/clear_question"_i18n, "history/clear"_i18n, [this] {
-        requests.send({ { "request", "forget" } }, [this](const Json& event) {
-            complain(event);
-            refresh();
-        });
-    });
+    std::vector<popups::Choice> choices;
+    if (const auto index = list->current())
+    {
+        const Entry entry = entries[*index];
+        choices.push_back({ "history/remove_chapter"_i18n, [this, entry] { forget({ { "chapter", entry.chapter } }); } });
+        choices.push_back({ "history/remove_manga"_i18n, [this, entry] {
+                               popups::ask("history/remove_question"_i18n, "history/remove"_i18n,
+                                   [this, entry] { forget({ { "manga", entry.manga } }); });
+                           } });
+    }
+    choices.push_back({ "history/clear"_i18n,
+        [this] { popups::ask("history/clear_question"_i18n, "history/clear"_i18n, [this] { forget(Json::object()); }); } });
+    popups::menu("library/more"_i18n, choices);
 }

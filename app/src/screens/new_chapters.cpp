@@ -1,12 +1,21 @@
 #include "new_chapters.hpp"
 
+#include <algorithm>
+
 #include "../images.hpp"
+#include "../settings.hpp"
 #include "../ui/update_line.hpp"
+#include "main_screen.hpp"
 #include "manga.hpp"
 #include "upcoming.hpp"
 #include "reader.hpp"
 
 using namespace brls::literals;
+
+// The core's names for what the list can be narrowed down to.
+static const std::vector<std::string> FILTERS = { "downloaded", "unread", "started", "bookmarked" };
+// Someone who only walks past this tab hasn't seen what is on it.
+static constexpr int SEEN_AFTER = 1500;
 
 NewTab::NewTab()
 {
@@ -18,6 +27,10 @@ NewTab::NewTab()
     };
     place = new Switcher(list);
     addView(new UpdateLine());
+    addView(shownOnly = new brls::Label());
+    shownOnly->setFontSize(18);
+    shownOnly->setMargins(14, 24, 4, 44);
+    shownOnly->setTextColor(brls::Application::getTheme()["brls/accent"]);
     addView(place);
     button("new/update"_i18n, brls::BUTTON_X, [this] { updateLibrary(requests); });
     button("history/details"_i18n, brls::BUTTON_Y, [this] {
@@ -30,15 +43,27 @@ NewTab::NewTab()
 
 void NewTab::refresh()
 {
+    requests.cancelAll();
     entries.clear();
     day = 0;
+    only.clear();
+    std::string filters;
+    const Json on = settings::get("new_only", Json::array());
+    for (const std::string& name : FILTERS)
+        if (std::find(on.begin(), on.end(), name) != on.end())
+        {
+            only.push_back(name);
+            filters += (filters.empty() ? "" : ", ") + brls::getStr("library/only_" + name);
+        }
+    shownOnly->setText(brls::getStr("library/shown_only", filters));
+    shownOnly->setVisibility(filters.empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
     load();
 }
 
 void NewTab::load()
 {
     loading      = true;
-    Json request = { { "request", "new_chapters" } };
+    Json request = { { "request", "new_chapters" }, { "only", only } };
     if (!entries.empty())
         request["before"] = { { "at", entries.back().at }, { "chapter", entries.back().chapter } };
     requests.send(request, [this](const Json& event) { show(event); });
@@ -51,6 +76,11 @@ void NewTab::show(const Json& event)
         return place->status()->error("new chapters", event, [this] { refresh(); });
     const bool first = entries.empty();
     more             = event["more"];
+    if (first)
+        brls::delay(SEEN_AFTER, [this, alive = std::weak_ptr<bool>(alive), newest = event["newest"]] {
+            if (!alive.expired())
+                requests.send({ { "request", "new_seen" }, { "at", newest } }, [](const Json&) { MainScreen::count(); });
+        });
     std::vector<Item> items;
     for (const Json& found : event["new_chapters"])
     {
@@ -78,6 +108,11 @@ void NewTab::show(const Json& event)
     if (entries.empty())
     {
         list->set({});
+        if (!only.empty())
+            return place->status()->message("new/none_fit"_i18n, "", "library/show_all"_i18n, [this] {
+                settings::set("new_only", Json::array());
+                refresh();
+            });
         return place->status()->message("new/empty"_i18n, "new/empty_hint"_i18n, "new/update"_i18n, [this] { updateLibrary(requests); });
     }
     if (first)
@@ -104,6 +139,7 @@ void NewTab::menu()
             choices.push_back({ "downloads/download"_i18n,
                 [this, entry, after] { requests.send({ { "request", "download" }, { "chapters", { entry.chapter } } }, after); } });
     }
+    choices.push_back({ "library/filter"_i18n, [this] { filter(); } });
     choices.push_back({ "new/failures"_i18n, [this] { failures(); } });
     if (!entries.empty())
         choices.push_back({ "new/clear"_i18n, [this, after] {
@@ -112,6 +148,25 @@ void NewTab::menu()
                            } });
     choices.push_back({ "new/upcoming"_i18n, [] { Screen::open(new UpcomingScreen()); } });
     popups::menu("library/more"_i18n, choices);
+}
+
+void NewTab::filter()
+{
+    std::vector<std::string> labels;
+    std::vector<bool> on;
+    for (const std::string& name : FILTERS)
+    {
+        labels.push_back(brls::getStr("library/only_" + name));
+        on.push_back(std::find(only.begin(), only.end(), name) != only.end());
+    }
+    popups::chooseMany("library/filter"_i18n, labels, on, [this](std::vector<bool> chosen) {
+        Json names = Json::array();
+        for (size_t i = 0; i < chosen.size(); i++)
+            if (chosen[i])
+                names.push_back(FILTERS[i]);
+        settings::set("new_only", names);
+        refresh();
+    });
 }
 
 // Which manga could not be asked for, each with the reason.

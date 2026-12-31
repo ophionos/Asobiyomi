@@ -96,6 +96,8 @@ class ReaderModel {
     bool turn(core::Side side);
 
     void goTo(int page);  // a page of this chapter
+    // Ours: the next chapter (+1) or the previous one (-1) at once, where it was left. This one doesn't count as read by it.
+    bool openBeside(int by);
 
     // Ours: two pages side by side, when the screen is wide and the fit is the whole page. The first page is a cover and stands
     // alone, as do double pages. A step then takes both.

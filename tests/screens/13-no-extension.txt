@@ -4,7 +4,7 @@ wait screen library
 repeat 4 press down
 wait screen extensions
 press right
-press X
+press Y
 wait question
 press right
 press A
