@@ -1,0 +1,17 @@
+# after 02-reading: the list names the chapter that was read last.
+wait screen library: 1
+press right
+sleep 1000
+picture grid
+press -
+sleep 500
+repeat 3 press down
+press A
+wait menu: View
+sleep 500
+press down
+press A
+wait library_view: list
+sleep 1500
+picture list
+quit

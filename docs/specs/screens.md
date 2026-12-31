@@ -1,21 +1,24 @@
 # Screens
 
 Made for a 1280 x 720 screen held sideways, and for the TV. Everything works with a controller, and by touch in handheld mode.
-B always goes back, + quits, - opens the screen's menu. The bottom bar shows what the buttons do.
+B always goes back, + asks whether to close the app, - opens the screen's menu. The bottom bar shows what the buttons do.
 
 | Screen | Shows | Main actions |
 |---|---|---|
 | Library | Covers in a grid, unread count | A open, X search, Y sort, − update, filter, downloads |
-| New | New chapters, grouped by day | A read, X look for more, Y the manga, − what failed |
+| Updates | New chapters, grouped by day | A read, X look for more, Y the manga, − what failed |
 | History | Last read first, grouped by day | A continue, X remove |
 | Browse | Installed sources, by language | A open, X search all, Y pin |
 | Source | Popular, Latest, Search with filters | A open, X search, Y filter, L and R switch list |
-| Manga | Cover, details, chapters | A read, X library, Y one or several chapters, − download, sort, filter |
+| Manga | Cover, details, chapters | A read, X library, Y one or several chapters, L or R turn their order, − download, sort, filter |
 | Downloads | What waits, and what is on the card | A what to do with it, X stop and go on, − all of them |
 | Reader | One page, two pages, or a long strip | L and R turn, ZL and ZR zoom, Y rotate |
 | Extensions | Installed, updates, available | A install or update, X remove |
 | Source settings | What the extension offers | as the extension defines |
 | Settings | Stores, reader, storage, about | A change |
+
+The library and the lists of a source show manga as a compact grid, a comfortable grid or a list (− > View, D49).
+In the library, the list also names the chapter that was read last. Titles are sorted with their numbers by value: 2 comes before 10.
 
 Every screen has four states, and each needs a design: loading, empty (with what to do next), error (with Retry), and filled.
 

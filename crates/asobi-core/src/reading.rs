@@ -9,7 +9,7 @@
 //! | `flags` with `manga`, and `chapters` or `reader`: Mihon's numbers | `manga` |
 //! | `read` with `chapters` (ids), `on` | `done` |
 //! | `bookmark` with `chapters` (ids), `on` | `done` |
-//! | `library` with `sort`: `title`, `added`, `read` or `unread`, `down`, `query`, and perhaps `category` (categories.rs), `downloaded`, `unread`, `started`, `bookmarked`, `completed`: true for only those, false for only the others | `library`: a list of `id`, `title`, `unread`; `total`: how many there are without `query` and the filters |
+//! | `library` with `sort`: `title`, `added`, `read` or `unread`, `down`, `query`, and perhaps `category` (categories.rs), `downloaded`, `unread`, `started`, `bookmarked`, `completed`: true for only those, false for only the others | `library`: a list of `id`, `title`, `unread`, `last_read` (a chapter's name, or null), `started`; `total`: how many there are without `query` and the filters |
 //! | `history` with `before` | `history`: a list, newest first; `more` |
 //! | `forget` with `manga`, or none for all | `done` |
 //! | `pages` with `chapter` | `pages` with `count`, and `chapter`, `previous`, `next`, `manga`, `online` |
@@ -32,7 +32,7 @@ use crate::kept_lists::{send_list, Which};
 use crate::limits::{HISTORY, LIST_PART, MANGA_OLD};
 use crate::network::{get, spent, Stop};
 use crate::page_loads::Place;
-use crate::{chapter_names, lock, log, Fail, Reply};
+use crate::{chapter_names, lock, log, titles, Fail, Reply};
 use asobi_db::{now_ms, Chapter, DownloadState, ChapterInfo, LibraryEntry, Manga, MangaInfo, Merged};
 use asobi_engine::{Error, Extension, Page};
 use serde_json::{json, Value};
@@ -58,11 +58,15 @@ type Fits = fn(&LibraryEntry) -> bool;
 const FILTERS: &[(&str, Fits)] = &[
     ("downloaded", |e| e.downloaded),
     ("unread", |e| e.manga.unread > 0),
-    ("started", |e| e.manga.unread < e.manga.chapters || e.last_read_at.is_some()),
+    ("started", started),
     ("bookmarked", |e| e.bookmarked),
     ("completed", |e| e.manga.info.status == COMPLETED),
 ];
 const COMPLETED: i64 = 2;
+
+fn started(e: &LibraryEntry) -> bool {
+    e.manga.unread < e.manga.chapters || e.last_read_at.is_some()
+}
 
 fn stored(m: asobi_engine::Manga) -> MangaInfo {
     MangaInfo {
@@ -502,13 +506,18 @@ impl App {
             Some("added") => all.sort_by_key(|e| std::cmp::Reverse(e.manga.favorite_at)),
             Some("read") => all.sort_by_key(|e| std::cmp::Reverse(e.last_read_at)),
             Some("unread") => all.sort_by_key(|e| std::cmp::Reverse(e.manga.unread)),
-            _ => all.sort_by_cached_key(|e| e.manga.info.title.to_lowercase()),
+            _ => all.sort_by_cached_key(|e| titles::sort_key(&e.manga.info.title)),
         }
         if r["down"] == true {
             all.reverse();
         }
-        let list: Value =
-            all.iter().map(|e| json!({ "id": e.manga.id, "title": e.manga.info.title, "unread": e.manga.unread })).collect();
+        let list: Value = all
+            .iter()
+            .map(|e| {
+                json!({ "id": e.manga.id, "title": e.manga.info.title, "unread": e.manga.unread, "last_read": e.last_read,
+                    "started": started(e) })
+            })
+            .collect();
         Ok(json!({ "library": list, "total": total }))
     }
 

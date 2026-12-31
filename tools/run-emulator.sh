@@ -4,7 +4,7 @@
 #                                                   python3-pil and a software Vulkan driver.)
 #
 # EMULATOR_RUN=tests   (the default) opens the diagnostics, runs the offline tests, and the app closes itself
-# EMULATOR_RUN=starts  presses + on the first screen, 20 times in a row (EMULATOR_STARTS)
+# EMULATOR_RUN=starts  presses + and then Exit on the first screen, 20 times in a row (EMULATOR_STARTS)
 # EMULATOR_RUN=kills   kills the app at a random moment while it changes a database, 200 times in a row (EMULATOR_KILLS)
 # EMULATOR_RUN=gives-up makes the app give up in two ways, and expects a crash report of both
 # EMULATOR_RUN=network runs the extensions over real HTTPS, against a server on this machine with made-up answers
@@ -93,7 +93,7 @@ export DISPLAY=":$(cat "$WORK/display")"
 said() { cat "$CARD/log.txt" 2>/dev/null | grep -cE "$1" || true; }
 broken() { grep -qaE 'Unhandled exception|InvalidAccessHandler|GuestBrokeExecution' "$WORK/emulator.log"; }
 
-# One run of the app: start the emulator, press + if asked to, and stop the emulator once the app has ended.
+# One run of the app: start the emulator, press + and then Exit if asked to, and stop the emulator once the app has ended.
 run_once() {
     local name=$1 press=$2 before shown=
     before=$(said '^core stopped')
@@ -128,7 +128,13 @@ run_once() {
             sleep 0.1
             continue
         fi
-        [ -z "$shown" ] || [ "$press" = no ] || xdotool key --delay 150 equal
+        if [ -n "$shown" ] && [ "$press" = yes ]; then
+            # + asks first. Then to the right, to Exit, and A, which is Z on the emulator's keyboard. If a key gets lost, once more.
+            asked=$(said '^question: Exit Asobiyomi')
+            xdotool key --delay 150 equal
+            sleep 1.5
+            [ "$(said '^question: Exit Asobiyomi')" -le "$asked" ] || xdotool key --delay 300 Right z
+        fi
         sleep 0.5
     done
     # The emulator stays open after the app has closed. If it isn't, it crashed: keep what it said.
@@ -175,11 +181,24 @@ elif [ "$MODE" = screens ]; then
     source tools/script-wishes.sh
     EMULATOR_SCRIPTS="${EMULATOR_SCRIPTS:-$(grep -L '^# only on a PC' tests/screens/*.txt)}"
     taken=0 pictures=0
+    # As in test-screens.sh: "# after X" goes on with a copy of what X left, and a script without it starts on a card with only the store.
+    # The log stays, because it is checked as a whole.
+    LEFT="$WORK/left"
+    leave() { mkdir -p "$LEFT/$1" && cp -r "$CARD/." "$LEFT/$1/" && rm -f "$LEFT/$1/log.txt"; }
+    rm -rf "$LEFT/the-store" && leave the-store
     for script in $EMULATOR_SCRIPTS; do
+        name="$(basename "$script" .txt)"
+        before="$(sed -nE 's/^# after ([^ :]+).*/\1/p' "$script" | head -1)"
+        [ -d "$LEFT/${before:-the-store}" ] || { echo "WRONG $name: run $before first"; exit 1; }
+        find "$CARD" -mindepth 1 -maxdepth 1 ! -name log.txt -exec rm -rf {} +
+        cp -r "$LEFT/${before:-the-store}/." "$CARD/"
         tools/prepare-script.sh "$script" "$CARD" && chmod -R a+rwX "$CARD"
         # How long an answer keeps the interface busy says nothing here: an empty one takes up to 0.4 s.
         sed -i '/^never steps of an answer/d' "$CARD/script"
-        run_once "$(basename "$script" .txt)" no
+        run_once "$name" no
+        # Only what another script goes on with.
+        rm -rf "$LEFT/$name"
+        if grep -qE "^# after $name(:| |\$)" tests/screens/*.txt; then leave "$name"; fi
     done
 else
     run_once "$MODE" no

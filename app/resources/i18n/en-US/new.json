@@ -1,21 +1,21 @@
 {
-  "update": "Look for new chapters",
-  "asking": "Asking for new chapters: {} of {} manga",
-  "stop_question": "Stop asking for new chapters?",
+  "update": "Check for new chapters",
+  "asking": "Checking for new chapters: {} of {} manga",
+  "stop_question": "Stop checking for new chapters?",
   "stop": "Stop",
-  "nothing_to_ask": "There is nothing in your library to ask for.",
+  "nothing_to_ask": "There are no manga in your library to check.",
   "found": {
     "one": "{} new chapter.",
     "other": "{} new chapters."
   },
   "failed": {
-    "one": "{} manga could not be asked for.",
-    "other": "{} manga could not be asked for."
+    "one": "{} manga could not be checked.",
+    "other": "{} manga could not be checked."
   },
   "empty": "No new chapters",
-  "empty_hint": "When your manga get new chapters, they show up here.",
-  "failures": "What could not be asked for",
-  "no_failures": "Everything could be asked for the last time.",
-  "clear": "Empty this list",
-  "clear_question": "Empty the list of new chapters? The chapters stay."
+  "empty_hint": "New chapters of manga in your library appear here.",
+  "failures": "Problems in the last check",
+  "no_failures": "There were no problems in the last check.",
+  "clear": "Clear list",
+  "clear_question": "Clear the list of new chapters? The chapters themselves are kept."
 }

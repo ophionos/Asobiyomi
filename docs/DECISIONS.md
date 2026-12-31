@@ -196,3 +196,15 @@ chapter gets its name. One chapter is fetched at a time, its pages several at on
 space that was allowed is used up (5 GB unless chosen), downloads stop and say so: nothing that was downloaded is ever removed by
 itself, unless the setting for chapters that were read is on. The pictures are stored without compression, so the holes known in `zip` (D38) still
 don't concern us. While something is fetched, the console doesn't fall asleep by itself.
+
+**D49. Two settings for how manga are shown, as in Mihon.** (2026-12-31) Compact grid, comfortable grid or list: one choice for the library, one
+shared by all sources. Mihon keeps them apart too. It starts with the compact grid; we start with the comfortable one, which was the only
+one until now, so an update changes nobody's screen. The search in all sources keeps its rows, because Mihon gives no choice there either.
+
+**D50. One accent color, and it is the blue.** (2026-12-31, owner asked for one; the color is our choice) borealis marks what is chosen in blue and the
+focus in cyan, or mint and cyan in the dark, and our tags had a third color. Now the open tab, the focus, the main button and the unread count
+share one: a strong blue on light, a pale one on dark, so that both can be read. Neutral tags ("In library") stay dark. The logo keeps its yellow (D40).
+
+**D51. + always asks before it closes the app.** (2026-12-31, the owner) borealis can close the app at once with + on every screen, and 0.1 did,
+even in the middle of a page. One slip ended reading, and stopped downloads until the next start. Now one question stands before it everywhere,
+also over menus and other questions, and Cancel is chosen first. B on the first screen asks the same one.

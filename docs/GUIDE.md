@@ -21,8 +21,9 @@ Nothing in the list? Under **−** choose the languages you read.
 
 ## Buttons
 
-The bar at the bottom shows what each button does. B goes back, + closes the app, − opens more. By touch, tap the same things. In a long
-list, ZL and ZR go a screenful up or down.
+The bar at the bottom shows what each button does. B goes back, + closes the app after a question, − opens more. By touch, tap the same things. In a long
+list, ZL and ZR go a screenful up or down. In a manga, L or R puts the oldest or the newest chapter on top; the line above the chapters says
+which. The app remembers it for each manga.
 
 While reading:
 
@@ -40,9 +41,14 @@ The app picks pages or a strip by the shape of the pages. The reading settings c
 
 More is under **−**: go to a page, show two pages side by side, cut off empty borders, or make the screen darker than the console allows.
 
+## How manga are shown
+
+**− > View** in the library, or in a source: a compact grid with the title on the cover, a comfortable grid with the title below it, or a
+list. The library has its own choice, and all sources share another. Both stay after a restart.
+
 ## New chapters
 
-**New > X** asks the sources of all manga in your library. What they found is in the same list, newest first. A setting does this at each
+**Updates > X** asks the sources of all manga in your library. What they found is in the same list, newest first. A setting does this at each
 start of the app. Manga that are completed are left out, unless you choose otherwise. If some could not be asked, **−** says which, and why.
 
 ## Downloads and reading without a connection
@@ -54,7 +60,7 @@ start of the app. Manga that are completed are left out, unless you choose other
 - They may take 5 GB. In **Settings** you allow more or less, fetch the next chapters while you read, or remove what was read.
 - Each chapter is a `.cbz` file in `switch/asobiyomi/downloads`, which other readers open too.
 
-Without a connection the library, the history and downloaded chapters work as always. **Library > − > Show only** finds the manga with downloads.
+Without a connection the library, the history and downloaded chapters work as always. **Library > − > Filter** finds the manga with downloads.
 
 ## Your data
 
@@ -65,10 +71,10 @@ Deleting the folder removes everything.
 
 | Message or problem | Try |
 |---|---|
-| The source needs your user name and password | Open the source, press − (More), then "Settings of this source". Enter them there |
+| The source needs your username and password | Open the source, press − (More), then "Source settings". Enter them there |
 | The site wants you to log in with a browser | The app can't do this yet. Use another source, or a manga there that needs no account |
 | The site wants to check your browser | The app can't do this yet. Use another source |
-| A new chapter or manga is missing | The app asks a site again only after a while: a day for a manga, up to an hour for a list. In a manga press − (More), then "Refresh"; in a source − (More), then "Load again" |
+| A new chapter or manga is missing | The app asks a site again only after a while: a day for a manga, up to an hour for a list. In a manga or a source press − (More), then "Refresh" |
 | Site errors | Wait, or look for an update of the extension |
 | Secure connections don't work | Set the console's date and time |
 | The app crashed | [Report it](https://github.com/ophionos/Asobiyomi/issues/new/choose), with `crash-last.txt` and `log.txt` from the app's folder. They name the extensions and manga you opened, and everyone can read a report: take out what you don't want to show |

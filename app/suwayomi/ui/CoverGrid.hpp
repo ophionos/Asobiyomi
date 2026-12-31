@@ -69,6 +69,8 @@ class CoverGrid : public brls::ScrollingFrame {
     // The items changed: every cell is filled again, the grid scrolls to item `focus` and, if the grid had the focus, gives
     // it to that item.
     void reload(std::size_t focus);
+    // Asobiyomi: other sizes for the cells. The same item keeps the focus, and every cell is filled again.
+    void setMetrics(GridMetrics metrics);
     // More items at the end; the cells on screen stay as they are.
     void appended();
     // The items changed in place (same count, same order): the cells on screen are filled again, nothing scrolls.
@@ -98,7 +100,9 @@ class CoverGrid : public brls::ScrollingFrame {
     void release(GridCell* cell);  // unbind it, take it out of the content, into the pool
     void releaseAll();
     bool hasFocus() const;         // the focus is on one of the cells
+    float offsetFor(std::size_t index) const;  // the scroll position with the item's row in the middle
     void scrollTo(std::size_t index);
+    void measure();                // the layout for this width and these metrics
 
     GridMetrics metrics_;
     bool fillWidth_;  // Asobiyomi: a list is a grid with one column as wide as the view (cellWidth 0)

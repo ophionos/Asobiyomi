@@ -17,6 +17,7 @@ extern "C" void asobi_give_up(const char* why); // switch/crash.c
 #include "screens/main_screen.hpp"
 #include "script.hpp"
 #include "ui/button_bar.hpp"
+#include "ui/leaving.hpp"
 #include "ui/picture.hpp"
 #include "settings.hpp"
 
@@ -46,6 +47,21 @@ static void chooseLook()
     dark.addColor("asobi/line", nvgRGB(85, 85, 90));
     light.addColor("asobi/placeholder", nvgRGB(205, 205, 210));
     dark.addColor("asobi/placeholder", nvgRGB(62, 62, 67));
+    // One accent for all that is chosen or has the focus. borealis has blue tabs with a cyan focus, or mint ones in the dark.
+    const auto accent = [](brls::Theme& theme, NVGcolor color, NVGcolor text, NVGcolor glow) {
+        for (const char* name : { "brls/accent", "brls/sidebar/active_item", "brls/highlight/color1", "brls/button/primary_enabled_background",
+                 "brls/button/highlight_enabled_text", "brls/button/highlight_disabled_text", "brls/list/listItem_value_color",
+                 "brls/slider/line_filled" })
+            theme.addColor(name, color);
+        theme.addColor("brls/button/primary_enabled_text", text);
+        theme.addColor("brls/highlight/color2", glow); // runs around the focus
+        color.a = 0.15f;
+        theme.addColor("brls/click_pulse", color);
+    };
+    accent(light, nvgRGB(49, 79, 235), nvgRGB(255, 255, 255), nvgRGB(120, 160, 255));
+    accent(dark, nvgRGB(122, 162, 255), nvgRGB(25, 28, 40), nvgRGB(190, 212, 255));
+    // Around the main button, so that a focus of the same color can be told from it.
+    brls::getStyle().addMetric("brls/button/primary_highlight_padding", 4);
     // More room for covers.
     brls::getStyle().addMetric("brls/tab_frame/sidebar_width", 290);
     brls::getStyle().addMetric("brls/sidebar/padding_left", 40);
@@ -157,7 +173,7 @@ int main(int, char**)
     brls::Application::createWindow("app/title"_i18n);
     ButtonBar::use();
     letters::addFonts();
-    brls::Application::setGlobalQuit(true);
+    leaving::usePlus();
 #ifndef __SWITCH__
     addKeys();
 #endif

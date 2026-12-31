@@ -1,6 +1,7 @@
 #include "main_screen.hpp"
 
 #include "../settings.hpp"
+#include "../ui/leaving.hpp"
 #include "browse.hpp"
 #include "diagnostics.hpp"
 #include "extensions.hpp"
@@ -42,6 +43,13 @@ brls::View* MainScreen::createContentView()
 
 void MainScreen::onContentAvailable()
 {
+    // There is no screen before this one. borealis would ask with a dialog of its own.
+    registerAction(
+        "hints/back"_i18n, brls::BUTTON_B, [](brls::View*) {
+            leaving::ask();
+            return true;
+        },
+        false, false, brls::SOUND_BACK);
     const bool sent = coreRuns && 0 != requests.send({ { "request", "ping" } }, [this](const Json& event) {
         core::log("interface ready, core version " + event.value("version", ""));
         const std::string library = event.value("library", "ok");

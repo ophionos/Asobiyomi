@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Starts the desktop app (tools/build-desktop.sh) on a virtual screen, looks at its first screen and at the hidden
-# diagnostics, closes it with +, and then starts and quits it 20 times. Needs dbus, xvfb, xdotool, imagemagick and
+# diagnostics, closes it with + and Exit, and then starts and quits it 20 times. Needs dbus, xvfb, xdotool, imagemagick and
 # tesseract-ocr. The pictures stay in build/desktop/screen*.png.
 set -euo pipefail
 cd "$(dirname "$0")/../build/desktop"
@@ -36,12 +36,19 @@ xdotool key --delay 120 $(printf 'Down %.0s' $(seq 40)) Up Up Return; sleep 1.5
 xdotool key x; sleep 1.5
 shows screen-diagnostics "no extension to test" "the hidden diagnostics screen shows the core's lines"
 
-xdotool key equal
+xdotool key equal; sleep 1.5
+shows screen-exit "Exit Asobiyomi?" "+ asks first"
+xdotool key Return; sleep 1.5
+kill -0 $APP 2>/dev/null || fail "Cancel closed the app"
+shows screen-stayed "no extension to test" "Cancel goes back to the same screen"
+xdotool key equal; sleep 1.5
+has '^question: Exit Asobiyomi?' 2
+xdotool key --delay 200 Right Return
 for _ in $(seq 100); do kill -0 $APP 2>/dev/null || break; sleep 0.1; done
-kill -0 $APP 2>/dev/null && fail "+ did not close the app"
+kill -0 $APP 2>/dev/null && fail "Exit did not close the app"
 wait $APP || fail "closing ended with an error"
 has '^core stopped' 1
-echo "ok    + closes the app cleanly"
+echo "ok    + and Exit close the app cleanly"
 
 echo start > "$ASOBIYOMI_DIR/autorun"
 rm "$LOG"

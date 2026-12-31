@@ -59,18 +59,18 @@ brls::View* MangaScreen::content()
     auto* left           = new brls::Box(brls::Axis::COLUMN);
     left->setPadding(20, 16, 24, 60);
     // Beside the cover, so that a long title can't push the buttons off the screen.
-    auto* above = new brls::Box(brls::Axis::ROW);
+    auto* top = new brls::Box(brls::Axis::ROW);
     cover       = new Picture(COVER, COVER * 1.5f);
     cover->setMarginRight(16);
-    above->addView(cover);
+    top->addView(cover);
     auto* beside = new brls::Box(brls::Axis::COLUMN);
     beside->addView(name = text(22, 0));
     beside->addView(people = text(18, 8));
     beside->addView(facts = text(18, 8));
     for (brls::Label* label : { name, people, facts })
         label->setWidth(BESIDE);
-    above->addView(beside);
-    left->addView(above);
+    top->addView(beside);
+    left->addView(top);
     people->setTextColor(faint);
     facts->setTextColor(faint);
     left->addView(next = wide([this] { read(); }));
@@ -97,11 +97,16 @@ brls::View* MangaScreen::content()
 
     auto* right = new brls::Box(brls::Axis::COLUMN);
     right->setGrow(1);
-    count = new brls::Label();
+    above = new brls::Box(brls::Axis::ROW);
+    above->setMargins(20, 44, 10, 44);
+    above->setVisibility(brls::Visibility::GONE);
+    above->addView(count = new brls::Label());
     count->setFontSize(20);
-    count->setMargins(20, 24, 10, 44);
-    count->setVisibility(brls::Visibility::GONE);
-    right->addView(count);
+    count->setGrow(1);
+    above->addView(order = new brls::Label());
+    order->setFontSize(20);
+    order->setTextColor(faint);
+    right->addView(above);
     list = new List(List::Rows);
     list->onSelect = [this](size_t index) { choosing ? pick(index) : openReader(manga["chapters"][index]["id"]); };
     place = new Switcher(list);
@@ -115,9 +120,15 @@ brls::View* MangaScreen::content()
 
 void MangaScreen::onContentAvailable()
 {
-    button("manga/keep_short"_i18n, brls::BUTTON_X, [this] { favorite(); });
+    button("manga/keep"_i18n, brls::BUTTON_X, [this] { favorite(); });
     button("manga/mark"_i18n, brls::BUTTON_Y, [this] { markMenu(); });
     button("manga/more"_i18n, brls::BUTTON_BACK, [this] { menu(); });
+    // Not in the bar: the line above the chapters shows both buttons.
+    for (const auto which : { brls::BUTTON_LB, brls::BUTTON_RB })
+        registerAction("", which, [this](brls::View*) {
+            turnOrder();
+            return true;
+        }, true);
     button("hints/back"_i18n, brls::BUTTON_B, [this] { choosing ? choose(false) : void(brls::Application::popActivity()); });
     load(false);
 }
@@ -246,6 +257,7 @@ void MangaScreen::show(const Json& event)
 
     const bool favorite = manga["favorite"];
     keep->setText(favorite ? "manga/drop"_i18n : "manga/keep"_i18n);
+    hint(brls::BUTTON_X, favorite ? "manga/drop"_i18n : "manga/keep"_i18n);
     keep->setStyle(favorite ? &brls::BUTTONSTYLE_BORDERED : &brls::BUTTONSTYLE_DEFAULT);
     const Json& chapter = manga["next"];
     if (chapter.is_object())
@@ -276,10 +288,14 @@ void MangaScreen::showChapters()
     std::string words   = words::amount("manga/chapters", total);
     if (static_cast<size_t>(total) > items.size())
         words = brls::getStr("manga/filtered", items.size(), total);
-    count->setText(total > 0 ? words : "");
-    // An empty label takes half of the screen.
-    count->setVisibility(total > 0 ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
-    core::log("screen manga: " + std::to_string(items.size()) + " chapters" + (asking ? ", asking the source" : ""));
+    if (choosing)
+        words = words::amount("manga/chosen", static_cast<int64_t>(chosen.size()));
+    const bool rising = manga["chapter_flags"].get<int64_t>() & ASCENDING;
+    count->setText(words);
+    order->setText("\uE0E4 \uE0E5  " + (rising ? "manga/oldest_first"_i18n : "manga/newest_first"_i18n)); // L and R
+    above->setVisibility(total > 0 ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
+    core::log("screen manga: " + std::to_string(items.size()) + " chapters" + (asking ? ", asking the source" : "")
+        + (rising ? ", oldest first" : ", newest first"));
     if (items.empty())
     {
         list->set({});
@@ -458,13 +474,23 @@ void MangaScreen::setFlags(int64_t clear, int64_t set)
 {
     const int64_t flags = (manga["chapter_flags"].get<int64_t>() & ~clear) | set;
     requests.send({ { "request", "flags" }, { "manga", id }, { "chapters", flags }, { "parts", true } }, [this](const Json& event) {
+        if (!failed(event) && !complete(event))
+            return;
+        turning = false;
         if (failed(event))
             return complain(event);
-        if (!complete(event))
-            return;
         list->set({});
         show(event);
     });
+}
+
+void MangaScreen::turnOrder()
+{
+    // Not again before the list has turned: the second press would ask for the same order as the first.
+    if (!manga.is_object() || manga["total"] == 0 || turning)
+        return;
+    turning = true;
+    setFlags(ASCENDING, manga["chapter_flags"].get<int64_t>() & ASCENDING ? 0 : ASCENDING);
 }
 
 void MangaScreen::menu()
@@ -487,8 +513,7 @@ void MangaScreen::menu()
     };
     popups::menu("manga/more"_i18n,
         { { "manga/refresh"_i18n, [this] { ask(); } },
-            { flags & ASCENDING ? "manga/newest_first"_i18n : "manga/oldest_first"_i18n,
-                [this, flags] { setFlags(ASCENDING, flags & ASCENDING ? 0 : ASCENDING); } },
+            { flags & ASCENDING ? "manga/newest_first"_i18n : "manga/oldest_first"_i18n, [this] { turnOrder(); } },
             { "manga/sort"_i18n, sort },
             { "manga/show"_i18n, show },
             { "downloads/menu"_i18n, [this] { downloadMenu(); } } });
@@ -510,7 +535,7 @@ void MangaScreen::downloadMenu()
     choices.push_back({ "downloads/unread"_i18n, fetch(0) });
     choices.push_back({ "downloads/remove_read"_i18n, [this] { change({ { "request", "remove_downloads" }, { "manga", id }, { "read", true } }); } });
     choices.push_back({ "downloads/remove_all"_i18n, [this] {
-                           popups::ask("downloads/remove_question"_i18n, "downloads/remove"_i18n,
+                           popups::ask("downloads/remove_question"_i18n, "hints/delete"_i18n,
                                [this] { change({ { "request", "remove_downloads" }, { "manga", id } }); });
                        } });
     choices.push_back({ "downloads/title"_i18n, [] { Screen::open(new DownloadsScreen()); } });

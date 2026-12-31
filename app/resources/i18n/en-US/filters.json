@@ -1,7 +1,7 @@
 {
   "apply": "Search",
   "any": "Any",
-  "with": "With",
-  "without": "Without",
-  "rising": "Smallest first"
+  "with": "Include",
+  "without": "Exclude",
+  "rising": "Ascending"
 }

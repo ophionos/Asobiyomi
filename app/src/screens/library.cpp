@@ -5,6 +5,7 @@
 #include "../images.hpp"
 #include "../settings.hpp"
 #include "../ui/update_line.hpp"
+#include "../ui/views.hpp"
 #include "downloads.hpp"
 #include "main_screen.hpp"
 #include "manga.hpp"
@@ -18,7 +19,7 @@ static const std::vector<std::string> FILTERS = { "downloaded", "unread", "start
 
 LibraryTab::LibraryTab()
 {
-    list = new List(List::Covers);
+    list = new List(views::saved(views::LIBRARY));
     list->onSelect = [this](size_t index) { Screen::open(new MangaScreen(ids[index])); };
     place = new Switcher(list);
     addView(new UpdateLine());
@@ -42,6 +43,7 @@ void LibraryTab::refresh()
     const std::string by = settings::get("library_sort", "title");
     const bool down      = settings::get("library_down", false);
     requests.cancelAll();
+    list->reshape(views::saved(views::LIBRARY)); // the settings may have been reset
     std::string filters;
     for (size_t i = 0; i < FILTERS.size(); i++)
         if (only[i])
@@ -67,9 +69,13 @@ void LibraryTab::show(const Json& event)
         Item item { manga["title"] };
         item.picture = images::cover(now.back());
         item.badge   = manga["unread"];
+        if (manga["last_read"].is_string())
+            item.subtitle = brls::getStr("library/last_read", manga["last_read"].get<std::string>());
+        else if (!manga["started"].get<bool>())
+            item.subtitle = "library/not_started"_i18n;
         items.push_back(item);
     }
-    core::log("screen library: " + std::to_string(now.size()));
+    core::log("screen library: " + std::to_string(now.size()) + ", " + views::name(views::LIBRARY));
     const bool same = now == ids;
     ids             = std::move(now);
     if (ids.empty())
@@ -142,6 +148,7 @@ void LibraryTab::menu()
         { "library/update"_i18n, [this] { updateLibrary(requests); } },
         { "library/filter"_i18n, [this] { filter(); } },
         { "downloads/title"_i18n, [] { Screen::open(new DownloadsScreen()); } },
+        { "views/title"_i18n, [this] { views::choose(views::LIBRARY, list); } },
     };
     popups::menu("library/more"_i18n, choices);
 }

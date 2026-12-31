@@ -81,6 +81,8 @@ pub struct Chapter {
 pub struct LibraryEntry {
     pub manga: Manga,
     pub last_read_at: Option<i64>,
+    /// The name of the chapter that was read last.
+    pub last_read: Option<String>,
     pub bookmarked: bool,
     pub downloaded: bool,
 }
@@ -280,10 +282,20 @@ impl Library {
             .prepare_cached(&format!(
                 "SELECT {columns}, (SELECT max(read_at) FROM history h WHERE h.manga_id = m.id),
                     EXISTS (SELECT 1 FROM chapter c WHERE c.manga_id = m.id AND c.user_bookmark <> 0),
-                    m.id IN (SELECT c.manga_id FROM download d JOIN chapter c ON c.id = d.chapter_id WHERE d.state = 2)
+                    m.id IN (SELECT c.manga_id FROM download d JOIN chapter c ON c.id = d.chapter_id WHERE d.state = 2),
+                    (SELECT c.remote_name FROM history h JOIN chapter c ON c.id = h.chapter_id WHERE h.manga_id = m.id
+                        ORDER BY h.read_at DESC, h.id DESC LIMIT 1)
                  FROM manga m WHERE user_favorite_at IS NOT NULL ORDER BY remote_title COLLATE NOCASE, id"
             ))?
-            .query_map([], |r| Ok(LibraryEntry { manga: manga(r)?, last_read_at: r.get(19)?, bookmarked: r.get(20)?, downloaded: r.get(21)? }))?
+            .query_map([], |r| {
+                Ok(LibraryEntry {
+                    manga: manga(r)?,
+                    last_read_at: r.get(19)?,
+                    bookmarked: r.get(20)?,
+                    downloaded: r.get(21)?,
+                    last_read: r.get(22)?,
+                })
+            })?
             .collect()
     }
 

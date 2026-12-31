@@ -39,6 +39,8 @@ class MangaScreen : public Screen
     void change(Json request);
     Item itemOf(const Json& chapter) const;
     void setFlags(int64_t clear, int64_t set);
+    // The oldest chapter on top, or the newest again.
+    void turnOrder();
 
     int64_t id;
     Json manga;
@@ -51,13 +53,16 @@ class MangaScreen : public Screen
     bool asked   = false;
     bool asking  = false;
     bool placed  = false;
+    bool turning = false; // the other order was asked for, and isn't there yet
     Picture* cover         = nullptr;
     brls::Label* name      = nullptr;
     brls::Label* people    = nullptr;
     brls::Label* facts     = nullptr;
     brls::Label* genres    = nullptr;
     brls::Label* about     = nullptr;
+    brls::Box* above       = nullptr; // the line over the chapters: how many, and their order
     brls::Label* count     = nullptr;
+    brls::Label* order     = nullptr;
     brls::Label* upcoming  = nullptr;
     brls::Button* next     = nullptr;
     brls::Button* keep     = nullptr;

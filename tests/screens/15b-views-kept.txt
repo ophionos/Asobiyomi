@@ -1,0 +1,14 @@
+# after 15-views: the app was closed. Both choices are still there, and each is its own.
+wait screen library: 61, list
+press right
+sleep 1500
+picture library
+press left
+repeat 3 press down
+wait screen browse
+press right
+press A
+wait after page 1, compact
+sleep 1500
+picture source
+quit

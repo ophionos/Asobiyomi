@@ -42,6 +42,13 @@ fn from_a_store_to_a_page() {
         assert_eq!((&after["complete"], &after["installed"]), (&json!(true), &json!(true)));
         let chapters = after["chapters"].as_array().unwrap();
         assert_eq!(after["next"]["id"], chapters.last().unwrap()["id"], "the oldest comes first");
+        // The other order, which the next visit still has, and back.
+        let ids = |answer: &Value| answer["chapters"].as_array().unwrap().iter().map(|c| c["id"].as_i64().unwrap()).collect::<Vec<_>>();
+        let turned: Vec<i64> = ids(&after).into_iter().rev().collect();
+        assert_eq!(ids(&app.ok("flags", json!({ "manga": manga, "chapters": 1 }))), turned);
+        let again = app.ok("manga", json!({ "id": manga }));
+        assert_eq!((ids(&again), &again["next"]), (turned, &after["next"]), "what to read next stays");
+        assert_eq!(ids(&app.ok("flags", json!({ "manga": manga, "chapters": 0 }))), ids(&after));
         assert!(chapters.iter().all(|c| c["number"].as_f64().unwrap() >= 0.0), "{package}: {}", chapters[0]);
         assert!(!app.image(json!({ "kind": "cover", "manga": manga })).is_empty());
 
@@ -67,7 +74,9 @@ fn from_a_store_to_a_page() {
     let library = app.ok("library", json!({ "sort": "title" }));
     assert_eq!((library["library"].as_array().unwrap().len(), &library["total"]), (4, &json!(4)));
     assert_eq!(app.ok("library", json!({ "query": "dex" }))["library"].as_array().unwrap().len(), 1);
-    let manga = app.ok("library", json!({ "query": "dex" }))["library"][0]["id"].clone();
+    let dex = app.ok("library", json!({ "query": "dex" }))["library"][0].clone();
+    assert!(dex["last_read"].as_str().is_some_and(|name| !name.is_empty()) && dex["started"] == true, "{dex}");
+    let manga = dex["id"].clone();
     app.ok("remove_extension", json!({ "package": DEX }));
     assert_eq!(app.state(DEX), "available");
     let left = app.ok("manga", json!({ "id": manga }));

@@ -110,13 +110,17 @@ void CoverGrid::rebind() {
     }
 }
 
-void CoverGrid::scrollTo(std::size_t index) {
+float CoverGrid::offsetFor(std::size_t index) const {
     const std::size_t count = source_ ? source_->count() : 0;
     const float contentHeight = layout_.contentHeight(count);
     const auto row = static_cast<std::size_t>(index / static_cast<std::size_t>(layout_.columns()));
-    float offset = layout_.rowTop(row) + metrics_.cellHeight / 2 - getHeight() / 2;
-    offset = std::min(offset, contentHeight - getHeight());
-    setContentOffsetY(std::max(0.0f, offset), false);
+    const float height = const_cast<CoverGrid*>(this)->getHeight();
+    const float offset = layout_.rowTop(row) + metrics_.cellHeight / 2 - height / 2;
+    return std::max(0.0f, std::min(offset, contentHeight - height));
+}
+
+void CoverGrid::scrollTo(std::size_t index) {
+    setContentOffsetY(offsetFor(index), false);
 }
 
 void CoverGrid::onLayout() {
@@ -126,16 +130,34 @@ void CoverGrid::onLayout() {
         return;
     }
     layoutWidth_ = width;
-    if (fillWidth_) {
-        metrics_.cellWidth = width - 2 * metrics_.padding;
-    }
-    layout_ = GridLayout(width, metrics_);
+    measure();
     content_->setWidth(width);
+    reload(focus_);
+}
+
+void CoverGrid::measure() {
+    if (fillWidth_) {
+        metrics_.cellWidth = layoutWidth_ - 2 * metrics_.padding;
+    }
+    layout_ = GridLayout(layoutWidth_, metrics_);
+}
+
+void CoverGrid::setMetrics(GridMetrics metrics) {
+    metrics_ = metrics;
+    fillWidth_ = metrics.cellWidth <= 0;
+    if (layoutWidth_ > 0) {
+        measure();
+    }
     reload(focus_);
 }
 
 void CoverGrid::draw(NVGcontext* vg, float x, float y, float width, float height, brls::Style style,
                      brls::FrameContext* ctx) {
+    // Asobiyomi: where borealis would scroll by the height of the focused cell, which may be lower than its row.
+    if (updateScrollingOnNextFrame && layoutWidth_ > 0) {
+        updateScrollingOnNextFrame = false;
+        scrollTo(focus_);
+    }
     recycle();
     brls::ScrollingFrame::draw(vg, x, y, width, height, style, ctx);
 }
@@ -263,7 +285,13 @@ void CoverGrid::onChildFocusGained(brls::View* directChild, brls::View* focusedV
             break;
         }
     }
-    brls::ScrollingFrame::onChildFocusGained(directChild, focusedView);  // scrolls the focused row to the middle
+    // Asobiyomi: ScrollingFrame's own would go by the height of the cell, so the grid would move when the focus goes from a low
+    // cell to a high one beside it.
+    brls::Box::onChildFocusGained(directChild, focusedView);
+    childFocused = true;
+    if (brls::Application::getInputType() == brls::InputType::GAMEPAD) {
+        startScrolling(true, offsetFor(focus_));  // the focused row goes to the middle
+    }
 }
 
 brls::View* CoverGrid::nextFocus(brls::FocusDirection direction, brls::View* current) {
