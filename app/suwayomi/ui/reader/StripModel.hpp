@@ -32,6 +32,7 @@ struct StripOptions {
     core::ImageSize screen{1280, 720};  // the same in real pixels (docked: 1920 x 1080): pages decode for it
     core::ReaderOrientation orientation = core::ReaderOrientation::Landscape;  // in effect (docked is landscape)
     core::StripWidth width = core::StripWidth::Half;                           // ReaderSettings::stripWidth
+    bool between = true;       // ours: always a band between two chapters
     double screensBehind = 1;  // RuntimeProfile::stripScreensBehind
     double screensAhead = 3;   // RuntimeProfile::stripScreensAhead
     int pagesAheadOnCard = 0;  // RuntimeProfile::pagesAheadOnCard
@@ -73,7 +74,13 @@ class StripModel {
 
     // Opens chapter `chapterId` at page `page` (kept inside the chapter). Only once; the neighbours join by scrolling.
     void open(std::int64_t chapterId, int page);
-    void goTo(int page);  // the top of a page of the chapter being read
+    // A page of the chapter being read: its top, or its middle if it is so short that another page would be under the middle line.
+    void goTo(int page);
+    // Ours: the next chapter (+1) or the previous one (-1) at once, where it was left. This one doesn't count as read by it.
+    bool openBeside(int by);
+    // The chapters beside the one being read, nullptr: none, or not known yet.
+    const Chapter* nextChapter() const;
+    const Chapter* previousChapter() const;
     void retry();  // after Failed: the page list again
     // A failed page, or the strip's end band whose chapter list failed, at layout item `item`: loads it again. False if
     // there is nothing to retry there.
@@ -89,6 +96,7 @@ class StripModel {
     // and the decode box follow; the place under the middle line stays.
     void setScreen(core::ImageSize units, core::ImageSize screen, core::ReaderOrientation orientation);
     void setStripWidth(core::StripWidth width);
+    void setBetween(bool always);  // ours: without, the band stays only where chapters are missing
     core::StripWidth stripWidthSetting() const { return options_.width; }
     core::ImageSize units() const { return options_.units; }  // the reader's screen in view units
 
@@ -165,7 +173,7 @@ class StripModel {
         net::CancelToken cancel;
     };
 
-    void load(std::int64_t chapterId, int page);
+    void load(std::int64_t chapterId, int page);  // kWhereLeft: where it was left, or the start if it is read
     void onOpened(int page, const ChapterPages& list);
     Part makePart(const ChapterPages& list) const;
     std::vector<core::StripItem> itemsFor(const Part& part) const;
@@ -177,6 +185,8 @@ class StripModel {
     void arrived(Part& part, int index, image::ImagePtr image);
     void refreshHeight(Part& part, int index);
     core::StripItem bandItem() const;
+    double bandHeight(int k) const;  // of band k
+    void fitBands(bool alsoOnScreen = false);
     int firstItem(std::size_t part) const;  // part k's first page item (k + 1 + the pages above)
     int bandIndexOf(int item) const;        // band k (above part k), -1 if the item isn't a band
     void update();          // the reading chapter, the progress, the window and the ends, after any change
@@ -208,6 +218,8 @@ class StripModel {
     ReaderError error_;
     std::int64_t openChapter_ = 0;  // for retry
     int openPage_ = 0;
+    Chapter opening_;  // its name while it loads
+    static constexpr int kWhereLeft = -1;
     net::CancelToken listCancel_;
 
     std::vector<Part> parts_;  // the chapters in the strip, top to bottom (in reading order)

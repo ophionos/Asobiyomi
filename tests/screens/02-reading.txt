@@ -36,10 +36,9 @@ repeat 20 press L
 sleep 1000
 picture after-20-turns
 press -
-press down
 press A
 sleep 500
-press down
+repeat 3 press down
 press A
 wait reader: strip
 sleep 2500

@@ -90,7 +90,7 @@ press A
 press Y
 wait menu: 3 manga
 sleep 400
-repeat 3 press down
+repeat 4 press down
 press A
 wait menu: Remove 3 manga
 sleep 400

@@ -12,12 +12,10 @@ press A
 wait reader: 
 sleep 2500
 picture reader
-press -
 press A
-wait menu: Go to page
-repeat 13 press down
-press A
+repeat 13 press right
 sleep 1500
+press A
 press down
 sleep 1500
 picture end
@@ -36,10 +34,9 @@ press A
 wait read chapter 6
 wait reader: strip 1 / 40
 sleep 1000
-press -
 press A
-wait menu: Go to page
-repeat 39 press down
+repeat 39 press right
+wait reader: strip menu 40 / 40
 press A
 sleep 1500
 press down

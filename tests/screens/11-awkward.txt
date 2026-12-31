@@ -61,6 +61,12 @@ sleep 3000
 picture tall
 press B
 sleep 800
+# The app remembers what it saw.
+press A
+wait reader: a long strip (tall pages before)
+sleep 500
+press B
+sleep 800
 press B
 sleep 800
 press right
