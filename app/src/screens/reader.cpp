@@ -131,7 +131,7 @@ class FromCore : public Backend
     {
         if (json.is_null())
             return std::nullopt;
-        return Chapter { json["id"], json["name"], json["read"], json["page"] };
+        return Chapter { .id = json["id"], .name = json["name"], .read = json["read"], .lastPage = json["page"], .skipped = json.value("skipped", 0) };
     }
 
     core::Requests requests;
@@ -242,6 +242,7 @@ class ReaderScreen : public brls::Activity
     PageFit fit() const { return own.fit() < 0 ? reader.fit : static_cast<PageFit>(own.fit()); }
     const Chapter& chapter() const { return strip ? strip->chapter() : model->chapter(); }
     std::vector<std::string> stripText(int item);
+    std::string skippedText(const Chapter& chapter);
     brls::Button* button(const std::string& label, std::function<void()> run);
     template <typename T>
     void choose(const std::string& name, const std::vector<std::string>& values, T now, std::function<void(T)> chosen);
@@ -291,6 +292,7 @@ class ReaderScreen : public brls::Activity
     int64_t slowest = 0;
     int stripFrames = 0, mostUploads = 0;
     std::string logged;
+    int64_t loggedGap = 0; // the chapter behind it
     brls::Event<bool>::Subscription focusChange;
 };
 
@@ -508,6 +510,7 @@ void ReaderScreen::startStrip(int64_t chapter, int page, const char* why)
     canvas               = std::make_unique<StripCanvas>(*strip, images::textures(), images::profile().webtoonTilesAround);
     canvas->textFor      = [this](int item) { return stripText(item); };
     view->setStrip(canvas.get());
+    loggedGap = 0;
     own.setDirection(ReadingDirection::Vertical);
     keep();
     look();
@@ -572,11 +575,21 @@ std::vector<std::string> ReaderScreen::stripText(int item)
     }
     else
         lines.push_back(band.below ? brls::getStr("reader/next", nameOf(band.below)) : "reader/no_next"_i18n);
+    if (band.above && chapter && chapter->skipped > 0)
+        lines.push_back(skippedText(*chapter));
     if (missing)
         lines.push_back("reader/missing"_i18n);
     if (missing && band.edge == StripBand::Edge::Failed)
         lines.push_back("reader/touch_to_retry"_i18n);
     return lines;
+}
+
+// How many chapters are missing before this one.
+std::string ReaderScreen::skippedText(const Chapter& chapter)
+{
+    if (std::exchange(loggedGap, chapter.id) != chapter.id)
+        core::log(fmt::format("reader: {} chapters missing {}", chapter.skipped, strip ? "in the strip" : "between pages"));
+    return words::amount("reader/skipped", chapter.skipped);
 }
 
 // ---- What is shown ----
@@ -638,6 +651,9 @@ void ReaderScreen::updateMessage()
             body = brls::getStr(atStart ? "reader/previous" : "reader/next", then->name) + (then->missing ? "\n" + "reader/missing"_i18n : "");
         else
             body = atStart ? "reader/no_previous"_i18n : "reader/no_next"_i18n;
+        const Chapter& later = atStart || !then ? chapter() : *then;
+        if (then && later.skipped > 0)
+            body += "\n" + skippedText(later);
     }
     else if (model->current().state == ReaderPage::State::Failed || view->textureRefused())
     {

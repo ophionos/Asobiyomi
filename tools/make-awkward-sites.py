@@ -43,7 +43,8 @@ MANGA = [
     ('Signs ♥★♪ → 😀✨ ไทย 𝐁𝐨𝐥𝐝\u200b\ufe0f end', 'Việt Nam: ấm áp, ữ. ☆ ♡ 【ok】 \u200bnothing\u2060 to\ufeff see', ['ŁŞ'], 1, 'one', None),
     ('Лучшая книга о море и ветре, которую никто не читал', WORDS, ['Иван'], 5, 'odd', (60, 90)),
     ('The cover is gone', 'It answers 404.', ['C'], 2, 'odd', 'gone'),
-] + [(f'Ordinary Manga, Volume {i}', 'Text.', ['D'], 4, 'odd', (512, 728)) for i in range(8, 21)]
+] + [('Some chapters are missing', 'It starts with the second.', ['D'], 4, 'gaps', (512, 728))
+] + [(f'Ordinary Manga, Volume {i}', 'Text.', ['D'], 4, 'odd', (512, 728)) for i in range(9, 21)]
 COLORS = ['#d9b38c', '#8cb3d9', '#b3d98c', '#d98cb3', '#b38cd9', '#8cd9b3']
 
 
@@ -63,6 +64,9 @@ def chapters(manga, kind):
         return [chapter(manga, 0, None, None, 'Oneshot', ['Solo'], 1)]
     if kind == 'strip':
         return [chapter(manga, n, str(n), None, None, ['Long Strip Fans'], 8) for n in range(3, 0, -1)]
+    if kind == 'gaps':
+        numbers = ['15', '12', None, '11.5', '10', '3', '2']
+        return [chapter(manga, 9 - n, number, None, None if number else 'Extra', ['Solo'], 2) for n, number in enumerate(numbers)]
     return [
         chapter(manga, 9, '12', '2', 'The Extraordinarily Long Title of a Chapter That Explains Everything That Happens in It, and Then Some More',
                 ['First Group With a Long Name', 'Second Group', 'The Third Group of Them'], 8),
@@ -82,6 +86,7 @@ SHAPES = {
     'odd': [(1100, 1600), (2200, 1600), (800, 1130), (1100, 1600), (1100, 1600), (1600, 2400), (3000, 900), (1100, 1600)],
     'one': [(900, 1400)],
     'strip': [(800, 6000)] * 8,
+    'gaps': [(900, 1400)] * 2,
 }
 for kind, sizes in SHAPES.items():
     for i, size in enumerate(sizes):

@@ -38,7 +38,7 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Turning pages by touch zones | Five layouts | One | When someone asks |
 | Save or share a page | Yes | No | Later; the console has its own screenshots |
 | Next chapter, bookmark and a page slider in the reader's menu | Yes | No: only a list of page numbers | #44 |
-| Say when chapters are missing | Between chapters, and in the manga's list | No | #45 |
+| Say when chapters are missing | Between chapters, and in the manga's list | No | Done (#45). Ours doesn't count chapters as missing that the user's own filter hides |
 | Back to the general reading settings | For one manga, and for all | No: a choice for one manga stays | #52 |
 | Go to the next chapter without a page between | A setting | No | #54 |
 | Where a zoomed page starts, wide pages turned or zoomed | Yes | No | #55 |
@@ -65,8 +65,8 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Notes, own cover, statistics | Yes | No | Later, when someone asks |
 | Local files | Yes | No | #16 |
 | Several manga at once: read, download, remove | Yes | No | #47, after #14 |
-| Sort by latest chapter, chapters in total or random; filters that exclude | Yes | No | #48 |
-| Downloads and language on the cover | Yes | No | #48 |
+| Sort by latest chapter, chapters in total or random; filters that exclude | Yes | No | Done (#48), without sorting by the last check |
+| Downloads and language on the cover, open a random manga | Yes | No | Done (#48) |
 | Download what an update finds | Yes | No | #46 |
 | Delete the downloads of a manga that is removed, or of chapters marked as read | Asks; a setting | No: they stay | #46 |
 | Order of the download queue | By date or number, or by hand | One can be moved to the top | #56 |

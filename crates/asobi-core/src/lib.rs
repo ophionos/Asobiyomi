@@ -41,6 +41,7 @@ mod last_run;
 mod limits;
 pub mod local;
 pub mod log;
+mod missing;
 mod network;
 mod page_loads;
 mod pool;

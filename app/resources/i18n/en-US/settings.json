@@ -48,6 +48,7 @@
   "read_copies": "When you read a chapter, mark other versions of it as read",
   "library": "Library",
   "update_at_start": "Check for new chapters when the app starts",
+  "hide_missing": "Hide the notes about missing chapters in chapter lists",
   "update_finished": "Also check completed manga",
   "downloads_megabytes": "Space limit for downloads",
   "downloads_ahead": "Download ahead while reading",
