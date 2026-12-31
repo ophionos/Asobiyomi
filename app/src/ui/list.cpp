@@ -11,7 +11,9 @@ using snx::ui::GridCell;
 using snx::ui::GridMetrics;
 
 static constexpr float COVER_WIDTH = 136, COVER_HEIGHT = 204;
-static constexpr float TITLE_SIZE = 18, TITLE_LINE = 1.2f;
+static constexpr float TITLE_SIZE = 18, TITLE_LINE = 1.2f, TITLE_GAP = 8, TITLE_HEIGHT = 46;
+// Around a cover with its title, inside the mark of the focus.
+static constexpr float ROOM = 8;
 
 static GridMetrics metrics(List::Shape shape)
 {
@@ -20,8 +22,10 @@ static GridMetrics metrics(List::Shape shape)
         case List::CompactGrid:
             return { COVER_WIDTH, COVER_HEIGHT, 18, 20, 0 };
         case List::ComfortableGrid:
-            return { COVER_WIDTH, COVER_HEIGHT + 8 + 46, 18, 20, 0 };
+            // The covers are where the compact grid has them.
+            return { COVER_WIDTH + 2 * ROOM, COVER_HEIGHT + TITLE_GAP + TITLE_HEIGHT + 2 * ROOM, 18 - 2 * ROOM, 20 - ROOM, 0 };
         case List::RowsWithCovers:
+        case List::MangaRows:
             return { 0, 112, 4, 24, 1 };
         default:
             return { 0, 76, 4, 24, 1 };
@@ -65,7 +69,6 @@ class MangaCell : public GridCell
   public:
     explicit MangaCell(List::Shape shape)
     {
-        setHighlightCornerRadius(6);
         picture = new Picture(COVER_WIDTH, COVER_HEIGHT);
         addView(picture);
         arrange(shape);
@@ -76,34 +79,45 @@ class MangaCell : public GridCell
         if (shape != this->shape)
             arrange(shape);
         picture->show(item.picture);
-        const auto fit = [&](brls::Label* title, float width) {
-            title->setText(snx::ui::fitLines(item.title, width, title->getFont(), TITLE_SIZE, TITLE_LINE, 2).text);
+        const auto fit = [&](brls::Label* title, float width, int lines) {
+            return snx::ui::fitLines(item.title, width, title->getFont(), TITLE_SIZE, TITLE_LINE, lines);
         };
         const bool row = shape == List::MangaRows;
         if (row)
+        {
             beside->setText(item.title);
+            under->setText(item.subtitle);
+            put(under, !item.subtitle.empty());
+        }
         else if (shape == List::CompactGrid)
         {
-            fit(onCover, COVER_WIDTH - 2 * SHADE_PADDING);
+            onCover->setText(fit(onCover, COVER_WIDTH - 2 * SHADE_PADDING, 2).text);
             shade->invalidate(); // a detached view lays itself out
         }
         else
-            fit(below, COVER_WIDTH);
+        {
+            // The mark of the focus ends where the title ends.
+            auto fitted    = fit(below, COVER_WIDTH, 1);
+            const bool one = !fitted.cut;
+            if (!one)
+                fitted = fit(below, COVER_WIDTH, 2);
+            below->setText(fitted.text);
+            const float title = one ? TITLE_HEIGHT - TITLE_SIZE * TITLE_LINE : TITLE_HEIGHT;
+            below->setHeight(title);
+            setHeight(COVER_HEIGHT + TITLE_GAP + title + 2 * ROOM);
+        }
         const std::string number = item.badge > 0 ? std::to_string(item.badge) : "";
-        // The title takes the place at the bottom of the cover.
-        const float noteTop = shape == List::ComfortableGrid ? COVER_HEIGHT - 32 : number.empty() ? 6 : 36;
-        set(note, NOTE, row ? "" : item.detail, noteTop);
-        set(badge, BADGE, row ? "" : number, 6);
-        set(rowNote, NOTE, row ? item.detail : "");
-        set(rowBadge, BADGE, row ? number : "");
+        // Always in the same corner. The title may take the place at the bottom of the cover.
+        set(note, false, row ? "" : item.detail, number.empty() ? 6 : 40);
+        set(badge, true, row ? "" : number, 6);
+        set(rowNote, false, row ? item.detail : "");
+        set(rowBadge, true, row ? number : "");
     }
 
     void clear() { picture->show(""); }
 
   private:
     static constexpr float SHADE_HEIGHT = 92, SHADE_PADDING = 7;
-    static constexpr NVGcolor BADGE = { { { 0, 120 / 255.0f, 170 / 255.0f, 1 } } };
-    static constexpr NVGcolor NOTE  = { { { 20 / 255.0f, 20 / 255.0f, 24 / 255.0f, 225 / 255.0f } } };
 
     struct Tag
     {
@@ -113,14 +127,16 @@ class MangaCell : public GridCell
 
     void arrange(List::Shape shape)
     {
-        this->shape    = shape;
-        const bool row = shape == List::MangaRows;
+        this->shape      = shape;
+        const bool row   = shape == List::MangaRows;
+        const float room = shape == List::ComfortableGrid ? ROOM : 0;
         setAxis(row ? brls::Axis::ROW : brls::Axis::COLUMN);
         setAlignItems(row ? brls::AlignItems::CENTER : brls::AlignItems::STRETCH);
-        setPadding(0, row ? 20 : 0, 0, row ? 16 : 0);
+        setPadding(room, row ? 20 : room, room, row ? 16 : room);
         setCornerRadius(row ? 6 : 4);
-        // Square in a row, as in Mihon.
-        picture->resize(row ? 60 : COVER_WIDTH, row ? 60 : COVER_HEIGHT);
+        setHighlightCornerRadius(room > 0 ? 10 : 6);
+        // A whole cover in a row too, as in the history.
+        picture->resize(row ? 64 : COVER_WIDTH, row ? 96 : COVER_HEIGHT);
         if (shape == List::CompactGrid && !shade)
             makeShade();
         if (shape == List::ComfortableGrid && !below)
@@ -129,7 +145,7 @@ class MangaCell : public GridCell
             makeBeside();
         put(shade, shape == List::CompactGrid);
         put(below, shape == List::ComfortableGrid);
-        put(beside, row);
+        put(texts, row);
     }
 
     void makeShade()
@@ -154,8 +170,7 @@ class MangaCell : public GridCell
     {
         below = label(TITLE_SIZE);
         below->setWidth(COVER_WIDTH);
-        below->setHeight(46);
-        below->setMarginTop(8);
+        below->setMarginTop(TITLE_GAP);
         below->setLineHeight(TITLE_LINE);
         below->setIsWrapping(true);
         below->setVerticalAlign(brls::VerticalAlign::TOP);
@@ -164,12 +179,19 @@ class MangaCell : public GridCell
 
     void makeBeside()
     {
+        texts = new brls::Box(brls::Axis::COLUMN);
+        texts->setWidth(0);
+        texts->setGrow(1);
+        texts->setMarginLeft(18);
         beside = label(22);
         beside->setSingleLine(true);
-        beside->setWidth(0);
-        beside->setGrow(1);
-        beside->setMarginLeft(18);
-        addView(beside);
+        under = label(18);
+        under->setSingleLine(true);
+        under->setMarginTop(6);
+        under->setTextColor(brls::Application::getTheme()["asobi/faint"]);
+        texts->addView(beside);
+        texts->addView(under);
+        addView(texts);
     }
 
     static void put(brls::View* view, bool on)
@@ -179,20 +201,25 @@ class MangaCell : public GridCell
     }
 
     // `top`: where it is on the cover. Without it, it is at the end of a row.
-    void set(Tag& tag, NVGcolor color, const std::string& text, std::optional<float> top = std::nullopt)
+    void set(Tag& tag, bool accent, const std::string& text, std::optional<float> top = std::nullopt)
     {
         if (!tag.box)
         {
             if (text.empty())
                 return;
-            tag = { new brls::Box(), label(16) };
-            tag.box->setBackgroundColor(color);
-            tag.box->setCornerRadius(4);
-            tag.box->setPadding(1, 7, 1, 7);
-            tag.text->setTextColor(nvgRGB(255, 255, 255));
+            brls::Theme theme = brls::Application::getTheme();
+            tag               = { new brls::Box(), label(20) };
+            tag.box->setBackgroundColor(accent ? theme["brls/accent"] : nvgRGBA(20, 20, 24, 225));
+            tag.box->setCornerRadius(5);
+            tag.box->setPadding(3, 8, 1, 8); // letters sit high in their line
+            tag.text->setTextColor(accent ? theme["brls/button/primary_enabled_text"] : nvgRGB(255, 255, 255));
+            tag.text->setSingleLine(true);
             tag.box->addView(tag.text);
             if (top)
+            {
                 tag.box->detach(); // before it is added
+                tag.box->setMaxWidth(COVER_WIDTH - 12);
+            }
             else
                 tag.box->setMarginLeft(14);
             (top ? static_cast<brls::Box*>(picture) : this)->addView(tag.box);
@@ -209,7 +236,9 @@ class MangaCell : public GridCell
     Shade* shade         = nullptr;
     brls::Label* onCover = nullptr;
     brls::Label* below   = nullptr;
+    brls::Box* texts     = nullptr;
     brls::Label* beside  = nullptr;
+    brls::Label* under   = nullptr;
     Tag badge, note, rowBadge, rowNote;
 };
 
@@ -268,7 +297,9 @@ class RowCell : public GridCell
         const std::string marks = item.chosen ? "\uE86C" + item.mark : item.mark; // a tick in a circle
         mark->setText(marks);
         mark->setVisibility(marks.empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
-        setBackgroundColor(item.chosen ? nvgRGBA(0, 160, 220, 50) : nvgRGBA(0, 0, 0, 0));
+        NVGcolor chosen = theme["brls/accent"];
+        chosen.a        = item.chosen ? 0.2f : 0;
+        setBackgroundColor(chosen);
         detail->setText(item.detail);
         detail->setTextColor(theme["asobi/faint"]);
         detail->setVisibility(item.detail.empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);

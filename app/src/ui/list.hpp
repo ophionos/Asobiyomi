@@ -10,8 +10,8 @@
 struct Item
 {
     std::string title;
-    std::string subtitle {}; // rows only
-    std::string detail {};   // rows: at the right end; manga: a small tag
+    std::string subtitle {}; // rows only, also those of manga
+    std::string detail {};   // rows: at the right end; manga: a tag
     std::string picture {};  // a name from images.hpp
     std::string mark {};     // rows: small pictures before the detail
     bool chosen   = false;   // rows: one of several that were picked

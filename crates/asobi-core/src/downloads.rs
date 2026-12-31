@@ -27,7 +27,7 @@ use crate::limits::{DOWNLOADS, DOWNLOADS_WAIT, DOWNLOAD_AGAIN};
 use crate::network::Stop;
 use crate::page_loads::Place;
 use crate::reading::in_reading_order;
-use crate::{log, Fail, Reply};
+use crate::{log, titles, Fail, Reply};
 use asobi_db::{Chapter, Download, DownloadState};
 use asobi_engine::Error;
 use serde_json::{json, Value};
@@ -215,7 +215,8 @@ impl App {
     }
 
     fn downloads_facts(&mut self, reply: Reply) -> Option<Reply> {
-        let facts = self.library(|l| Ok((l.download_queue()?, l.downloaded_manga()?, l.download_bytes()?))).map(|(queue, there, bytes)| {
+        let facts = self.library(|l| Ok((l.download_queue()?, l.downloaded_manga()?, l.download_bytes()?))).map(|(queue, mut there, bytes)| {
+            there.sort_by_cached_key(|m| titles::sort_key(&m.title));
             let one = |d: &Download| {
                 json!({ "chapter": d.chapter, "manga": d.manga, "title": d.title, "name": d.name, "state": state(d.state), "error": d.error })
             };

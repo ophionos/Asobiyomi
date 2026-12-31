@@ -1,7 +1,10 @@
 #include "button_bar.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <set>
+
+#include "words.hpp"
 
 using namespace brls::literals;
 
@@ -65,8 +68,28 @@ ButtonBar::~ButtonBar()
     brls::Application::getGlobalHintsUpdateEvent()->unsubscribe(subscription);
 }
 
+// borealis's bar below the screen, with a clock that shows no seconds: they draw the eye.
+class Footer : public brls::BottomBar
+{
+  public:
+    void draw(NVGcontext* vg, float x, float y, float width, float height, brls::Style style, brls::FrameContext* ctx) override
+    {
+        const auto now         = std::chrono::system_clock::now().time_since_epoch();
+        const std::string text = words::time(std::chrono::duration_cast<std::chrono::milliseconds>(now).count());
+        // Setting a text lays out the whole screen.
+        if (text != shown)
+            static_cast<brls::Label*>(getView("brls/hints/time"))->setText(shown = text);
+        // Not BottomBar's own, which writes the seconds.
+        Box::draw(vg, x, y, width, height, style, ctx);
+    }
+
+  private:
+    std::string shown;
+};
+
 void ButtonBar::use()
 {
+    brls::Application::registerXMLView("brls:BottomBar", [] { return new Footer(); });
     brls::Application::registerXMLView("brls:Hints", [] { return new ButtonBar(); });
 }
 

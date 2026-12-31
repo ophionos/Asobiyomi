@@ -67,7 +67,9 @@ fn from_a_store_to_a_page() {
     let library = app.ok("library", json!({ "sort": "title" }));
     assert_eq!((library["library"].as_array().unwrap().len(), &library["total"]), (4, &json!(4)));
     assert_eq!(app.ok("library", json!({ "query": "dex" }))["library"].as_array().unwrap().len(), 1);
-    let manga = app.ok("library", json!({ "query": "dex" }))["library"][0]["id"].clone();
+    let dex = app.ok("library", json!({ "query": "dex" }))["library"][0].clone();
+    assert!(dex["last_read"].as_str().is_some_and(|name| !name.is_empty()) && dex["started"] == true, "{dex}");
+    let manga = dex["id"].clone();
     app.ok("remove_extension", json!({ "package": DEX }));
     assert_eq!(app.state(DEX), "available");
     let left = app.ok("manga", json!({ "id": manga }));

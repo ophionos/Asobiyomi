@@ -69,6 +69,10 @@ void LibraryTab::show(const Json& event)
         Item item { manga["title"] };
         item.picture = images::cover(now.back());
         item.badge   = manga["unread"];
+        if (manga["last_read"].is_string())
+            item.subtitle = brls::getStr("library/last_read", manga["last_read"].get<std::string>());
+        else if (!manga["started"].get<bool>())
+            item.subtitle = "library/not_started"_i18n;
         items.push_back(item);
     }
     core::log("screen library: " + std::to_string(now.size()) + ", " + views::name(views::LIBRARY));

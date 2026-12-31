@@ -18,6 +18,7 @@ B always goes back, + quits, - opens the screen's menu. The bottom bar shows wha
 | Settings | Stores, reader, storage, about | A change |
 
 The library and the lists of a source show manga as a compact grid, a comfortable grid or a list (− > View, D49).
+In the library, the list also names the chapter that was read last. Titles are sorted with their numbers by value: 2 comes before 10.
 
 Every screen has four states, and each needs a design: loading, empty (with what to do next), error (with Retry), and filled.
 
