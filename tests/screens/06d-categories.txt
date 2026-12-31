@@ -1,0 +1,125 @@
+# after 02-reading: two categories are made, named and ordered; manga are sorted into them; and from one to the other.
+# library 6
+wait screen library: 7
+press right
+sleep 500
+press -
+wait menu: More
+sleep 400
+repeat 7 press down
+picture menu
+press A
+wait screen categories: 0
+sleep 500
+picture none
+type Later
+press A
+wait screen categories: 1
+sleep 300
+# A name that is there already can be changed.
+type Later
+press X
+wait question: You already have
+sleep 500
+picture taken
+type Reading
+press right
+press A
+wait screen categories: 2
+sleep 500
+press A
+wait menu: Reading
+sleep 400
+picture actions
+press down
+press A
+wait screen categories: 2
+sleep 500
+picture two
+press B
+wait screen library: 7, comfortable, category 1 of 3
+# Three manga into both.
+press -
+wait menu: More
+sleep 400
+repeat 7 press down
+press A
+wait choosing manga
+sleep 300
+press right
+press A
+press right
+press A
+press Y
+wait menu: 3 manga
+sleep 400
+repeat 3 press down
+press A
+wait choices: Categories
+sleep 500
+picture choose
+press A
+press down
+press A
+press X
+wait screen library: 4, comfortable, category 1 of 3
+sleep 800
+picture default
+press R
+wait screen library: 3, comfortable, category 2 of 3
+sleep 800
+picture reading
+# Two of them leave the second one: what was "On" for some only stays.
+press -
+wait menu: More
+sleep 400
+repeat 7 press down
+press A
+wait choosing manga
+sleep 300
+press Y
+wait menu: 1 manga
+sleep 400
+repeat 3 press down
+press A
+wait choices: Categories
+sleep 500
+press down
+press A
+press X
+wait screen library: 3, comfortable, category 2 of 3
+sleep 500
+press -
+wait menu: More
+sleep 400
+repeat 7 press down
+press A
+wait choosing manga
+sleep 300
+press right
+press A
+press Y
+wait menu: 2 manga
+sleep 400
+repeat 3 press down
+press A
+wait choices: Categories
+sleep 500
+picture some
+press X
+wait screen library: 3, comfortable, category 2 of 3
+press R
+wait screen library: 2, comfortable, category 3 of 3
+sleep 300
+# A search looks in all of them.
+type manga
+press X
+wait category 3 of 3
+sleep 800
+picture searched
+type no title has this
+press X
+wait screen library: 0, comfortable, category 3 of 3
+sleep 500
+picture nothing
+quit

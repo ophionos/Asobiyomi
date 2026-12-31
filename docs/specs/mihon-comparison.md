@@ -56,7 +56,7 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | New chapters | A list, and updates | No | Done (#10) |
 | Downloads, reading offline | Yes | No | Done (#8, #9) |
 | Download ahead while reading, remove after reading | Yes | No | Done, off unless chosen (#8) |
-| Categories | Yes | No | #14 (0.3) |
+| Categories | Yes | No | The library, and several manga at once: done. When a manga is added, and settings: #14 |
 | Backups | Yes | No | #15 (0.3) |
 | Mark several chapters | Yes | One, or all before it | Done (#11) |
 | Leave out groups | Yes | No | 0.3 |
@@ -64,7 +64,7 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Move to another source | Yes | No | #19 |
 | Notes, own cover, statistics | Yes | No | Later, when someone asks |
 | Local files | Yes | No | #16 |
-| Several manga at once: read, download, remove | Yes | No | Done (#47); their categories: #14 |
+| Several manga at once: read, download, remove | Yes | No | Done (#47), and their categories (#14) |
 | Sort by latest chapter, chapters in total or random; filters that exclude | Yes | No | Done (#48), without sorting by the last check |
 | Downloads and language on the cover, open a random manga | Yes | No | Done (#48) |
 | Download what an update finds | Yes, also for some categories only | No | Done, off unless chosen (#46). By category: #73 |
