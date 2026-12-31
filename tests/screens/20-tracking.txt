@@ -47,4 +47,12 @@ press A
 wait Score 8
 sleep 1500
 picture scored
+# The other service: only the page that its login leads to.
+press down
+press A
+wait screen login
+picture other-login
+press B
+wait screen tracking: 1
+sleep 500
 quit

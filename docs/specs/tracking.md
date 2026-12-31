@@ -21,11 +21,11 @@ accepts one, the account is marked as ended, and what was read waits for the nex
 
 The number that a service gave this app is in the code. It is public, and says only which app asks.
 
-| | AniList |
-|---|---|
-| Asked at | `https://graphql.anilist.co`, documentation: https://docs.anilist.co |
-| Login | the site shows a token after the login; it lasts a year and can't be renewed |
-| Limit | 90 requests in a minute, at times 30 |
-| Score | of 100 |
+| | AniList | MyAnimeList |
+|---|---|---|
+| Asked at | `https://graphql.anilist.co`, documentation: https://docs.anilist.co | `https://api.myanimelist.net/v2`, documentation: https://myanimelist.net/apiconfig/references/api/v2 |
+| Login | the site shows a token after the login; it lasts a year and can't be renewed | the browser is sent to `http://localhost/oauth?code=…`, where nobody answers: its address has a code, which the app turns into a token. It is renewed after half of its time, or when it is refused. Not used for a month, it has ended |
+| Limit | 90 requests in a minute, at times 30 | not said |
+| Score | of 100 | of 10, so 85 comes back as 90 |
 
-The tests use an invented AniList (`crates/asobi-testsites/src/tracking.rs`), also in the desktop app with test sites.
+The tests use an invented AniList and MyAnimeList (`crates/asobi-testsites/src/tracking.rs`), also in the desktop app with test sites.

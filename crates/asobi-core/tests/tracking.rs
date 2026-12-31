@@ -2,7 +2,7 @@
 
 mod app;
 use app::*;
-use asobi_testsites::tracking::{put, TOKEN};
+use asobi_testsites::tracking::{put, CODE, TOKEN};
 use serde_json::{json, Value};
 use std::io::{Read, Write};
 use std::time::{Duration, Instant};
@@ -188,4 +188,80 @@ fn a_phone_logs_in() {
     app.core.cancel(second);
     closes(&address);
     assert!(!std::fs::read_to_string(app.dir.join("log.txt")).unwrap_or_default().contains(TOKEN));
+}
+
+#[test]
+fn a_login_is_renewed() {
+    let (app, _) = opened("mal", DEX);
+    let file = app.dir.join("test-sites/mal.json");
+    let known = |app: &App| -> Value { serde_json::from_slice(&std::fs::read(app.dir.join("test-sites/mal.json")).unwrap()).unwrap() };
+    let source = app.ok("sources", json!({}))["sources"].as_array().unwrap().iter().find(|s| s["language"] == "en").unwrap()["id"].clone();
+    let manga = app.ok("browse", json!({ "source": source, "list": "popular" }))["manga"][0]["id"].clone();
+    let mut chapters: Vec<Value> = app.ok("manga", json!({ "id": manga }))["chapters"].as_array().unwrap().iter().map(|c| c["id"].clone()).collect();
+    chapters.reverse();
+    let read = |app: &App, n: usize| drop(app.ok("progress", json!({ "chapter": chapters[n - 1], "page": 39, "finished": true, "seconds": 1 })));
+    let there = |app: &App| known(app)["list"]["202"]["num_chapters_read"].as_i64();
+    let login = |app: &App, code: &str| {
+        let id = app.core.request(&json!({ "request": "track_door", "service": "myanimelist", "words": {} }).to_string());
+        let address = app.wait(id)["address"].as_str().unwrap().to_string();
+        assert!(visit(&address, "GET", "").contains("code_challenge="));
+        visit(&address, "POST", &format!("login=http%3A%2F%2Flocalhost%2Foauth%3Fcode%3D{code}"));
+        let answer = app.wait(id);
+        app.core.cancel(id);
+        answer
+    };
+    assert_eq!(login(&app, "wrong")["error"], "login_ended");
+    assert_eq!(login(&app, "wr%26ong")["error"], "login_ended");
+    assert_eq!(login(&app, CODE)["user"], "Reader");
+    let found = app.ok("track_find", json!({ "service": "myanimelist", "query": "a & b" }))["found"].clone();
+    assert_eq!((found.as_array().unwrap().len(), &found[0]["year"]), (4, &json!(2001)), "the novel is left out");
+
+    read(&app, 1);
+    let one = |facts: Value| {
+        let mut all = json!({ "manga": manga, "service": "myanimelist" });
+        all.as_object_mut().unwrap().extend(facts.as_object().unwrap().clone());
+        all
+    };
+    app.ok("track", one(json!({ "id": 202 })));
+    until(&app, "added", |a| there(a) == Some(1));
+    app.ok("track_set", one(json!({ "score": 80, "status": "rereading" })));
+    until(&app, "set by hand", |a| known(a)["list"]["202"]["is_rereading"] == true);
+    assert_eq!(known(&app)["list"]["202"]["score"], 8);
+    let t = app.ok("tracks", json!({ "manga": manga, "refresh": true }))["tracks"][0].clone();
+    assert_eq!((&t["status"], &t["score"]), (&json!("rereading"), &json!(80)));
+
+    // The token has expired: it is renewed, and nobody notices.
+    let mut now = known(&app);
+    let before = now["login"].as_i64().unwrap();
+    now["expired"] = true.into();
+    put(&file, &now);
+    read(&app, 2);
+    until(&app, "renewed", |a| there(a) == Some(2));
+    assert_eq!(known(&app)["login"], before + 1);
+    // Half of its time is over: renewed before it expires.
+    let app = app.restart_after(|dir| {
+        let file = dir.join("accounts.json");
+        let mut accounts: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+        accounts["myanimelist"]["until"] = 1.into();
+        std::fs::write(file, accounts.to_string()).unwrap();
+    });
+    read(&app, 3);
+    until(&app, "renewed again", |a| there(a) == Some(3));
+    assert_eq!(known(&app)["login"], before + 2);
+
+    // Not used for too long: the service no longer renews it.
+    let mut now = known(&app);
+    now["login"] = 50.into();
+    put(&file, &now);
+    read(&app, 4);
+    let mal = |a: &App| a.ok("trackers", json!({}))["trackers"][1].clone();
+    until(&app, "ended", |a| mal(a)["ended"] == true);
+    assert_eq!((&mal(&app)["waiting"], &mal(&app)["user"]), (&json!(1), &json!("Reader")));
+    assert_eq!(login(&app, CODE)["user"], "Reader");
+    until(&app, "sent after all", |a| there(a) == Some(4));
+    app.ok("untrack", one(json!({ "there": true })));
+    assert_eq!(known(&app)["list"]["202"], Value::Null);
+
+    let log = std::fs::read_to_string(app.dir.join("log.txt")).unwrap_or_default();
+    assert!(!log.contains(TOKEN) && !log.contains(CODE) && !log.contains("refresh-"), "a login is in the log");
 }
