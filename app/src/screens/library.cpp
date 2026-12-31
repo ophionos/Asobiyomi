@@ -92,13 +92,13 @@ void LibraryTab::sayAbove()
 
 void LibraryTab::sayTabs()
 {
-    // Numbers only when they say where something was found.
-    const bool narrowed = !query.empty() || filters != std::vector<int>(filters.size());
+    // Numbers always if the user wants them, else only when they say where something was found.
+    const bool numbers = settings::get("category_numbers", false) || !query.empty() || filters != std::vector<int>(filters.size());
     std::vector<std::string> names;
     for (const Json& one : tabs)
     {
         const std::string name = one["id"] == 0 ? "categories/default"_i18n : one["name"].get<std::string>();
-        names.push_back(narrowed ? brls::getStr("categories/tab_count", name, one["count"].get<int64_t>()) : name);
+        names.push_back(numbers ? brls::getStr("categories/tab_count", name, one["count"].get<int64_t>()) : name);
     }
     row->show(std::move(names), tab);
 }
@@ -213,7 +213,7 @@ void LibraryTab::empty()
         return place->status()->message("categories/none_here"_i18n, "categories/none_here_hint"_i18n);
     // What to do next depends on how far the user is.
     requests.send({ { "request", "sources" } }, [this](const Json& event) {
-        if (!failed(event) && !event["sources"].empty())
+        if (!failed(event) && !std::all_of(event["sources"].begin(), event["sources"].end(), words::isEmpty))
             return place->status()->message("library/empty"_i18n, "library/empty_hint"_i18n, "library/to_browse"_i18n,
                 [] { MainScreen::go(MainScreen::Browse); });
         requests.send({ { "request", "stores" } }, [this](const Json& event) {

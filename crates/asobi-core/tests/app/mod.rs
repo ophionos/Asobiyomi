@@ -103,6 +103,13 @@ impl App {
         self.ask("install", json!({ "package": package, "store": "https://store.example/repo.json" }))
     }
 
+    /// The sources, without the one for the reader's own files, which is always there.
+    pub fn from_extensions(&self) -> Vec<Value> {
+        let mut all = self.ok("sources", json!({}))["sources"].as_array().unwrap().clone();
+        all.retain(|s| s["local"] != true);
+        all
+    }
+
     pub fn state(&self, name: &str) -> String {
         let list = self.ok("extensions", json!({}));
         let list = list["extensions"].as_array().unwrap();

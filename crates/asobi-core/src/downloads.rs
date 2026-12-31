@@ -12,7 +12,7 @@
 //! | `remove_downloads` with `chapters`, or `manga` and perhaps `read`: only those, without bookmarked ones; or none for all | `done` with `count` |
 //!
 //! The setting `downloads_paused` pauses them. With `downloads_new`, chapters that an update of the library finds are added (`downloads_new_unread`:
-//! not if one with that number was read), and `downloads_remove_marked` removes those that are marked as read by hand.
+//! not if one with that number was read; categories.rs: only of some categories), and `downloads_remove_marked` removes those that are marked as read by hand.
 //!
 //! The core tells by itself how it stands, with the event `downloads`: `chapter` and `manga` being fetched, `done` of `count` pages,
 //! how many are `waiting`, whether it is `paused`, `stuck` with a code when it can't go on, and `changes`: another number when the
@@ -26,6 +26,7 @@ use crate::cache::Cache;
 use crate::chapter_file::{about, pack, place, remove};
 use crate::following::{next_chapter, step, worth_downloading};
 use crate::limits::{DOWNLOADS, DOWNLOADS_WAIT, DOWNLOAD_AGAIN};
+use crate::local::SOURCE;
 use crate::network::Stop;
 use crate::page_loads::Place;
 use crate::reading::in_reading_order;
@@ -579,7 +580,7 @@ impl App {
             return Ok(());
         }
         let (now, manga) = self.stored_chapter(chapter)?;
-        if manga.favorite_at.is_none() {
+        if manga.favorite_at.is_none() || manga.source == SOURCE {
             return Ok(());
         }
         let chapters: Vec<Chapter> = in_reading_order(self.library(|l| l.chapters(manga.id))?, manga.chapter_flags);
@@ -604,7 +605,7 @@ impl App {
         }
         let manga = self.stored_manga(manga)?;
         // It may have left the library since the update began.
-        if manga.favorite_at.is_none() {
+        if manga.favorite_at.is_none() || self.wanted("downloads_new", HashSet::from([manga.id]))?.is_empty() {
             return Ok(());
         }
         let chapters = in_reading_order(self.library(|l| l.chapters(manga.id))?, manga.chapter_flags);

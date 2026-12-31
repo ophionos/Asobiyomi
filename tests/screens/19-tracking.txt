@@ -9,7 +9,7 @@ sleep 800
 press -
 wait menu: More
 sleep 400
-repeat 7 press down
+repeat 8 press down
 picture menu
 press A
 wait screen tracking: 0

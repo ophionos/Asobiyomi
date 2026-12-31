@@ -3,6 +3,7 @@
 #include <borealis.hpp>
 
 #include "../screens/screen.hpp"
+#include "categories.hpp"
 
 using namespace brls::literals;
 
@@ -20,13 +21,22 @@ void turn(core::Requests& requests, int64_t id, const Json& manga, std::function
             done(on);
         });
     };
+    const auto add = [&requests, id, change] {
+        categories::chooseForNew(requests, id, [&requests, id, change](const Json& into, const Json& out) {
+            if (into.empty() && out.empty())
+                return change(false);
+            requests.send({ { "request", "categorize" }, { "manga", { id } }, { "add", into }, { "remove", out } }, [change](const Json& event) {
+                failed(event) ? complain(event) : change(false);
+            });
+        });
+    };
     std::string others;
     for (const Json& name : manga["others"])
-        others += (others.empty() ? "" : ", ") + name.get<std::string>();
+        others += (others.empty() ? "" : ", ") + words::source(name);
     if (on && !others.empty())
-        popups::ask(brls::getStr("manga/known_question", others), "manga/keep"_i18n, [change] { change(false); });
+        popups::ask(brls::getStr("manga/known_question", others), "manga/keep"_i18n, add);
     else if (on)
-        change(false);
+        add();
     else if (manga.value("downloads", 0) != 0)
         popups::ask(words::amount("manga/drop_downloads_question", manga["downloads"]),
             { { "manga/keep_downloads"_i18n, [change] { change(false); } }, { "manga/delete_downloads"_i18n, [change] { change(true); } } });
