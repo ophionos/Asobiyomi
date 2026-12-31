@@ -28,3 +28,6 @@ class ExtensionsTab : public Tab
     List* list;
     Switcher* place;
 };
+
+// Asks first. Those of one extension, or all without `package`.
+void deleteCookies(const std::string& question, const Json& package = nullptr);
