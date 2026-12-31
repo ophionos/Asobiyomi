@@ -1,0 +1,32 @@
+# after 02-reading: the cookies of one extension, and all of them. Whether they are really gone is tested in Rust.
+wait screen library: 1
+repeat 4 press down
+wait screen extensions
+press right
+press A
+wait menu: MangaDex
+sleep 500
+repeat 9 press down
+picture extension-menu
+press A
+wait question: Delete the cookies of MangaDex
+sleep 500
+picture question
+press right
+press A
+wait message: 
+sleep 500
+press left
+press down
+wait screen settings
+press right
+repeat 50 press down
+repeat 3 press up
+press A
+wait question: Delete the cookies of all sites
+sleep 500
+picture all
+press right
+press A
+wait message: There were no cookies
+quit

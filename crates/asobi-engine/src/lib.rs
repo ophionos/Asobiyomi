@@ -109,6 +109,39 @@ pub fn load_cookies(json: &str) {
     }
 }
 
+/// The host in an address, without "www.".
+fn site(url: &str) -> String {
+    let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
+    let host = rest.split(['/', '?', '#']).next().unwrap_or_default().rsplit('@').next().unwrap_or_default();
+    let host = host.split(':').next().unwrap_or_default().to_ascii_lowercase();
+    host.strip_prefix("www.").unwrap_or(&host).to_string()
+}
+
+/// Deletes cookies, and says how many: all, or those of these addresses. An address's cookies are those that would be sent to it, and those of
+/// what lies below it, such as `api.` in front of it. All extensions share one jar, so an open one forgets them too.
+pub fn delete_cookies(addresses: Option<&[String]>) -> usize {
+    let all = dexvm_bridge::engine::dispatch("cookies", &json!({ "detailed": true })).unwrap_or_default();
+    let sites: Option<Vec<String>> = addresses.map(|a| a.iter().map(|a| site(a)).filter(|s| !s.is_empty()).collect());
+    let below = |a: &str, b: &str| a.strip_suffix(b).is_some_and(|rest| rest.ends_with('.'));
+    let mut gone = Vec::new();
+    for cookie in all["cookies"].as_array().into_iter().flatten() {
+        let domain = cookie["domain"].as_str().unwrap_or_default();
+        let for_all_below = cookie["hostOnly"] != true;
+        let its = |s: &String| domain == s || below(domain, s) || for_all_below && below(s, domain);
+        if sites.as_ref().is_none_or(|sites| sites.iter().any(its)) {
+            let mut cookie = cookie.clone();
+            // How dexvm writes that one was deleted.
+            cookie["expires"] = 0.into();
+            gone.push(cookie);
+        }
+    }
+    let count = gone.len();
+    if count > 0 {
+        let _ = dexvm_bridge::engine::dispatch("cookies", &json!({ "import": gone }));
+    }
+    count
+}
+
 /// Why an operation failed. `kind` is dexvm's: `java` (the extension threw), `vm` (dexvm lacks something), `budget`,
 /// `stack`, `load`, `bad_args`...
 #[derive(Clone, Debug)]
