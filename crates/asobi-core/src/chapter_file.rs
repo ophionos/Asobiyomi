@@ -104,7 +104,9 @@ pub fn remove(folder: &Path, file: &str) {
     let path = folder.join(file);
     let _ = std::fs::remove_file(&path);
     for above in path.ancestors().skip(1).take_while(|p| p.starts_with(folder) && *p != folder) {
-        if std::fs::remove_dir(above).is_err() {
+        // The console refuses a folder with something in it, but the emulator falls over.
+        let empty = std::fs::read_dir(above).is_ok_and(|mut all| all.next().is_none());
+        if !empty || std::fs::remove_dir(above).is_err() {
             break;
         }
     }
