@@ -22,6 +22,7 @@
 //! core itself: `autorun` with `run` (docs/TESTING.md).
 
 mod app;
+pub mod app_update;
 pub mod backup;
 mod cache;
 mod chapter_names;
@@ -34,7 +35,6 @@ mod limits;
 pub mod local;
 pub mod log;
 mod network;
-pub mod new_version;
 mod pool;
 mod proto;
 mod reading;
