@@ -75,6 +75,7 @@ class MangaScreen : public Screen
     brls::Label* name      = nullptr;
     brls::Label* people    = nullptr;
     brls::Label* facts     = nullptr;
+    brls::Label* expected  = nullptr;
     brls::Label* genres    = nullptr;
     brls::Label* about     = nullptr;
     brls::Box* above       = nullptr; // the line over the chapters: how many, and their order
