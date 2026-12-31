@@ -121,9 +121,9 @@ impl Library {
             // The user's list goes on with the new one.
             let link = if both {
                 "INSERT OR IGNORE INTO manga_track (manga_id, service, remote_id, remote_entry, remote_title, remote_url, remote_total, user_status,
-                    user_read, user_score, user_started_at, user_finished_at, state_pending)
+                    user_read, user_score, user_started_at, user_finished_at, state_pending, remote_private)
                  SELECT ?2, service, remote_id, remote_entry, remote_title, remote_url, remote_total, user_status, user_read, user_score,
-                    user_started_at, user_finished_at, state_pending FROM manga_track WHERE manga_id = ?1"
+                    user_started_at, user_finished_at, state_pending, remote_private FROM manga_track WHERE manga_id = ?1"
             } else {
                 "UPDATE OR IGNORE manga_track SET manga_id = ?2 WHERE manga_id = ?1"
             };
