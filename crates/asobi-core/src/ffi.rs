@@ -111,6 +111,12 @@ pub unsafe extern "C" fn asobi_free_bytes(bytes: *mut u8, size: usize) {
     }
 }
 
+/// How far a login in a browser is: 0 before the browser has asked for anything, 1 while it is used, 2 after the end (login.rs).
+#[no_mangle]
+pub extern "C" fn asobi_login_state() -> c_int {
+    crate::login::STATE.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// A line from the interface for log.txt.
 ///
 /// # Safety

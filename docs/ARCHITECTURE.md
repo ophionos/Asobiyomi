@@ -40,6 +40,7 @@ in `switch/` set up threads and system services.
 | One for each open extension, at most 4 | Runs it |
 | Pool (4) | Covers, stores, files on the card |
 | Pages (5, from the Album 2) | Fetch pages for the extensions (D47) |
+| Login (5, only while one is open) | Serve a source's site to a browser (`login.rs`) |
 | Image workers (2) | Decode and scale pages |
 
 Downloads (`crates/asobi-core/src/downloads.rs`) use the page threads when nobody waits for a page, and an update of the library

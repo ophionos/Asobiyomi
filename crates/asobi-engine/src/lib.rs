@@ -96,6 +96,11 @@ pub fn cookies_for(url: &str) -> Option<String> {
     found["cookie"].as_str().filter(|c| !c.is_empty()).map(String::from)
 }
 
+/// Keeps a cookie that a site sent to the app itself: a `Set-Cookie` line, and the address that answered with it.
+pub fn keep_cookie(url: &str, line: &str) {
+    let _ = dexvm_bridge::engine::dispatch("cookies", &json!({ "store": [[url, line]] }));
+}
+
 /// The cookies that are meant to outlive the app, as JSON.
 pub fn save_cookies() -> String {
     let all = dexvm_bridge::engine::dispatch("cookies", &json!({ "detailed": true })).unwrap_or_default();

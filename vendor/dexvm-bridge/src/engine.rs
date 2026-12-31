@@ -992,6 +992,12 @@ fn op_cookies(req: &Value) -> R<Value> {
     if let Some(import) = req.get("import") {
         crate::cookies::import(import);
     }
+    // What a site answered to a request that the host made itself: "store" is a list of [address, Set-Cookie].
+    for pair in req.get("store").and_then(|v| v.as_array()).into_iter().flatten() {
+        if let (Some(url), Some(line)) = (pair[0].as_str(), pair[1].as_str()) {
+            crate::cookies::store_set_cookie(url, line);
+        }
+    }
     if let Some(url) = req.get("get").and_then(|v| v.as_str()) {
         return Ok(json!({ "cookie": crate::cookies::cookie_header(url) }));
     }
