@@ -20,7 +20,7 @@ press left
 press down
 wait screen settings
 press right
-repeat 50 press down
+repeat 60 press down
 repeat 4 press up
 press A
 wait question: Delete the cookies of all sites

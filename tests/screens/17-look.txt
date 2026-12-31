@@ -3,7 +3,7 @@ wait screen library: 1
 repeat 5 press down
 wait screen settings
 press right
-repeat 50 press down
+repeat 60 press down
 repeat 10 press up
 sleep 500
 press A
