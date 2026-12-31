@@ -1,7 +1,7 @@
 //! What the library's manga are at tracking services, and what those don't know yet.
 
 use crate::{Library, Result};
-use rusqlite::{params, OptionalExtension, Row};
+use rusqlite::{params, Connection, OptionalExtension, Row};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Pending {
@@ -57,13 +57,36 @@ fn track(r: &Row) -> Result<Track> {
     })
 }
 
+pub(crate) fn track_of(db: &Connection, manga: i64, service: i64) -> Result<Option<Track>> {
+    db.prepare_cached(&format!("{TRACK} WHERE manga_id = ?1 AND service = ?2"))?.query_row([manga, service], track).optional()
+}
+
+pub(crate) fn save(db: &Connection, t: &Track) -> Result<()> {
+    db
+        .prepare_cached(
+            "INSERT INTO manga_track (manga_id, service, remote_id, remote_entry, remote_title, remote_url, remote_total, user_status,
+                user_read, user_score, user_started_at, user_finished_at, state_pending, remote_private)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
+             ON CONFLICT (manga_id, service) DO UPDATE SET remote_id = excluded.remote_id, remote_entry = excluded.remote_entry,
+                remote_title = excluded.remote_title, remote_url = excluded.remote_url, remote_total = excluded.remote_total,
+                user_status = excluded.user_status, user_read = excluded.user_read, user_score = excluded.user_score,
+                user_started_at = excluded.user_started_at, user_finished_at = excluded.user_finished_at,
+                state_pending = excluded.state_pending, remote_private = excluded.remote_private",
+        )?
+        .execute(params![
+            t.manga, t.service, t.remote, t.entry, t.title, t.url, t.total, t.status, t.read, t.score, t.started_at, t.finished_at,
+            t.pending as i64, t.private
+        ])
+        .map(drop)
+}
+
 impl Library {
     pub fn tracks(&self, manga: i64) -> Result<Vec<Track>> {
         self.db.prepare_cached(&format!("{TRACK} WHERE manga_id = ?1 ORDER BY service"))?.query_map([manga], track)?.collect()
     }
 
     pub fn track(&self, manga: i64, service: i64) -> Result<Option<Track>> {
-        self.db.prepare_cached(&format!("{TRACK} WHERE manga_id = ?1 AND service = ?2"))?.query_row([manga, service], track).optional()
+        track_of(&self.db, manga, service)
     }
 
     /// What a service wasn't told yet, the oldest link first.
@@ -73,22 +96,7 @@ impl Library {
 
     /// Links a manga, or changes its link. One for each service.
     pub fn save_track(&self, t: &Track) -> Result<()> {
-        self.db
-            .prepare_cached(
-                "INSERT INTO manga_track (manga_id, service, remote_id, remote_entry, remote_title, remote_url, remote_total, user_status,
-                    user_read, user_score, user_started_at, user_finished_at, state_pending, remote_private)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
-                 ON CONFLICT (manga_id, service) DO UPDATE SET remote_id = excluded.remote_id, remote_entry = excluded.remote_entry,
-                    remote_title = excluded.remote_title, remote_url = excluded.remote_url, remote_total = excluded.remote_total,
-                    user_status = excluded.user_status, user_read = excluded.user_read, user_score = excluded.user_score,
-                    user_started_at = excluded.user_started_at, user_finished_at = excluded.user_finished_at,
-                    state_pending = excluded.state_pending, remote_private = excluded.remote_private",
-            )?
-            .execute(params![
-                t.manga, t.service, t.remote, t.entry, t.title, t.url, t.total, t.status, t.read, t.score, t.started_at, t.finished_at,
-                t.pending as i64, t.private
-            ])
-            .map(drop)
+        save(&self.db, t)
     }
 
     pub fn remove_track(&self, manga: i64, service: i64) -> Result<()> {

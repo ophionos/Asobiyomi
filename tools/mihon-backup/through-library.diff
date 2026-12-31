@@ -2,7 +2,7 @@
 <         2
 ---
 >         1
-175,205d174
+207,237d206
 <     "url": "/manga/two",
 <     "title": "Second",
 <     "artist": null,
@@ -34,17 +34,17 @@
 < Manga(id=-1, source=2, lastUpdate=null, nextUpdate=null, fetchInterval=0, favoriteAt=null, viewerFlags=0, chapterFlags=0, coverLastModified=null, url=/manga/two, title=Second, artist=null, author=null, description=null, genre=[], status=0, thumbnailUrl=null, updateStrategy=ONLY_FETCH_ONCE, initialized=false, notes=, memo={})
 < {
 <     "source": 2,
-272c241
+304c273
 <             "id": 4,
 ---
 >             "id": 1,
-277,278c246,247
+309,310c278,279
 <             "order": 2,
 <             "id": 9,
 ---
 >             "order": 1,
 >             "id": 2,
-289,305c258
+321,337c290
 <             "sourceId": 2
 <         }
 <     ],
@@ -64,7 +64,7 @@
 <             }
 ---
 >             "sourceId": 0
-308,343c261,262
+340,375c293,294
 <             "key": "float",
 <             "value": {
 <                 "type": "eu.kanade.tachiyomi.data.backup.models.FloatPreferenceValue",
@@ -104,5 +104,5 @@
 ---
 >             "name": "",
 >             "sourceId": 2
-345a265
+377a297
 >     "backupPreferences": [],

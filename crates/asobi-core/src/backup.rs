@@ -5,6 +5,7 @@
 
 use crate::limits::BACKUP_PART;
 use crate::proto::{Message, Write as _};
+use crate::tracking::KNOWN_SERVICES;
 use crate::Fail;
 use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
@@ -14,6 +15,8 @@ use std::io::{BufRead, BufReader, Read, Write};
 const BROKEN: &str = "not_a_backup";
 /// From before 2022, as JSON. Mihon doesn't read them either.
 const TOO_OLD: &str = "old_backup";
+/// The field of a manga with its links.
+const LINK: u64 = 18;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Manga {
@@ -37,8 +40,27 @@ pub struct Manga {
     pub categories: Vec<i64>,
     pub chapters: Vec<Chapter>,
     pub history: Vec<History>,
-    /// What we don't know or don't keep, to be written back: tracking, notes, left out groups, and what newer versions add.
+    /// Only those at services that we know.
+    pub links: Vec<Link>,
+    /// What we don't know or don't keep, to be written back: links at other services, notes, left out groups, and what newer versions add.
     pub rest: Vec<u8>,
+}
+
+/// A manga in the user's list at a tracking service. `status` and `score` are the service's own in Mihon (`tracking/mod.rs`).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Link {
+    pub service: i64,
+    pub entry: i64,
+    pub id: i64,
+    pub url: String,
+    pub title: String,
+    pub read: f64,
+    pub total: i64,
+    pub score: f64,
+    pub status: i64,
+    pub started_at: i64,
+    pub finished_at: i64,
+    pub private: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -224,8 +246,60 @@ impl<R: Read> Reader<R> {
     }
 }
 
+/// What this field of a manga says, unless we don't know the service.
+fn link(bytes: &[u8]) -> Option<Link> {
+    let l = Message::read(bytes)?;
+    // By way of text, as for a chapter's number.
+    let float = |number| l.float(number).filter(|n| n.is_finite()).map_or(0.0, |n| n.to_string().parse().unwrap_or(0.0));
+    let link = Link {
+        service: l.number(1),
+        entry: l.number(2),
+        // The first is the old place for it.
+        id: l.number_if_there(3).filter(|id| *id != 0).unwrap_or_else(|| l.number(100)),
+        url: l.text(4),
+        title: l.text(5),
+        read: float(6),
+        total: l.number(7),
+        score: float(8),
+        status: l.number(9),
+        started_at: l.number(10),
+        finished_at: l.number(11),
+        private: l.number(12) != 0,
+    };
+    (KNOWN_SERVICES.contains(&link.service) && link.id != 0).then_some(link)
+}
+
+/// `rest` of a manga without links at these services. Before we knew any, all links were in there.
+pub(crate) fn without_links(rest: &[u8], services: &[i64]) -> Vec<u8> {
+    let Some(m) = Message::read(rest).filter(|_| !services.is_empty()) else { return rest.to_vec() };
+    let mut kept = m.without(&[LINK]);
+    let others = m.bytes(LINK).filter(|b| !link(b).is_some_and(|l| services.contains(&l.service)));
+    others.for_each(|b| kept.put_bytes(LINK, b));
+    kept
+}
+
+fn link_bytes(l: &Link) -> Vec<u8> {
+    let mut out = Vec::new();
+    // Mihon refuses a file without these two.
+    out.put_number(1, l.service);
+    out.put_number(2, l.entry);
+    put_some_text(&mut out, 4, &l.url);
+    put_some_text(&mut out, 5, &l.title);
+    out.put_float(6, l.read as f32);
+    put_some_number(&mut out, 7, l.total);
+    out.put_float(8, l.score as f32);
+    put_some_number(&mut out, 9, l.status);
+    put_some_number(&mut out, 10, l.started_at);
+    put_some_number(&mut out, 11, l.finished_at);
+    put_some_number(&mut out, 12, l.private.into());
+    out.put_number(100, l.id);
+    out
+}
+
 fn manga(bytes: &[u8]) -> Option<Manga> {
     let m = Message::read(bytes)?;
+    let mut rest = m.without(&[1, 2, 3, 4, 5, 6, 7, 8, 9, 13, 14, 16, 17, LINK, 100, 101, 103, 104, 105, 111, 112]);
+    m.bytes(LINK).filter(|b| link(b).is_none()).for_each(|b| rest.put_bytes(LINK, b));
     let int = |number| m.number(number) as i32 as i64;
     // Libraries from before "added" was kept have only this, in seconds.
     let changed = m.number(107).saturating_mul(1000);
@@ -250,7 +324,8 @@ fn manga(bytes: &[u8]) -> Option<Manga> {
         categories: m.numbers(17),
         chapters: m.bytes(16).map(chapter).collect::<Option<_>>()?,
         history: m.bytes(104).map(history).collect::<Option<_>>()?,
-        rest: m.without(&[1, 2, 3, 4, 5, 6, 7, 8, 9, 13, 14, 16, 17, 100, 101, 103, 104, 105, 111, 112]),
+        links: m.bytes(LINK).filter_map(link).collect(),
+        rest,
     })
 }
 
@@ -403,6 +478,7 @@ fn manga_bytes(m: &Manga) -> Vec<u8> {
         out.put_bytes(16, &chapter_bytes(c));
     }
     m.categories.iter().for_each(|c| out.put_number(17, *c));
+    m.links.iter().for_each(|l| out.put_bytes(LINK, &link_bytes(l)));
     out.put_number(100, m.favorite_at.is_some().into());
     put_some_number(&mut out, 101, m.chapter_flags);
     out.put_number(103, m.reader_flags);
@@ -515,4 +591,26 @@ fn setting_bytes(value: &Setting) -> Vec<u8> {
     out.put_bytes(1, format!("{KINDS}{kind}PreferenceValue").as_bytes());
     out.put_bytes(2, &inner);
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn links_among_what_was_kept() {
+        let mut rest = Vec::new();
+        for service in [1, 2, 3] {
+            let mut one = Vec::new();
+            one.put_number(1, service);
+            // The old place for the manga's number.
+            one.put_number(3, 50 + service);
+            rest.put_bytes(LINK, &one);
+        }
+        rest.put_bytes(110, b"A note");
+        let ids = |rest: &[u8]| Message::read(rest).unwrap().bytes(LINK).map(|b| Message::read(b).unwrap().number(1)).collect::<Vec<_>>();
+        assert_eq!(manga(&[&b"\x08\x01"[..], &rest].concat()).unwrap().links.iter().map(|l| l.id).collect::<Vec<_>>(), [51, 52]);
+        assert_eq!((ids(&without_links(&rest, &[2])), ids(&without_links(&rest, &[]))), (vec![1, 3], vec![1, 2, 3]));
+        assert_eq!(Message::read(&without_links(&rest, &[1, 2])).unwrap().text(110), "A note");
+    }
 }

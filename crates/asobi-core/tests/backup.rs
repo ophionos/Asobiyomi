@@ -45,6 +45,9 @@ fn reads_what_mihon_wrote() {
     assert_eq!((m.initialized, m.fetch_once, m.memo.as_deref()), (true, false, Some(r#"{"key":"value"}"#)));
     assert_eq!(m.categories, [0, 2]);
     assert!(m.rest.windows(6).any(|w| w == b"A note"), "notes are kept");
+    assert_eq!(m.links.iter().map(|l| (l.service, l.id, l.read, l.score, l.status, l.private)).collect::<Vec<_>>(),
+        [(1, 5, 0.0, 8.0, 6, true), (2, 77, 10.1, 85.0, 1, false)]);
+    assert!(m.rest.windows(9).any(|w| w == b"Elsewhere"), "a link at a service that we don't know is kept");
 
     let c = &m.chapters[0];
     assert_eq!((c.url.as_str(), c.scanlators.as_str(), c.read, c.bookmark), ("/c/10.1", "Group A, Group B", true, false));
