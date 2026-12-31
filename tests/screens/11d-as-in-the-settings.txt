@@ -79,7 +79,7 @@ press -
 wait menu: More
 sleep 500
 picture menu
-repeat 4 press down
+repeat 5 press down
 press A
 wait menu: Use this order and filter for
 sleep 500

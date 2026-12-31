@@ -567,8 +567,8 @@ void MangaScreen::menu()
             { flags & ASCENDING ? "manga/newest_first"_i18n : "manga/oldest_first"_i18n, [this] { turnOrder(); } },
             { "manga/sort"_i18n, sort },
             { "manga/show"_i18n, show },
-            { "manga/for_all"_i18n, [this] { forAll(); } },
-            { "downloads/menu"_i18n, [this] { downloadMenu(); } } });
+            { "downloads/menu"_i18n, [this] { downloadMenu(); } },
+            { "manga/for_all"_i18n, [this] { forAll(); } } });
 }
 
 // The order and filter of this manga's chapters for others too.
