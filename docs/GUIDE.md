@@ -49,6 +49,15 @@ More is under **−**: go to a page, show two pages side by side, cut off empty 
 **− > View** in the library, or in a source: a compact grid with the title on the cover, a comfortable grid with the title below it, or a
 list. The library has its own choice, and all sources share another. Both stay after a restart.
 
+## Finding something in the library
+
+- **Y** sorts: by title, by what was added or read last, by unread chapters or all of them, by the latest chapter, by when the app last found a
+  new one, or at random. Choosing "Random" again gives another order.
+- **− > Filter**: A goes from "Any" to "Include" and "Exclude". "Completed: Exclude" shows what is still running.
+- **X** searches titles, authors and genres. If nothing fits, it offers to search all sources.
+- **− > Marks on covers** can show how many chapters are downloaded, and the language of the source ("Multi": several).
+- **− > Open a random manga** picks one of those on the screen.
+
 ## New chapters
 
 **Updates > X** asks the sources of all manga in your library. What they found is in the same list, newest first. A setting does this at each

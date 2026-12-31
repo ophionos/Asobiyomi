@@ -18,6 +18,9 @@ class BrowseTab : public Tab
     Switcher* place;
 };
 
+// Asks for `text` in every source whose language is shown.
+void searchEverywhere(core::Requests& requests, const std::string& text);
+
 // Several results of each source, under its name.
 class SearchAllScreen : public Screen
 {

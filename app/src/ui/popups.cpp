@@ -30,11 +30,37 @@ void menu(const std::string& title, std::vector<Choice> choices, int selected)
     choose(title, labels, selected, [choices](int which) { choices[which].run(); });
 }
 
-// A list of switches in a screen of its own.
+static brls::View* cellFor(const std::string& label, std::vector<bool>& on, size_t i)
+{
+    auto* cell = new brls::BooleanCell();
+    cell->init(label, on[i], [&on, i](bool value) { on[i] = value; });
+    return cell;
+}
+
+static brls::View* cellFor(const std::string& label, std::vector<int>& states, size_t i)
+{
+    auto* cell = new brls::DetailCell();
+    cell->setText(label);
+    const auto show = [cell, &states, i] {
+        const int state = states[i];
+        cell->setDetailText(state == 1 ? "filters/with"_i18n : state == 2 ? "filters/without"_i18n : "filters/any"_i18n);
+        cell->setDetailTextColor(brls::Application::getTheme()[state ? "brls/list/listItem_value_color" : "asobi/faint"]);
+    };
+    show();
+    cell->registerClickAction([&states, i, show](brls::View*) {
+        states[i] = (states[i] + 1) % 3;
+        show();
+        return true;
+    });
+    return cell;
+}
+
+// A list of switches in a screen of its own. `Values`: what can be chosen for each, see `cellFor`.
+template <class Values>
 class ManyScreen : public brls::Activity
 {
   public:
-    ManyScreen(std::string title, std::vector<std::string> values, std::vector<bool> on, std::function<void(std::vector<bool>)> chosen)
+    ManyScreen(std::string title, std::vector<std::string> values, Values on, std::function<void(Values)> chosen)
         : title(std::move(title))
         , values(std::move(values))
         , on(std::move(on))
@@ -47,11 +73,7 @@ class ManyScreen : public brls::Activity
         auto* box = new brls::Box(brls::Axis::COLUMN);
         box->setPadding(20, 60, 30, 60);
         for (size_t i = 0; i < values.size(); i++)
-        {
-            auto* cell = new brls::BooleanCell();
-            cell->init(values[i], on[i], [this, i](bool value) { on[i] = value; });
-            box->addView(cell);
-        }
+            box->addView(cellFor(values[i], on, i));
         auto* scroll = new brls::ScrollingFrame();
         scroll->setScrollingBehavior(brls::ScrollingBehavior::CENTERED);
         scroll->setContentView(box);
@@ -73,15 +95,22 @@ class ManyScreen : public brls::Activity
   private:
     std::string title;
     std::vector<std::string> values;
-    std::vector<bool> on;
-    std::function<void(std::vector<bool>)> chosen;
+    Values on;
+    std::function<void(Values)> chosen;
 };
 
 void chooseMany(const std::string& title, const std::vector<std::string>& values, std::vector<bool> on,
     std::function<void(std::vector<bool>)> chosen)
 {
     core::log("choices: " + title);
-    brls::Application::pushActivity(new ManyScreen(title, values, std::move(on), std::move(chosen)));
+    brls::Application::pushActivity(new ManyScreen<std::vector<bool>>(title, values, std::move(on), std::move(chosen)));
+}
+
+void chooseStates(const std::string& title, const std::vector<std::string>& values, std::vector<int> states,
+    std::function<void(std::vector<int>)> chosen)
+{
+    core::log("choices: " + title);
+    brls::Application::pushActivity(new ManyScreen<std::vector<int>>(title, values, std::move(states), std::move(chosen)));
 }
 
 void ask(const std::string& question, const std::string& yes, std::function<void()> run)

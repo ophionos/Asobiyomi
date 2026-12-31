@@ -1,0 +1,105 @@
+# after 02-reading: orders, filters that include and exclude, marks on covers, a random manga, and from an empty search to the sources.
+# library 20
+wait screen library: 21
+press right
+sleep 500
+# Not completed: a second press on A excludes.
+press -
+wait menu: More
+sleep 400
+picture menu
+press down
+press A
+wait choices: Filter
+sleep 500
+repeat 4 press down
+press A
+press A
+sleep 300
+picture not-completed
+press B
+wait screen library: 16
+sleep 1000
+picture filtered
+# And only those that were begun.
+press -
+wait menu: More
+sleep 400
+press down
+press A
+wait choices: Filter
+sleep 500
+repeat 2 press down
+press A
+press B
+wait screen library: 1,
+# Both open again.
+press -
+wait menu: More
+sleep 400
+press down
+press A
+wait choices: Filter
+sleep 500
+repeat 2 press down
+press A
+press A
+repeat 2 press down
+press A
+press B
+wait screen library: 21
+sleep 500
+press -
+wait menu: More
+sleep 400
+repeat 4 press down
+press A
+wait choices: Marks
+sleep 500
+press A
+press down
+press A
+press B
+wait screen library: 21
+sleep 1000
+picture marks
+press Y
+wait menu: Sort
+sleep 400
+repeat 4 press down
+picture orders
+press A
+wait screen library: 21
+press Y
+wait menu: Sort
+sleep 400
+repeat 3 press down
+press A
+wait screen library: 21
+sleep 1000
+picture random
+press -
+wait menu: More
+sleep 400
+repeat 5 press down
+press A
+wait screen manga
+sleep 500
+press B
+wait screen library: 21
+sleep 500
+type nobody has this
+press X
+wait screen library: 0
+sleep 500
+picture nothing
+press A
+wait screen search
+sleep 1000
+picture all-sources
+press B
+sleep 800
+press down
+press A
+wait screen library: 21
+quit
