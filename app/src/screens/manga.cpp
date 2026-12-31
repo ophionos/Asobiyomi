@@ -4,9 +4,11 @@
 
 #include "../images.hpp"
 #include "../settings.hpp"
+#include "../ui/keeping.hpp"
 #include "downloads.hpp"
 #include "ui/TextFit.hpp"
 #include "reader.hpp"
+#include "source.hpp"
 
 using namespace brls::literals;
 
@@ -37,6 +39,17 @@ static brls::Label* text(float size, float top)
 static std::string fitted(brls::Label* label, const std::string& text, int lines, float width = BESIDE)
 {
     return snx::ui::fitLines(text, width, label->getFont(), label->getFontSize(), 1.35f, lines).text;
+}
+
+// A text that searches the source when it is chosen.
+static void searches(brls::Label* label, std::function<void()> run)
+{
+    label->setFocusable(true);
+    label->registerAction("manga/search_source"_i18n, brls::BUTTON_A, [run](brls::View*) {
+        run();
+        return true;
+    }, false, false, brls::SOUND_CLICK);
+    label->addGestureRecognizer(new brls::TapGestureRecognizer(label));
 }
 
 static brls::Button* wide(std::function<void()> run)
@@ -87,6 +100,9 @@ brls::View* MangaScreen::content()
     left->addView(genres = text(18, 16));
     left->addView(about = text(18, 10));
     genres->setTextColor(faint);
+    genres->setMinHeight(72); // for a finger
+    searches(people, [this] { choosePerson(); });
+    searches(genres, [this] { chooseGenre(); });
     // Focus on the text scrolls to it.
     about->setFocusable(true);
     left->setDefaultFocusedIndex(1);
@@ -268,6 +284,7 @@ void MangaScreen::show(const Json& event)
     const std::string source = manga["source_name"];
     facts->setText(known.empty() ? source : brls::getStr("manga/facts", known, source));
     genres->setText(joined(manga["genres"], ", "));
+    genres->setVisibility(manga["genres"].empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
     about->setText(fitted(about, manga["description"], 1000, TEXT));
 
     const bool favorite = manga["favorite"];
@@ -378,23 +395,46 @@ void MangaScreen::read()
 
 void MangaScreen::favorite()
 {
+    if (manga.is_object())
+        keeping::turn(requests, id, manga, [this](bool) { load(false); });
+}
+
+// The source's own list of what fits: a genre, or someone's name.
+void MangaScreen::searchSource(const std::string& text, bool genre)
+{
+    requests.send({ { "request", "sources" } }, [this, text, genre](const Json& event) {
+        if (failed(event))
+            return complain(event);
+        for (const Json& source : event["sources"])
+            if (source["id"] == manga["source"])
+                return Screen::open(new SourceScreen(source, text, genre));
+        popups::message("errors/not_installed"_i18n);
+    });
+}
+
+void MangaScreen::choosePerson()
+{
     if (!manga.is_object())
         return;
-    const bool on     = !manga["favorite"].get<bool>();
-    const auto change = [this, on] {
-        requests.send({ { "request", "favorite" }, { "manga", id }, { "on", on } }, [this, on](const Json& event) {
-            if (failed(event))
-                return complain(event);
-            popups::message(on ? "manga/kept"_i18n : "manga/dropped"_i18n);
-            load(false);
-        });
-    };
-    if (on && !manga["others"].empty())
-        popups::ask(brls::getStr("manga/known_question", joined(manga["others"], ", ")), "manga/keep"_i18n, change);
-    else if (on)
-        change();
-    else
-        popups::ask("manga/drop_question"_i18n, "manga/drop"_i18n, change);
+    std::vector<popups::Choice> choices;
+    for (const char* who : { "author", "artist" })
+        if (const std::string name = manga[who]; !name.empty() && (choices.empty() || choices[0].label != name))
+            choices.push_back({ name, [this, name] { searchSource(name, false); } });
+    if (choices.size() == 1)
+        choices[0].run();
+    else if (!choices.empty())
+        popups::menu("manga/search_people"_i18n, choices);
+}
+
+void MangaScreen::chooseGenre()
+{
+    if (!manga.is_object())
+        return;
+    std::vector<popups::Choice> choices;
+    for (const std::string name : manga["genres"])
+        choices.push_back({ name, [this, name] { searchSource(name, true); } });
+    if (!choices.empty())
+        popups::menu("manga/search_genre"_i18n, choices);
 }
 
 void MangaScreen::mark(const std::vector<int64_t>& chapters, bool on)
