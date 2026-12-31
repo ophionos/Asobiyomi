@@ -3,6 +3,8 @@
 #include <chrono>
 #include <ctime>
 
+#include "Languages.hpp"
+
 using namespace brls::literals;
 
 namespace words
@@ -15,27 +17,9 @@ std::string find(const std::string& key)
     return label == key ? "" : label;
 }
 
-// Which form an amount takes in the language on screen, by Unicode's plural rules. Languages that aren't here use "one" for 1.
-static std::string form(long long n)
-{
-    const std::string language = brls::Application::getLocale().substr(0, 2);
-    const long long ten = n % 10, hundred = n % 100;
-    if (language == "ja" || language == "zh" || language == "ko")
-        return "other";
-    if (language == "fr")
-        return n <= 1 ? "one" : "other";
-    if (language == "ru")
-    {
-        if (ten == 1 && hundred != 11)
-            return "one";
-        return ten >= 2 && ten <= 4 && (hundred < 12 || hundred > 14) ? "few" : "many";
-    }
-    return n == 1 ? "one" : "other";
-}
-
 std::string amount(const std::string& key, long long count)
 {
-    std::string name = key + "/" + form(count);
+    std::string name = key + "/" + text::pluralForm(brls::Application::getLocale(), count);
     if (find(name).empty())
         name = key + "/other";
     return brls::getStr(name, count);
@@ -111,7 +95,7 @@ std::string size(uint64_t bytes)
     if (megabytes < 1000)
         return brls::getStr("dates/megabytes", megabytes);
     const uint64_t tenths = (megabytes + 50) / 100;
-    return brls::getStr("dates/gigabytes", tenths % 10 == 0 ? std::to_string(tenths / 10) : fmt::format("{:.1f}", tenths / 10.0));
+    return brls::getStr("dates/gigabytes", tenths % 10 == 0 ? std::to_string(tenths / 10) : std::to_string(tenths / 10) + "dates/decimal"_i18n + std::to_string(tenths % 10));
 }
 
 std::string language(const std::string& code)

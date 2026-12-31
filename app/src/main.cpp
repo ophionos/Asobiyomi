@@ -19,6 +19,7 @@ extern "C" void asobi_give_up(const char* why); // switch/crash.c
 #include "ui/button_bar.hpp"
 #include "ui/leaving.hpp"
 #include "ui/picture.hpp"
+#include "language.hpp"
 #include "settings.hpp"
 
 using namespace brls::literals;
@@ -161,6 +162,7 @@ int main(int, char**)
             core::log("borealis: " + text);
     });
 
+    language::choose(dataFolder());
     if (!brls::Application::init())
     {
         core::log("FAILED borealis could not start");
