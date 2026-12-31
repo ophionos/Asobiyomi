@@ -1,4 +1,4 @@
-# after 01-first-steps: a library of version 0.1 is brought up to date, with everything in it.
+# after 13-no-extension: a library of version 0.1 is brought up to date, with everything in it.
 # from 0.1
 wait screen library: 30
 sleep 1500

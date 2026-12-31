@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Puts a library as version 0.1 left it into the app's folder: 30 manga with 20 chapters each, half of them read.
 Usage: tools/make-old-library.py folder"""
+import json
 import pathlib
 import sqlite3
 import sys
@@ -8,6 +9,12 @@ import sys
 folder = pathlib.Path(sys.argv[1])
 for old in folder.glob("library.db*"):
     old.unlink()
+# 0.1 had no filters. One that another script left on would hide all of these.
+settings = folder / "settings.json"
+if settings.exists():
+    known = json.loads(settings.read_text())
+    known.get("values", {}).pop("library_only", None)
+    settings.write_text(json.dumps(known))
 db = sqlite3.connect(folder / "library.db")
 db.execute("PRAGMA journal_mode=WAL")
 db.executescript((pathlib.Path(__file__).parent.parent / "crates/asobi-db/src/v1.sql").read_text())
