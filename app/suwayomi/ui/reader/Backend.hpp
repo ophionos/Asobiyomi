@@ -17,6 +17,7 @@ struct Chapter {
     bool read = false;
     int lastPage = 0;  // where it was left
     bool missing = false;  // neither on the card nor to be had now
+    int skipped = 0;       // so many chapters are missing right before it
 };
 
 struct ChapterPages {
