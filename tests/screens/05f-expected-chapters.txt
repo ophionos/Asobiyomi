@@ -1,0 +1,24 @@
+# after 04-every-source: when the next chapters are expected, and a manga from that list.
+# weekly
+wait screen library: 4
+press down
+wait screen new chapters: 0
+press right
+press -
+wait menu
+sleep 500
+picture menu
+repeat 9 press down
+press A
+wait screen upcoming: 3
+sleep 1500
+picture list
+press down
+press A
+wait screen manga
+sleep 1000
+picture manga
+press B
+sleep 500
+picture back-in-the-list
+quit
