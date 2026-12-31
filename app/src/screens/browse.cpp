@@ -126,6 +126,19 @@ void BrowseTab::searchAll()
     });
 }
 
+void searchEverywhere(core::Requests& requests, const std::string& text)
+{
+    requests.send({ { "request", "sources" } }, [text](const Json& event) {
+        if (failed(event))
+            return complain(event);
+        Json shown = Json::array();
+        for (const Json& source : event["sources"])
+            if (settings::showsLanguage(source["language"]))
+                shown.push_back(source);
+        shown.empty() ? popups::message("browse/empty"_i18n) : Screen::open(new SearchAllScreen(text, shown));
+    });
+}
+
 SearchAllScreen::SearchAllScreen(const std::string& query, const Json& sources)
     : Screen(brls::getStr("browse/results", query))
     , query(query)
