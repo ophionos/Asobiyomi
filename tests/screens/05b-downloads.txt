@@ -111,9 +111,23 @@ wait screen library: 1
 sleep 500
 picture filtered
 press -
+wait menu: More
+sleep 400
+repeat 4 press down
+press A
+wait choices: Marks
+sleep 500
+press A
+press B
+wait screen library: 1
+sleep 500
+picture mark
+press -
 press down
 press A
 sleep 500
+# From "only these" over "not these" to both.
+press A
 press A
 press B
 wait screen library: 1

@@ -269,6 +269,9 @@ fn five_thousand_manga() {
     if !cfg!(debug_assertions) {
         assert!(took.as_millis() < 50, "{took:?}");
     }
+    let started = Instant::now();
+    assert_eq!(l.latest_chapters().unwrap().len(), 5000);
+    println!("the latest chapter of each: {:?}", started.elapsed());
     let all: Vec<i64> = all.iter().map(|e| e.manga.id).collect();
     for i in 0..20 {
         let c = l.add_category(&format!("{i}"), 0).unwrap();
@@ -314,9 +317,9 @@ fn downloads_and_their_queue() {
     assert_eq!((there.len(), there[0].file.as_str()), (1, "a/b.cbz"));
     assert_eq!(l.chapter(there[0].chapter).unwrap().unwrap().info.url, "/new");
     l.set_favorite(manga, true).unwrap();
-    assert!(l.library().unwrap()[0].downloaded);
+    assert_eq!(l.library().unwrap()[0].downloaded, 1);
     l.forget_downloads(&[there[0].chapter]).unwrap();
-    assert!(l.downloads(None).unwrap().is_empty() && !l.library().unwrap()[0].downloaded);
+    assert!(l.downloads(None).unwrap().is_empty() && l.library().unwrap()[0].downloaded == 0);
 }
 
 #[test]

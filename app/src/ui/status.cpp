@@ -33,20 +33,25 @@ StatusView::StatusView()
     text->setMarginTop(14);
     text->setHorizontalAlign(brls::HorizontalAlign::CENTER);
     addView(text);
-    button = new brls::Button();
-    button->setStyle(&brls::BUTTONSTYLE_PRIMARY);
-    button->setMarginTop(28);
-    button->setMinWidth(280);
-    button->setHeight(72);
-    button->setFontSize(22);
-    button->registerClickAction([this](brls::View*) {
-        // A copy: it may show something else here at once.
-        const auto action = run;
-        if (action)
-            action();
-        return true;
-    });
-    addView(button);
+    const auto add = [this](std::function<void()>& run, const brls::ButtonStyle* style, float top) {
+        auto* button = new brls::Button();
+        button->setStyle(style);
+        button->setMarginTop(top);
+        button->setMinWidth(280);
+        button->setHeight(72);
+        button->setFontSize(22);
+        button->registerClickAction([&run](brls::View*) {
+            // A copy: it may show something else here at once.
+            const auto action = run;
+            if (action)
+                action();
+            return true;
+        });
+        addView(button);
+        return button;
+    };
+    button = add(run, &brls::BUTTONSTYLE_PRIMARY, 28);
+    second = add(runSecond, &brls::BUTTONSTYLE_BORDERED, 14);
     show("", "", "", nullptr);
 }
 
@@ -57,6 +62,7 @@ void StatusView::show(const std::string& title, const std::string& text, const s
     this->text->setText(text);
     this->text->setVisibility(text.empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
     const bool had = isInside(brls::Application::getCurrentFocus(), this);
+    second->setVisibility(brls::Visibility::GONE);
     if (action.empty())
     {
         if (had)
@@ -87,6 +93,13 @@ void StatusView::error(const std::string& where, const core::Json& event, std::f
 void StatusView::message(const std::string& title, const std::string& text, const std::string& action, std::function<void()> run)
 {
     show(title, text, action, std::move(run));
+}
+
+void StatusView::also(const std::string& action, std::function<void()> run)
+{
+    runSecond = std::move(run);
+    second->setText(action);
+    second->setVisibility(brls::Visibility::VISIBLE);
 }
 
 brls::View* StatusView::getDefaultFocus()

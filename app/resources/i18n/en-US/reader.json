@@ -26,6 +26,10 @@
   "next": "Next: {}",
   "no_previous": "This is the first chapter.",
   "no_next": "There is no next chapter yet.",
+  "skipped": {
+    "one": "{} chapter is missing in between.",
+    "other": "{} chapters are missing in between."
+  },
   "missing": "This chapter is not downloaded, and there is no internet connection.",
   "page_too_large": "The image is too large.",
   "page_unknown": "This image format is not supported.",

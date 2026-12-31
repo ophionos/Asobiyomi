@@ -16,6 +16,8 @@ class StatusView : public brls::Box
     void error(const std::string& where, const core::Json& event, std::function<void()> retry);
     // With a button if `action` has a label.
     void message(const std::string& title, const std::string& text, const std::string& action = "", std::function<void()> run = nullptr);
+    // A second button below that one, until this shows something else.
+    void also(const std::string& action, std::function<void()> run);
     brls::View* getDefaultFocus() override;
 
     // What gets the focus while this is hidden.
@@ -27,7 +29,8 @@ class StatusView : public brls::Box
     brls::Label* title;
     brls::Label* text;
     brls::Button* button;
-    std::function<void()> run;
+    brls::Button* second;
+    std::function<void()> run, runSecond;
 };
 
 // A place for a status or the content, one at a time. The focus moves along when it was in here.

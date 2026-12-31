@@ -5,7 +5,7 @@ B always goes back, + asks whether to close the app, - opens the screen's menu. 
 
 | Screen | Shows | Main actions |
 |---|---|---|
-| Library | Covers in a grid, unread count | A open, X search, Y sort, − update, filter, downloads |
+| Library | Covers in a grid, unread count | A open, X search, Y sort, − update, filter, downloads, marks on covers, a random one |
 | Updates | New chapters, grouped by day | A read, X look for more, Y the manga, − filter, what failed |
 | History | Last read first, grouped by day | A continue, X search, Y the manga, − remove a chapter or a manga |
 | Browse | Installed sources, by language | A open, X search all, Y pin |
@@ -24,7 +24,11 @@ update. Looking at the list means 1.5 seconds: walking past it with the controll
 they come from what the last check found.
 
 The library and the lists of a source show manga as a compact grid, a comfortable grid or a list (− > View, D49).
+A filter of the library is open, wanted or unwanted, and a line above the covers says what is on. The marks for downloads and language are off at first.
 In the library, the list also names the chapter that was read last. Titles are sorted with their numbers by value: 2 comes before 10.
+
+Where a source left chapters out, the manga's list has a line that says how many, and so has the reader between two chapters. The
+list has none when it is sorted by date, or with the setting that hides them.
 
 Every screen has four states, and each needs a design: loading, empty (with what to do next), error (with Retry), and filled.
 
