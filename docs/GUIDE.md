@@ -36,6 +36,9 @@ While reading:
 | Y | Hold the console sideways | The same |
 | Touch | Sides turn, the middle opens the menu, two fingers zoom | Drag, or tap at the top or bottom; two fingers zoom |
 
+In the menu, L and R go to the chapter before or after, left and right move the slider to another page, X sets a bookmark, and **−** opens the
+reading settings. A finger can do all of it too.
+
 The app picks pages or a strip by the shape of the pages. The reading settings change it for one manga, or for all of them in
 **Settings**.
 

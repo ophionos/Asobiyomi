@@ -12,7 +12,6 @@ wait reader:
 sleep 1500
 # 02-reading left this manga as a strip. Back to pages.
 press -
-press down
 press A
 sleep 500
 press up
@@ -24,7 +23,6 @@ sleep 1000
 picture after-500-turns
 # A strip again: in the emulator all scripts share their data, and later ones expect it.
 press -
-press down
 press A
 sleep 500
 press down
