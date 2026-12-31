@@ -57,6 +57,7 @@
   "update_at_start": "Check for new chapters when the app starts",
   "hide_missing": "Hide the notes about missing chapters in chapter lists",
   "update_finished": "Also check completed manga",
+  "category_numbers": "Show the number of manga in each category",
   "downloads_megabytes": "Space limit for downloads",
   "downloads_ahead": "Download ahead while reading",
   "downloads_new": "Download new chapters",

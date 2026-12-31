@@ -6,11 +6,14 @@
 
 #include "../incognito.hpp"
 #include "../settings.hpp"
+#include "../ui/categories.hpp"
+#include "categories.hpp"
 #include "diagnostics.hpp"
 #include "downloads.hpp"
 #include "main_screen.hpp"
 #include "source.hpp"
 #include "stores.hpp"
+#include "ui/TextFit.hpp"
 
 using namespace brls::literals;
 
@@ -143,6 +146,7 @@ static std::string megabytes(int count)
 void SettingsTab::refresh()
 {
     space();
+    sortCategories();
 }
 
 SettingsTab::SettingsTab()
@@ -190,6 +194,12 @@ SettingsTab::SettingsTab()
     box->addView(toggle("update_at_start", false));
     box->addView(toggle("update_finished", false));
     box->addView(toggle("hide_missing", false));
+    box->addView(categories = cell("categories/title"_i18n, "", [] { Screen::open(new CategoriesScreen()); }));
+    box->addView(forNew = cell("categories/for_new"_i18n, "", [this] { chooseForNew(); }));
+    box->addView(checked = cell("categories/checked"_i18n, "", [this] { chooseChecked(); }));
+    box->addView(numbers = toggle("category_numbers", false));
+    for (brls::View* row : { static_cast<brls::View*>(forNew), static_cast<brls::View*>(checked), numbers })
+        row->setVisibility(brls::Visibility::GONE);
 
     box->addView(heading("downloads/title"_i18n));
     box->addView(downloads = cell("downloads/there"_i18n, "", [] { Screen::open(new DownloadsScreen()); }));
@@ -223,6 +233,7 @@ SettingsTab::SettingsTab()
         box->addView(note("settings/note"_i18n));
     });
     space();
+    sortCategories();
     core::log("screen settings");
 }
 
@@ -235,5 +246,89 @@ void SettingsTab::space()
     requests.send({ { "request", "downloads" } }, [this](const Json& event) {
         if (!failed(event))
             downloads->setDetailText(words::size(event["bytes"]));
+    });
+}
+
+// Which categories an update of the library asks for (crates/asobi-core/src/categories.rs).
+static constexpr const char *ONLY = "update_only", *NOT = "update_not";
+
+// The numbers of the categories to choose from, as in the lists for the user: those in none come first.
+static std::vector<int64_t> numbersOf(const Json& all)
+{
+    std::vector<int64_t> ids = { categories::NONE };
+    for (const Json& category : all)
+        ids.push_back(category["id"]);
+    return ids;
+}
+
+static std::vector<std::string> namesOf(const Json& all)
+{
+    std::vector<std::string> names = { "categories/default"_i18n };
+    for (const Json& category : all)
+        names.push_back(category["name"]);
+    return names;
+}
+
+// For each of these: 0 asked if no other is chosen, 1 chosen, 2 left out.
+static std::vector<int> statesOf(const std::vector<int64_t>& ids)
+{
+    const Json only = settings::get(ONLY, Json::array()), without = settings::get(NOT, Json::array());
+    const auto has = [](const Json& list, int64_t id) { return std::find(list.begin(), list.end(), id) != list.end(); };
+    std::vector<int> states;
+    for (const int64_t id : ids)
+        states.push_back(has(without, id) ? 2 : has(only, id) ? 1 : 0);
+    return states;
+}
+
+void SettingsTab::sortCategories()
+{
+    requests.send({ { "request", "categories" } }, [this](const Json& event) {
+        if (failed(event))
+            return;
+        all = event["categories"];
+        categories->setDetailText(all.empty() ? "" : std::to_string(all.size()));
+        for (brls::View* row : { static_cast<brls::View*>(forNew), static_cast<brls::View*>(checked), numbers })
+            row->setVisibility(all.empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
+        const std::vector<int64_t> ids       = numbersOf(all);
+        const std::vector<std::string> names = namesOf(all);
+        const auto at                        = std::find(ids.begin(), ids.end(), settings::get(categories::FOR_NEW, categories::ASK).get<int64_t>());
+        // As much as fits beside the title.
+        const auto fitted = [](const std::string& text) { return snx::ui::fitLines(text, 400, brls::Application::getDefaultFont(), 20, 1, 1).text; };
+        forNew->setDetailText(at == ids.end() ? "categories/always_ask"_i18n : fitted(names[at - ids.begin()]));
+        const std::vector<int> states = statesOf(ids);
+        std::string only, without;
+        for (size_t i = 0; i < ids.size(); i++)
+            if (states[i])
+                (states[i] == 1 ? only : without) += ((states[i] == 1 ? only : without).empty() ? "" : ", ") + names[i];
+        checked->setDetailText(fitted(without.empty() ? only.empty() ? "categories/all"_i18n : only
+                : only.empty()                        ? brls::getStr("categories/all_but", without)
+                                                      : brls::getStr("categories/these_but", only, without)));
+    });
+}
+
+void SettingsTab::chooseForNew()
+{
+    std::vector<int64_t> ids       = numbersOf(all);
+    std::vector<std::string> names = namesOf(all);
+    ids.insert(ids.begin(), categories::ASK);
+    names.insert(names.begin(), "categories/always_ask"_i18n);
+    const auto at = std::find(ids.begin(), ids.end(), settings::get(categories::FOR_NEW, categories::ASK).get<int64_t>());
+    popups::choose("categories/for_new"_i18n, names, at == ids.end() ? 0 : static_cast<int>(at - ids.begin()), [this, ids](int which) {
+        settings::set(categories::FOR_NEW, ids[which]);
+        sortCategories();
+    });
+}
+
+void SettingsTab::chooseChecked()
+{
+    const std::vector<int64_t> ids = numbersOf(all);
+    popups::chooseStates("categories/checked"_i18n, namesOf(all), statesOf(ids), [this, ids](const std::vector<int>& states) {
+        Json only = Json::array(), without = Json::array();
+        for (size_t i = 0; i < ids.size(); i++)
+            if (states[i])
+                (states[i] == 1 ? only : without).push_back(ids[i]);
+        settings::set(ONLY, only);
+        settings::set(NOT, without);
+        sortCategories();
     });
 }

@@ -4,7 +4,9 @@
 
 #include "../images.hpp"
 #include "../settings.hpp"
+#include "../ui/categories.hpp"
 #include "../ui/keeping.hpp"
+#include "categories.hpp"
 #include "downloads.hpp"
 #include "ui/TextFit.hpp"
 #include "reader.hpp"
@@ -596,13 +598,22 @@ void MangaScreen::menu()
         popups::choose("manga/sort"_i18n, { "manga/by_source"_i18n, "manga/by_number"_i18n, "manga/by_date"_i18n }, selected,
             [this](int which) { setFlags(SORT_BY, which == 1 ? BY_NUMBER : which == 2 ? BY_DATE : 0); });
     };
-    popups::menu("manga/more"_i18n,
+    std::vector<popups::Choice> choices =
         { { "manga/refresh"_i18n, [this] { ask(); } },
             { flags & ASCENDING ? "manga/newest_first"_i18n : "manga/oldest_first"_i18n, [this] { turnOrder(); } },
             { "manga/sort"_i18n, sort },
             { "manga/show"_i18n, show },
             { "downloads/menu"_i18n, [this] { downloadMenu(); } },
-            { "manga/for_all"_i18n, [this] { forAll(); } } });
+            { "manga/for_all"_i18n, [this] { forAll(); } } };
+    if (manga["favorite"].get<bool>())
+        choices.push_back({ "categories/choose"_i18n, [this] {
+                               categories::choose(requests, { id }, "hints/save"_i18n,
+                                   [this](const Json& add, const Json& remove) {
+                                       requests.send({ { "request", "categorize" }, { "manga", { id } }, { "add", add }, { "remove", remove } }, complain);
+                                   },
+                                   [] { Screen::open(new CategoriesScreen()); });
+                           } });
+    popups::menu("manga/more"_i18n, choices);
 }
 
 // The order and filter of this manga's chapters for others too.

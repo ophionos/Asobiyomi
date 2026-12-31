@@ -1,0 +1,110 @@
+# after 06d-categories: adding a manga asks for its categories, on its page they can be changed, and the settings choose one for all new manga.
+wait screen library: 2, comfortable, category 3 of 3
+repeat 3 press down
+wait screen browse
+press right
+press A
+wait screen source
+sleep 1500
+press right
+press A
+wait screen manga
+sleep 1000
+press X
+wait question: Your library already has
+sleep 500
+press right
+press A
+wait choices: Categories
+sleep 500
+picture adding
+# B: it isn't added after all.
+press B
+sleep 500
+picture not-added
+press X
+wait question: Your library already has
+sleep 500
+press right
+press A
+wait choices: Categories
+sleep 500
+press down
+press A
+press X
+wait message: Added
+sleep 500
+press -
+wait menu: More
+sleep 400
+repeat 6 press down
+picture menu
+press A
+wait choices: Categories
+sleep 500
+picture on-its-page
+press A
+press X
+sleep 500
+press B
+sleep 1000
+press B
+wait screen browse
+press left
+repeat 3 press up
+wait screen library: 3, comfortable, category 3 of 3
+sleep 500
+# From now on, new manga go into the first category.
+repeat 5 press down
+wait screen settings
+press right
+repeat 23 press down
+sleep 500
+picture settings
+press A
+wait menu: Category for new manga
+sleep 500
+picture for-new
+repeat 2 press down
+press A
+sleep 500
+press down
+press A
+wait choices: Categories checked
+sleep 500
+press A
+press down
+press A
+press A
+press B
+sleep 500
+picture chosen
+press down
+press A
+press left
+repeat 2 press up
+wait screen browse
+press right
+press A
+wait screen source
+sleep 1500
+repeat 2 press right
+press -
+wait menu
+sleep 400
+picture source-menu
+press A
+wait message: Added
+sleep 500
+press B
+wait screen browse
+press left
+repeat 3 press up
+wait screen library: 3, comfortable, category 3 of 3
+sleep 300
+press right
+press L
+wait screen library: 5, comfortable, category 2 of 3
+sleep 800
+picture numbers
+quit

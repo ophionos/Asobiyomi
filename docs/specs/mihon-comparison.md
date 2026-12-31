@@ -56,7 +56,7 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | New chapters | A list, and updates | No | Done (#10) |
 | Downloads, reading offline | Yes | No | Done (#8, #9) |
 | Download ahead while reading, remove after reading | Yes | No | Done, off unless chosen (#8) |
-| Categories | Yes | No | The library, and several manga at once: done. When a manga is added, and settings: #14 |
+| Categories | Yes | No | Done (#14). All are sorted the same way, as Mihon does unless changed |
 | Backups | Yes | No | #15 (0.3) |
 | Mark several chapters | Yes | One, or all before it | Done (#11) |
 | Leave out groups | Yes | No | 0.3 |
