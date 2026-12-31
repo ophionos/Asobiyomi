@@ -18,6 +18,7 @@ B always goes back, + asks whether to close the app, - opens the screen's menu. 
 | Categories | Their names, in the user's order, and how many manga each has | A rename, move or delete, X add |
 | Source settings | What the extension offers | as the extension defines |
 | Tracking | A manga at each service: status, chapters, score | A change it, link or unlink it |
+| Backups | Those on the card, newest first; then what is in one, and which extensions are missing | A open, then restore, X make one |
 | Settings | Stores, reader, tracking, storage, about, a new version of the app | A change |
 
 The library's manga of one source are under **Browse > −**, to move them to another source one after the other.

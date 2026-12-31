@@ -160,6 +160,16 @@ Deleting the folder removes everything, also your own files in `local`.
 The app also backs up the library by itself while it is open, every 12 hours unless you choose otherwise in **Settings > Backups**. The last 4 are
 in `switch/asobiyomi/backups`, as `asobiyomi_auto_` and the date. They are in the format of Mihon. Older ones are deleted, but never a file that you put there.
 
+**Your library from Mihon.** The app reads Mihon's own backups, and Mihon reads those made here.
+
+1. In Mihon: **More > Settings > Data and storage > Create backup**. It makes a file that ends in `.tachibk`.
+2. Copy the file to `switch/asobiyomi/backups` on the SD card, with a card reader, over USB or with an FTP app.
+3. Here: **Settings > Backups > Make or restore a backup**, choose the file, then "Restore this backup". Nothing you already have is removed.
+4. Install the extensions that the app names. The manga are there already, but only their extension can open them.
+
+The other way: press **X** on that screen, copy the new file to the phone, and choose "Restore backup" in Mihon. A backup shows everything you
+read, and has the settings of your sources, also passwords that you entered there. Be careful with whom you share it.
+
 ## When something goes wrong
 
 | Message or problem | Try |
@@ -175,4 +185,4 @@ in `switch/asobiyomi/backups`, as `asobiyomi_auto_` and the date. They are in th
 | An update was cut short, and Asobiyomi is missing in the Homebrew Menu | Open `asobiyomi-before-update.nro` there. It puts the new version in its place |
 | It crashes at every start | After two times it clears its stored pictures and offers to reset the settings. The library stays |
 
-Not there yet: backups from Mihon, tracking with other services.
+Not there yet: tracking with other services.
