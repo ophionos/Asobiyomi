@@ -27,7 +27,8 @@
 | [libc](https://github.com/rust-lang/libc) 0.2.186 | downloaded by `switch/env.sh` | MIT or Apache-2.0 | C types |
 | [libnx](https://github.com/switchbrew/libnx) and [devkitPro](https://devkitpro.org) | build tools and libraries | ISC and others | Building and running on the Switch |
 
-The behaviour to match is [Mihon](https://github.com/mihonapp/mihon)'s (Apache-2.0). No Mihon code is included yet;
+The behaviour to match is [Mihon](https://github.com/mihonapp/mihon)'s (Apache-2.0). Two parts come from version 0.21.3:
+`crates/asobi-core/src/expected.rs` is a port of its `ReleaseSchedule.kt` and `ReleasePattern.kt`, with examples from their tests, and
 `crates/asobi-core/src/missing.rs` follows the rules of its `MissingChapters.kt`, and takes two examples from its tests.
 
 ## Our changes to the vendored code

@@ -1,0 +1,56 @@
+# after 03-sources: the library's manga moves to another source, with what was read of it. Its download is deleted.
+wait screen library: 1
+press right
+press A
+wait screen manga: 500 chapters
+sleep 800
+press -
+wait menu: More
+sleep 400
+repeat 4 press down
+press A
+wait menu: Download
+sleep 400
+press A
+wait may sleep again
+sleep 800
+press -
+wait menu: More
+sleep 400
+repeat 6 press down
+picture menu
+press A
+wait search in
+wait screen search
+sleep 3000
+picture results
+# Below the first source and four of its manga: the second source, and its first manga.
+repeat 6 press down
+press A
+wait question: Move to
+sleep 800
+picture question
+# Above the other two.
+press up
+press A
+wait question: The manga you are moving has 1 download
+sleep 600
+picture downloads
+press right
+press A
+wait message: Moved to the new source
+wait screen manga
+sleep 1500
+picture moved
+press B
+wait screen library: 1
+sleep 1000
+picture library
+press right
+press A
+wait screen manga
+sleep 1000
+press B
+wait screen library: 1
+sleep 500
+quit

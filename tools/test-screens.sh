@@ -3,6 +3,7 @@
 # Usage: tools/test-screens.sh [script...]    (scripts: tests/screens/*.txt. Needs fixtures and tools/build-desktop.sh.)
 #        SHARE=1/2 tools/test-screens.sh      one of two halves, SHARE=few the important ones (tools/share-scripts.py)
 # The pictures are in build/screens, what each script left in build/screens/data. DARK=1 uses the dark look.
+# LONG=1 uses a made-up language with longer texts (tools/make-long-labels.py) and lists the labels that are cut off.
 #
 # Scripts run side by side, JOBS at once (one more than there are processors: with twice as many, a finger comes too early for a busy
 # app). One with "# alone" measures how smooth the app is, so it runs before the others with nothing beside it. Each has a screen and data of its
@@ -18,6 +19,7 @@ if [ -n "${ASOBI_XVFB:-}" ]; then
     script="$1" name="$(basename "$1" .txt)"
     export ASOBIYOMI_DIR="$OUT/data/$name"
     [ -z "${DARK:-}" ] || export BOREALIS_THEME=DARK
+    [ -z "${LONG:-}" ] || export BOREALIS_LANG=qps
     source tools/script-wishes.sh
     LOG="$ASOBIYOMI_DIR/log.txt"
     tools/prepare-script.sh "$script" "$ASOBIYOMI_DIR"
@@ -44,6 +46,8 @@ if [ $# = 0 ]; then
 fi
 source tools/compiler-cache.sh
 mkdir -p "$OUT/data"
+rm -rf build/desktop/resources/i18n/qps
+[ -z "${LONG:-}" ] || tools/make-long-labels.py build/desktop/resources/i18n
 cargo build -q --release --locked -p asobi-core --example make-test-store --example fill-library --example fall-behind \
     --example make-read-library
 [ -d "$OUT/store" ] || cargo run -q --release --locked -p asobi-core --example make-test-store -- fixtures "$OUT/store"
@@ -97,4 +101,5 @@ for script in "$@"; do
     if ! grep -q '^# alone' "$script"; then start "$script"; all+=($!); fi
 done
 for one in "${all[@]}"; do wait "$one" || failed=1; done
+[ -z "${LONG:-}" ] || { grep -rhoE "cut off in .*" "$OUT"/data/*/log.txt || true; } | sort -t: -k2 -u
 exit $failed

@@ -31,6 +31,7 @@ class MangaScreen : public Screen
     void markMenu();
     void mark(const std::vector<int64_t>& chapters, bool on);
     void menu();
+    void move();
     void downloadMenu();
     void forAll();
     // How the chapters on this screen stand with the downloads.
@@ -74,6 +75,7 @@ class MangaScreen : public Screen
     brls::Label* name      = nullptr;
     brls::Label* people    = nullptr;
     brls::Label* facts     = nullptr;
+    brls::Label* expected  = nullptr;
     brls::Label* genres    = nullptr;
     brls::Label* about     = nullptr;
     brls::Box* above       = nullptr; // the line over the chapters: how many, and their order

@@ -4,9 +4,20 @@
 #include <chrono>
 #include <set>
 
+#include "ui/TextFit.hpp"
 #include "words.hpp"
 
 using namespace brls::literals;
+
+// How large the buttons are. The bar takes the first size at which all of them fit: some languages need far more room than English.
+struct Size
+{
+    float text, side;
+};
+static constexpr Size SIZES[] = { { 21.5f, 16 }, { 21.5f, 11 }, { 19, 9 }, { 17, 7 }, { 15, 6 } };
+static constexpr float ICON = 1.186f, GAP = 8;
+// The bar without its edges, and without the battery, the network and the clock.
+static constexpr float ROOM = 1015;
 
 class ButtonBar::Button : public brls::Box
 {
@@ -15,14 +26,14 @@ class ButtonBar::Button : public brls::Box
         : Box(brls::Axis::ROW)
     {
         setAlignItems(brls::AlignItems::CENTER);
-        setPadding(4, 16, 4, 16);
         setCornerRadius(6);
         setFocusable(false);
         for (auto* label : { icon = new brls::Label(), text = new brls::Label() })
             addView(label);
-        icon->setFontSize(25.5f);
-        text->setFontSize(21.5f);
-        text->setMarginLeft(8);
+        for (auto* label : { icon, text })
+            label->setSingleLine(true);
+        text->setMarginLeft(GAP);
+        resize(SIZES[0]);
         addGestureRecognizer(new brls::TapGestureRecognizer(this, [this] {
             // The action may close the screen, and this with it.
             const auto now = action;
@@ -42,6 +53,22 @@ class ButtonBar::Button : public brls::Box
         text->setTextColor(color);
     }
 
+    float widthAt(const Size& size) const
+    {
+        const auto width = [](brls::Label* label, float font) { return snx::ui::textWidth(label->getFullText(), label->getFont(), font); };
+        return width(icon, size.text * ICON) + GAP + width(text, size.text) + 2 * size.side;
+    }
+
+    void resize(const Size& size)
+    {
+        if (now == size.side)
+            return;
+        now = size.side;
+        setPadding(4, size.side, 4, size.side);
+        icon->setFontSize(size.text * ICON);
+        text->setFontSize(size.text);
+    }
+
   private:
     // Setting a text lays out the whole screen, also when it is the same one.
     static void put(brls::Label* label, const std::string& text)
@@ -52,6 +79,7 @@ class ButtonBar::Button : public brls::Box
 
     std::shared_ptr<brls::Action> action;
     bool enabled = false;
+    float now    = 0;
     brls::Label *icon, *text;
 };
 
@@ -75,6 +103,13 @@ ButtonBar::~ButtonBar()
 class Footer : public brls::BottomBar
 {
   public:
+    Footer()
+    {
+        // Never on two lines, however full the bar is.
+        static_cast<brls::Label*>(getView("brls/hints/time"))->setSingleLine(true);
+        getView("brls/hints/time")->getParent()->setShrink(0);
+    }
+
     void draw(NVGcontext* vg, float x, float y, float width, float height, brls::Style style, brls::FrameContext* ctx) override
     {
         const auto now         = std::chrono::system_clock::now().time_since_epoch();
@@ -139,4 +174,15 @@ void ButtonBar::update()
     }
     for (size_t i = 0; i < actions.size(); ++i)
         buttons[i]->show(actions[i]);
+    const Size* size = std::begin(SIZES);
+    const auto fit   = [&] {
+        float all = 0;
+        for (const Button* button : buttons)
+            all += button->widthAt(*size);
+        return all <= ROOM;
+    };
+    while (size + 1 != std::end(SIZES) && !fit())
+        ++size;
+    for (Button* button : buttons)
+        button->resize(*size);
 }

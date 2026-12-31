@@ -4,6 +4,7 @@
 #include <chrono>
 #include <deque>
 #include <fstream>
+#include <set>
 
 #include "core.hpp"
 
@@ -37,15 +38,70 @@ void start(const std::string& path)
 #endif
 }
 
+// The English words of a line in the made-up language (tools/make-long-labels.py): scripts wait for those.
+static std::string plain(std::string line)
+{
+    static const std::pair<const char*, const char*> LETTERS[] = { { "à", "a" }, { "é", "e" }, { "ï", "i" }, { "ö", "o" }, { "û", "u" }, { "Å", "A" },
+        { "É", "E" }, { "Î", "I" }, { "Õ", "O" }, { "Ü", "U" }, { "ç", "c" }, { "ñ", "n" }, { "š", "s" }, { "ž", "z" }, { "⟦", "" } };
+    for (const auto& [from, to] : LETTERS)
+        for (size_t at = 0; (at = line.find(from, at)) != std::string::npos; at += strlen(to))
+            line.replace(at, strlen(from), to);
+    for (size_t at = 0; (at = line.find(" ¦", at)) != std::string::npos;)
+        if (const size_t end = line.find("⟧", at); end != std::string::npos)
+            line.erase(at, end + strlen("⟧") - at);
+        else
+            break;
+    return line;
+}
+
 void heard(const std::string& line)
 {
     if (!steps.empty())
-        lines.push_back(line);
+        lines.push_back(brls::Application::getLocale() == "qps" ? plain(line) : line);
 }
 
 std::optional<std::string> typed()
 {
     return std::exchange(text, std::nullopt);
+}
+
+// With the made-up language (tools/make-long-labels.py) each of our labels stands in ⟦ ⟧: writes which ones on this screen are cut off.
+static void findCutLabels(brls::View* view, const std::string& picture)
+{
+    static std::set<std::string> told;
+    if (view->getVisibility() != brls::Visibility::VISIBLE)
+        return;
+    if (auto* label = dynamic_cast<brls::Label*>(view))
+    {
+        const std::string words = label->getFullText();
+        if (words.rfind("⟦", 0) != 0)
+            return;
+        NVGcontext* vg = brls::Application::getNVGContext();
+        float line[4], box[4];
+        nvgSave(vg);
+        nvgFontFaceId(vg, label->getFont());
+        nvgFontSize(vg, label->getFontSize());
+        nvgTextLineHeight(vg, label->getLineHeight());
+        nvgTextAlign(vg, NVG_ALIGN_LEFT | NVG_ALIGN_TOP);
+        nvgTextBounds(vg, 0, 0, words.c_str(), nullptr, line);
+        nvgTextBoxBounds(vg, 0, 0, label->getWidth(), words.c_str(), nullptr, box);
+        nvgRestore(vg);
+        const bool wide = line[2] - line[0] > label->getWidth() + 1, high = box[3] - box[1] > label->getHeight() + 2;
+        const bool outside = label->getX() < 0 || label->getX() + label->getWidth() > brls::Application::contentWidth + 1;
+        if (((wide && high) || outside || words.find("⟧") == std::string::npos) && told.insert(words).second)
+            core::log("cut off in " + picture + ": " + words);
+        return;
+    }
+    if (auto* box = dynamic_cast<brls::Box*>(view))
+        for (brls::View* child : box->getChildren())
+            findCutLabels(child, picture);
+}
+
+static void tellCutLabels(const std::string& picture)
+{
+    const auto screens = brls::Application::getActivitiesStack();
+    if (brls::Application::getLocale() == "qps" && !screens.empty() && screens.back()->getContentView())
+        findCutLabels(screens.back()->getContentView(), picture);
 }
 
 static brls::ControllerButton button(const std::string& name)
@@ -160,6 +216,7 @@ void poll()
         if (brls::Application::isInputBlocks())
             return;
         core::log("picture " + rest);
+        tellCutLabels(rest);
         pause = std::chrono::milliseconds(2500);
     }
     else if (verb == "tap" || verb == "swipe")
