@@ -73,6 +73,12 @@ It turns off when you close the app. Covers and pages are still saved on the SD 
 **− > Select several** in the library. **A** picks a manga, **X** all of them, and **−** turns the selection around. **Y** then marks them as read or
 unread, downloads their next chapters, or removes them from the library, with or without their downloads. **B** ends it.
 
+## To another source
+
+When a source is gone or falls behind: **− > Move to another source** on a manga's page in your library. The app searches your sources for the
+title, and **X** searches for another one. Choose a result: the app compares the chapters and asks. What you have read, bookmarks, the page, the history
+and the settings for this manga go along. **Keep both** leaves the old one in the library too. It is never deleted: search for it at its source, and you can move back.
+
 ## New chapters
 
 **Updates > X** asks the sources of all manga in your library. What they found is in the same list, newest first. A setting does this at each

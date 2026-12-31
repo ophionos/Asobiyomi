@@ -11,7 +11,7 @@ B always goes back, + asks whether to close the app, - opens the screen's menu. 
 | Browse | Installed sources, by language | A open, X search all, Y pin, − hide a source, languages |
 | Source | Popular, Latest, Search with filters | A open, X search, Y filter, L and R switch list, − add to the library |
 | Search in all sources | A few results of each source | A open, − add to the library, only pinned sources, only those with results |
-| Manga | Cover, details, chapters | A read, X library, Y one or several chapters, L or R turn their order, A on the author or the genres searches the source, − download, sort, filter |
+| Manga | Cover, details, chapters | A read, X library, Y one or several chapters, L or R turn their order, A on the author or the genres searches the source, − download, sort, filter, move to another source |
 | Downloads | What waits, and what is on the card | A what to do with it, X stop and go on, − all of them |
 | Reader | One page, two pages, or a long strip | L and R turn, ZL and ZR zoom, Y rotate. A opens the menu: L and R another chapter, left and right the page slider, X bookmark |
 | Extensions | Installed, updates, available | A install or update, X search, Y remove |

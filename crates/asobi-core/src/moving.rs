@@ -2,7 +2,7 @@
 //!
 //! | Request | Events |
 //! |---|---|
-//! | `compare` with `from`, `to`: asks the new source for its chapters if they aren't known | `compared` with `from` and `to`, each with `title`, `source_name`, `chapters`, `last` (the highest number, or null) and `downloads`; `read`: how many chapters of the new one will be marked as read, `lost`: how many that were read aren't there |
+//! | `compare` with `from`, `to`: asks the new source for its chapters if they aren't known | `compared` with `from` and `to`, each with `title`, `source_name`, `language`, `chapters`, `last` (the highest number, or null) and `downloads`; `read`: how many chapters of the new one will be marked as read, `lost`: how many that were read aren't there |
 //! | `move` with `from`, `to`, and perhaps `both`: the old one stays in the library, `downloads`: what is on the card and in the queue of the old one is deleted | `done` |
 //!
 //! Both end in `empty` when the new source has no chapters.
@@ -67,8 +67,9 @@ impl App {
         });
         for (side, id, chapters) in [("from", from, &old), ("to", to, &new)] {
             let manga = self.stored_manga(id)?;
+            let (source, language) = self.library(|l| l.source_name(manga.source))?.unwrap_or_default();
             let last = chapters.iter().map(|c| c.info.number).filter(|n| *n >= 0.0).reduce(f64::max);
-            facts[side] = json!({ "title": manga.info.title, "source_name": self.library(|l| l.source_name(manga.source))?.unwrap_or_default().0,
+            facts[side] = json!({ "title": manga.info.title, "source_name": source, "language": language,
                 "chapters": chapters.len(), "last": last, "downloads": self.library(|l| l.download_states(id))?.len() });
         }
         Ok(facts)

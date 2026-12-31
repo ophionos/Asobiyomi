@@ -9,7 +9,8 @@ namespace moving
 
 static std::string facts(const Json& side)
 {
-    const std::string source = side["source_name"], chapters = words::amount("manga/chapters", side["chapters"]);
+    const std::string source = brls::getStr("extensions/source", side["source_name"].get<std::string>(), words::language(side["language"])),
+                      chapters = words::amount("manga/chapters", side["chapters"]);
     return side["last"].is_number() ? brls::getStr("moving/facts", source, chapters, fmt::format("{:g}", side["last"].get<double>()))
                                     : brls::getStr("moving/facts_unnumbered", source, chapters);
 }
@@ -39,13 +40,14 @@ void choose(core::Requests& requests, const Plans& plan, int64_t to)
 {
     if (std::exchange(plan->busy, true))
         return;
-    // Only when it takes a while, or it would lie over the question.
+    // Only when it takes a while.
     brls::delay(1000, [plan] {
         if (plan->busy)
             popups::message("moving/comparing"_i18n);
     });
     requests.send({ { "request", "compare" }, { "from", plan->from }, { "to", to } }, [&requests, plan, to](const Json& event) {
         plan->busy = false;
+        brls::NotificationManager::withdraw("moving/comparing"_i18n);
         if (failed(event))
             return complain(event);
         const Json &from = event["from"], &there = event["to"];
