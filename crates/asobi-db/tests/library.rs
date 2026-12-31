@@ -141,6 +141,45 @@ fn the_library_and_its_order() {
 }
 
 #[test]
+fn categories_and_what_is_in_them() {
+    let mut l = new("categories");
+    let ids: Vec<i64> = l.remember(1, &[info("/a", "A"), info("/b", "B"), info("/c", "C")]).unwrap().iter().map(|m| m.id).collect();
+    l.set_favorite(ids[0], true).unwrap();
+    l.set_favorite(ids[1], true).unwrap();
+    let [x, y, z] = ["x", "y", "z"].map(|n| l.add_category(n, 0).unwrap());
+    let names = |l: &Library| l.categories().unwrap().into_iter().map(|c| c.name).collect::<String>();
+    assert_eq!(names(&l), "xyz");
+    assert!(l.move_category(z, 0).unwrap());
+    assert_eq!(names(&l), "zxy");
+    assert!(l.move_category(z, 1).unwrap());
+    assert_eq!(names(&l), "xzy");
+    assert!(l.move_category(x, 99).unwrap() && !l.move_category(99, 0).unwrap());
+    assert_eq!(names(&l), "zyx");
+    assert!(l.rename_category(y, "Y").unwrap() && !l.rename_category(99, "Y").unwrap());
+    assert_eq!((l.category_named("Y").unwrap(), l.category_named("y").unwrap()), (Some(y), None));
+
+    // One that isn't in the library can be in a category, but isn't counted. Numbers that don't exist do no harm.
+    l.categorize(&[ids[0], ids[2], 999], &[x, y, 999], &[]).unwrap();
+    l.categorize(&[ids[0]], &[x], &[y, z]).unwrap();
+    assert_eq!(l.categories_of(ids[0]).unwrap(), [x]);
+    assert_eq!(l.categories_of(ids[2]).unwrap(), [y, x]);
+    let counts: Vec<i64> = l.categories().unwrap().iter().map(|c| c.manga).collect();
+    assert_eq!((counts, l.uncategorized().unwrap()), (vec![0, 0, 1], 1));
+    assert_eq!(l.categorized(Some(y)).unwrap(), [ids[2]].into());
+    assert_eq!(l.categorized(None).unwrap(), [ids[0], ids[2]].into());
+
+    // Taken out of the library and put back, a manga is where it was.
+    l.set_favorite(ids[0], false).unwrap();
+    l.set_favorite(ids[0], true).unwrap();
+    assert_eq!(l.categories_of(ids[0]).unwrap(), [x]);
+    assert!(l.remove_category(x).unwrap() && !l.remove_category(x).unwrap());
+    assert_eq!((l.library().unwrap().len(), l.uncategorized().unwrap()), (2, 2));
+    // The number of one that is gone never comes back: a setting may still name it.
+    assert!(l.add_category("new", 68).unwrap() > z);
+    assert_eq!(l.categories().unwrap().last().map(|c| (c.name.as_str(), c.flags)), Some(("new", 68)));
+}
+
+#[test]
 fn stores_and_extensions() {
     let mut l = new("stores");
     let mut store = Store { index_url: "https://store.example/index.pb".into(), name: "S".into(), ..Default::default() };
@@ -197,6 +236,18 @@ fn five_thousand_manga() {
     assert_eq!((all.len(), all[0].manga.chapters), (5000, 100));
     if !cfg!(debug_assertions) {
         assert!(took.as_millis() < 50, "{took:?}");
+    }
+    let all: Vec<i64> = all.iter().map(|e| e.manga.id).collect();
+    for i in 0..20 {
+        let c = l.add_category(&format!("{i}"), 0).unwrap();
+        l.categorize(&all[i * 100..], &[c], &[]).unwrap();
+    }
+    let started = Instant::now();
+    assert_eq!((l.categories().unwrap()[1].manga, l.uncategorized().unwrap()), (4900, 0));
+    let took = started.elapsed();
+    println!("20 categories with their counts: {took:?}");
+    if !cfg!(debug_assertions) {
+        assert!(took.as_millis() < 100, "{took:?}");
     }
     let started = Instant::now();
     assert_eq!(l.merge_chapters(1, &chapters).unwrap(), Merged::default());

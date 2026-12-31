@@ -2,7 +2,7 @@
 //!
 //! | Request | Events |
 //! |---|---|
-//! | `update_library`: starts, unless it runs already | `done` with `total`: how many manga it will ask for |
+//! | `update_library`, perhaps with `category` (categories.rs): starts, unless it runs already | `done` with `total`: how many manga it will ask for |
 //! | `stop_update` | `done` |
 //! | `update` | `update`: how it stands, and `failures`: a list of `manga`, `title`, `error`, `detail` |
 //! | `new_chapters` with `before`: `at` and `chapter` of the last one | `new_chapters`: a list, newest first; `more` |
@@ -79,7 +79,7 @@ impl App {
     pub(crate) fn update_request(&mut self, name: &str, reply: Reply, r: &Value) -> Option<Reply> {
         match name {
             "update_library" => {
-                let started = self.start_update();
+                let started = self.start_update(r);
                 reply.end("done", started.map(|total| json!({ "total": total })));
             }
             "stop_update" => {
@@ -118,7 +118,7 @@ impl App {
         None
     }
 
-    fn start_update(&mut self) -> Result<usize, Fail> {
+    fn start_update(&mut self, r: &Value) -> Result<usize, Fail> {
         if self.update.runs() {
             return Ok(self.update.total);
         }
@@ -126,7 +126,7 @@ impl App {
         let wanted = |m: &Manga| m.chapters == 0 || (also_finished || m.info.status != COMPLETED) && m.info.update_strategy != ONLY_ONCE;
         let mut lanes: HashMap<Result<String, i64>, Lane> = HashMap::new();
         let mut total = 0;
-        for manga in self.library(|l| l.library())?.into_iter().map(|e| e.manga).filter(wanted) {
+        for manga in self.library_of(r)?.into_iter().map(|e| e.manga).filter(wanted) {
             let package = self.package_of(manga.source);
             let key = package.clone().map_err(|_| manga.source);
             total += 1;

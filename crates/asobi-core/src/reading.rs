@@ -9,7 +9,7 @@
 //! | `flags` with `manga`, and `chapters` or `reader`: Mihon's numbers | `manga` |
 //! | `read` with `chapters` (ids), `on` | `done` |
 //! | `bookmark` with `chapters` (ids), `on` | `done` |
-//! | `library` with `sort`: `title`, `added`, `read` or `unread`, `down`, `query`, and perhaps `downloaded`, `unread`, `started`, `bookmarked`, `completed`: true for only those, false for only the others | `library`: a list of `id`, `title`, `unread` |
+//! | `library` with `sort`: `title`, `added`, `read` or `unread`, `down`, `query`, and perhaps `category` (categories.rs), `downloaded`, `unread`, `started`, `bookmarked`, `completed`: true for only those, false for only the others | `library`: a list of `id`, `title`, `unread`; `total`: how many there are without `query` and the filters |
 //! | `history` with `before` | `history`: a list, newest first; `more` |
 //! | `forget` with `manga`, or none for all | `done` |
 //! | `pages` with `chapter` | `pages` with `count`, and `chapter`, `previous`, `next`, `manga`, `online` |
@@ -484,7 +484,7 @@ impl App {
     }
 
     fn library_facts(&mut self, r: &Value) -> Result<Value, Fail> {
-        let mut all = self.library(|l| l.library())?;
+        let mut all = self.library_of(r)?;
         let total = all.len();
         let query = r["query"].as_str().unwrap_or_default().trim().to_lowercase();
         if !query.is_empty() {
