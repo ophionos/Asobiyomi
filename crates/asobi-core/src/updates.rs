@@ -195,7 +195,12 @@ impl App {
                     match result {
                         Ok(merged) => {
                             lane.in_a_row = 0;
-                            app.update.new += if known { merged.added - merged.moved } else { 0 };
+                            if known {
+                                app.update.new += merged.new.len();
+                                if let Err(fail) = app.download_new(manga.id, &merged.new) {
+                                    log::line(&format!("new chapters were not queued: {}", fail.code));
+                                }
+                            }
                         }
                         Err(fail) if fail.code == "offline" => {
                             app.update.stuck = Some(fail);

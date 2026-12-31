@@ -12,8 +12,8 @@ namespace keeping
 void turn(core::Requests& requests, int64_t id, const Json& manga, std::function<void(bool)> done)
 {
     const bool on     = !manga["favorite"].get<bool>();
-    const auto change = [&requests, id, on, done] {
-        requests.send({ { "request", "favorite" }, { "manga", id }, { "on", on } }, [on, done](const Json& event) {
+    const auto change = [&requests, id, on, done](bool downloads) {
+        requests.send({ { "request", "favorite" }, { "manga", id }, { "on", on }, { "downloads", downloads } }, [on, done](const Json& event) {
             if (failed(event))
                 return complain(event);
             popups::message(on ? "manga/kept"_i18n : "manga/dropped"_i18n);
@@ -24,11 +24,14 @@ void turn(core::Requests& requests, int64_t id, const Json& manga, std::function
     for (const Json& name : manga["others"])
         others += (others.empty() ? "" : ", ") + name.get<std::string>();
     if (on && !others.empty())
-        popups::ask(brls::getStr("manga/known_question", others), "manga/keep"_i18n, change);
+        popups::ask(brls::getStr("manga/known_question", others), "manga/keep"_i18n, [change] { change(false); });
     else if (on)
-        change();
+        change(false);
+    else if (manga.value("downloads", 0) != 0)
+        popups::ask(words::amount("manga/drop_downloads_question", manga["downloads"]),
+            { { "manga/keep_downloads"_i18n, [change] { change(false); } }, { "manga/delete_downloads"_i18n, [change] { change(true); } } });
     else
-        popups::ask("manga/drop_question"_i18n, "manga/drop"_i18n, change);
+        popups::ask("manga/drop_question"_i18n, "manga/drop"_i18n, [change] { change(false); });
 }
 
 void turn(core::Requests& requests, int64_t id, std::function<void(bool)> done)
