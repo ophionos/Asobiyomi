@@ -1,0 +1,11 @@
+# after 01-first-steps: a library of version 0.1 is brought up to date, with everything in it.
+# from 0.1
+wait screen library: 30
+sleep 1500
+picture library
+press down
+press down
+# One chapter and its day.
+wait screen history: 2
+picture history
+quit

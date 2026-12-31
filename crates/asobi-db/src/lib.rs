@@ -86,8 +86,7 @@ impl Library {
                 // Closing writes everything into the one file. The console can't read a file that is open for writing.
                 db.close().map_err(|(_, e)| e)?;
                 let new = beside(path, ".bak.new");
-                let copied = std::fs::copy(path, &new)
-                    .and_then(|_| std::fs::OpenOptions::new().write(true).open(&new)?.sync_all())
+                let copied = copy(path, &new)
                     .and_then(|_| {
                         let _ = std::fs::remove_file(beside(path, ".bak"));
                         std::fs::rename(&new, beside(path, ".bak"))
@@ -104,6 +103,16 @@ impl Library {
         }
         Ok(Library { db })
     }
+}
+
+/// `std::fs::copy` also copies the permissions, which the Switch can't: it fails there before the first byte.
+fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
+    let (mut from, mut to) = (std::fs::File::open(from)?, std::fs::File::create(to)?);
+    let expected = from.metadata()?.len();
+    if std::io::copy(&mut from, &mut to)? != expected {
+        return Err(std::io::ErrorKind::UnexpectedEof.into());
+    }
+    to.sync_all()
 }
 
 /// Runs the missing steps, all or none.
