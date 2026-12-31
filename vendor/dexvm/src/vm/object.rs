@@ -1117,14 +1117,15 @@ pub enum Native {
     /// kotlinx.serialization PluginGeneratedSerialDescriptor.
     SerialDescriptor {
         name: String,
-        elements: Vec<String>,
+        /// Asobiyomi: shared, because each member of each object is looked up in it. The same for `optional`.
+        elements: std::sync::Arc<Vec<String>>,
         /// Per-element annotation objects (pushed via `pushAnnotation` right
         /// after `addElement`), used by the protobuf decoder to map wire
         /// field numbers (@ProtoNumber) back to descriptor indexes.
         element_annotations: Vec<Vec<JValue>>,
         /// wasm: per-element `isOptional` flag from the serialization plugin,
         /// i.e. whether the property has a default value.
-        optional: Vec<bool>,
+        optional: std::sync::Arc<Vec<bool>>,
         // wasm: SerialKind class descriptor & owning serializer for getKind/getElementDescriptor.
         kind_desc: &'static str,
         owner: JValue,

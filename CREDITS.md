@@ -50,5 +50,5 @@ The behaviour to match is [Mihon](https://github.com/mihonapp/mihon)'s (Apache-2
 - `vendor/dexvm-bridge/src/engine.rs` (`prepareImage`, `give_answer`) and `vendor/dexvm/src/vm` (`start_preparing`): a page's request can be learned
   without sending it, and answered later. A limit of requests per second doesn't sleep meanwhile, and counts it once.
 - `vendor/dexvm/src/vm`: how long an extension paused by itself is counted (`pause`), and the members of a JSON object are matched
-  without copying them.
+  without copying them, nor the names of a class's fields.
 - `vendor/dexvm-bridge/Cargo.toml`: paths, and no release profile.

@@ -660,9 +660,9 @@ pub(crate) fn default_native_for(vm: &mut Vm, id: u32) -> Option<Native> {
             "Lkotlinx/serialization/internal/PluginGeneratedSerialDescriptor;" => {
                 Some(Native::SerialDescriptor {
                     name: String::new(),
-                    elements: Vec::new(),
+                    elements: Default::default(),
                     element_annotations: Vec::new(),
-                    optional: Vec::new(),
+                    optional: Default::default(),
                     // wasm: SerialKind & owner defaults.
                     kind_desc: "Lkotlinx/serialization/descriptors/StructureKind$CLASS;",
                     owner: JValue::Null,
@@ -676,7 +676,7 @@ pub(crate) fn default_native_for(vm: &mut Vm, id: u32) -> Option<Native> {
             "Lkotlinx/serialization/json/internal/StreamingJsonEncoder;" => {
                 Some(Native::JsonEncoder {
                     value: None,
-                    elements: Vec::new(),
+                    elements: Default::default(),
                 })
             }
             "Ljava/lang/ThreadLocal;" | "Ljava/util/concurrent/atomic/AtomicReference;" => {

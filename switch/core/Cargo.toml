@@ -20,6 +20,9 @@ getrandom = "0.4"
 [profile.release]
 opt-level = 3
 panic = "abort"
+# Extensions run about a tenth faster, for a few minutes more of building.
+lto = "fat"
+codegen-units = 1
 debug = 1
 
 # The Switch's C types (../env.sh creates this folder).
