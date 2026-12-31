@@ -148,6 +148,11 @@ void LoginScreen::ask()
 
 TrackingScreen::TrackingScreen(int64_t manga, const std::string& title)
     : Screen("tracking/title"_i18n)
+    , news("tracked",
+          [this](const Json& event) {
+              if (event["manga"] == this->manga)
+                  load(false);
+          })
     , manga(manga)
     , name(title)
 {

@@ -12,6 +12,8 @@
 //! | `track_set` with `manga`, `service` and `status`, `read` or `score` | `tracks` |
 //! | `untrack` with `manga`, `service`, perhaps `there`: takes it out of the list at the service too | `tracks` |
 //!
+//! By itself: `tracked` with `manga` when a service was told.
+//!
 //! A `status` is `reading`, `completed`, `on_hold`, `dropped`, `planned` or `rereading`.
 //! Errors of their own: `not_logged_in`, `login_ended`, `no_wifi`, `no_door`.
 
@@ -476,7 +478,7 @@ impl App {
 
     fn link(&mut self, manga: i64, service: Service, found: &Found, entry: Option<&Entry>) -> Result<(), Fail> {
         self.stored_manga(manga)?;
-        let read = self.library(|l| l.highest_read(manga, &[]))?;
+        let read = self.library(|l| l.read_up_to(manga, &[]))?;
         let mut t = Track { manga, service: service.number(), remote: found.id, status: PLANNED, ..Default::default() };
         adopt(&mut t, found, entry);
         let further = read_up_to(&mut t, read);
@@ -544,7 +546,7 @@ impl App {
         }
         for id in all {
             for mut t in self.library(|l| l.tracks(id))? {
-                let read = self.library(|l| l.highest_read(id, if manga.is_empty() { chapters } else { &[] }))?;
+                let read = self.library(|l| l.read_up_to(id, if manga.is_empty() { chapters } else { &[] }))?;
                 if read_up_to(&mut t, read) {
                     t.pending = if t.pending == Pending::Chosen { Pending::Chosen } else { Pending::Read };
                     self.library(|l| l.save_track(&t))?;
@@ -601,6 +603,7 @@ impl App {
         };
         let saved = self.save_unless_changed(&sent, &told);
         log::line(&format!("{} knows: chapter {} read", service.name(), told.read));
+        self.tell("tracked", json!({ "manga": sent.manga }));
         // A library that can't be written would be told of the same for ever.
         if saved.is_ok() {
             self.send_tracks();

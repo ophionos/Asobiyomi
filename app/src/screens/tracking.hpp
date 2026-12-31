@@ -54,6 +54,7 @@ class TrackingScreen : public Screen
     void send(Json request);
     void find(const Json& service);
 
+    core::News news;
     int64_t manga;
     std::string name;
     Json trackers   = Json::array();

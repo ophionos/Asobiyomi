@@ -93,16 +93,27 @@ impl Library {
         self.db.execute("DELETE FROM manga_track WHERE manga_id = ?1 AND service = ?2", [manga, service]).map(drop)
     }
 
-    /// The highest number that was read: of these chapters, or for none of them, of the whole manga.
-    pub fn highest_read(&self, manga: i64, chapters: &[i64]) -> Result<f64> {
-        let mut highest = 0.0;
-        let mut all = self.db.prepare_cached("SELECT id, remote_number FROM chapter WHERE manga_id = ?1 AND user_read")?;
-        for c in all.query_map([manga], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?)))? {
-            let (id, number) = c?;
-            if chapters.is_empty() || chapters.contains(&id) {
-                highest = number.max(highest);
+    /// How far these chapters go that were read, or for none of them, the whole manga: from the first number that was read, up to one
+    /// that wasn't. Who read 1 to 5 and looked into 100 is at 5.
+    pub fn read_up_to(&self, manga: i64, chapters: &[i64]) -> Result<f64> {
+        // A number counts as read if one of its versions was.
+        let mut all = self.db.prepare_cached(
+            "SELECT id, remote_number, max(user_read) OVER (PARTITION BY remote_number), user_read FROM chapter
+             WHERE manga_id = ?1 AND remote_number >= 0 ORDER BY remote_number",
+        )?;
+        let (mut up_to, mut begun) = (0.0, false);
+        for c in all.query_map([manga], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?, r.get::<_, bool>(2)?, r.get::<_, bool>(3)?)))? {
+            let (id, number, read, this) = c?;
+            if !chapters.is_empty() {
+                if this && chapters.contains(&id) {
+                    up_to = number;
+                }
+            } else if read {
+                (up_to, begun) = (number, true);
+            } else if begun {
+                break;
             }
         }
-        Ok(highest)
+        Ok(up_to)
     }
 }

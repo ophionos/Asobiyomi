@@ -4,6 +4,7 @@ What someone reads here goes into their list at a service such as AniList (#18).
 the rules, a file for each service says how to talk to it, and `crates/asobi-db/src/tracking.rs` keeps the links.
 
 - A manga is linked by hand, once for each service. After that, a finished chapter is enough.
+- Linking looks how far someone is here: from the first chapter that was read up to one that wasn't. Who looked into chapter 100 isn't there yet.
 - Linking compares: what was read further, here or there, counts. A manga that isn't in the list yet is added.
 - Only the number of the chapter is sent, rounded down: chapter 10.5 is 10.
 - A list never loses chapters by reading. Before something is sent, the service is asked what it has; if that is more, it is taken over.

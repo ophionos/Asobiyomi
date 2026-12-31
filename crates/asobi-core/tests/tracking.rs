@@ -49,7 +49,9 @@ fn what_is_read_goes_into_the_list() {
     assert_eq!(app.error("track", one(json!({ "id": 999 }))), "not_found");
 
     // Not in the list yet: it is added with what was read here.
+    // Chapter 20 was only looked into.
     read(&app, 2);
+    read(&app, 20);
     let t = app.ok("track", one(json!({ "id": 102 })))["tracks"][0].clone();
     assert_eq!((&t["status"], &t["read"], &t["total"]), (&json!("reading"), &json!(2.0), &json!(500)));
     until(&app, "added", |a| there(a, "102") == Some(2));
