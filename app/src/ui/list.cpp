@@ -128,8 +128,12 @@ class RowCell : public GridCell
         texts->addView(title);
         texts->addView(subtitle);
         addView(texts);
+        mark = label(22);
+        mark->setTextColor(brls::Application::getTheme()["brls/accent"]);
+        mark->setMarginLeft(20);
+        addView(mark);
         detail = label(18);
-        detail->setMarginLeft(20);
+        detail->setMarginLeft(14);
         addView(detail);
     }
 
@@ -147,6 +151,10 @@ class RowCell : public GridCell
         subtitle->setText(item.subtitle);
         subtitle->setTextColor(theme["asobi/faint"]);
         subtitle->setVisibility(item.subtitle.empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
+        const std::string marks = item.chosen ? "\uE86C" + item.mark : item.mark; // a tick in a circle
+        mark->setText(marks);
+        mark->setVisibility(marks.empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
+        setBackgroundColor(item.chosen ? nvgRGBA(0, 160, 220, 50) : nvgRGBA(0, 0, 0, 0));
         detail->setText(item.detail);
         detail->setTextColor(theme["asobi/faint"]);
         detail->setVisibility(item.detail.empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
@@ -164,6 +172,7 @@ class RowCell : public GridCell
     Picture* picture = nullptr;
     brls::Label* title;
     brls::Label* subtitle;
+    brls::Label* mark;
     brls::Label* detail;
 };
 

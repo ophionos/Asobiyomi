@@ -1,0 +1,102 @@
+# after 02-reading: download the next chapters, watch the queue, pause it, and remove one again.
+# slow 300
+wait screen library: 1
+press right
+press A
+wait screen manga: 500 chapters
+press -
+repeat 4 press down
+press A
+wait menu: Download
+sleep 400
+picture menu
+press down
+press A
+wait message: 2 chapters
+press -
+repeat 4 press down
+press A
+wait menu: Download
+repeat 6 press down
+press A
+wait screen downloads
+picture queue
+press X
+sleep 600
+picture paused
+sleep 300
+press X
+wait screen downloads: 0 wait, 1 manga there
+sleep 1000
+picture there
+press B
+wait screen manga: 500 chapters
+sleep 500
+press right
+sleep 500
+picture marks
+# One chapter: a bookmark, a download, and that removed again.
+press down
+press Y
+repeat 2 press down
+press A
+wait screen manga: 500 chapters
+press Y
+repeat 3 press down
+press A
+wait may sleep again
+sleep 500
+picture bookmark
+press Y
+repeat 3 press down
+press A
+wait screen manga: 500 chapters
+sleep 500
+picture removed
+# Several at once: this one and the three below are read.
+press Y
+repeat 4 press down
+press A
+wait choosing chapters
+press down
+press A
+press down
+press A
+press down
+press A
+sleep 300
+picture several
+press Y
+sleep 500
+picture several-menu
+press A
+wait screen manga: 500 chapters
+sleep 500
+picture several-read
+# This one stands alone: what comes after it isn't there without a network.
+press Y
+repeat 3 press down
+press A
+wait may sleep again
+press B
+wait screen library
+press -
+press down
+press A
+wait choices
+sleep 500
+press A
+sleep 300
+picture filter
+press B
+wait screen library: 1
+sleep 500
+picture filtered
+press -
+press down
+press A
+sleep 500
+press A
+press B
+wait screen library: 1
+quit

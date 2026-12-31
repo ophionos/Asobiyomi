@@ -211,7 +211,8 @@ void ImageLoader::decode(const JobPtr& job, std::shared_ptr<const std::string> b
                 }
                 ImageResult result = pixels.ok()
                     ? ImageResult(std::make_shared<const DecodedImage>(std::move(pixels).value(), profile_.maxTextureSide,
-                                                                       info.header.format, info.header.size))
+                                                                       info.header.format, info.header.size,
+                                                                       waiter.kind == ImageKind::Page))
                     : ImageResult(imageError(pixels.error().kind, imageErrorKindName(pixels.error().kind)));
                 found = done.emplace(key, std::move(result)).first;
             }

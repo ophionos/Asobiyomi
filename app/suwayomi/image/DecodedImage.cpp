@@ -1,13 +1,83 @@
 #include "image/DecodedImage.hpp"
 
+#include <algorithm>
 #include <cstring>
 #include <utility>
 
 namespace snx::image {
 
-DecodedImage::DecodedImage(RgbaImage image, int maxTextureSide, ImageFormat format, core::ImageSize sourceSize)
+DecodedImage::DecodedImage(RgbaImage image, int maxTextureSide, ImageFormat format, core::ImageSize sourceSize, bool content)
     : image_(std::move(image)), tiles_(core::planTiles(image_.size, maxTextureSide)), format_(format),
-      sourceSize_(sourceSize) {}
+      sourceSize_(sourceSize) {
+    content_ = content ? findContent(image_) : core::TileRect{0, 0, image_.size.width, image_.size.height};
+}
+
+namespace {
+
+// 0: neither, 1: white, 2: black. Scans are never quite even.
+int plain(const std::uint8_t* p) {
+    constexpr int kNear = 40;
+    if (p[0] > 255 - kNear && p[1] > 255 - kNear && p[2] > 255 - kNear) {
+        return 1;
+    }
+    return p[0] < kNear && p[1] < kNear && p[2] < kNear ? 2 : 0;
+}
+
+}  // namespace
+
+core::TileRect findContent(const RgbaImage& image) {
+    const int width = image.size.width, height = image.size.height;
+    const core::TileRect whole{0, 0, width, height};
+    if (width < 32 || height < 32 || image.hasAlpha) {
+        return whole;
+    }
+    const std::uint8_t* pixels = image.pixels.data();
+    // Whether `count` pixels from (x, y) are all `kind`, but for specks of dust.
+    const auto even = [&](int x, int y, int dx, int dy, int count, int kind) {
+        int others = 0;
+        for (int i = 0; i < count; ++i, x += dx, y += dy) {
+            if (plain(pixels + (static_cast<std::size_t>(y) * width + x) * 4) != kind && ++others > count / 300) {
+                return false;
+            }
+        }
+        return true;
+    };
+    // How many lines at one side are empty, at most `most`.
+    const auto empty = [&](auto line, int most) {
+        for (const int kind : {1, 2}) {
+            int n = 0;
+            while (n < most && line(n, kind)) {
+                ++n;
+            }
+            if (n > 0) {
+                return n;
+            }
+        }
+        return 0;
+    };
+    int top = empty([&](int n, int kind) { return even(0, n, 1, 0, width, kind); }, height);
+    if (top == height) {
+        return whole;  // an empty page
+    }
+    int bottom = empty([&](int n, int kind) { return even(0, height - 1 - n, 1, 0, width, kind); }, height);
+    const int rows = height - top - bottom;
+    if (rows < height / 4) {
+        return whole;  // a line of text on an empty page would fill the screen
+    }
+    int left = empty([&](int n, int kind) { return even(n, top, 0, 1, rows, kind); }, width);
+    int right = empty([&](int n, int kind) { return even(width - 1 - n, top, 0, 1, rows, kind); }, width);
+    if (width - left - right < width / 4) {
+        return whole;
+    }
+    const int keep = std::max(width, height) / 200;
+    for (int* side : {&top, &bottom, &left, &right}) {
+        *side = std::max(0, *side - keep);
+    }
+    if (left + right < width / 50 && top + bottom < height / 50) {
+        return whole;
+    }
+    return {left, top, width - left - right, height - top - bottom};
+}
 
 std::uint64_t DecodedImage::bytes() const {
     return image_.pixels.size() + tiles_.size() * sizeof(core::TileRect) + sizeof(DecodedImage);

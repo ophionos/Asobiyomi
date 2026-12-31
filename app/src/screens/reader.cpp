@@ -92,6 +92,9 @@ class FromCore : public Backend
             list.chapter = *read(event["chapter"]);
             list.previous = read(event["previous"]);
             list.next     = read(event["next"]);
+            for (const auto& [chapter, json] : { std::pair { &list.previous, &event["previous"] }, std::pair { &list.next, &event["next"] } })
+                if (*chapter)
+                    (*chapter)->missing = !event["online"].get<bool>() && (*json)["download"] != "there";
             list.count    = event["count"];
             done(list, {});
         });
@@ -433,6 +436,8 @@ void ReaderScreen::onContentAvailable()
     view->onFrame = [this] { poll(); };
     view->onDrawn = [this] { drawn(); };
     view->setKeepZoomOnTurn(reader.zoomOnTurn == math::ZoomOnTurn::Keep);
+    view->setCrop(reader.crop);
+    view->setDim(reader.dim / 100.0f);
 
     brls::Application::getPlatform()->disableScreenDimming(true);
     // HOME or sleep: save now.
@@ -565,6 +570,8 @@ std::vector<std::string> ReaderScreen::stripText(int item)
     }
     else
         lines.push_back(band.below ? brls::getStr("reader/next", nameOf(band.below)) : "reader/no_next"_i18n);
+    if (const Chapter* chapter = band.below ? strip->chapterById(band.below) : nullptr; chapter && chapter->missing)
+        lines.push_back("reader/missing"_i18n);
     return lines;
 }
 
@@ -577,10 +584,11 @@ void ReaderScreen::changed()
     checkShape();
     if (!strip)
     {
-        const bool ready = model->onPage() && model->state() == ReaderModel::State::Ready && model->current().state == ReaderPage::State::Ready;
+        const bool ready = model->ready();
         // The key tells a sharper picture of the same page from a new page. Each half of a double page is one of its own.
-        std::string key = fmt::format("{}/{}/{}", model->chapter().id, model->position(), model->split() ? model->half() : -1);
-        view->showPage(ready ? model->shownImage() : nullptr, model->fit(), model->direction(), key, model->halfSide());
+        std::string key = fmt::format("{}/{}/{}/{}", model->chapter().id, model->position(), model->split() ? model->half() : -1, model->partner());
+        view->showPage(ready ? model->shownImage() : nullptr, model->fit(), model->direction(), key, model->halfSide(),
+            ready ? model->shownPartner() : nullptr);
     }
     updateMessage();
     updateBars();
@@ -623,7 +631,7 @@ void ReaderScreen::updateMessage()
         const Chapter* then = atStart ? model->previousChapter() : model->nextChapter();
         head                = brls::getStr(atStart ? "reader/start_of" : "reader/finished", chapter().name);
         if (then)
-            body = brls::getStr(atStart ? "reader/previous" : "reader/next", then->name);
+            body = brls::getStr(atStart ? "reader/previous" : "reader/next", then->name) + (then->missing ? "\n" + "reader/missing"_i18n : "");
         else
             body = atStart ? "reader/no_previous"_i18n : "reader/no_next"_i18n;
     }
@@ -634,7 +642,7 @@ void ReaderScreen::updateMessage()
         canRetry = !view->textureRefused();
     }
     else
-        waits = model->current().state != ReaderPage::State::Ready;
+        waits = !model->ready();
 
     if (!canRetry && brls::Application::getCurrentFocus() == again)
         brls::Application::giveFocus(view);
@@ -651,6 +659,8 @@ void ReaderScreen::updateBars()
     std::string count;
     if (strip && strip->page() >= 0)
         count = brls::getStr("reader/page_of", strip->page() + 1, strip->pageCount());
+    else if (!strip && model && model->partner() >= 0)
+        count = brls::getStr("reader/pages_of", model->position() + 1, model->partner() + 1, model->pageCount());
     else if (!strip && model && model->onPage())
         count = brls::getStr("reader/page_of", model->position() + 1, model->pageCount());
     if (model)
@@ -739,7 +749,7 @@ void ReaderScreen::step(int by)
     if (!model->step(by))
         return;
     turnedAt    = started;
-    turnedReady = model->onPage() && model->current().state == ReaderPage::State::Ready;
+    turnedReady = model->ready();
 }
 
 void ReaderScreen::retry()
@@ -772,6 +782,7 @@ void ReaderScreen::close()
         core::log(fmt::format("reader: {} turns, {} to pages that were ready, {} ms at most", turns, readyTurns, slowest));
     if (stripFrames)
         core::log(fmt::format("reader: {} frames of the strip, {} tiles uploaded in one at most", stripFrames, mostUploads));
+    core::lasting().send({ { "request", "reading_ended" } }, complain);
     core::log(fmt::format("reader closed, {} MB in use, {} MB of pictures", megabytesUsed(), images::textures().used() / 1048576));
     brls::Application::popActivity();
 }
@@ -814,7 +825,7 @@ void ReaderScreen::goToPage()
     // Before the first page and behind the last one there are screens too.
     const int now = std::clamp(strip ? strip->page() : model->position(), 0, count - 1);
     popups::choose("reader/go_to_page"_i18n, pages, now, [this](int page) {
-        strip ? strip->goTo(page) : void(model->step(page - model->position()));
+        strip ? strip->goTo(page) : model->goTo(page);
     });
 }
 
@@ -874,6 +885,27 @@ void ReaderScreen::settingsMenu()
             });
         } });
     }
+    if (!strip)
+        choices.push_back({ reader.twoPages ? "reader/one_page"_i18n : "reader/two_pages"_i18n, [this] {
+            settings::set("reader_two_pages", reader.twoPages = !reader.twoPages);
+            model->setTwoPages(reader.twoPages);
+        } });
+    if (!strip)
+        choices.push_back({ reader.crop ? "reader/keep_borders"_i18n : "reader/cut_borders"_i18n, [this] {
+            settings::set("reader_crop", reader.crop = !reader.crop);
+            view->setCrop(reader.crop);
+        } });
+    choices.push_back({ "reader/darker"_i18n + (reader.dim ? " " + brls::getStr("reader/percent", reader.dim) : ""), [this] {
+        static const std::vector<int> STEPS = { 0, 20, 40, 60, 80 };
+        std::vector<std::string> labels { "hints/off"_i18n };
+        for (size_t i = 1; i < STEPS.size(); i++)
+            labels.push_back(brls::getStr("reader/percent", STEPS[i]));
+        const auto now = std::find(STEPS.begin(), STEPS.end(), reader.dim);
+        popups::choose("reader/darker"_i18n, labels, now == STEPS.end() ? 0 : static_cast<int>(now - STEPS.begin()), [this](int which) {
+            settings::set("reader_dim", reader.dim = STEPS[which]);
+            view->setDim(reader.dim / 100.0f);
+        });
+    } });
     choices.push_back({ labelOf("reader_background", { "black", "gray", "white" }, reader.background), [this] {
         choose<math::ReaderBackground>("reader_background", { "black", "gray", "white" }, reader.background, [this](math::ReaderBackground chosen) {
             settings::set("reader_background", static_cast<int>(reader.background = chosen));
@@ -1076,15 +1108,17 @@ void ReaderScreen::sharpen()
             strip->sharpenOnScreen();
         return;
     }
-    if (view->zoomRevision() != seenZoom)
+    // Each new page too, when its borders are cut off: the rest is drawn bigger.
+    const unsigned zoomed = view->zoomRevision() + (reader.crop ? view->pageRevision() : 0);
+    if (zoomed != seenZoom)
     {
-        seenZoom = view->zoomRevision();
+        seenZoom = zoomed;
         zoomSeen = time;
     }
     if (seenZoom != usedZoom && !view->pinching() && time - zoomSeen >= ZOOM_SETTLES)
     {
         usedZoom = seenZoom;
-        model->setPageZoom(view->zoom());
+        model->setPageZoom(view->zoom() * view->cropScale());
     }
 }
 

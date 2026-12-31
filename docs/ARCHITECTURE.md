@@ -42,6 +42,10 @@ in `switch/` set up threads and system services.
 | Pages (5, from the Album 2) | Fetch pages for the extensions (D40) |
 | Image workers (2) | Decode and scale pages |
 
+Downloads (`crates/asobi-core/src/downloads.rs`) use the page threads when nobody waits for a page, and an update of the library
+(`updates.rs`) three of the extensions' threads (D43, D44). Both survive the screen that started them, not the app: what is left of
+the downloads goes on at the next start.
+
 Memory is asked for through `crates/asobi-engine/src/memory.rs` (D30). A thread calls `give_back` before it ends. A thread that has ended must be joined: the Switch frees its stack only then.
 
 **Why a thread for each extension (D23):** dexvm keeps its state per thread, and an extension waits while its request is on the
@@ -66,7 +70,8 @@ Over a game an app has about 3.2 GB; from the Album about 260 MB. First budgets,
   JSON or base64.
 - `asobi_request(json) -> id`, `asobi_cancel(id)`, and `asobi_next_event()`, which the interface calls once a frame.
 - `crates/asobi-core/src/lib.rs` lists the requests and their events. A request can send several events; the last one is never a
-  `line` or a `part`. Long lists come in parts of 250, and the interface stops taking answers after 6 ms of a frame. In C++, a screen owns a `core::Requests`: when the screen goes, its requests are cancelled.
+  `line` or a `part`. Events with the number 0 come from the core itself: how downloads and an update of the library go on
+  (`core::News`). Long lists come in parts of 250, and the interface stops taking answers after 6 ms of a frame. In C++, a screen owns a `core::Requests`: when the screen goes, its requests are cancelled.
 - A panic in Rust ends the app. So the core returns errors, and only a bug panics.
 
 ## What comes from elsewhere

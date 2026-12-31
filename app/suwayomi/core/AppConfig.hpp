@@ -34,6 +34,9 @@ struct ReaderSettings {
     SpreadSplit splitSpreads = SpreadSplit::Portrait;
     StripWidth stripWidth = StripWidth::Half;
     std::optional<ReaderOrientation> stripOrientation;
+    bool twoPages = false;  // side by side, when the screen is wide
+    bool crop = false;  // cut off empty borders of pages
+    int dim = 0;        // percent darker than the console
 };
 
 // How the strip is held: its own orientation, else the portrait way used last.

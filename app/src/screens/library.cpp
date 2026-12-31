@@ -1,7 +1,11 @@
 #include "library.hpp"
 
+#include <algorithm>
+
 #include "../images.hpp"
 #include "../settings.hpp"
+#include "../ui/update_line.hpp"
+#include "downloads.hpp"
 #include "main_screen.hpp"
 #include "manga.hpp"
 #include "stores.hpp"
@@ -9,15 +13,27 @@
 using namespace brls::literals;
 
 static const std::vector<std::string> SORTS = { "title", "added", "read", "unread" };
+// The core's names for what the library can be narrowed down to.
+static const std::vector<std::string> FILTERS = { "downloaded", "unread", "started", "bookmarked", "completed" };
 
 LibraryTab::LibraryTab()
 {
     list = new List(List::Covers);
     list->onSelect = [this](size_t index) { Screen::open(new MangaScreen(ids[index])); };
     place = new Switcher(list);
+    addView(new UpdateLine());
+    // Or someone wonders where the others are.
+    addView(shownOnly = new brls::Label());
+    shownOnly->setFontSize(18);
+    shownOnly->setMargins(14, 24, 4, 44);
+    shownOnly->setTextColor(brls::Application::getTheme()["brls/accent"]);
     addView(place);
     button("library/search"_i18n, brls::BUTTON_X, [this] { search(); });
     button("library/sort"_i18n, brls::BUTTON_Y, [this] { sort(); });
+    button("library/more"_i18n, brls::BUTTON_BACK, [this] { menu(); });
+    const Json on = settings::get("library_only", Json::array());
+    for (const std::string& name : FILTERS)
+        only.push_back(std::find(on.begin(), on.end(), name) != on.end());
     refresh();
 }
 
@@ -26,8 +42,17 @@ void LibraryTab::refresh()
     const std::string by = settings::get("library_sort", "title");
     const bool down      = settings::get("library_down", false);
     requests.cancelAll();
-    requests.send({ { "request", "library" }, { "sort", by }, { "down", down }, { "query", query } },
-        [this](const Json& event) { show(event); });
+    std::string filters;
+    for (size_t i = 0; i < FILTERS.size(); i++)
+        if (only[i])
+            filters += (filters.empty() ? "" : ", ") + brls::getStr("library/only_" + FILTERS[i]);
+    shownOnly->setText(brls::getStr("library/shown_only", filters));
+    shownOnly->setVisibility(filters.empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
+    Json request = { { "request", "library" }, { "sort", by }, { "down", down }, { "query", query } };
+    for (size_t i = 0; i < FILTERS.size(); i++)
+        if (only[i])
+            request[FILTERS[i]] = true;
+    requests.send(request, [this](const Json& event) { show(event); });
 }
 
 void LibraryTab::show(const Json& event)
@@ -59,6 +84,12 @@ void LibraryTab::show(const Json& event)
 void LibraryTab::empty()
 {
     list->set({});
+    if (query.empty() && std::find(only.begin(), only.end(), true) != only.end())
+        return place->status()->message("library/none_fit"_i18n, "", "library/show_all"_i18n, [this] {
+            only.assign(only.size(), false);
+            settings::set("library_only", Json::array());
+            refresh();
+        });
     if (!query.empty())
     {
         place->status()->message(brls::getStr("library/nothing_found", query), "", "library/show_all"_i18n, [this] {
@@ -103,6 +134,32 @@ void LibraryTab::sort()
                            refresh();
                        } });
     popups::menu("library/sort"_i18n, choices, selected);
+}
+
+void LibraryTab::menu()
+{
+    std::vector<popups::Choice> choices = {
+        { "library/update"_i18n, [this] { updateLibrary(requests); } },
+        { "library/filter"_i18n, [this] { filter(); } },
+        { "downloads/title"_i18n, [] { Screen::open(new DownloadsScreen()); } },
+    };
+    popups::menu("library/more"_i18n, choices);
+}
+
+void LibraryTab::filter()
+{
+    std::vector<std::string> labels;
+    for (const std::string& name : FILTERS)
+        labels.push_back(brls::getStr("library/only_" + name));
+    popups::chooseMany("library/filter"_i18n, labels, only, [this](std::vector<bool> chosen) {
+        only       = chosen;
+        Json names = Json::array();
+        for (size_t i = 0; i < only.size(); i++)
+            if (only[i])
+                names.push_back(FILTERS[i]);
+        settings::set("library_only", names);
+        refresh();
+    });
 }
 
 void LibraryTab::search()

@@ -1,7 +1,7 @@
 # after 02-reading: only fingers.
 # only on a PC: the emulator without its own window menu passes no mouse on.
 wait screen library: 1
-tap 130 213
+tap 130 286
 wait screen history
 tap 130 140
 wait screen library
@@ -24,7 +24,7 @@ tap 132 669
 sleep 1000
 tap 1030 690
 wait screen library
-tap 130 286
+tap 130 360
 wait screen browse
 tap 700 240
 wait screen source

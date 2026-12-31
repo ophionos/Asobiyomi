@@ -135,7 +135,9 @@ bool ReaderView::shown(brls::View* view) {
 void ReaderView::setStrip(StripCanvas* strip) {
     strip_ = strip;
     freeTextures();
-    image_.reset();
+    for (Sheet& sheet : sheets_) {
+        sheet = Sheet{};
+    }
     pageKey_.clear();
     half_.reset();
     placed_ = false;
@@ -245,15 +247,20 @@ ReaderView::~ReaderView() {
     freeTextures();
 }
 
-void ReaderView::freeTextures() {
+void ReaderView::freeTextures(Sheet& sheet) {
     NVGcontext* vg = brls::Application::getNVGContext();
-    for (const int texture : textures_) {
+    for (const int texture : sheet.textures) {
         if (texture != 0 && vg != nullptr) {
             nvgDeleteImage(vg, texture);
         }
     }
-    textures_.clear();
-    leases_.clear();
+    sheet.textures.clear();
+    sheet.leases.clear();
+}
+
+void ReaderView::freeTextures() {
+    freeTextures(sheets_[0]);
+    freeTextures(sheets_[1]);
 }
 
 bool ReaderView::makeTextures(const image::ImagePtr& image, std::vector<int>& textures,
@@ -281,25 +288,36 @@ bool ReaderView::makeTextures(const image::ImagePtr& image, std::vector<int>& te
 }
 
 void ReaderView::showPage(const image::ImagePtr& image, core::PageFit fit, core::ReadingDirection direction,
-                          const std::string& pageKey, std::optional<core::Side> half) {
-    if (image == image_ && fit == fit_ && direction == direction_ && pageKey == pageKey_ && half == half_) {
+                          const std::string& pageKey, std::optional<core::Side> half, const image::ImagePtr& second) {
+    const image::ImagePtr images[] = {image, second};
+    const bool sameImages = image == sheets_[0].image && second == sheets_[1].image;
+    const bool samePage = pageKey == pageKey_ && fit == fit_ && direction == direction_ && half == half_;
+    if (sameImages && samePage) {
         return;
     }
-    const bool samePage = pageKey == pageKey_ && fit == fit_ && direction == direction_ && half == half_;
-    if (samePage && image && image_ && image->sourceSize() == image_->sourceSize()) {
+    const auto alike = [](const image::ImagePtr& a, const image::ImagePtr& b) {
+        return a && b ? a->sourceSize() == b->sourceSize() : !a && !b;
+    };
+    if (samePage && image && alike(image, sheets_[0].image) && alike(second, sheets_[1].image)) {
         // A sharper decode of the page on screen (or its fit image again): the new textures first, then the old ones go
         // (S7: both are reserved for that moment). Zoom and position stay. No room: the old image stays, only blurrier.
-        std::vector<int> textures;
-        std::vector<image::TextureLease> leases;
         const auto started = std::chrono::steady_clock::now();
-        if (!makeTextures(image, textures, leases)) {
-            return;
+        for (int i = 0; i < 2; ++i) {
+            Sheet& sheet = sheets_[i];
+            if (images[i] == sheet.image) {
+                continue;
+            }
+            std::vector<int> textures;
+            std::vector<image::TextureLease> leases;
+            if (!makeTextures(images[i], textures, leases)) {
+                return;
+            }
+            freeTextures(sheet);
+            sheet.textures = std::move(textures);
+            sheet.leases = std::move(leases);
+            sheet.image = images[i];
         }
         uploadMs_ = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - started).count();
-        freeTextures();
-        textures_ = std::move(textures);
-        leases_ = std::move(leases);
-        image_ = image;
         ++imageRevision_;
         return;
     }
@@ -317,28 +335,89 @@ void ReaderView::showPage(const image::ImagePtr& image, core::PageFit fit, core:
     } else if (newPage && core::isZoomed(zoom_)) {
         zoomChanged();  // "Keep the zoom": the new page decodes again for it
     }
-    if (image == image_) {
+    if (sameImages) {
+        findParts();
         if (newPage) {
             ++revision_;  // the other half of the same image: its textures stay
         }
         return;
     }
     freeTextures();
-    image_ = image;
+    sheets_[0].image = image;
+    sheets_[1].image = second;
+    findParts();
     refused_ = false;
     drawn_ = {};
     ++revision_;
-    if (image_ && !makeTextures(image_, textures_, leases_)) {
-        freeTextures();
-        refused_ = true;
+    for (Sheet& sheet : sheets_) {
+        if (sheet.image && !makeTextures(sheet)) {
+            freeTextures();
+            refused_ = true;
+            break;
+        }
     }
+}
+
+void ReaderView::setCrop(bool on) {
+    crop_ = on;
+    findParts();
+    placed_ = false;
+}
+
+// A sharper decode of the same page keeps the part that was found first: the borders would be a pixel off.
+void ReaderView::findParts() {
+    for (Sheet& sheet : sheets_) {
+        sheet.part = Part{};
+        if (!crop_ || !sheet.image || half_) {
+            continue;
+        }
+        const core::TileRect inside = sheet.image->content();
+        const float width = static_cast<float>(sheet.image->size().width);
+        const float height = static_cast<float>(sheet.image->size().height);
+        if (width > 0 && height > 0) {
+            sheet.part = {inside.x / width, inside.y / height, inside.width / width, inside.height / height};
+        }
+    }
+}
+
+core::SizeF ReaderView::shownSize(const Sheet& sheet) {
+    if (!sheet.image) {
+        return {};
+    }
+    const core::ImageSize source = sheet.image->sourceSize();
+    return {static_cast<float>(source.width) * sheet.part.width, static_cast<float>(source.height) * sheet.part.height};
+}
+
+float ReaderView::cropScale() const {
+    const Sheet& sheet = sheets_[0];
+    if (!placed_ || !sheet.image || half_ || sheet.part.height <= 0) {
+        return 1;
+    }
+    const float whole = core::fitPage(sheet.image->sourceSize(), screen_, fit_).height;
+    return whole > 0 ? std::max(1.0f, fitSize_.height / sheet.part.height / whole) : 1;
 }
 
 void ReaderView::layout(core::SizeF screen) {
     screen_ = screen;
-    // A half of a split spread fits like a page of its own (WP-13c).
-    const core::ImageSize source =
-        image_ && half_ ? core::spreadHalfSize(image_->sourceSize(), *half_) : (image_ ? image_->sourceSize() : core::ImageSize{});
+    core::SizeF size = shownSize(sheets_[0]);
+    sheets_[0].across = 0;
+    sheets_[0].share = 1;
+    if (sheets_[0].image && half_) {
+        // A half of a split spread fits like a page of its own (WP-13c).
+        const core::ImageSize half = core::spreadHalfSize(sheets_[0].image->sourceSize(), *half_);
+        size = {static_cast<float>(half.width), static_cast<float>(half.height)};
+    } else if (const core::SizeF other = shownSize(sheets_[1]); other.height > 0 && size.height > 0) {
+        // Both as tall as the taller one.
+        const float height = std::max(size.height, other.height);
+        const float first = size.width * height / size.height, second = other.width * height / other.height;
+        size = {first + second, height};
+        sheets_[0].share = first / size.width;
+        sheets_[1].share = second / size.width;
+        const bool firstIsRight = direction_ == core::ReadingDirection::RightToLeft;
+        sheets_[firstIsRight ? 1 : 0].across = 0;
+        sheets_[firstIsRight ? 0 : 1].across = sheets_[firstIsRight ? 1 : 0].share;
+    }
+    const core::ImageSize source{static_cast<int>(std::lround(size.width)), static_cast<int>(std::lround(size.height))};
     fitSize_ = core::fitPage(source, screen, fit_);
     drawn_ = scaled(fitSize_, zoom_);
     // Zoomed ("Keep the zoom"), this is the corner where reading starts: top right for right to left, top left otherwise.
@@ -655,6 +734,12 @@ void ReaderView::draw(NVGcontext* vg, float x, float y, float width, float heigh
         drawSpinner(vg, x + screen.width / 2, y + screen.height / 2);
     }
     brls::Box::draw(vg, x, y, width, height, style, ctx);
+    if (dim_ > 0) {
+        nvgBeginPath(vg);
+        nvgRect(vg, x, y, screen.width, screen.height);
+        nvgFillColor(vg, a(nvgRGBAf(0, 0, 0, dim_)));
+        nvgFill(vg);
+    }
     if (turned) {
         nvgRestore(vg);
     }
@@ -665,28 +750,40 @@ void ReaderView::draw(NVGcontext* vg, float x, float y, float width, float heigh
 }
 
 void ReaderView::drawPage(NVGcontext* vg, float x, float y, core::SizeF screen) {
+    if (!hasPage()) {
+        return;
+    }
+    if (!placed_ || screen_.width != screen.width || screen_.height != screen.height) {
+        layout(screen);
+    }
+    for (const Sheet& sheet : sheets_) {
+        drawSheet(vg, sheet, x, y, screen);
+    }
+}
+
+void ReaderView::drawSheet(NVGcontext* vg, const Sheet& sheet, float x, float y, core::SizeF screen) {
     const float width = screen.width;
     const float height = screen.height;
-    if (!textures_.empty()) {
-        if (!placed_ || screen_.width != width || screen_.height != height) {
-            layout({width, height});
-        }
+    if (!sheet.textures.empty()) {
         // The part of the decoded image drawn as the page: all of it, or one half of a split spread (WP-13c). It is drawn
-        // drawn_ big with its corner at position_.
-        const core::ImageSize decoded = image_->size();
-        const core::TileRect part =
+        // drawn_ big with its corner at position_, or its share of that beside another page.
+        const core::ImageSize decoded = sheet.image->size();
+        const core::TileRect half =
             half_ ? core::spreadHalf(decoded, *half_) : core::TileRect{0, 0, decoded.width, decoded.height};
-        const float sx = part.width > 0 ? drawn_.width / static_cast<float>(part.width) : 1;
-        const float sy = part.height > 0 ? drawn_.height / static_cast<float>(part.height) : 1;
-        const float left = x + position_.x;
+        const Part part{half.x + sheet.part.x * half.width, half.y + sheet.part.y * half.height, sheet.part.width * half.width,
+                        sheet.part.height * half.height};
+        const float shown = drawn_.width * sheet.share;
+        const float sx = part.width > 0 ? shown / part.width : 1;
+        const float sy = part.height > 0 ? drawn_.height / part.height : 1;
+        const float left = x + position_.x + drawn_.width * sheet.across;
         const float top = y + position_.y;
-        const float right = left + drawn_.width;
+        const float right = left + shown;
         const float bottom = top + drawn_.height;
-        const auto& tiles = image_->tiles();
+        const auto& tiles = sheet.image->tiles();
         const float alpha = getAlpha();  // the screen's fade (D66)
-        for (std::size_t i = 0; i < tiles.size() && i < textures_.size(); ++i) {
-            const float tx = left + static_cast<float>(tiles[i].x - part.x) * sx;
-            const float ty = top + static_cast<float>(tiles[i].y - part.y) * sy;
+        for (std::size_t i = 0; i < tiles.size() && i < sheet.textures.size(); ++i) {
+            const float tx = left + (static_cast<float>(tiles[i].x) - part.x) * sx;
+            const float ty = top + (static_cast<float>(tiles[i].y) - part.y) * sy;
             const float tw = static_cast<float>(tiles[i].width) * sx;
             const float th = static_cast<float>(tiles[i].height) * sy;
             // The tile cut to the part's box, so the other half never shows. Where that box reaches the screen's edge or
@@ -701,7 +798,7 @@ void ReaderView::drawPage(NVGcontext* vg, float x, float y, core::SizeF screen) 
             }
             nvgBeginPath(vg);
             nvgRect(vg, x0, y0, x1 - x0, y1 - y0);
-            nvgFillPaint(vg, nvgImagePattern(vg, tx, ty, tw, th, 0, textures_[i], alpha));
+            nvgFillPaint(vg, nvgImagePattern(vg, tx, ty, tw, th, 0, sheet.textures[i], alpha));
             nvgFill(vg);
         }
     }

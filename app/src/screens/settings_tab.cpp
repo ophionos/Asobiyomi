@@ -6,6 +6,7 @@
 
 #include "../settings.hpp"
 #include "diagnostics.hpp"
+#include "downloads.hpp"
 #include "source.hpp"
 #include "stores.hpp"
 
@@ -103,19 +104,33 @@ static brls::View* toggle(const std::string& key, bool otherwise)
     return cell;
 }
 
-// How much covers and pages may take. The core reads this one.
-static brls::View* roomOnCard(std::function<void()> changed)
+// A setting that is one of several numbers.
+static brls::View* number(const std::string& key, const std::vector<int>& numbers, int otherwise, std::function<std::string(int)> label,
+    std::function<void()> changed = [] {})
 {
-    static const std::vector<int> MEGABYTES = { 500, 1000, 2000, 5000 };
-    const std::vector<std::string> labels   = { "settings/card/half"_i18n, "settings/card/one"_i18n, "settings/card/two"_i18n, "settings/card/five"_i18n };
-    const auto now = std::find(MEGABYTES.begin(), MEGABYTES.end(), settings::get("card_megabytes", 1000).get<int>());
-    auto* cell     = new brls::SelectorCell();
-    cell->init("settings/card/title"_i18n, labels, now == MEGABYTES.end() ? 1 : now - MEGABYTES.begin(), [changed](int which) {
-        settings::set("card_megabytes", MEGABYTES[which]);
+    std::vector<std::string> labels;
+    for (const int one : numbers)
+        labels.push_back(label(one));
+    auto now = std::find(numbers.begin(), numbers.end(), settings::get(key, otherwise).get<int>());
+    if (now == numbers.end())
+        now = std::find(numbers.begin(), numbers.end(), otherwise);
+    auto* cell = new brls::SelectorCell();
+    cell->init(brls::getStr("settings/" + key), labels, now - numbers.begin(), [key, numbers, changed](int which) {
+        settings::set(key, numbers[which]);
         changed();
     });
     cell->setMinHeight(72);
     return cell;
+}
+
+static std::string megabytes(int count)
+{
+    return words::size(static_cast<uint64_t>(count) << 20);
+}
+
+void SettingsTab::refresh()
+{
+    space();
 }
 
 SettingsTab::SettingsTab()
@@ -136,9 +151,25 @@ SettingsTab::SettingsTab()
     box->addView(toggle("reader_page_number", true));
     box->addView(toggle("reader_auto_strip", true));
     box->addView(choice("reader_strip_width", { "half", "three_quarters", "full" }, 0));
+    box->addView(toggle("reader_two_pages", false));
+    box->addView(toggle("reader_crop", false));
+    box->addView(toggle("skip_read", false));
+    box->addView(toggle("skip_hidden", true));
+    box->addView(toggle("read_copies", false));
+
+    box->addView(heading("settings/library"_i18n));
+    box->addView(toggle("update_at_start", false));
+    box->addView(toggle("update_finished", false));
+
+    box->addView(heading("downloads/title"_i18n));
+    box->addView(downloads = cell("downloads/there"_i18n, "", [] { Screen::open(new DownloadsScreen()); }));
+    box->addView(number("downloads_megabytes", { 1000, 2000, 5000, 10000, 20000, 50000 }, 5000, megabytes));
+    box->addView(number("downloads_ahead", { 0, 1, 2, 3, 5, 10 }, 0,
+        [](int count) { return count == 0 ? "hints/off"_i18n : words::amount("manga/chapters", count); }));
+    box->addView(toggle("downloads_remove_read", false));
 
     box->addView(heading("settings/storage"_i18n));
-    box->addView(roomOnCard([this] { space(); }));
+    box->addView(number("card_megabytes", { 500, 1000, 2000, 5000 }, 1000, megabytes, [this] { space(); }));
     box->addView(used = cell("settings/cache"_i18n, "", [this] {
         popups::ask("settings/clear_question"_i18n, "settings/clear"_i18n, [this] {
             requests.send({ { "request", "clear_cache" } }, [this](const Json& event) {
@@ -172,5 +203,9 @@ void SettingsTab::space()
     requests.send({ { "request", "space" } }, [this](const Json& event) {
         if (!failed(event))
             used->setDetailText(words::size(event["covers"].get<uint64_t>() + event["pages"].get<uint64_t>()));
+    });
+    requests.send({ { "request", "downloads" } }, [this](const Json& event) {
+        if (!failed(event))
+            downloads->setDetailText(words::size(event["bytes"]));
     });
 }

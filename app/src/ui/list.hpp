@@ -13,6 +13,8 @@ struct Item
     std::string subtitle {}; // rows only
     std::string detail {};   // rows: at the right end; covers: a small tag on the picture
     std::string picture {};  // a name from images.hpp
+    std::string mark {};     // rows: small pictures before the detail
+    bool chosen   = false;   // rows: one of several that were picked
     int badge     = 0;       // covers: a number on the picture
     bool dim      = false;   // finished, or not to be used
     bool heading  = false;   // rows only: a title above others. It can't be chosen

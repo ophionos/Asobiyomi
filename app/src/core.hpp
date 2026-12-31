@@ -23,8 +23,20 @@ std::string memory();
 // Hands waiting events to their handlers. Call once a frame, on the interface's thread.
 void poll();
 
-// For the events that the core sends by itself.
-void onCoreEvent(Handler handler);
+// Hears an event that the core sends by itself, for as long as this exists.
+class News
+{
+  public:
+    News(std::string event, Handler handler);
+    ~News();
+    News(const News&)            = delete;
+    News& operator=(const News&) = delete;
+
+  private:
+    friend void poll();
+    std::string event;
+    Handler handler;
+};
 
 // The data that came with the event being handled, such as an image's file. The handler may take it.
 std::string& data();

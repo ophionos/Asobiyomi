@@ -16,6 +16,7 @@ struct Chapter {
     std::string name;
     bool read = false;
     int lastPage = 0;  // where it was left
+    bool missing = false;  // neither on the card nor to be had now
 };
 
 struct ChapterPages {

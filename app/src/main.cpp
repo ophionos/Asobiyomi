@@ -160,10 +160,7 @@ int main(int, char**)
     // tries the sites through network.json's proxy, "start" quits as soon as the core has answered,
     // "abort" and "fill" must leave a crash.txt.
     std::string autorun;
-    core::onCoreEvent([&autorun](const core::Json& event) {
-        if (event.value("event", "") == "autorun")
-            autorun = event.value("run", "");
-    });
+    const core::News told("autorun", [&autorun](const core::Json& event) { autorun = event.value("run", ""); });
     brls::Application::pushActivity(new MainScreen(coreRuns, [&autorun] {
         if (autorun == "start")
             brls::Application::quit();

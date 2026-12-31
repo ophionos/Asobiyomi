@@ -1,0 +1,70 @@
+# after 11-awkward: two pages side by side, empty borders cut off, and darker than the console allows.
+# awkward
+wait screen library
+repeat 3 press down
+wait screen browse
+press right
+press down
+press A
+wait screen source: 20
+sleep 2000
+repeat 6 press right
+press A
+wait screen manga: 6 chapters
+sleep 1000
+press right
+press A
+wait reader: page 1 / 8
+sleep 1500
+press left
+press left
+press left
+wait reader: page 4 / 8
+sleep 2000
+picture borders
+press -
+wait menu: Reading settings
+repeat 6 press down
+sleep 500
+picture menu
+press A
+sleep 1500
+picture cut-off
+press -
+wait menu: Reading settings
+repeat 5 press down
+press A
+sleep 1000
+press right
+wait reader: page 3–4 / 8
+sleep 2500
+picture two-pages
+repeat 2 press ZR
+sleep 2000
+picture two-pages-zoomed
+repeat 4 press ZL
+press left
+wait reader: page 5–6 / 8
+sleep 1500
+picture two-more
+press left
+wait reader: page 7 / 8
+sleep 1500
+picture a-wide-one
+press right
+wait reader: page 5–6 / 8
+press -
+wait menu: Reading settings
+repeat 7 press down
+press A
+sleep 500
+repeat 3 press down
+press A
+sleep 800
+picture darker
+press Y
+sleep 1500
+picture sideways
+press B
+wait reader closed
+quit

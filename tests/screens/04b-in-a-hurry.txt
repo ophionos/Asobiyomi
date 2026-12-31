@@ -4,6 +4,7 @@ wait screen library
 sleep 500
 press down
 press down
+press down
 wait screen browse
 press right
 # Leaving the results while other sources still search: back at the same row.

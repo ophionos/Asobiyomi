@@ -15,9 +15,9 @@ console differ: a controller, a large screen, one program at a time, and an SD c
 | A chapter's list of pages | Kept on disk when the chapter closes | The last 20, until the app closes | Done: on the card, with the pages (#6) |
 | Answers of sites | 5 MB on disk | 8 MB in memory, until the extension closes | Done our own way: the finished lists are on the card (#7, D42) |
 | A manga that was open before | Shows what is stored; asks the site only when told, or if something is missing | Shows what is stored, but asks the site at each visit | Done: as Mihon, and also after a day (#7) |
-| Library updates | 5 sources at once, the one with the most manga first, one manga at a time in each | None yet | #10, with at most 4 |
+| Library updates | 5 sources at once, the one with the most manga first, one manga at a time in each | None | Done: 3 at once, one manga at a time in each (#10, D44) |
 | Search in all sources | 5 at once | 4 at once | - |
-| Downloads | 5 sources and 5 pages at once | None yet | #8, after #6 |
+| Downloads | 5 sources and 5 pages at once | None | Done: one chapter at a time, 5 pages at once (#8, D43) |
 | Library's counts | Counted at each look | Kept up to date by the database | Ours should be faster |
 | HTTP/2 | Yes | No: curl is built without it | Left out: a trial showed no clear gain (D40) |
 
@@ -29,12 +29,12 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | What | Mihon | We, in 0.1 | Plan |
 |---|---|---|---|
 | Pages, long strip, direction, page size, zoom, background, split double pages | Yes | Yes | - |
-| Bookmarks | Yes | Stored, no button | #11 |
-| Skip chapters that are read, hidden, or there twice | Three settings | Twice: always (D32) | #11 for the others |
-| Reading one version marks the others as read | A setting | No | #11 |
-| Cut off empty borders | Yes | No | #11 |
-| Darker than the console allows, colour filter, grey | Yes | No | #11: darker. The rest when someone asks |
-| Two pages side by side | Not in 0.21.3; in its unreleased code | No | #11: a wide screen is where it helps most |
+| Bookmarks | Yes | Stored, no button | Done (#11) |
+| Skip chapters that are read, hidden, or there twice | Three settings | Twice: always (D32) | Done: settings for the others (#11) |
+| Reading one version marks the others as read | A setting | No | Done: a setting (#11) |
+| Cut off empty borders | Yes | No | Done for pages, not for strips (#11, D45) |
+| Darker than the console allows, colour filter, grey | Yes | No | Done: darker (#11). The rest when someone asks |
+| Two pages side by side | Not in 0.21.3; in its unreleased code | No | Done: a wide screen is where it helps most (#11, D46) |
 | Turning pages by touch zones | Five layouts | One | When someone asks |
 | Save or share a page | Yes | No | Later; the console has its own screenshots |
 | Animated pages | Yes | The first picture only | #17 |
@@ -45,15 +45,15 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | What | Mihon | We, in 0.1 | Plan |
 |---|---|---|---|
 | Sort, search | Yes | Yes | - |
-| Filters: unread, started, bookmarked, completed, downloaded | Yes | No | #11, "downloaded" in #9 |
-| New chapters | A list, and updates | No | #10 |
-| Downloads, reading offline | Yes | No | #8, #9 |
-| Download ahead while reading, remove after reading | Yes | No | #8, off unless chosen |
+| Filters: unread, started, bookmarked, completed, downloaded | Yes | No | Done (#11, #9) |
+| New chapters | A list, and updates | No | Done (#10) |
+| Downloads, reading offline | Yes | No | Done (#8, #9) |
+| Download ahead while reading, remove after reading | Yes | No | Done, off unless chosen (#8) |
 | Categories | Yes | No | #14 (0.3) |
 | Backups | Yes | No | #15 (0.3) |
-| Mark several chapters | Yes | One, or all before it | #11 |
+| Mark several chapters | Yes | One, or all before it | Done (#11) |
 | Leave out groups | Yes | No | 0.3 |
-| Warn when a manga is already there from another source | Yes | No | #11 |
+| Warn when a manga is already there from another source | Yes | No | Done (#11) |
 | Move to another source | Yes | No | #19 |
 | Notes, own cover, statistics | Yes | No | Later, when someone asks |
 | Local files | Yes | No | #16 |
@@ -64,7 +64,7 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | What | Mihon | We, in 0.1 | Plan |
 |---|---|---|---|
 | Stores, install, update, trust, settings of a source, filters, search in all | Yes | Yes | - |
-| Pin sources, last used first | Yes | No | #11 |
+| Pin sources, last used first | Yes | No | Done (#11) |
 | Hide what is in the library already | Yes | A mark says so | #11 if it is little work |
 | Log in and pass checks in a browser | Yes | No | Left out (README.md) |
 | DNS over HTTPS, own user agent | Yes | No | When someone asks |

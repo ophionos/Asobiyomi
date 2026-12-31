@@ -93,9 +93,25 @@ std::string day(int64_t ms)
     return ago == 0 ? "dates/today"_i18n : ago == 1 ? "dates/yesterday"_i18n : date(ms);
 }
 
+// From Material Icons, which borealis brings.
+const char* const BOOKMARK = "\uE866";
+
+std::string downloadMark(const std::string& state)
+{
+    if (state == "there")
+        return "\uE2C4"; // an arrow onto a line
+    if (state == "waiting")
+        return "\uE8B5"; // a clock
+    return state == "failed" ? "\uE001" : "";
+}
+
 std::string size(uint64_t bytes)
 {
-    return brls::getStr("dates/megabytes", (bytes + (1 << 19)) >> 20);
+    const uint64_t megabytes = (bytes + (1 << 19)) >> 20;
+    if (megabytes < 1000)
+        return brls::getStr("dates/megabytes", megabytes);
+    const uint64_t tenths = (megabytes + 50) / 100;
+    return brls::getStr("dates/gigabytes", tenths % 10 == 0 ? std::to_string(tenths / 10) : fmt::format("{:.1f}", tenths / 10.0));
 }
 
 std::string language(const std::string& code)

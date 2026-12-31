@@ -97,6 +97,9 @@ snx::core::ReaderSettings reader()
     r.zoomOnTurn     = static_cast<ZoomOnTurn>(one("reader_zoom_on_turn", 0, 1));
     r.splitSpreads   = static_cast<SpreadSplit>(one("reader_split", 0, 2));
     r.stripWidth     = static_cast<StripWidth>(one("reader_strip_width", 0, 2));
+    r.twoPages       = get("reader_two_pages", false).get<bool>();
+    r.crop           = get("reader_crop", false).get<bool>();
+    r.dim            = one("reader_dim", 0, 90);
     return r;
 }
 

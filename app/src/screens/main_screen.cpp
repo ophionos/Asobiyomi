@@ -6,7 +6,12 @@
 #include "extensions.hpp"
 #include "history.hpp"
 #include "library.hpp"
+#include "new_chapters.hpp"
 #include "settings_tab.hpp"
+
+#ifdef __SWITCH__
+#include <switch.h>
+#endif
 
 using namespace brls::literals;
 
@@ -44,6 +49,9 @@ void MainScreen::onContentAvailable()
         const bool little         = event.value("little_memory", false);
         settings::load([this, library, last, little] {
             addTabs();
+            hear();
+            if (settings::get("update_at_start", false).get<bool>())
+                requests.send({ { "request", "update_library" } }, complain);
             // Its database could not be used (docs/specs/library.md).
             if (library != "ok")
                 popups::inform(brls::getStr("app/library_" + library));
@@ -72,6 +80,7 @@ void MainScreen::addTabs()
         });
     };
     add("app/library"_i18n, [] { return new LibraryTab(); });
+    add("app/new"_i18n, [] { return new NewTab(); });
     add("app/history"_i18n, [] { return new HistoryTab(); });
     add("app/browse"_i18n, [] { return new BrowseTab(); });
     add("app/extensions"_i18n, [] { return new ExtensionsTab(); });
@@ -81,6 +90,47 @@ void MainScreen::addTabs()
     brls::Application::giveFocus(tabs->getDefaultFocus());
     place->removeView(status);
     status = nullptr;
+}
+
+// While something is fetched, the console must not fall asleep by itself. Its power button still works.
+static void stayAwake(bool on)
+{
+    static bool now = false;
+    if (on == std::exchange(now, on))
+        return;
+    core::log(on ? "staying awake" : "may sleep again");
+#ifdef __SWITCH__
+    appletSetAutoSleepDisabled(on);
+#endif
+}
+
+void MainScreen::hear()
+{
+    static bool fetching = false, updating = false;
+    downloads = std::make_unique<core::News>("downloads", [this](const Json& event) {
+        fetching = event.contains("chapter");
+        stayAwake(fetching || updating);
+        // Once for each reason. Without a network there is nothing to do about it, and it goes on by itself.
+        const std::string why = event.contains("stuck") ? event["stuck"].value("error", "") : "";
+        if (why != std::exchange(stuck, why) && !why.empty() && why != "offline")
+            popups::message(words::problem(event["stuck"]).title);
+    });
+    update = std::make_unique<core::News>("update", [](const Json& event) {
+        updating = event["running"];
+        stayAwake(fetching || updating);
+        if (updating)
+            return;
+        if (event.contains("stuck"))
+            return popups::message(words::problem(event["stuck"]).title);
+        // Not when the user stopped it.
+        if (event["done"] != event["total"])
+            return;
+        std::string text = words::amount("new/found", event["new"]);
+        if (event["failed"] != 0)
+            text += " " + words::amount("new/failed", event["failed"]);
+        popups::message(text);
+        refreshTab();
+    });
 }
 
 void MainScreen::onResume()

@@ -1,0 +1,59 @@
+# after 04-every-source: ask all sources for new chapters, look at the list, and open one. Then pin a source.
+# behind 2
+wait screen library: 4
+press down
+wait screen new chapters: 0
+sleep 800
+picture empty
+press right
+press A
+wait message: 8 new chapters
+wait screen new chapters
+sleep 1500
+picture new
+press down
+press Y
+wait screen manga
+sleep 1000
+press B
+sleep 500
+press -
+sleep 500
+picture menu
+press B
+sleep 500
+press A
+wait reader: 
+sleep 1500
+press B
+wait screen new chapters
+press left
+press up
+wait screen library: 4
+press right
+press -
+sleep 500
+picture library-menu
+press A
+wait message: 0 new chapters
+# One of them leaves the library again. The scripts behind this one expect another manga to be the first.
+press A
+wait screen manga: 500 chapters
+press X
+wait question
+press right
+press A
+sleep 500
+press B
+wait screen library: 3
+# A source that is pinned comes first.
+press left
+repeat 3 press down
+wait screen browse
+press right
+press down
+press Y
+wait screen browse
+sleep 800
+picture pinned
+quit

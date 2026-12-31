@@ -17,6 +17,7 @@ press B
 wait screen library
 press left
 press down
+press down
 wait screen history
 sleep 500
 picture history

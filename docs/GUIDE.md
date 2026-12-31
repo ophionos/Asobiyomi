@@ -1,6 +1,6 @@
 # User guide
 
-For version 0.1. Asobiyomi reads manga from the sources you add. It brings none along.
+For version 0.2. Asobiyomi reads manga from the sources you add. It brings none along.
 
 ## Install and start
 
@@ -38,6 +38,24 @@ While reading:
 The app picks pages or a strip by the shape of the pages. The reading settings change it for one manga, or for all of them in
 **Settings**.
 
+More is under **−**: go to a page, show two pages side by side, cut off empty borders, or make the screen darker than the console allows.
+
+## New chapters
+
+**New > X** asks the sources of all manga in your library. What they found is in the same list, newest first. A setting does this at each
+start of the app. Manga that are completed are left out, unless you choose otherwise. If some could not be asked, **−** says which, and why.
+
+## Downloads and reading without a connection
+
+- In a manga, press **−** and choose "Download…", or press **Y** on a chapter. With Y you can also choose several.
+- A small arrow marks a chapter that is on the SD card, a clock one that waits.
+- **Library > − > Downloads** shows what is left to fetch and what takes up space. X stops it for a while.
+- Downloads go on while you read or look around, but only while the app is open. Close it at any time: the rest comes at the next start.
+- They may take 5 GB. In **Settings** you allow more or less, fetch the next chapters while you read, or remove what was read.
+- Each chapter is a `.cbz` file in `switch/asobiyomi/downloads`, which other readers open too.
+
+Without a connection the library, the history and downloaded chapters work as always. **Library > − > Show only** finds the manga with downloads.
+
 ## Your data
 
 Everything is in `switch/asobiyomi` on the SD card. The library is `library.db`: copy it while the app is closed to keep a backup.
@@ -56,4 +74,4 @@ Deleting the folder removes everything.
 | The app crashed | [Report it](https://github.com/ophionos/Asobiyomi/issues/new/choose), with `crash-last.txt` and `log.txt` from the app's folder. They name the extensions and manga you opened, and everyone can read a report: take out what you don't want to show |
 | It crashes at every start | After two times it clears its stored pictures and offers to reset the settings. The library stays |
 
-Not there yet: downloads, automatic updates of the library, categories, backups from Mihon, tracking.
+Not there yet: categories, backups from Mihon, tracking.

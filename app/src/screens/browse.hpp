@@ -11,6 +11,7 @@ class BrowseTab : public Tab
   private:
     void show(const Json& event);
     void searchAll();
+    void pin();
 
     Json sources = Json::array(); // one for each item of the list; a heading has null
     List* list;

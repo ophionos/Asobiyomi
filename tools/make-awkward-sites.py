@@ -86,6 +86,10 @@ SHAPES = {
 for kind, sizes in SHAPES.items():
     for i, size in enumerate(sizes):
         picture(f'{kind}-{i}.jpg', size, COLORS[i % 6], f'{kind} page {i + 1}', 'L' if i == 2 else 'RGB')
+# Page 4 has empty borders.
+bordered = Image.new('RGB', SHAPES['odd'][3], 'white')
+bordered.paste(Image.open(f'{out}/awkward/odd-3.jpg').resize((700, 1100)), (150, 300))
+bordered.save(f'{out}/awkward/odd-3.jpg', quality=85)
 for i, page in enumerate(real[:len(SHAPES['odd'])]):
     Image.open(page).convert('RGB').save(f'{out}/awkward/odd-{i}.jpg', quality=92)
 

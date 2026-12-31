@@ -2,6 +2,7 @@
 wait screen library
 press down
 press down
+press down
 wait screen browse
 press right
 picture sources

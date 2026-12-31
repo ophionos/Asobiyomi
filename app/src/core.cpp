@@ -1,5 +1,6 @@
 #include "core.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cstring>
 
@@ -23,7 +24,7 @@ static std::unordered_map<uint64_t, Waiting> waiting;
 static std::string eventData;
 // Milliseconds of a frame for answers.
 static constexpr double BUDGET = 6;
-static Handler coreHandler;
+static std::vector<News*> listeners;
 
 // No screen may crash on text that isn't UTF-8.
 static std::string dump(const Json& json)
@@ -43,7 +44,7 @@ void stop()
 {
     asobi_stop();
     waiting.clear();
-    coreHandler = nullptr;
+    listeners.clear();
 }
 
 void log(const std::string& line)
@@ -61,9 +62,16 @@ std::string memory()
 #endif
 }
 
-void onCoreEvent(Handler handler)
+News::News(std::string event, Handler handler)
+    : event(std::move(event))
+    , handler(std::move(handler))
 {
-    coreHandler = std::move(handler);
+    listeners.push_back(this);
+}
+
+News::~News()
+{
+    listeners.erase(std::remove(listeners.begin(), listeners.end(), this), listeners.end());
 }
 
 std::string& data()
@@ -89,8 +97,14 @@ void poll()
         const uint64_t id = event.value("id", uint64_t(0));
         if (id == 0)
         {
-            if (coreHandler)
-                coreHandler(event);
+            const std::string name = event.value("event", "");
+            // A copy: one of them may close a screen, and others with it.
+            for (News* one : std::vector<News*>(listeners))
+                if (std::find(listeners.begin(), listeners.end(), one) != listeners.end() && one->event == name)
+                {
+                    const Handler handler = one->handler;
+                    handler(event);
+                }
             continue;
         }
         // Taken even when nobody waits for it, so that it is freed.

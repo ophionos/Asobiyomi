@@ -3,6 +3,7 @@
 wait screen library: 1
 press down
 press down
+press down
 wait screen browse
 press right
 press A

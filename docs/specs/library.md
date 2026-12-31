@@ -13,12 +13,13 @@ SQLite, one file: `sdmc:/switch/asobiyomi/library.db`. The columns follow Mihon'
   `state_` columns are bookkeeping.
 - Times are milliseconds since 1970. A manga is in the library when `user_favorite_at` is set.
 
-## Tables for 0.1
+## Tables
 
 | Table | Columns |
 |---|---|
 | `manga` | `id`, `source_id`, `remote_url`, `remote_title`, `remote_author`, `remote_artist`, `remote_description`, `remote_genre`, `remote_status`, `remote_cover`, `remote_update_strategy`, `remote_memo`, `user_favorite_at`, `user_reader_flags`, `user_chapter_flags`, `state_initialized`, `state_chapters`, `state_unread`, `state_asked_at` (since 0.2) |
-| `chapter` | `id`, `manga_id`, `remote_url`, `remote_name`, `remote_scanlators`, `remote_number`, `remote_date_upload`, `remote_order`, `remote_memo`, `user_read`, `user_bookmark`, `user_last_page_read`, `state_date_fetch` |
+| `chapter` | `id`, `manga_id`, `remote_url`, `remote_name`, `remote_scanlators`, `remote_number`, `remote_date_upload`, `remote_order`, `remote_memo`, `user_read`, `user_bookmark`, `user_last_page_read`, `state_date_fetch`, `state_new_at` (since 0.2: when it was found as a new one, until the list of new chapters is emptied) |
+| `download` | since 0.2: `chapter_id`, `state` (0 waits, 1 failed, 2 on the card), `place` (order), `file`, `bytes`, `pages`, `error` (JSON) |
 | `history` | `id`, `manga_id`, `chapter_id` (unique), `read_at`, `read_duration` |
 | `source` | `id`, `name`, `language`: names for sources whose extension is gone |
 | `extension_store` | `index_url`, `name`, `badge_label`, `signing_key`, `contact_website`, `contact_discord`, `is_legacy`, `extension_list_url`, `icon_url` |
@@ -32,7 +33,7 @@ links and others). Add them when a screen shows them; until then a backup import
 
 Match by `remote_url`. A known chapter keeps every `user_` column. A new one gets `state_date_fetch` = now. A missing one is
 deleted unless it is downloaded. If a deleted chapter comes back under another address with the same number, copy `user_read`
-and `user_bookmark` (Mihon does this too), and move its history. An empty list changes nothing: it is far more often a broken site
+and `user_bookmark` (Mihon does this too), and move its history and its download. An empty list changes nothing: it is far more often a broken site
 than a manga that lost every chapter.
 
 ## Safety

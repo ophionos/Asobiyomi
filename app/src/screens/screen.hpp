@@ -3,7 +3,9 @@
 
 #include <borealis.hpp>
 #include <functional>
+#include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../core.hpp"
@@ -47,12 +49,22 @@ class Screen : public brls::Activity
         });
     }
 
+    // Other words for a button that does something else now.
+    void hint(brls::ControllerButton which, const std::string& label)
+    {
+        if (std::exchange(hints[which], label) == label)
+            return;
+        frame->updateActionHint(which, label);
+        brls::Application::getGlobalHintsUpdateEvent()->fire();
+    }
+
     // Nothing lies over this screen.
     bool inFront() const { return isInFront(this); }
 
     // For handlers that may run after the screen has gone.
     std::shared_ptr<bool> alive = std::make_shared<bool>(true);
     std::string title;
+    std::map<brls::ControllerButton, std::string> hints;
     brls::AppletFrame* frame = nullptr;
     core::Requests requests;
 };

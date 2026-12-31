@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
-# Puts a script of tests/screens into the app's folder, with what its comments ask for: "# offline" cuts the invented network, "# slow" makes each answer take 5 seconds, "#
-# library 1000" fills the library, "# crashed" and
-# "# crashed often" pretend that the last run or runs did, "# awkward" puts awkward content on the test site, "# big" very much of it. Used by test-screens.sh and run-emulator.sh. Usage: tools/prepare-script.sh script folder
+# Puts a script of tests/screens into the app's folder, with what its comments ask for: "# offline" cuts the invented network, "# slow"
+# makes each answer take 5 seconds ("# slow 300": 300 ms), "# library 1000" fills the library, "# behind 2" adds every manga that was
+# opened to the library and takes its two newest chapters away, "# crashed" and "# crashed often" pretend that the last run or runs did,
+# "# awkward" puts awkward content on the test site, "# big" very much of it. Used by test-screens.sh and run-emulator.sh.
+# Usage: tools/prepare-script.sh script folder
 set -euo pipefail
 cd "$(dirname "$0")/.."
 cp "$1" "$2/script"
 for how in offline slow; do
-    if grep -q "^# $how" "$1"; then touch "$2/test-sites/$how"; else rm -f "$2/test-sites/$how"; fi
+    # With "# slow 300" each answer takes so many milliseconds.
+    if grep -q "^# $how" "$1"; then sed -n "s/^# $how *//p" "$1" > "$2/test-sites/$how"; else rm -f "$2/test-sites/$how"; fi
 done
 # Lists of manga that were kept from another script would hide what the site answers now.
 if grep -qE '^# (slow|offline|awkward|big)' "$1" && [ -d "$2/cache/pages" ]; then
-    grep -rlZ '^{"at":' "$2/cache/pages" | xargs -0r rm -f
+    { grep -rlZ '^{"at":' "$2/cache/pages" || true; } | xargs -0r rm -f
 fi
 if grep -q '^# awkward' "$1"; then python3 tools/make-awkward-sites.py "$2/test-sites" ${ASOBI_PAGES:+"$ASOBI_PAGES"}; fi
 if grep -q '^# big' "$1"; then python3 tools/make-big-site.py "$2/test-sites"; fi
@@ -18,3 +21,5 @@ if grep -q '^# crashed$' "$1"; then echo "an invented report" > "$2/crash.txt"; 
 if grep -q '^# crashed often' "$1"; then echo 2 > "$2/running"; fi
 count="$(sed -n 's/^# library //p' "$1")"
 [ -z "$count" ] || cargo run -q --release --locked -p asobi-core --example fill-library -- "$2/library.db" "$count" 2>/dev/null
+count="$(sed -n 's/^# behind //p' "$1")"
+[ -z "$count" ] || cargo run -q --release --locked -p asobi-core --example fall-behind -- "$2/library.db" "$count" 2>/dev/null
