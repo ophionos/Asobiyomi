@@ -138,7 +138,7 @@ half of all memory gets an error, and the app goes on.
 
 **D38. `zip` stays at 8.6 for now.** (2026-12-31) Seven holes are known in it (RUSTSEC-2026-0367 to 0369 and 0545 to 0548), repaired in 9.
 None is in a part we use: they are about unpacking to a disk, reading as a stream, encryption, and old kinds of compression. We read APKs
-from memory, with "deflate" only. Version 9 doesn't compile for the Switch, whose `libc` lacks two names it wants. Downloads (#8) will
+from memory, and single pages from the reader's own files (#16), with "deflate" only. Version 9 doesn't compile for the Switch, whose `libc` lacks two names it wants. Downloads (#8) will
 write zip files: look at this again then.
 
 **D39. Work is on GitHub, knowledge is in `docs/`.** (2026-12-31, owner) Issues say what there is to do, milestones in which version,

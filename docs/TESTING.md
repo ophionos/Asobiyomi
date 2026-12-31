@@ -58,6 +58,29 @@ files, so a change is never missed (D43). `ASOBI_CACHE=no` in front of a build d
 - For the Switch: `switch/sccache.sh` downloads its own. The cache is in `switch/.build/sccache-results`: keep it when you delete the rest.
 - GitHub keeps one for each job, and starts from the newest one of the branch or of `main`.
 
+## The test of the hidden browser
+
+`switch/browser-test` is a small app of its own for #29: can the console's hidden browser, or a phone, log in for Asobiyomi? It uses an
+invented site inside the app. `switch/browser-test/build.sh` builds it (with Docker if there is no devkitPro), and `switch/browser-test/test.sh`
+tests its pages on a PC. GitHub does neither. An emulator has no such browser: there, only the check at the start and the phone work.
+
+On a console: copy `build/browser-test/asobiyomi-browser-test.nro` to `/switch/`, hold R while starting a game, and open it from there.
+
+| Button | Does |
+|---|---|
+| A | Opens the browser. Press "Log in" there, then "Back to the app" |
+| X | Starts the browser out of sight, for up to 30 seconds. Note whether the screen changes |
+| Y | Shows an address for a phone in the same Wi-Fi |
+| − | If the browser can't reach the page: use the console's Wi-Fi address, then A and X again |
+| + | Quits |
+
+`/switch/asobiyomi-browser-test.txt` then has the answers as rows for the table in #29. No passwords and no addresses are in it.
+
+## Backups
+
+`tools/mihon-backup/run.sh` asks Mihon's own code whether it reads our backups as we meant them (docs/specs/backups.md). By hand, half a
+minute, needs Java. The Rust tests cover the other direction, with a file that this script made.
+
 ## After changing a library
 
 `tools/notices.py` writes the notices that the app shows. GitHub fails if they don't fit `switch/core/Cargo.lock`. A C or C++ library's

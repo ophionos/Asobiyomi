@@ -8,6 +8,7 @@
 use rsa::pkcs8::DecodePublicKey;
 use rsa::signature::Verifier;
 use sha2::{Digest, Sha256, Sha512};
+use std::collections::BTreeSet;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refused {
@@ -25,12 +26,15 @@ type Result<T> = std::result::Result<T, Refused>;
 
 const SCHEME_2: u32 = 0x7109_871a;
 const SCHEME_3: u32 = 0xf053_68c0;
+/// A note inside the signed part of scheme 2: the file was signed with this newer scheme too.
+const ALSO_SIGNED_WITH: u32 = 0xbeef_f00d;
 
 /// The SHA-256 of the certificate of whoever signed this file, in small hexadecimal letters: what a store calls its signing key.
 pub fn signer(apk: &[u8]) -> Result<String> {
     let parts = Parts::find(apk)?;
     let mut key = None;
     // The newer scheme last: after a change of keys it names the new one.
+    // Android also wants the old key's consent to that change. We don't look for it: whoever we name did sign exactly this file.
     for scheme in [SCHEME_2, SCHEME_3] {
         let mut blocks = parts.blocks.iter().filter(|(id, _)| *id == scheme);
         if let Some((_, block)) = blocks.next() {
@@ -139,9 +143,10 @@ fn check(mut block: &[u8], scheme: u32, parts: &Parts) -> Result<String> {
         return Err(Refused::Unknown);
     }
     let signed = take(&mut signer)?;
+    let mut versions: &[u8] = &[];
     if scheme == SCHEME_3 {
         // For which versions of Android. The same is inside the signed part.
-        signer = signer.get(8..).ok_or(Refused::Damaged)?;
+        (versions, signer) = signer.split_at_checked(8).ok_or(Refused::Damaged)?;
     }
     let signatures = pairs(take(&mut signer)?)?;
     let key = take(&mut signer)?;
@@ -157,6 +162,24 @@ fn check(mut block: &[u8], scheme: u32, parts: &Parts) -> Result<String> {
     // Otherwise someone could take the stronger one out.
     if !signatures.iter().map(|s| s.0).eq(digests.iter().map(|d| d.0)) {
         return Err(Refused::Wrong);
+    }
+    // Each one costs a hash of the whole file: thousands of the same would keep us busy for minutes.
+    if signatures.iter().map(|s| s.0).collect::<BTreeSet<_>>().len() != signatures.len() {
+        return Err(Refused::Wrong);
+    }
+    if scheme == SCHEME_3 {
+        if inside.get(..8) != Some(versions) {
+            return Err(Refused::Wrong);
+        }
+    } else if !parts.blocks.iter().any(|(id, _)| *id == SCHEME_3) {
+        // Otherwise someone could take the newer scheme out, and with it a change of keys.
+        let mut notes = take(&mut inside)?;
+        while !notes.is_empty() {
+            let note = take(&mut notes)?;
+            if u32_at(note, 0)? as u32 == ALSO_SIGNED_WITH && u32_at(note, 4)? == 3 {
+                return Err(Refused::Wrong);
+            }
+        }
     }
     let mut checked = false;
     for ((algorithm, signature), (_, digest)) in signatures.iter().zip(&digests) {

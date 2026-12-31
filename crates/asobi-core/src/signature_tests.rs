@@ -87,6 +87,8 @@ struct Signing<'a> {
     /// Whose certificate it claims.
     claims: &'a Key,
     algorithms: &'a [u32],
+    /// Says in its signed part that scheme 3 is there too.
+    names_scheme_3: bool,
 }
 
 fn block(s: &Signing, digest: impl Fn(bool) -> Vec<u8>) -> Vec<u8> {
@@ -95,7 +97,9 @@ fn block(s: &Signing, digest: impl Fn(bool) -> Vec<u8>) -> Vec<u8> {
         .collect();
     let digests = long(&digests.iter().map(Vec::as_slice).collect::<Vec<_>>());
     let versions: &[u8] = if s.scheme == SCHEME_3 { &[24, 0, 0, 0, 255, 255, 255, 127] } else { &[] };
-    let signed = [digests, long(&[&long(&[&s.claims.certificate])]), versions.to_vec(), long(&[])].concat();
+    let note = long(&[&0xbeef_f00du32.to_le_bytes(), &3u32.to_le_bytes()]);
+    let notes = if s.names_scheme_3 { long(&[&note]) } else { long(&[]) };
+    let signed = [digests, long(&[&long(&[&s.claims.certificate])]), versions.to_vec(), notes].concat();
     let signatures: Vec<Vec<u8>> =
         s.algorithms.iter().map(|a| long(&[&a.to_le_bytes(), &long(&[&sign(s.key, *a, &signed)])])).collect();
     let signatures = long(&signatures.iter().map(Vec::as_slice).collect::<Vec<_>>());
@@ -123,7 +127,7 @@ fn name(key: &Key) -> String {
 }
 
 fn one(scheme: u32, algorithms: &[u32]) -> Signing<'_> {
-    Signing { scheme, key: &keys()[0], claims: &keys()[0], algorithms }
+    Signing { scheme, key: &keys()[0], claims: &keys()[0], algorithms, names_scheme_3: false }
 }
 
 #[test]
@@ -135,7 +139,7 @@ fn every_kind_of_signature() {
             for algorithms in [&[0x0101u32][..], &[0x0102], &[0x0103], &[0x0104], &[0x0103, 0x0104], &[0x0103, 0x0421]] {
                 assert_eq!(signer(&apk(size, &[one(scheme, algorithms)])), Ok(name(first)), "{algorithms:x?}");
             }
-            let s = Signing { scheme, key: ec, claims: ec, algorithms: &[0x0201] };
+            let s = Signing { scheme, key: ec, claims: ec, algorithms: &[0x0201], names_scheme_3: false };
             assert_eq!(signer(&apk(size, &[s])), Ok(name(ec)));
         }
     }
@@ -167,10 +171,10 @@ fn no_byte_can_be_changed() {
 #[test]
 fn someone_elses_signature() {
     let [first, second, _] = keys();
-    let other = Signing { scheme: SCHEME_2, key: second, claims: second, algorithms: &[0x0103] };
+    let other = Signing { scheme: SCHEME_2, key: second, claims: second, algorithms: &[0x0103], names_scheme_3: false };
     assert_eq!(signer(&apk(300, &[other])), Ok(name(second)), "right, but not the store's key");
     // Signed with the second key while showing the first one's certificate.
-    let liar = Signing { scheme: SCHEME_2, key: second, claims: first, algorithms: &[0x0103] };
+    let liar = Signing { scheme: SCHEME_2, key: second, claims: first, algorithms: &[0x0103], names_scheme_3: false };
     assert_eq!(signer(&apk(300, &[liar])), Err(Refused::Wrong));
     assert_eq!(signer(&apk(300, &[])), Err(Refused::Unsigned));
     assert_eq!(signer(&apk(300, &[one(SCHEME_2, &[0x0103]), one(SCHEME_2, &[0x0103])])), Err(Refused::Wrong));
@@ -186,4 +190,70 @@ fn the_test_extensions_have_one_signer() {
     let names: Vec<_> = files.filter(|f| f.extension().is_some_and(|e| e == "apk")).map(|f| signer(&std::fs::read(f).unwrap())).collect();
     assert_eq!(names.len(), 4);
     assert!(names.iter().all(|n| n.is_ok() && *n == names[0]), "{names:?}");
+}
+
+#[test]
+fn the_newer_scheme_cannot_be_taken_out() {
+    let old = || Signing { names_scheme_3: true, ..one(SCHEME_2, &[0x0103]) };
+    assert_eq!(signer(&apk(300, &[old(), one(SCHEME_3, &[0x0103])])), Ok(name(&keys()[0])));
+    assert_eq!(signer(&apk(300, &[old()])), Err(Refused::Wrong));
+}
+
+#[test]
+fn the_same_signature_again_and_again() {
+    for scheme in [SCHEME_2, SCHEME_3] {
+        assert_eq!(signer(&apk(300, &[one(scheme, &[0x0103, 0x0103])])), Err(Refused::Wrong));
+    }
+}
+
+/// Bytes between the files and the table of contents aren't signed. Whoever opens the file afterwards must not find another ZIP there.
+#[test]
+fn a_zip_hidden_among_the_signatures_is_not_opened() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+    let files = std::fs::read_dir(folder).expect("run tools/fetch-fixtures.sh first").map(|f| f.unwrap().path());
+    for file in files.filter(|f| f.extension().is_some_and(|e| e == "apk")) {
+        hide_a_zip_in(&std::fs::read(file).unwrap());
+    }
+}
+
+fn hide_a_zip_in(real: &[u8]) {
+    let code = |apk: &[u8]| {
+        let mut zip = zip::ZipArchive::new(std::io::Cursor::new(apk.to_vec())).unwrap();
+        let mut code = Vec::new();
+        std::io::Read::read_to_end(&mut zip.by_name("classes.dex").unwrap(), &mut code).unwrap();
+        (zip.len(), code)
+    };
+    let end = real.len() - 22;
+    assert!(real[end..].starts_with(b"PK\x05\x06"), "without a comment");
+    let contents = u32::from_le_bytes(real[end + 16..end + 20].try_into().unwrap()) as usize;
+    let size = u64::from_le_bytes(real[contents - 24..contents - 16].try_into().unwrap()) as usize;
+    let start = contents - size - 8;
+
+    // A whole ZIP with one file, "classes.dex", that says "evil". Its last part claims a comment up to the end of the file, or none.
+    for comment in [0, 24 + (real.len() - contents)] {
+        let mut hidden = std::io::Cursor::new(Vec::new());
+        let mut writer = zip::ZipWriter::new(&mut hidden);
+        writer.start_file("classes.dex", zip::write::SimpleFileOptions::default()).unwrap();
+        std::io::Write::write_all(&mut writer, b"evil").unwrap();
+        writer.finish().unwrap();
+        let mut hidden = hidden.into_inner();
+        assert_eq!(code(&hidden), (1, b"evil".to_vec()));
+        let at = hidden.len() - 2;
+        hidden[at..].copy_from_slice(&u16::try_from(comment).unwrap().to_le_bytes());
+
+        let more = (size + 12 + hidden.len()) as u64;
+        let mut file = [&real[..start], &more.to_le_bytes(), &real[start + 8..contents - 24]].concat();
+        file.extend((hidden.len() as u64 + 4).to_le_bytes());
+        file.extend(0x1234_5678u32.to_le_bytes());
+        file.extend(&hidden);
+        file.extend(more.to_le_bytes());
+        file.extend(b"APK Sig Block 42");
+        let new_contents = file.len() as u32;
+        file.extend(&real[contents..]);
+        let end = file.len() - 22;
+        file[end + 16..end + 20].copy_from_slice(&new_contents.to_le_bytes());
+
+        assert_eq!(signer(&file), signer(real), "Android allows other blocks there");
+        assert_eq!(code(&file), code(real));
+    }
 }

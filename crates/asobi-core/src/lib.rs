@@ -23,6 +23,8 @@
 //! and `update` (updates.rs).
 
 mod app;
+pub mod app_update;
+pub mod backup;
 mod cache;
 mod chapter_file;
 mod chapter_names;
@@ -34,10 +36,12 @@ mod following;
 mod kept_lists;
 mod last_run;
 mod limits;
+pub mod local;
 pub mod log;
 mod network;
 mod page_loads;
 mod pool;
+mod proto;
 mod reading;
 pub mod signature;
 pub mod stores;
