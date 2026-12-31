@@ -3,7 +3,7 @@
   "remove": "Remove",
   "clear": "Clear history",
   "empty": "Nothing read yet",
-  "empty_hint": "Chapters you read show up here.",
-  "remove_question": "Remove this manga from the history? Which chapters are read stays as it is.",
-  "clear_question": "Clear the whole history? Which chapters are read stays as it is."
+  "empty_hint": "Chapters you read appear here.",
+  "remove_question": "Remove this manga from your history? Its chapters stay marked as read.",
+  "clear_question": "Clear your whole history? Chapters stay marked as read."
 }

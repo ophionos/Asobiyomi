@@ -1,16 +1,16 @@
 {
-  "search_all": "Search all",
+  "search_all": "Search all sources",
   "pin": "Pin",
   "pinned": "Pinned",
-  "last": "Used last",
+  "last": "Last used",
   "languages": "Languages",
   "adult": "18+",
   "empty": "No sources yet",
   "empty_hint": "Sources come with extensions.",
-  "other_languages": "All installed sources are in languages that are hidden.",
+  "other_languages": "All installed sources are in hidden languages.",
   "results": "“{}” in all sources",
   "searching": "Searching…",
-  "no_results": "Nothing found",
+  "no_results": "No results",
   "found": {
     "one": "{} result",
     "other": "{} results"

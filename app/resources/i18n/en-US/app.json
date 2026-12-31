@@ -1,18 +1,18 @@
 {
   "title": "Asobiyomi",
   "library": "Library",
-  "new": "New",
+  "new": "Updates",
   "history": "History",
   "browse": "Browse",
   "extensions": "Extensions",
   "settings": "Settings",
-  "core_failed": "The app's core could not start.",
+  "core_failed": "The app could not start.",
   "core_failed_hint": "Close the app and check that the SD card has free space.",
-  "crashed": "The app crashed the last time. A report is on the SD card: switch/asobiyomi/crash-last.txt. Please send it to the developers.",
-  "crashed_often": "The app closed soon after its start, several times in a row. The stored pictures were cleared. If it happens again, reset the settings. Your library stays as it is.",
-  "reset": "Reset the settings",
-  "little_memory": "The app was started from the Album, where it gets little memory and may close by itself. Better: open the Homebrew Menu by holding R while you start a game, and start the app there.",
-  "library_put_aside": "The library's file was damaged. It was put aside as library.db.broken, and a new library was started.",
-  "library_newer": "The library comes from a newer version of the app. Update the app to use it. Nothing was changed.",
-  "library_failed": "The library could not be opened. Check that the SD card has free space, and start the app again."
+  "crashed": "The app crashed last time. A report was saved on the SD card: switch/asobiyomi/crash-last.txt. Please send it to the developers.",
+  "crashed_often": "The app closed shortly after starting, several times in a row, so its saved pictures were cleared. If it happens again, reset the settings. Your library is not affected.",
+  "reset": "Reset settings",
+  "little_memory": "The app was started from the Album, where it gets little memory and may close unexpectedly. Instead, hold R while you start a game to open the Homebrew Menu, and start the app there.",
+  "library_put_aside": "The library file was damaged. It was kept as library.db.broken, and a new library was created.",
+  "library_newer": "The library was saved by a newer version of the app. Update the app to use it. Nothing was changed.",
+  "library_failed": "The library could not be opened. Check that the SD card has free space, then restart the app."
 }

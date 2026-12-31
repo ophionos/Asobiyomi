@@ -115,7 +115,7 @@ brls::View* MangaScreen::content()
 
 void MangaScreen::onContentAvailable()
 {
-    button("manga/keep_short"_i18n, brls::BUTTON_X, [this] { favorite(); });
+    button("manga/keep"_i18n, brls::BUTTON_X, [this] { favorite(); });
     button("manga/mark"_i18n, brls::BUTTON_Y, [this] { markMenu(); });
     button("manga/more"_i18n, brls::BUTTON_BACK, [this] { menu(); });
     button("hints/back"_i18n, brls::BUTTON_B, [this] { choosing ? choose(false) : void(brls::Application::popActivity()); });
@@ -246,6 +246,7 @@ void MangaScreen::show(const Json& event)
 
     const bool favorite = manga["favorite"];
     keep->setText(favorite ? "manga/drop"_i18n : "manga/keep"_i18n);
+    hint(brls::BUTTON_X, favorite ? "manga/drop"_i18n : "manga/keep"_i18n);
     keep->setStyle(favorite ? &brls::BUTTONSTYLE_BORDERED : &brls::BUTTONSTYLE_DEFAULT);
     const Json& chapter = manga["next"];
     if (chapter.is_object())
@@ -510,7 +511,7 @@ void MangaScreen::downloadMenu()
     choices.push_back({ "downloads/unread"_i18n, fetch(0) });
     choices.push_back({ "downloads/remove_read"_i18n, [this] { change({ { "request", "remove_downloads" }, { "manga", id }, { "read", true } }); } });
     choices.push_back({ "downloads/remove_all"_i18n, [this] {
-                           popups::ask("downloads/remove_question"_i18n, "downloads/remove"_i18n,
+                           popups::ask("downloads/remove_question"_i18n, "hints/delete"_i18n,
                                [this] { change({ { "request", "remove_downloads" }, { "manga", id } }); });
                        } });
     choices.push_back({ "downloads/title"_i18n, [] { Screen::open(new DownloadsScreen()); } });

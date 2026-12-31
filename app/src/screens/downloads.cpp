@@ -149,7 +149,7 @@ void DownloadsScreen::select(size_t index)
             { { "downloads/open"_i18n, [manga] { Screen::open(new MangaScreen(manga)); } },
                 { "downloads/remove_read"_i18n, [this, manga] { ask({ { "request", "remove_downloads" }, { "manga", manga }, { "read", true } }); } },
                 { "downloads/remove_all"_i18n, [this, manga] {
-                     popups::ask("downloads/remove_question"_i18n, "downloads/remove"_i18n,
+                     popups::ask("downloads/remove_question"_i18n, "hints/delete"_i18n,
                          [this, manga] { ask({ { "request", "remove_downloads" }, { "manga", manga } }); });
                  } } });
     const int64_t chapter = row["chapter"];
@@ -165,7 +165,7 @@ void DownloadsScreen::menu()
         { { "downloads/retry"_i18n, [this] { ask({ { "request", "retry_downloads" } }); } },
             { "downloads/cancel_all"_i18n, [this] { ask({ { "request", "cancel_downloads" } }); } },
             { "downloads/remove_read"_i18n, [this] {
-                 popups::ask("downloads/remove_read_question"_i18n, "downloads/remove"_i18n,
+                 popups::ask("downloads/remove_read_question"_i18n, "hints/delete"_i18n,
                      [this] { ask({ { "request", "remove_downloads" }, { "read", true } }); });
              } } });
 }
