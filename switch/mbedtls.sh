@@ -7,7 +7,9 @@ if [ ! -f "$MBEDTLS_DIR/lib/libmbedtls.a" ]; then
     curl -fsSL --retry 3 -o "$WORK/mbedtls.tar.bz2" \
         "https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-$MBEDTLS_VERSION/mbedtls-$MBEDTLS_VERSION.tar.bz2"
     echo "bc54b818e87f49c0b3281dd85d24adaede0e63b4e822e3fbd49c005a38b9595b  $WORK/mbedtls.tar.bz2" | sha256sum --check
-    MBEDTLS_SOURCE="$(mktemp -d "$WORK/mbedtls-source-XXXXXX")"
+    # Always the same folder: its name ends up in the app, and a new one each time would make the cache useless.
+    MBEDTLS_SOURCE="$WORK/mbedtls-source"
+    rm -rf "$MBEDTLS_SOURCE" && mkdir "$MBEDTLS_SOURCE"
     tar xjf "$WORK/mbedtls.tar.bz2" -C "$MBEDTLS_SOURCE" --strip-components=1
     # The random source and the clock are in nx.c. Several threads connect at once, so it needs locks. It keeps no files, and curl has
     # its own sockets.

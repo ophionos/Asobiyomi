@@ -31,9 +31,9 @@ sleep 300
 press -
 picture settings
 press B
-repeat 500 press L
+repeat 20 press L
 sleep 1000
-picture after-500-turns
+picture after-20-turns
 press -
 press down
 press A

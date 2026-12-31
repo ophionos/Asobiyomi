@@ -1,4 +1,4 @@
-//! Chapters to keep on the card (D43).
+//! Chapters to keep on the card (D48).
 //!
 //! | Request | Events |
 //! |---|---|

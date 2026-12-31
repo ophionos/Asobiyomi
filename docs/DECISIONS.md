@@ -162,13 +162,10 @@ keep what comes out: which manga are on which page of a list, for an hour, or te
 pages behind it, because they moved. Another version or other settings of the extension, another search and other filters are another list.
 A manga's source is asked when something is missing, after a day, or on Refresh.
 
-**D43. A download is one `.cbz` file.** (2026-12-31) That is a zip of the pictures as the site sent them, with a small file that says what
-they are: Mihon writes the same, and any reader opens it. One file for a chapter is also far quicker on the SD card than a folder of pages.
-Pages are gathered in a folder of their own, so a download that was cut short goes on where it stopped, and only a whole
-chapter gets its name. One chapter is fetched at a time, its pages several at once (D47), and the page someone reads goes first. When the
-space that was allowed is used up (5 GB unless chosen), downloads stop and say so: nothing that was downloaded is ever removed by
-itself, unless the setting for chapters that were read is on. The pictures are stored without compression, so the holes known in `zip` (D38) still
-don't concern us. While something is fetched, the console doesn't fall asleep by itself.
+**D43. Compiled code comes from a cache that goes by content.** (2026-12-31) `sccache` keeps what was compiled, by what is in the files and
+the compiler's settings. GitHub's cache of cargo's `target` folder helped only with downloaded libraries, and C++ had none. Giving files their old
+dates back, so that cargo and ninja skip them, was turned down: a wrong date would leave old code in the app without a word. The Switch
+build unpacks curl and mbedTLS in folders with fixed names, so the same source gives the same `asobiyomi.nro`, byte for byte.
 
 **D44. The library asks for new chapters only when told.** (2026-12-31) The Switch runs one program at a time, so nothing happens in the
 background, and an update at each start would keep the user's sites and battery busy. A button starts it; a setting does at each
@@ -191,3 +188,11 @@ fetches it, and the extension runs again with the answer and finishes the pictur
 only. If the second run asks for another address, the picture comes from that one, and the source loads one by one from then on.
 Which page is next is decided in one place, `crates/asobi-core/src/page_loads.rs`. HTTP/2 stays out: each thread has its own connection, so
 it could only help with a shared one, and a trial with 20 comic pages varied more from run to run than between the two.
+
+**D48. A download is one `.cbz` file.** (2026-12-31) That is a zip of the pictures as the site sent them, with a small file that says what
+they are: Mihon writes the same, and any reader opens it. One file for a chapter is also far quicker on the SD card than a folder of pages.
+Pages are gathered in a folder of their own, so a download that was cut short goes on where it stopped, and only a whole
+chapter gets its name. One chapter is fetched at a time, its pages several at once (D47), and the page someone reads goes first. When the
+space that was allowed is used up (5 GB unless chosen), downloads stop and say so: nothing that was downloaded is ever removed by
+itself, unless the setting for chapters that were read is on. The pictures are stored without compression, so the holes known in `zip` (D38) still
+don't concern us. While something is fetched, the console doesn't fall asleep by itself.

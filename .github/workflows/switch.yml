@@ -33,6 +33,14 @@ jobs:
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
           toolchain=$(sed -n 's/^export RUSTUP_TOOLCHAIN=//p' switch/env.sh)
           "$HOME/.cargo/bin/rustup" toolchain install "$toolchain" --profile minimal --component rust-src
+      # Compiled code by content (switch/sccache.sh). Each run saves what it added and starts from the newest one of its branch or main.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            switch/.build/sccache-results
+          key: compiled-switch-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: compiled-switch-
       - name: Build
         run: switch/build.sh
       - uses: actions/upload-artifact@v4

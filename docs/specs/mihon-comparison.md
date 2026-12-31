@@ -17,7 +17,7 @@ console differ: a controller, a large screen, one program at a time, and an SD c
 | A manga that was open before | Shows what is stored; asks the site only when told, or if something is missing | Shows what is stored, but asks the site at each visit | Done: as Mihon, and also after a day (#7) |
 | Library updates | 5 sources at once, the one with the most manga first, one manga at a time in each | None | Done: 3 at once, one manga at a time in each (#10, D44) |
 | Search in all sources | 5 at once | 4 at once | - |
-| Downloads | 5 sources and 5 pages at once | None | Done: one chapter at a time, 5 pages at once (#8, D43) |
+| Downloads | 5 sources and 5 pages at once | None | Done: one chapter at a time, 5 pages at once (#8, D48) |
 | Library's counts | Counted at each look | Kept up to date by the database | Ours should be faster |
 | HTTP/2 | Yes | No: curl is built without it | Left out: a trial showed no clear gain (D47) |
 

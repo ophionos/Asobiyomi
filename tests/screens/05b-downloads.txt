@@ -4,6 +4,24 @@ wait screen library: 1
 press right
 press A
 wait screen manga: 500 chapters
+# The third from the top is read, so that two are left, wherever the scripts before this one stopped.
+sleep 800
+press right
+repeat 40 press up
+sleep 300
+press right
+repeat 2 press down
+press Y
+sleep 400
+picture start
+press A
+wait screen manga: 500 chapters
+sleep 500
+press B
+wait screen library: 1
+press A
+wait screen manga: 500 chapters
+sleep 500
 press -
 repeat 4 press down
 press A

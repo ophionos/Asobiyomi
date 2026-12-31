@@ -43,7 +43,7 @@ in `switch/` set up threads and system services.
 | Image workers (2) | Decode and scale pages |
 
 Downloads (`crates/asobi-core/src/downloads.rs`) use the page threads when nobody waits for a page, and an update of the library
-(`updates.rs`) three of the extensions' threads (D43, D44). Both survive the screen that started them, not the app: what is left of
+(`updates.rs`) three of the extensions' threads (D48, D44). Both survive the screen that started them, not the app: what is left of
 the downloads goes on at the next start.
 
 Memory is asked for through `crates/asobi-engine/src/memory.rs` (D30). A thread calls `give_back` before it ends. A thread that has ended must be joined: the Switch frees its stack only then.

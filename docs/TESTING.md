@@ -32,7 +32,8 @@ To use it: `cd build/desktop && ./asobiyomi`. Arrows, Enter and Escape work, and
 ## Walking through the screens
 
 `tools/test-screens.sh` runs the scripts in `tests/screens` on the desktop app: an invented store, invented sites, every screen, with
-pictures in `build/screens` (`DARK=1` for the dark look). `EMULATOR_RUN=screens tools/run-emulator.sh` runs the same ones in the
+pictures in `build/screens` (`DARK=1` for the dark look). Scripts run side by side, and what each one left is in `build/screens/data`. The whole
+walk takes about 5 minutes: put something long in a script of its own, so that no other script waits for it. `EMULATOR_RUN=screens tools/run-emulator.sh` runs the same ones in the
 emulator, and `EMULATOR_SCRIPTS` chooses some. `app/src/script.hpp` lists the steps. A script's comments prepare its run:
 
 `12-big` opens a list of 18,000 manga and a manga with 5,000 chapters, and fails if an answer keeps the interface busy.
@@ -41,11 +42,20 @@ emulator, and `EMULATOR_SCRIPTS` chooses some. `app/src/script.hpp` lists the st
 
 | Comment | Means |
 |---|---|
-| `# after 02-reading` | Goes on with what that script left. Without it the data start empty (on the PC) |
+| `# after 02-reading` | Goes on with a copy of what that script left. Without it the data start empty (on the PC) |
 | `# offline`, `# slow` | No network, or 5 seconds for each answer |
 | `# library 1000` | So many invented manga in the library |
 | `# only on a PC` | The emulator skips it: it passes no mouse on, so touch is tried on the PC only |
 | `# crashed`, `# crashed often` | The last run crashed, or the last two ended early |
+
+## The cache of compiled code
+
+Compiled code comes from a cache (`sccache`) when the same code was compiled before, also after a fresh clone. It goes by what is in the
+files, so a change is never missed (D43). `ASOBI_CACHE=no` in front of a build does without.
+
+- For a PC: `tools/compiler-cache.sh`, used when `sccache` is installed (`apt install sccache`). Tests by hand: `source tools/compiler-cache.sh` first.
+- For the Switch: `switch/sccache.sh` downloads its own. The cache is in `switch/.build/sccache-results`: keep it when you delete the rest.
+- GitHub keeps one for each job, and starts from the newest one of the branch or of `main`.
 
 ## After changing a library
 
@@ -123,9 +133,9 @@ Checked on 2026-12-30 on the machine Claude works on. Everything above works the
 | What | Result |
 |---|---|
 | devkitPro's Docker image | Works: downloads in 22 s. Start Docker first: `dockerd > /tmp/dockerd.log 2>&1 &` |
-| Building the Switch app | Works: `switch/build-in-docker.sh`. About 2 minutes the first time, under 1 minute after that |
+| Building the Switch app | Works: `switch/build-in-docker.sh`. About 4 minutes with an empty cache, under 1 minute after that |
 | The emulator | Works: 2.5 minutes for the tests, 4 to 6 minutes for 20 starts. It draws in software: there is no graphics chip |
-| The desktop app | Works: 1 minute to build, 16 s to test |
+| The desktop app | Works: 3 minutes to build with an empty cache, 20 s with a full one, 16 s to test |
 
 A new machine needs this first:
 
