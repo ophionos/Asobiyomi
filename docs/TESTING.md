@@ -2,12 +2,16 @@
 
 | Layer | Finds | When |
 |---|---|---|
-| PC tests | Wrong results, memory growth | every push |
-| Desktop app | A screen that doesn't open, wrong labels | every push |
+| PC tests | Wrong results, memory growth | every pull request that touches them |
+| Desktop app | A screen that doesn't open, wrong labels | every pull request that touches it |
 | Emulator | Start-up, crashes, files, closing | for every work item that touches the app |
 | A real Switch | Real speed, memory, network, sleep | before each release (#3, D15) |
 
 An emulator's speed and memory say nothing about the console's.
+
+On GitHub, `tools/tests-needed.sh` picks the tests from the files a pull request changes: documents need none of the long ones. The same
+happens once more on `main` after a merge. A branch without a pull request: **Actions > PC tests > Run workflow**, which runs all.
+A new folder or tool runs everything until it has a line in that script.
 
 ## The PC tests
 
@@ -20,7 +24,7 @@ misbehaves.
 ## The desktop app
 
 `tools/build-desktop.sh` builds the same app for Linux, and `tools/test-desktop.sh` starts it on a virtual screen, reads the
-text in a picture of it, closes it, and starts it 20 times. GitHub does both after each push and keeps the pictures.
+text in a picture of it, closes it, and starts it 20 times. GitHub does both for a pull request that touches the app or the core, and keeps the pictures.
 
 To use it: `cd build/desktop && ./asobiyomi`. Arrows, Enter and Escape work, and the keys `=` `-` `X` `Y` are the buttons
 + − X Y, and `Q` `E` `1` `3` are L R ZL ZR. It writes in `asobiyomi-data` there, or in the folder named by `ASOBIYOMI_DIR`. It uses your real network.

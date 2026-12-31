@@ -1,7 +1,10 @@
 name: PC tests
 
+# Runs for pull requests and for main, not for each push to a branch: that would test everything twice. A branch without a
+# pull request is tested by hand (Actions > PC tests > Run workflow). tools/tests-needed.sh says which tests a change needs.
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -13,23 +16,66 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
+  quick:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 5
+    outputs:
+      core: ${{ steps.needed.outputs.core }}
+      pictures: ${{ steps.needed.outputs.pictures }}
+      screens: ${{ steps.needed.outputs.screens }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Which tests this change needs
+        id: needed
+        env:
+          # Of a pull request, everything it changes and not only the last push: the result counts for all of it.
+          BEFORE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
+        run: |
+          files=""
+          # By hand, or when the commit before is gone: no list, so all tests.
+          if [ -n "$BEFORE" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            files=$(git diff --name-only --no-renames "$BEFORE" HEAD)
+          fi
+          tools/tests-needed.sh <<< "$files" | tee -a "$GITHUB_OUTPUT"
       - name: The documents are consistent
         run: python3 tools/check-docs.py
       - name: No label is missing or unused
         run: python3 tools/check-labels.py
       - name: The notices name every library
         run: python3 tools/notices.py --check
+
+  pictures:
+    needs: quick
+    if: needs.quick.outputs.pictures == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev ninja-build libjpeg-turbo8-dev libpng-dev libdav1d-dev
+          sudo apt-get install -y --no-install-recommends ninja-build libjpeg-turbo8-dev libpng-dev libdav1d-dev
       - name: Test images and the reader's arithmetic
         run: tools/test-cpp.sh
+
+  test:
+    needs: quick
+    if: needs.quick.outputs.core == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev
       - name: Test extensions (not kept in this repository)
         run: tools/fetch-fixtures.sh
       - uses: actions/cache@v4
@@ -42,6 +88,8 @@ jobs:
         run: cargo test --release --locked -- --nocapture --test-threads=1
 
   desktop:
+    needs: quick
+    if: needs.quick.outputs.screens == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

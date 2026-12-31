@@ -145,3 +145,8 @@ write zip files: look at this again then.
 and pull requests what was done and tested. Before, a status note, a roadmap and a file for each work item said it, and all had to be kept
 in step by hand. `docs/` keeps what stays true: how the app is built, why, and how to test it. Before this change, work items were called
 W101 to W405. Old commit messages still use those names.
+
+**D41. Tests run only for what changed.** (2026-12-31, owner) A run takes about 17 minutes, ran twice for each push to a pull request, and
+ran for documents too. Now it runs once, and `tools/tests-needed.sh` leaves out what a change can't break. It looks at the whole pull
+request, not at the last push, and runs everything for a file it doesn't know: a test too many costs minutes, one too few hides a mistake.
+D40 is taken by the pages that load several at a time (#6).
