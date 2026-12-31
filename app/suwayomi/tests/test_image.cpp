@@ -126,6 +126,53 @@ TEST_SUITE("image") {
         }
     }
 
+    TEST_CASE("JPEG XL: colours, transparency, an animation, too little memory and broken files") {
+        const std::string file = fixtureImage("alpha.jxl");  // in a container; left half clear, right half red
+        CHECK(image::sniffFormat(file) == ImageFormat::Jxl);
+        const auto result = decode(file);
+        REQUIRE(result.ok());
+        CHECK(result.value().hasAlpha);
+        CHECK(pixelAt(result.value(), 5, 15)[3] == 0);
+        const auto* right = pixelAt(result.value(), 35, 15);
+        CHECK(right[0] == 200);
+        CHECK(right[1] == 30);
+        CHECK(right[3] == 255);
+        const auto animated = decode(fixtureImage("animated.jxl"));
+        REQUIRE(animated.ok());
+        CHECK(pixelAt(animated.value(), 16, 16)[0] > 200);  // the first picture is red, the second blue
+        CHECK(pixelAt(animated.value(), 16, 16)[2] < 50);
+        // The same page as in the AVIF.
+        const std::string page = fixtureImage("page.jxl");
+        const auto jxl = decode(page), avif = decode(fixtureImage("page.avif"));
+        REQUIRE(jxl.ok());
+        REQUIRE(avif.ok());
+        std::uint64_t difference = 0;
+        for (std::size_t i = 0; i < jxl.value().pixels.size(); ++i) {
+            difference += static_cast<std::uint64_t>(std::abs(int(jxl.value().pixels[i]) - int(avif.value().pixels[i])));
+        }
+        CHECK(difference / jxl.value().pixels.size() < 4);
+        const auto tight = decode(page, {0, 0}, 7 * core::kMiB);  // its pixels are 5.7
+        REQUIRE_FALSE(tight.ok());
+        CHECK(tight.error().kind == ImageErrorKind::TooLarge);
+        net::CancelToken cancelled;
+        cancelled.cancel();
+        CHECK(image::decodeImage(page, {0, 0}, limits(), cancelled).error().kind == ImageErrorKind::Cancelled);
+        // Cut short or changed anywhere: an error or a picture, never a crash.
+        for (std::size_t length = 2; length < page.size(); length += 397) {
+            CHECK_FALSE(decode(page.substr(0, length)).ok());
+        }
+        for (std::size_t at = 2; at < page.size(); at += 151) {
+            std::string changed = page;
+            changed[at] = static_cast<char>(changed[at] ^ 0x5A);
+            (void)decode(changed);
+        }
+        for (std::size_t at = 2; at < file.size(); ++at) {
+            std::string changed = file;
+            changed[at] = static_cast<char>(changed[at] ^ 0x5A);
+            (void)decode(changed);
+        }
+    }
+
     TEST_CASE("every format decodes, at the planned size") {
         struct Case {
             const char* file;
@@ -145,6 +192,8 @@ TEST_SUITE("image") {
             {"page.avif", ImageFormat::Avif, {0, 0}, {1000, 1500}, {1000, 1500}},
             {"page.avif", ImageFormat::Avif, {1280, 720}, {480, 720}, {1000, 1500}},
             {"ten-bit.avif", ImageFormat::Avif, {0, 0}, {61, 41}, {61, 41}},
+            {"page.jxl", ImageFormat::Jxl, {0, 0}, {1000, 1500}, {1000, 1500}},
+            {"page.jxl", ImageFormat::Jxl, {1280, 720}, {480, 720}, {1000, 1500}},
             {"small.gif", ImageFormat::Gif, {50, 0}, {50, 75}, {100, 150}},
             {"broken-tiny.jpg", ImageFormat::Jpeg, {1280, 720}, {1, 1}, {1, 1}},
         };
