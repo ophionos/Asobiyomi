@@ -3,6 +3,7 @@
 #include "../images.hpp"
 #include "../ui/update_line.hpp"
 #include "manga.hpp"
+#include "upcoming.hpp"
 #include "reader.hpp"
 
 using namespace brls::literals;
@@ -109,6 +110,7 @@ void NewTab::menu()
                                popups::ask("new/clear_question"_i18n, "new/clear"_i18n,
                                    [this, after] { requests.send({ { "request", "forget_new" } }, after); });
                            } });
+    choices.push_back({ "new/upcoming"_i18n, [] { Screen::open(new UpcomingScreen()); } });
     popups::menu("library/more"_i18n, choices);
 }
 

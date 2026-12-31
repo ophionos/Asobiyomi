@@ -9,6 +9,7 @@
   "start": "Start reading",
   "again": "Read again",
   "upcoming_at": "{} · Page {}",
+  "expected": "Next chapter (a guess): {}",
   "mark": "Chapter options",
   "more": "More",
   "facts": "{}\n{}",
