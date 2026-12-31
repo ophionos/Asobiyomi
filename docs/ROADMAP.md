@@ -57,7 +57,7 @@ What the owner still has to decide: [specs/version-0.2.md](specs/version-0.2.md)
 | [W303](work/W303-library-updates.md) | Library updates, and the list of new chapters | - | L | todo |
 | [W308](work/W308-big-lists-open-faster.md) | Big lists open faster | - | M | todo |
 | [W309](work/W309-try-it-on-a-switch-and-release-0-2.md) | Try it on a Switch, and release 0.2 | W300, W301, W302, W303, W308, W310, W311 | M | todo |
-| [W310](work/W310-several-pages-at-a-time.md) | Several pages at a time | - | L | doing |
+| [W310](work/W310-several-pages-at-a-time.md) | Several pages at a time | - | L | done |
 | [W311](work/W311-small-things-mihon-can-do.md) | Small things that Mihon can do | - | L | todo |
 
 A good order: W310, W308, W301, W302, W303, W311, W300, W309. What Mihon has and we don't: [specs/mihon-comparison.md](specs/mihon-comparison.md).

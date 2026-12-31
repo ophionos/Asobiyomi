@@ -1,6 +1,6 @@
 # W310 Several pages at a time
 
-Status: doing · Size: L · Needs: - · Who: AI, the owner tries it on the console
+Status: done · Size: L · Needs: - · Who: AI, the owner tries it on the console
 
 ## Goal
 
@@ -24,10 +24,10 @@ A chapter loads as fast as in Mihon: several pages at once, and the page on scre
 
 ## Done when
 
-- [ ] A PC test with a slow test site loads 20 pages in less than a third of today's time.
-- [ ] The scrambled pages of the Shonen Jump+ extension are the same as before, byte for byte.
-- [ ] A test with a limit of requests per second shows that it is kept.
-- [ ] All screen scripts pass, on a PC and in the emulator.
+- [x] A PC test with a slow test site loads 20 pages in less than a third of today's time.
+- [x] The scrambled pages of the Shonen Jump+ extension are the same as before, byte for byte.
+- [x] A test with a limit of requests per second shows that it is kept.
+- [x] All screen scripts pass, on a PC and in the emulator.
 
 ## Good to know
 
@@ -39,4 +39,29 @@ A chapter loads as fast as in Mihon: several pages at once, and the page on scre
 
 ## Result
 
-(Fill in at the end: what was done, how it was tested, what was not.)
+Built on 2026-12-31. A page now takes three steps, decided in `crates/asobi-core/src/page_loads.rs` (D38):
+
+| 20 pages, half a second for each picture, on a PC | Before | Now |
+|---|---|---|
+| Mangapill | 10.1 s | 2.5 s |
+| Shonen Jump+, scrambled | 10.5 s | 2.9 s |
+
+- 3 pages at once until three have come, then 5. From the Album 2. First what the reader shows or is about to show, in the order it asks, then
+  15 pages ahead (from the Album 5), which are only stored on the card. One place stays free for a page someone turns to.
+- Mihon loads the whole chapter ahead. 15 seemed enough, and spares the sites when someone only looks in.
+- An extension's limit of requests per second counts each request once. While one waits for it, finished pages of the same extension go on.
+- The list of pages is on the card. If a page fails with a list that is older than five minutes, the list is asked for again, once.
+- An extension that asks for another address the second time gets its picture all the same. From then on its pages load one by one. None
+  of the four extensions in the tests does so.
+- HTTP/2: tried with curl alone, 20 pages of a free comic, 5 at once. HTTP/1.1 took 4.7 to 6.8 seconds. HTTP/2 took 1.3, 21
+  and 75 seconds, the last two with three failures each. Too unsteady to promise anything. Left out.
+
+Tested on a PC: pictures of all four extensions in three steps are the same as in one, byte for byte; an extension made for the test
+(`crates/asobi-engine/tests/awkward`) with limits, a lock, changing addresses and two requests for one picture; cancelling; an old list;
+all C++ tests and screen scripts.
+
+Not tested: a real console, live sites, and extensions beyond those. A source that sends each picture through a redirect still fetches the second
+half of the way on the extension's thread, one at a time.
+
+Found on the way: dexvm doesn't know `java.util.concurrent.TimeUnit`, which older extensions may use for their limit of requests. The survey (W217)
+would show how many do.
