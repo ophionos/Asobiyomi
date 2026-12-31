@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "core/ImageGeometry.hpp"
@@ -16,7 +17,9 @@ namespace snx::image {
 class DecodedImage {
   public:
     // `content`: also looks for what is inside of empty borders.
-    DecodedImage(RgbaImage image, int maxTextureSide, ImageFormat format, core::ImageSize sourceSize, bool content = false);
+    // `animation`: the file, if there are more pictures in it.
+    DecodedImage(RgbaImage image, int maxTextureSide, ImageFormat format, core::ImageSize sourceSize, bool content = false,
+                 std::shared_ptr<const std::string> animation = nullptr);
 
     core::ImageSize size() const { return image_.size; }
     core::ImageSize sourceSize() const { return sourceSize_; }  // the image as it was stored
@@ -25,7 +28,10 @@ class DecodedImage {
     // The part inside of empty borders, in pixels of size(). All of it when there are none, or nobody looked.
     core::TileRect content() const { return content_; }
 
-    // What it counts for in a memory cache: its pixels plus a little bookkeeping.
+    // The file this is the first picture of, for a Player. Nothing if it is the only one.
+    const std::shared_ptr<const std::string>& animation() const { return animation_; }
+
+    // What it counts for in a memory cache: its pixels, an animation's file, and a little bookkeeping.
     std::uint64_t bytes() const;
 
     // The whole image: width * 4 bytes per row, top to bottom.
@@ -45,6 +51,7 @@ class DecodedImage {
     std::vector<core::TileRect> tiles_;
     ImageFormat format_;
     core::ImageSize sourceSize_;
+    std::shared_ptr<const std::string> animation_;
 };
 
 // Ours: the part of a picture that is left when borders of plain white or black are cut off, with a little of them kept. The
