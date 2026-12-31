@@ -7,6 +7,8 @@
 //! | `manga` with `id`, `refresh`: ask the source | `manga` (below) |
 //! | `favorite` with `manga` (one id or several), `on`; when they leave, `downloads`: true deletes what is on the card and in the queue too | `done` |
 //! | `flags` with `manga`, and `chapters` or `reader`: Mihon's numbers | `manga` |
+//! | `chapter_defaults` with `manga`, `library`: new manga get this one's order and filter, and if wanted those in the library | `done` |
+//! | `reset_reading`: no manga is read in a way of its own any more | `done` |
 //! | `read` with `chapters` (ids), or `manga` (one id or several) for all their chapters, `on` | `done` |
 //! | `bookmark` with `chapters` (ids), `on` | `done` |
 //! | `library` with `sort`: `title`, `added`, `read`, `unread`, `chapters`, `latest` (its latest chapter), `found` (when one was found) or `random` with `seed`: the same number gives the same order; `down`, `query`, and perhaps `category` (categories.rs), `downloaded`, `unread`, `started`, `bookmarked`, `completed`: true for only those, false for only the others | `library`: a list of `id`, `title`, `unread`, `last_read` (a chapter's name, or null), `started`, `downloaded` (how many chapters), `language` (of its source, or null); `total`: how many there are without `query` and the filters |
@@ -55,6 +57,8 @@ const SORT_BY: i64 = 0x300;
 const BY_NUMBER: i64 = 0x100;
 const BY_DATE: i64 = 0x200;
 const BY_NAME: i64 = 0x300;
+/// All of these. Mihon has other bits, which we keep for it.
+const HOW_SHOWN: i64 = 0x37F;
 
 /// What the library can be narrowed down to: only those that fit, or only those that don't.
 type Fits = fn(&LibraryEntry) -> bool;
@@ -183,11 +187,12 @@ pub(crate) fn send_manga(reply: &Reply, facts: Result<Value, Fail>, parts: bool)
         Ok(facts) => facts,
         Err(fail) => return reply.fail(&fail),
     };
+    let flags = facts["chapter_flags"].clone();
     if let Some(chapters) = facts["chapters"].as_array_mut().filter(|_| parts) {
         let mut all = std::mem::take(chapters).into_iter();
         while all.len() > LIST_PART {
             let part: Vec<Value> = all.by_ref().take(LIST_PART).collect();
-            reply.send("part", json!({ "chapters": part }));
+            reply.send("part", json!({ "chapters": part, "chapter_flags": flags }));
         }
         *chapters = all.collect();
     }
@@ -329,6 +334,15 @@ impl App {
                 let facts = result.and_then(|()| self.manga_facts(manga));
                 send_manga(&reply, facts, r["parts"] == true);
             }
+            "chapter_defaults" => {
+                let flags = self.stored_manga(id("manga")).map(|m| m.chapter_flags & HOW_SHOWN);
+                let set = flags.and_then(|f| self.library(|l| l.set_all_chapter_flags(f, HOW_SHOWN, r["library"] == true)).map(|()| f));
+                match set {
+                    Ok(flags) => self.set(reply, &json!({ "chapter_flags": flags })),
+                    Err(fail) => reply.fail(&fail),
+                }
+            }
+            "reset_reading" => done(self.library(|l| l.reset_reader_flags()), &reply),
             "read" => {
                 let (manga, on) = (ids(&r["manga"]), r["on"] == true);
                 done(self.library(|l| if manga.is_empty() { l.set_read(&ids(&r["chapters"]), on) } else { l.set_manga_read(&manga, on) }), &reply);
@@ -544,7 +558,12 @@ impl App {
         let details = stored(details);
         let title = if details.title.is_empty() { &m.info.title } else { &details.title };
         let chapters: Vec<_> = chapters.into_iter().map(|c| stored_chapter(c, title)).collect();
+        // A new one starts as the user wants all of them, unless a backup brought its own.
+        let flags = self.settings["values"]["chapter_flags"].as_i64().filter(|_| !m.initialized && m.chapter_flags == 0);
         self.library(|l| {
+            if let Some(flags) = flags {
+                l.set_chapter_flags(m.id, flags & HOW_SHOWN)?;
+            }
             l.set_details(m.id, &details)?;
             l.merge_chapters(m.id, &chapters)
         })
@@ -912,6 +931,15 @@ mod tests {
         assert!(!shown(&read, ONLY_UNREAD) && shown(&unread, ONLY_UNREAD));
         assert!(shown(&read, ONLY_READ) && !shown(&unread, ONLY_READ));
         assert!(!shown(&read, ONLY_BOOKMARKED) && shown(&read, NOT_BOOKMARKED));
+        // Several at once: all of them must fit.
+        let mut marked = chapter(3, 3.0, false, 0);
+        marked.bookmark = true;
+        marked.download = Some(DownloadState::There);
+        let which = |flags| [&read, &unread, &marked].into_iter().filter(|c| shown(c, flags)).map(|c| c.id).collect::<Vec<_>>();
+        assert_eq!(which(ONLY_UNREAD | ONLY_BOOKMARKED | ONLY_DOWNLOADED), [3]);
+        assert_eq!(which(ONLY_UNREAD | NOT_BOOKMARKED), [2]);
+        assert_eq!(which(NOT_BOOKMARKED | NOT_DOWNLOADED), [1, 2]);
+        assert!(which(ONLY_READ | ONLY_BOOKMARKED).is_empty());
     }
     #[test]
     fn a_description_loses_its_marks_but_no_words() {

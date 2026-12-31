@@ -131,6 +131,11 @@ class ReaderView : public brls::Box {
     // borealis runs the button's own click action as usual.
     void addButton(brls::View* button, std::function<void()> action);
 
+    // Ours: a view in the overlay that a finger moves along, in both orientations: `moved` gets the finger's x inside it. What
+    // the finger does there is no tap, drag or swipe on the page.
+    void setSlider(brls::View* slider, std::function<void(float x)> moved);
+    bool sliding() const { return slidingFinger_.has_value(); }
+
     std::function<void(core::TapArea)> onTap;
     // The webtoon strip (WP-13b): a tap in strip mode reports its area (top, middle, bottom of the reader's screen); the top
     // and bottom at once, the middle after the double tap's wait (WP-13d).
@@ -255,6 +260,9 @@ class ReaderView : public brls::Box {
     core::SizeF real_{1280, 720};
     std::vector<Button> buttons_;
     StripCanvas* strip_ = nullptr;  // the activity's
+    brls::View* slider_ = nullptr;
+    std::function<void(float)> onSlide_;
+    std::optional<int> slidingFinger_;
     bool swallowTap_ = false;       // this touch stopped a flick: it is no tap
 };
 
