@@ -17,6 +17,8 @@ B always goes back, + quits, - opens the screen's menu. The bottom bar shows wha
 | Source settings | What the extension offers | as the extension defines |
 | Settings | Stores, reader, storage, about | A change |
 
+The library and the lists of a source show manga as a compact grid, a comfortable grid or a list (− > View, D49).
+
 Every screen has four states, and each needs a design: loading, empty (with what to do next), error (with Retry), and filled.
 
 First start: explain in one screen that the app has no sources, and lead to the stores. Don't name a store.

@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <optional>
 #include "list.hpp"
 
 #include "../core.hpp"
@@ -16,7 +17,9 @@ static GridMetrics metrics(List::Shape shape)
 {
     switch (shape)
     {
-        case List::Covers:
+        case List::CompactGrid:
+            return { COVER_WIDTH, COVER_HEIGHT, 18, 20, 0 };
+        case List::ComfortableGrid:
             return { COVER_WIDTH, COVER_HEIGHT + 8 + 46, 18, 20, 0 };
         case List::RowsWithCovers:
             return { 0, 112, 4, 24, 1 };
@@ -33,70 +36,181 @@ static brls::Label* label(float size)
     return label;
 }
 
-class CoverCell : public GridCell
+// Makes a cover dark behind its title, so that it can be read on any picture.
+class Shade : public brls::Box
 {
   public:
-    CoverCell()
+    Shade()
+        : Box(brls::Axis::COLUMN)
     {
-        setAxis(brls::Axis::COLUMN);
-        setCornerRadius(4);
+    }
+
+    void draw(NVGcontext* vg, float x, float y, float width, float height, brls::Style style, brls::FrameContext* ctx) override
+    {
+        constexpr float FADE = 32;
+        const float text     = getChildren()[0]->getY();
+        const float top      = std::max(y, text - FADE);
+        nvgBeginPath(vg);
+        nvgRoundedRectVarying(vg, x, top, width, y + height - top, 0, 0, 4, 4);
+        nvgFillPaint(vg, nvgLinearGradient(vg, 0, text - FADE, 0, text, a(nvgRGBA(0, 0, 0, 0)), a(nvgRGBA(0, 0, 0, 170))));
+        nvgFill(vg);
+        Box::draw(vg, x, y, width, height, style, ctx);
+    }
+};
+
+// A manga in any of the three ways. One class for all, so that a cell with the focus can stay when the user changes the view. It makes
+// only the parts that it needs: a screenful of new cells must fit into one frame.
+class MangaCell : public GridCell
+{
+  public:
+    explicit MangaCell(List::Shape shape)
+    {
         setHighlightCornerRadius(6);
         picture = new Picture(COVER_WIDTH, COVER_HEIGHT);
         addView(picture);
-        badge = tag(nvgRGB(0, 120, 170), 6);
-        note  = tag(nvgRGBA(20, 20, 24, 225), COVER_HEIGHT - 32);
-        title = label(TITLE_SIZE);
-        title->setWidth(COVER_WIDTH);
-        title->setHeight(46);
-        title->setMarginTop(8);
-        title->setLineHeight(TITLE_LINE);
-        title->setIsWrapping(true);
-        title->setVerticalAlign(brls::VerticalAlign::TOP);
-        addView(title);
+        arrange(shape);
     }
 
-    void show(const Item& item)
+    void show(const Item& item, List::Shape shape)
     {
+        if (shape != this->shape)
+            arrange(shape);
         picture->show(item.picture);
-        title->setText(snx::ui::fitLines(item.title, COVER_WIDTH, title->getFont(), TITLE_SIZE, TITLE_LINE, 2).text);
-        set(badge, item.badge > 0 ? std::to_string(item.badge) : "");
-        set(note, item.detail);
+        const auto fit = [&](brls::Label* title, float width) {
+            title->setText(snx::ui::fitLines(item.title, width, title->getFont(), TITLE_SIZE, TITLE_LINE, 2).text);
+        };
+        const bool row = shape == List::MangaRows;
+        if (row)
+            beside->setText(item.title);
+        else if (shape == List::CompactGrid)
+        {
+            fit(onCover, COVER_WIDTH - 2 * SHADE_PADDING);
+            shade->invalidate(); // a detached view lays itself out
+        }
+        else
+            fit(below, COVER_WIDTH);
+        const std::string number = item.badge > 0 ? std::to_string(item.badge) : "";
+        // The title takes the place at the bottom of the cover.
+        const float noteTop = shape == List::ComfortableGrid ? COVER_HEIGHT - 32 : number.empty() ? 6 : 36;
+        set(note, NOTE, row ? "" : item.detail, noteTop);
+        set(badge, BADGE, row ? "" : number, 6);
+        set(rowNote, NOTE, row ? item.detail : "");
+        set(rowBadge, BADGE, row ? number : "");
     }
 
     void clear() { picture->show(""); }
 
   private:
+    static constexpr float SHADE_HEIGHT = 92, SHADE_PADDING = 7;
+    static constexpr NVGcolor BADGE = { { { 0, 120 / 255.0f, 170 / 255.0f, 1 } } };
+    static constexpr NVGcolor NOTE  = { { { 20 / 255.0f, 20 / 255.0f, 24 / 255.0f, 225 / 255.0f } } };
+
     struct Tag
     {
-        brls::Box* box;
-        brls::Label* text;
+        brls::Box* box    = nullptr;
+        brls::Label* text = nullptr;
     };
 
-    // On top of the picture.
-    Tag tag(NVGcolor color, float top)
+    void arrange(List::Shape shape)
     {
-        Tag tag { new brls::Box(), label(16) };
-        tag.box->detach();
-        tag.box->setDetachedPosition(6, top);
-        tag.box->setBackgroundColor(color);
-        tag.box->setCornerRadius(4);
-        tag.box->setPadding(1, 7, 1, 7);
-        tag.text->setTextColor(nvgRGB(255, 255, 255));
-        tag.box->addView(tag.text);
-        picture->addView(tag.box);
-        return tag;
+        this->shape    = shape;
+        const bool row = shape == List::MangaRows;
+        setAxis(row ? brls::Axis::ROW : brls::Axis::COLUMN);
+        setAlignItems(row ? brls::AlignItems::CENTER : brls::AlignItems::STRETCH);
+        setPadding(0, row ? 20 : 0, 0, row ? 16 : 0);
+        setCornerRadius(row ? 6 : 4);
+        // Square in a row, as in Mihon.
+        picture->resize(row ? 60 : COVER_WIDTH, row ? 60 : COVER_HEIGHT);
+        if (shape == List::CompactGrid && !shade)
+            makeShade();
+        if (shape == List::ComfortableGrid && !below)
+            makeBelow();
+        if (row && !beside)
+            makeBeside();
+        put(shade, shape == List::CompactGrid);
+        put(below, shape == List::ComfortableGrid);
+        put(beside, row);
     }
 
-    static void set(const Tag& tag, const std::string& text)
+    void makeShade()
     {
-        tag.box->setVisibility(text.empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
+        shade = new Shade();
+        shade->detach();
+        shade->setDetachedPosition(0, COVER_HEIGHT - SHADE_HEIGHT);
+        shade->setWidth(COVER_WIDTH);
+        shade->setHeight(SHADE_HEIGHT);
+        shade->setPadding(0, SHADE_PADDING, 6, SHADE_PADDING);
+        shade->setJustifyContent(brls::JustifyContent::FLEX_END);
+        onCover = label(TITLE_SIZE);
+        onCover->setWidth(COVER_WIDTH - 2 * SHADE_PADDING);
+        onCover->setLineHeight(TITLE_LINE);
+        onCover->setIsWrapping(true);
+        onCover->setTextColor(nvgRGB(255, 255, 255));
+        shade->addView(onCover);
+        picture->addView(shade);
+    }
+
+    void makeBelow()
+    {
+        below = label(TITLE_SIZE);
+        below->setWidth(COVER_WIDTH);
+        below->setHeight(46);
+        below->setMarginTop(8);
+        below->setLineHeight(TITLE_LINE);
+        below->setIsWrapping(true);
+        below->setVerticalAlign(brls::VerticalAlign::TOP);
+        addView(below);
+    }
+
+    void makeBeside()
+    {
+        beside = label(22);
+        beside->setSingleLine(true);
+        beside->setWidth(0);
+        beside->setGrow(1);
+        beside->setMarginLeft(18);
+        addView(beside);
+    }
+
+    static void put(brls::View* view, bool on)
+    {
+        if (view)
+            view->setVisibility(on ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
+    }
+
+    // `top`: where it is on the cover. Without it, it is at the end of a row.
+    void set(Tag& tag, NVGcolor color, const std::string& text, std::optional<float> top = std::nullopt)
+    {
+        if (!tag.box)
+        {
+            if (text.empty())
+                return;
+            tag = { new brls::Box(), label(16) };
+            tag.box->setBackgroundColor(color);
+            tag.box->setCornerRadius(4);
+            tag.box->setPadding(1, 7, 1, 7);
+            tag.text->setTextColor(nvgRGB(255, 255, 255));
+            tag.box->addView(tag.text);
+            if (top)
+                tag.box->detach(); // before it is added
+            else
+                tag.box->setMarginLeft(14);
+            (top ? static_cast<brls::Box*>(picture) : this)->addView(tag.box);
+        }
+        if (top)
+            tag.box->setDetachedPosition(6, *top);
+        put(tag.box, !text.empty());
         tag.text->setText(text);
         tag.box->invalidate(); // a detached view lays itself out
     }
 
+    List::Shape shape;
     Picture* picture;
-    Tag badge, note;
-    brls::Label* title;
+    Shade* shade         = nullptr;
+    brls::Label* onCover = nullptr;
+    brls::Label* below   = nullptr;
+    brls::Label* beside  = nullptr;
+    Tag badge, note, rowBadge, rowNote;
 };
 
 class RowCell : public GridCell
@@ -190,6 +304,14 @@ List::List(Shape shape)
         }, true, true);
 }
 
+void List::reshape(Shape shape)
+{
+    if (shape == this->shape)
+        return;
+    this->shape = shape;
+    setMetrics(metrics(shape));
+}
+
 void List::leap(int by)
 {
     if (items.empty())
@@ -272,23 +394,23 @@ std::optional<size_t> List::current()
 
 GridCell* List::makeCell()
 {
-    if (shape == Covers)
-        return new CoverCell();
+    if (showsManga())
+        return new MangaCell(shape);
     return new RowCell(shape);
 }
 
 void List::bind(GridCell& cell, size_t index)
 {
-    if (shape == Covers)
-        static_cast<CoverCell&>(cell).show(items[index]);
+    if (showsManga())
+        static_cast<MangaCell&>(cell).show(items[index], shape);
     else
         static_cast<RowCell&>(cell).show(items[index]);
 }
 
 void List::unbind(GridCell& cell)
 {
-    if (shape == Covers)
-        static_cast<CoverCell&>(cell).clear();
+    if (showsManga())
+        static_cast<MangaCell&>(cell).clear();
     else
         static_cast<RowCell&>(cell).clear();
 }

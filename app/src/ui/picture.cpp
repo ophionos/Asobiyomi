@@ -71,6 +71,19 @@ void Picture::show(const std::string& name)
     });
 }
 
+void Picture::resize(float width, float height)
+{
+    if (width == this->width && height == this->height)
+        return;
+    show("");
+    this->width  = width;
+    this->height = height;
+    setWidth(width);
+    setHeight(height);
+    image->setWidth(width);
+    image->setHeight(height);
+}
+
 void Picture::put(const snx::image::ImagePtr& decoded)
 {
     // At this size there is always one tile.

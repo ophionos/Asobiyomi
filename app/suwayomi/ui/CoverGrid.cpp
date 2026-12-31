@@ -126,11 +126,24 @@ void CoverGrid::onLayout() {
         return;
     }
     layoutWidth_ = width;
-    if (fillWidth_) {
-        metrics_.cellWidth = width - 2 * metrics_.padding;
-    }
-    layout_ = GridLayout(width, metrics_);
+    measure();
     content_->setWidth(width);
+    reload(focus_);
+}
+
+void CoverGrid::measure() {
+    if (fillWidth_) {
+        metrics_.cellWidth = layoutWidth_ - 2 * metrics_.padding;
+    }
+    layout_ = GridLayout(layoutWidth_, metrics_);
+}
+
+void CoverGrid::setMetrics(GridMetrics metrics) {
+    metrics_ = metrics;
+    fillWidth_ = metrics.cellWidth <= 0;
+    if (layoutWidth_ > 0) {
+        measure();
+    }
     reload(focus_);
 }
 
