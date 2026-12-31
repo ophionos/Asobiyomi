@@ -16,6 +16,7 @@ extern "C" void asobi_give_up(const char* why); // switch/crash.c
 #include "screens/diagnostics.hpp"
 #include "screens/main_screen.hpp"
 #include "script.hpp"
+#include "ui/login.hpp"
 #include "ui/button_bar.hpp"
 #include "ui/leaving.hpp"
 #include "ui/picture.hpp"
@@ -151,6 +152,7 @@ int main(int, char**)
     brls::Application::createWindow("app/title"_i18n);
     // Only now: on the console, borealis writes the background into the graphics chip's commands.
     look::start(dataFolder());
+    login::start(dataFolder());
     ButtonBar::use();
     letters::addFonts();
     leaving::usePlus();

@@ -113,6 +113,7 @@ SD card layout:
                                       store in it (`make-test-store`), add https://store.example/repo.json.
                                       A file `offline` or `slow` in it cuts or slows that network. `slow` may hold milliseconds
 /switch/asobiyomi/script              optional: presses buttons by itself, see "Walking through the screens"
+/switch/asobiyomi/login               optional, empty: offers "Log in" where a source wants a login in a browser (#29). Not tried on a console yet
 /switch/asobiyomi/crash-last.txt      a report, if the app crashed
 /switch/asobiyomi/autorun             optional: "tests" runs the offline tests and closes, "start" closes at once
 ```

@@ -4,9 +4,11 @@
 
 #include "../images.hpp"
 #include "../settings.hpp"
+#include "../ui/categories.hpp"
 #include "../ui/keeping.hpp"
 #include "../ui/moving.hpp"
 #include "browse.hpp"
+#include "categories.hpp"
 #include "downloads.hpp"
 #include "ui/TextFit.hpp"
 #include "reader.hpp"
@@ -632,7 +634,16 @@ void MangaScreen::menu()
     if (!manga["unreadable"].empty())
         choices.push_back({ "manga/show_unreadable"_i18n, [this] { popups::inform(brls::getStr("manga/unreadable_files", unreadable())); } });
     if (manga["favorite"].get<bool>())
+    {
         choices.push_back({ "moving/title"_i18n, [this] { move(); } });
+        choices.push_back({ "categories/choose"_i18n, [this] {
+                               categories::choose(requests, { id }, "hints/save"_i18n,
+                                   [this](const Json& add, const Json& remove) {
+                                       requests.send({ { "request", "categorize" }, { "manga", { id } }, { "add", add }, { "remove", remove } }, complain);
+                                   },
+                                   [] { Screen::open(new CategoriesScreen()); });
+                           } });
+    }
     popups::menu("manga/more"_i18n, choices);
 }
 
