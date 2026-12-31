@@ -34,6 +34,7 @@ mod limits;
 pub mod local;
 pub mod log;
 mod network;
+pub mod new_version;
 mod pool;
 mod proto;
 mod reading;
