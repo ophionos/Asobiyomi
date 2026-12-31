@@ -17,6 +17,9 @@ use rusqlite::OpenFlags;
 use std::ffi::CStr;
 use std::path::{Path, PathBuf};
 
+/// The number of the source for the reader's own files, as in Mihon. No extension belongs to it, and nothing of it is downloaded.
+pub const LOCAL: i64 = 0;
+
 pub type Error = rusqlite::Error;
 pub type Result<T, E = Error> = std::result::Result<T, E>;
 

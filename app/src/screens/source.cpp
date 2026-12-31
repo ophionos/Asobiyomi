@@ -87,6 +87,8 @@ std::string SourceScreen::nameOf(Mode which) const
 {
     if (which == Search && mode == Search && !(query.empty() && byGenre.empty()))
         return brls::getStr("source/search_for", query.empty() ? byGenre : query);
+    if (which == Popular && source.value("local", false))
+        return "source/all_files"_i18n;
     return which == Popular ? "source/popular"_i18n : which == Latest ? "source/latest"_i18n : "source/search"_i18n;
 }
 
@@ -228,6 +230,8 @@ void SourceScreen::show(const Json& event)
             return load();
         if (ids.empty() && !seen.empty())
             return place->status()->message("source/all_hidden"_i18n, "source/all_hidden_hint"_i18n);
+        if (ids.empty() && mode != Search && source.value("local", false))
+            return place->status()->message("source/no_files"_i18n, "source/no_files_hint"_i18n, "source/reload"_i18n, [this] { start(mode, true); });
         if (ids.empty())
             return place->status()->message("source/empty"_i18n, mode == Search ? "source/empty_hint"_i18n : "");
     }
