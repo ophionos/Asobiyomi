@@ -146,8 +146,13 @@ fn add(bytes: isize) {
     let _ = USED.try_with(|u| u.set(u.get() + bytes));
 }
 
-/// Bytes this thread asked for and has not given back. What it hands to another thread stays counted here, which only makes the
-/// engine clean up a little earlier.
+/// For what this thread is about to give to another one, which will free it. Else it would stay counted here forever, and an
+/// extension that has sent many pages would seem to need more memory than there is.
+pub fn hand_over(bytes: usize) {
+    add(-(bytes as isize));
+}
+
+/// Bytes this thread asked for and has neither given back nor handed over ([`hand_over`]).
 pub fn thread_memory() -> usize {
     USED.try_with(Cell::get).unwrap_or(0).max(0) as usize
 }

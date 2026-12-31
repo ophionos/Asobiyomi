@@ -12,14 +12,14 @@ The handoff note. Every session reads it first and updates it last. Keep it unde
 - W217: unscrambling takes less than a third of the time. A survey tool tells which extensions of a store don't work.
 - W219: crash reports, a way out of crashes at every start, a warning from the Album, a user guide, the notices of all libraries, and
   `tools/release.sh`, which packs a release.
-- Four extensions used at once got in each other's way: 50 seconds in the emulator, now 9 (D30). A console should gain too.
 - W220: a review of all the code. 18 mistakes repaired, two of them crashes.
 - W221: a second look at the screens: "Try again" nearly everywhere, and ZL and ZR leap through lists. W222: realistic content and MangaDex's real catalogue. A chapter comes once, in a language the user chose (D32).
 - W223: MangaDex accepts only TLS 1.3, and the Switch app ended at 1.2. The first finding on a console, repaired in 0.0.6 (D33).
 - W224 to W226, from what the owner found and asked for: AVIF, a web page in place of a picture, tabs in the title bar, a limit for the
   space on the card.
 - W227: signs, emoji and Thai showed as boxes on the console. Newer curl. Larger pictures show, and animated WebP pages.
-- Coomer's whole list at once used up all memory: extensions are now cleaned up during a request (D37). Running out leaves a report.
+- Coomer's whole list at once used up all memory: extensions are now cleaned up during a request (D37), without
+  mixing up results since 0.0.9. Running out leaves a report.
 - Scripts walk through every screen, on a PC and in the emulator (docs/TESTING.md, "Walking through the screens").
 
 ## Not proven yet

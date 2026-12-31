@@ -2731,6 +2731,11 @@ pub(crate) fn request_body_companion_create_bytes(vm: &mut Vm, args: &[JValue]) 
     )
 }
 
+/// `RequestBody.create(type, bytes)`, as in OkHttp 3.
+fn request_body_create_old(vm: &mut Vm, args: &[JValue]) -> R {
+    request_body_companion_create_bytes(vm, &[JValue::Null, args[1], args[0]])
+}
+
 pub(crate) fn dispatcher_init(vm: &mut Vm, args: &[JValue]) -> R {
     let Some(JValue::Obj(this)) = args.first().copied() else {
         return Err(npe(vm));
@@ -3152,6 +3157,9 @@ pub(crate) const OKHTTP_TABLE: &[NativeEntry] = &[
     ne!("Lokhttp3/ResponseBody$Companion;", "create", "(Ljava/lang/String;Lokhttp3/MediaType;)Lokhttp3/ResponseBody;", true, response_body_companion_create_string),
     ne!("Lokhttp3/ResponseBody$Companion;", "create$default", "(Lokhttp3/ResponseBody$Companion;Lokio/BufferedSource;Lokhttp3/MediaType;JILjava/lang/Object;)Lokhttp3/ResponseBody;", false, response_body_companion_create_source_default),
     ne!("Lokhttp3/RequestBody$Companion;", "create", "([BLokhttp3/MediaType;)Lokhttp3/RequestBody;", true, request_body_companion_create_bytes),
+    ne!("Lokhttp3/RequestBody$Companion;", "create", "(Lokio/ByteString;Lokhttp3/MediaType;)Lokhttp3/RequestBody;", true, request_body_companion_create_bytes),
+    ne!("Lokhttp3/RequestBody;", "create", "(Lokhttp3/MediaType;Lokio/ByteString;)Lokhttp3/RequestBody;", false, request_body_create_old),
+    ne!("Lokhttp3/RequestBody;", "create", "(Lokhttp3/MediaType;[B)Lokhttp3/RequestBody;", false, request_body_create_old),
     ne!("Lokhttp3/RequestBody$Companion;", "create$default", "(Lokhttp3/RequestBody$Companion;[BLokhttp3/MediaType;IIILjava/lang/Object;)Lokhttp3/RequestBody;", false, request_body_companion_create_bytes_default),
     ne!("Lokhttp3/RequestBody$Companion;", "create$default", "(Lokhttp3/RequestBody$Companion;Ljava/lang/String;Lokhttp3/MediaType;ILjava/lang/Object;)Lokhttp3/RequestBody;", false, request_body_companion_create_string_default),
     ne!("Lokhttp3/Headers$Companion;", "of", "([Ljava/lang/String;)Lokhttp3/Headers;", true, headers_companion_of_array),

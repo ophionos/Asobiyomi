@@ -153,6 +153,7 @@ impl Keep {
         }
         reply.data("image", bytes.clone());
         // Not on this thread: it may be an extension's, and the card is slow.
+        asobi_engine::hand_over(bytes.capacity());
         self.pool.run(Stop::default(), move |_| {
             if let Err(e) = self.cache.put(&self.key, &bytes) {
                 log::line(&format!("an image was not kept: {e}"));
@@ -561,6 +562,27 @@ fn links(line: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Else an extension would seem to need more and more memory, until its requests end with an error (D37).
+    #[test]
+    fn sent_pages_no_longer_count() {
+        let folder = std::env::temp_dir().join(format!("asobi-sent-{}", std::process::id()));
+        let (events, sent) = std::sync::mpsc::channel();
+        let host: crate::network::MakeHost = std::sync::Arc::new(|| Box::<crate::network::TestSites>::default());
+        let (cache, pool, blobs) = (Cache::new(&folder, 1 << 30), crate::pool::Pool::new(&host), crate::Blobs::default());
+        let before = asobi_engine::thread_memory();
+        for id in 0..50 {
+            let reply = Reply { id, stop: Stop::default(), open: Default::default(), events: events.clone(), blobs: blobs.clone() };
+            let mut page = vec![0; 1 << 20];
+            page[..4].copy_from_slice(b"\x89PNG");
+            Keep { cache: cache.clone(), key: id.to_string(), pool: pool.clone() }.end(&reply, Ok(page));
+        }
+        assert_eq!((sent.try_iter().count(), crate::lock(&blobs).len()), (50, 50));
+        let counted = asobi_engine::thread_memory().saturating_sub(before);
+        assert!(counted < 1 << 20, "{counted}");
+        pool.close();
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
 
     fn chapter(id: i64, number: f64, read: bool, page: i64) -> Chapter {
         let info = ChapterInfo { url: id.to_string(), name: format!("c{id}"), scanlators: String::new(), number, date_upload: -id, memo: None };

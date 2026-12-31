@@ -12,6 +12,7 @@
 use super::*;
 use crate::vm::object::JsonConfig;
 
+pub(crate) mod decoder;
 pub(crate) mod encoder;
 
 fn serialization_err(vm: &mut Vm, message: impl Into<String>) -> NatErr {
@@ -947,7 +948,7 @@ fn descriptor_get_element_descriptor(vm: &mut Vm, args: &[JValue]) -> R {
     let source = match payload(vm, owner) {
         Some(Native::ArrayListSerializer { child }) => Source::Serializer(*child),
         Some(Native::LinkedHashMapSerializer { key, value }) => {
-            Source::Serializer(if idx == 0 { *key } else { *value })
+            Source::Serializer(if idx % 2 == 0 { *key } else { *value })
         }
         Some(Native::TupleSerializer(children)) => children
             .get(idx.max(0) as usize)
@@ -3268,7 +3269,11 @@ fn tuple_serializer_deserialize(vm: &mut Vm, args: &[JValue]) -> R {
             config,
             ..
         }) => (*element, *module, *config),
-        _ => return Err(uoe(vm, "tuple serializers only support JSON")),
+        _ => {
+            let mut parts = decoder::parts(vm, args[0], args[1], &children)?;
+            parts.sort_by_key(|(index, _)| *index);
+            return tuple(vm, &parts.into_iter().map(|(_, value)| value).collect::<Vec<_>>());
+        }
     };
     let members = object_members(vm, element);
     let mut values = Vec::with_capacity(children.len());
@@ -3283,7 +3288,30 @@ fn tuple_serializer_deserialize(vm: &mut Vm, args: &[JValue]) -> R {
         };
         values.push(value);
     }
-    match values[..] {
+    tuple(vm, &values)
+}
+
+fn tuple_descriptor(vm: &mut Vm, args: &[JValue]) -> R {
+    let Some(Native::TupleSerializer(children)) = payload(vm, args[0]) else {
+        return Err(npe(vm));
+    };
+    let count = children.len();
+    alloc(
+        vm,
+        "Lkotlinx/serialization/internal/PluginGeneratedSerialDescriptor;",
+        Native::SerialDescriptor {
+            name: if count == 2 { "kotlin.Pair" } else { "kotlin.Triple" }.into(),
+            elements: TUPLE_MEMBERS[..count].iter().map(|name| (*name).into()).collect(),
+            element_annotations: vec![Vec::new(); count],
+            optional: Vec::new(),
+            kind_desc: "Lkotlinx/serialization/descriptors/StructureKind$CLASS;",
+            owner: args[0],
+        },
+    )
+}
+
+fn tuple(vm: &mut Vm, values: &[JValue]) -> R {
+    match *values {
         [a, b] => alloc(vm, "Lkotlin/Pair;", Native::Pair(a, b)),
         [a, b, c] => alloc(vm, "Lkotlin/Triple;", Native::Triple(a, b, c)),
         _ => Err(npe(vm)),
@@ -3933,7 +3961,7 @@ fn enum_serializer_deserialize(vm: &mut Vm, args: &[JValue]) -> R {
     };
     let element = match payload(vm, args[1]) {
         Some(Native::JsonDecoder { element, .. }) => *element,
-        _ => return Err(npe(vm)),
+        _ => return decoder::enumeration(vm, args[0], args[1], &values),
     };
     let value = match payload(vm, element) {
         Some(Native::Json(JsonVal::Str(s))) => s.clone(),
@@ -4028,7 +4056,7 @@ fn linked_hash_map_deserialize(vm: &mut Vm, args: &[JValue]) -> R {
             config,
             ..
         }) => (*element, *module, *config),
-        _ => return Err(npe(vm)),
+        _ => return decoder::map(vm, args[0], args[1], key_ser, value_ser),
     };
     decode_map(vm, key_ser, value_ser, element, module, config)
 }
@@ -4993,6 +5021,9 @@ pub(crate) const SERIALIZATION_TABLE: &[NativeEntry] = &[
     ne!("Lkotlinx/serialization/json/JsonTransformingSerializer;", "transformSerialize", "(Lkotlinx/serialization/json/JsonElement;)Lkotlinx/serialization/json/JsonElement;", true, json_transforming_identity),
     ne!("Lkotlinx/serialization/json/JsonTransformingSerializer;", "getDescriptor", "()Lkotlinx/serialization/descriptors/SerialDescriptor;", true, json_transforming_descriptor),
     ne!("Lkotlinx/serialization/internal/PairSerializer;", "<init>", "(Lkotlinx/serialization/KSerializer;Lkotlinx/serialization/KSerializer;)V", true, tuple_serializer_init),
+    ne!("Lkotlinx/serialization/internal/PairSerializer;", "getDescriptor", "()Lkotlinx/serialization/descriptors/SerialDescriptor;", true, tuple_descriptor),
+    ne!("Lkotlinx/serialization/internal/TripleSerializer;", "getDescriptor", "()Lkotlinx/serialization/descriptors/SerialDescriptor;", true, tuple_descriptor),
+    ne!("Lkotlinx/serialization/internal/ReferenceArraySerializer;", "getDescriptor", "()Lkotlinx/serialization/descriptors/SerialDescriptor;", true, array_list_serializer_descriptor),
     ne!("Lkotlinx/serialization/internal/PairSerializer;", "deserialize", "(Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;", true, tuple_serializer_deserialize),
     ne!("Lkotlinx/serialization/internal/TripleSerializer;", "<init>", "(Lkotlinx/serialization/KSerializer;Lkotlinx/serialization/KSerializer;Lkotlinx/serialization/KSerializer;)V", true, tuple_serializer_init),
     ne!("Lkotlinx/serialization/internal/TripleSerializer;", "deserialize", "(Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;", true, tuple_serializer_deserialize),

@@ -118,17 +118,18 @@ pub fn run(vm: &mut Vm, class: u32, slot: u32, args: Vec<JValue>) -> Result<JVal
     }
     let saved = std::mem::take(&mut vm.frames);
     vm.waiting_frames.push(saved);
-    // The host may hold anything.
+    // The host may hold anything, and so may a native that doesn't say what it holds: also what it made since it was called.
     let from_host = vm.recursion_depth == 1;
-    let keep_until = vm.keep_until;
-    if from_host {
+    let before = (vm.keep_until, vm.closed_native);
+    if from_host || vm.closed_native {
         vm.keep_until = vm.arena.clock;
     }
+    vm.closed_native = false;
     let r = (|| {
         push_frame(vm, class, slot, args)?;
         vm.run_loop()
     })();
-    vm.keep_until = keep_until;
+    (vm.keep_until, vm.closed_native) = before;
     vm.frames = vm.waiting_frames.pop().unwrap_or_default();
     vm.recursion_depth -= 1;
     r
@@ -240,13 +241,14 @@ impl Vm {
         "?".into()
     }
 
-    /// Calls a native. What was there before stays while it runs, unless it is [`crate::vm::native::run_open`].
+    /// Calls a native. What was there before, and what it makes, stays while it runs, unless it is [`crate::vm::native::run_open`].
     pub(crate) fn call_native(&mut self, native: crate::vm::NativeFn, args: &[JValue]) -> Result<JValue, NatErr> {
-        let before = (self.keep_until, self.callers_keep_until);
-        self.callers_keep_until = self.keep_until;
+        let before = (self.keep_until, self.callers_keep_until, self.closed_native);
+        self.callers_keep_until = if self.closed_native { self.arena.clock } else { self.keep_until };
         self.keep_until = self.arena.clock;
+        self.closed_native = true;
         let result = native(self, args);
-        (self.keep_until, self.callers_keep_until) = before;
+        (self.keep_until, self.callers_keep_until, self.closed_native) = before;
         result
     }
 

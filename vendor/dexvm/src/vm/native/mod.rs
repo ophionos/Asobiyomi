@@ -406,6 +406,8 @@ pub(crate) fn native_tables() -> Vec<&'static [NativeEntry]> {
     out.push(okhttp::MULTIPART_TABLE);
     #[cfg(feature = "okhttp")]
     out.push(okio::OKIO_TABLE);
+    #[cfg(feature = "okhttp")]
+    out.extend(okio::buffer::TABLES);
     #[cfg(feature = "jsoup")]
     out.push(jsoup::JSOUP_TABLE);
     #[cfg(feature = "android")]
@@ -425,6 +427,10 @@ pub(crate) fn native_tables() -> Vec<&'static [NativeEntry]> {
     out.extend(serialization::encoder::TABLES);
     #[cfg(all(test, feature = "tachiyomi"))]
     out.push(serialization::encoder::tests::TABLE);
+    #[cfg(feature = "tachiyomi")]
+    out.push(serialization::decoder::TABLE);
+    #[cfg(all(test, feature = "tachiyomi"))]
+    out.push(serialization::decoder::tests::TABLE);
     #[cfg(feature = "tachiyomi")]
     out.push(proto::PROTO_TABLE);
     #[cfg(feature = "tachiyomi")]
@@ -1063,6 +1069,7 @@ fn fmt_float(v: f64, scientific: String) -> String {
 /// natives: Rust code that calls the native itself may hold objects of its own.
 pub(crate) fn run_open(vm: &mut Vm, args: &[JValue], native: crate::vm::NativeFn) -> R {
     vm.keep_until = vm.callers_keep_until;
+    vm.closed_native = false;
     pinned(vm, args, |vm| native(vm, args))
 }
 

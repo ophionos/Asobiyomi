@@ -277,6 +277,8 @@ pub struct Vm {
     pub(crate) keep_until: u32,
     /// `keep_until` of whoever called the native that runs now.
     pub(crate) callers_keep_until: u32,
+    /// A native runs that doesn't say what it holds.
+    pub(crate) closed_native: bool,
     /// Objects in the hands of natives that let others be cleaned up, see [`native::run_open`].
     pub(crate) pins: Vec<u32>,
     /// Registers of the frames that wait for a native.
@@ -407,6 +409,7 @@ impl Vm {
             heap: None,
             keep_until: u32::MAX,
             callers_keep_until: u32::MAX,
+            closed_native: false,
             pins: Vec::new(),
             waiting_regs: Vec::new(),
             waiting_frames: Vec::new(),
@@ -1397,7 +1400,7 @@ impl Vm {
     /// Collects garbage while a call is running: one call that reads a site's whole catalog may make millions of objects. Only
     /// between two instructions and with every frame in `frames`, `waiting_frames` or `waiting_regs`.
     ///
-    /// Native code holds objects where nobody sees them. So everything from before it was called stays (`keep_until`), except for
+    /// Native code holds objects where nobody sees them. So everything from before it called the extension stays (`keep_until`), except for
     /// natives that say what they hold ([`native::run_open`]).
     pub(crate) fn clean_up_in_call(&mut self) -> Result<(), JvmError> {
         let Some(mut guard) = self.heap else { return Ok(()) };

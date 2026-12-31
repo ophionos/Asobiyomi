@@ -2452,6 +2452,13 @@ pub static SHIM_CLASSES: &[ShimDef] = &[
         &[],
         0
     ),
+    #[cfg(all(test, feature = "tachiyomi"))]
+    shim!(
+        "Lkotlinx/serialization/encoding/TestDecoder;",
+        Some("Lkotlinx/serialization/encoding/AbstractDecoder;"),
+        &[],
+        0
+    ),
     // wasm: kotlinx.serialization.protobuf annotations/enums (used by MANGA Plus).
     #[cfg(feature = "tachiyomi")]
     shim!(
