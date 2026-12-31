@@ -178,6 +178,52 @@ TEST_SUITE("reader") {
         CHECK(r.model.position() == 3);
     }
 
+    TEST_CASE("without the page between, one step goes from chapter to chapter, both ways") {
+        Paged r;
+        r.model.setBetween(false);
+        r.open(1, 9);
+        CHECK(r.model.step(1));
+        CHECK(r.model.chapter().id == 2);
+        CHECK(r.model.position() == 0);
+        CHECK(r.model.current().state == Shown::Ready);
+        CHECK(r.facts[1].read);
+        CHECK_FALSE(r.facts[2].read);
+        r.settle();
+        CHECK(r.model.step(-1));
+        CHECK(r.model.chapter().id == 1);
+        CHECK(r.model.position() == 9);
+        r.settle();
+        r.model.goTo(0);
+        r.settle();
+        CHECK(r.model.step(-1));
+        CHECK_FALSE(r.model.onPage());  // there is no chapter before it
+    }
+
+    TEST_CASE("the page between comes when chapters are missing, or the next one isn't there") {
+        Paged r;
+        r.model.setBetween(false);
+        r.facts[2].skipped = 3;
+        r.open(1, 9);
+        r.model.step(1);
+        CHECK(r.model.chapter().id == 1);
+        CHECK_FALSE(r.model.onPage());
+        r.model.step(1);
+        r.settle();
+        CHECK(r.model.chapter().id == 2);
+        r.model.step(-1);
+        CHECK(r.model.position() == -1);  // and going back
+
+        Paged s;
+        s.model.setBetween(false);
+        s.open(1, 0);
+        s.error = "offline";
+        s.model.goTo(9);
+        s.settle();
+        s.model.step(1);
+        CHECK(s.model.chapter().id == 1);
+        CHECK_FALSE(s.model.onPage());
+    }
+
     TEST_CASE("the first and the last chapter end there") {
         Paged r;
         r.open(3, 3);
@@ -402,6 +448,33 @@ TEST_SUITE("strip") {
             s.model.goTo(page);
             s.settle();
             CHECK(s.model.page() == page);
+        }
+    }
+
+    TEST_CASE("without a band between, a chapter's pages follow the last one's, unless some are missing") {
+        for (const int skipped : {0, 2}) {
+            Strip s;
+            s.facts[2].skipped = skipped;
+            s.model.setBetween(false);
+            s.model.open(1, 8);
+            s.settle();
+            const auto& strip = s.model.layout();
+            CHECK((strip.itemTop(strip.find(2, 0)) == strip.itemBottom(strip.find(1, 9))) == (skipped == 0));
+            CHECK(strip.item(strip.size() - 1).height > 0);  // the end still says so
+            for (int i = 0; i < 40 && s.model.chapter().id == 1; ++i) {
+                s.model.scrollBy(300);
+                s.settle();
+            }
+            CHECK(s.model.chapter().id == 2);
+            CHECK(s.facts[1].read);
+            for (int i = 0; i < 9; ++i) {
+                s.model.scrollBy(-300);
+                s.settle();
+            }
+            CHECK(s.model.chapter().id == 1);
+            s.model.setBetween(true);
+            s.settle();
+            CHECK(strip.itemTop(strip.find(2, 0)) > strip.itemBottom(strip.find(1, 9)));
         }
     }
 

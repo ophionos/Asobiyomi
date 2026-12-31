@@ -75,7 +75,13 @@ It turns off when you close the app. Covers and pages are still saved on the SD 
 ## Several manga at once
 
 **− > Select several** in the library. **A** picks a manga, **X** all of them, and **−** turns the selection around. **Y** then marks them as read or
-unread, downloads their next chapters, or removes them from the library, with or without their downloads. **B** ends it.
+unread, downloads their next chapters, puts them into categories, or removes them from the library, with or without their downloads. **B** ends it.
+
+## Categories
+
+**Library > − > Categories** adds, renames, orders and deletes them. **L** and **R** then go from one to the next above your library, or tap
+one. To sort manga into them, select several, then **Y > Set categories**. A manga can be in more than one; those in none are under "Default".
+**− > Check this category for new chapters** asks only for what is in the open one. Deleting a category keeps its manga in your library.
 
 ## New chapters
 
@@ -118,4 +124,4 @@ Deleting the folder removes everything.
 | The app crashed | [Report it](https://github.com/ophionos/Asobiyomi/issues/new/choose), with `crash-last.txt` and `log.txt` from the app's folder. They name the extensions and manga you opened, and everyone can read a report: take out what you don't want to show |
 | It crashes at every start | After two times it clears its stored pictures and offers to reset the settings. The library stays |
 
-Not there yet: categories, backups from Mihon, tracking.
+Not there yet: backups from Mihon, tracking.
