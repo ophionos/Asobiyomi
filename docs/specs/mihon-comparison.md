@@ -40,7 +40,7 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Next chapter, bookmark and a page slider in the reader's menu | Yes | No: only a list of page numbers | Done (#44) |
 | Say when chapters are missing | Between chapters, and in the manga's list | No | Done (#45). Ours doesn't count chapters as missing that the user's own filter hides |
 | Back to the general reading settings | For one manga, and for all | No: a choice for one manga stays | Done (#52) |
-| Go to the next chapter without a page between | A setting | No | #54 |
+| Go to the next chapter without a page between | A setting | No | Done: a setting (#54) |
 | Where a zoomed page starts, wide pages turned or zoomed | Yes | No | #55 |
 | Animated pages | Yes | The first picture only | #17 |
 | Volume keys, notch, flash for e-paper screens | Yes | - | Never: not on a Switch |

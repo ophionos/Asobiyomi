@@ -28,6 +28,7 @@ ReaderOptions readerOptionsFrom(const core::RuntimeProfile& profile, const core:
     options.maxDecodeScale = profile.maxDecodeScale;
     options.spreadSplit = reader.splitSpreads;
     options.twoPages = reader.twoPages;
+    options.between = reader.between;
     return options;
 }
 
@@ -39,6 +40,7 @@ ReaderModel::ReaderModel(Backend& backend, image::ImageLoader& images, core::Rea
 ReaderModel::~ReaderModel() {
     listCancel_.cancel();
     nextCancel_.cancel();
+    previousCancel_.cancel();
     zoom_.cancel.cancel();
     for (Slot& slot : slots_) {
         slot.cancel.cancel();
@@ -147,6 +149,8 @@ void ReaderModel::retryPage() {
 }
 
 void ReaderModel::leaveChapter() {
+    previousCancel_.cancel();
+    previousAsked_ = 0;
     dropZoom();
     listCancel_.cancel();
     for (Slot& slot : slots_) {
@@ -177,6 +181,7 @@ void ReaderModel::load(std::int64_t chapterId, Start start) {
     if (next_ && next_->chapterId == chapterId && next_->listReady) {
         Prefetched prefetched = std::move(*next_);
         next_.reset();
+        previousList_.reset();
         showList(prefetched.list, std::move(prefetched.slots), start);
         return;
     }
@@ -186,6 +191,10 @@ void ReaderModel::load(std::int64_t chapterId, Start start) {
             slot.cancel.cancel();
         }
         next_.reset();
+    }
+    if (const auto list = std::exchange(previousList_, std::nullopt); list && list->chapter.id == chapterId) {
+        showList(*list, makeSlots(*list), start);
+        return;
     }
 
     state_ = State::Loading;
@@ -254,6 +263,11 @@ bool ReaderModel::step(int delta) {
     } else if (delta == -1 && pairing() && position_ >= 3 && !isSpread(position_ - 1) && !isSpread(position_ - 2)) {
         target = position_ - 2;
     }
+    if (target == pageCount() && straightOn(1)) {
+        ++target;
+    } else if (target == -1 && straightOn(-1)) {
+        --target;
+    }
     if (target > pageCount()) {
         const Chapter* next = nextChapter();
         if (next == nullptr) {
@@ -301,6 +315,20 @@ bool ReaderModel::openBeside(int by) {
     load(beside->id, Start{Start::Kind::Resume, 0});
     changed();
     return true;
+}
+
+void ReaderModel::setBetween(bool always) {
+    options_.between = always;
+    if (state_ == State::Ready) {
+        updateWindow();
+    }
+}
+
+bool ReaderModel::straightOn(int by) const {
+    const Chapter* beside = by > 0 ? nextChapter() : previousChapter();
+    const Chapter& later = by > 0 && beside != nullptr ? *beside : chapter_;
+    return !options_.between && beside != nullptr && !beside->missing && later.skipped == 0 &&
+           (by > 0 ? nextChapterReady() : previousList_.has_value());
 }
 
 void ReaderModel::setTwoPages(bool on) {
@@ -389,6 +417,9 @@ void ReaderModel::updateWindow() {
     if (options_.backgroundPrefetch && options_.nextChapterPages > 0 &&
         core::nearChapterEnd(centre, count, options_.prefetchAhead) && !next_ && nextChapter() != nullptr) {
         requestNext();
+    }
+    if (!options_.between && position_ <= 1 && previousAsked_ == 0 && previousChapter() != nullptr) {
+        requestPrevious();
     }
 }
 
@@ -495,6 +526,17 @@ void ReaderModel::requestNext() {
     backend_.pages(chapterId, token, [this, token, chapterId](const ChapterPages& list, const ReaderError& error) {
         if (!token.cancelled()) {
             onNextPages(chapterId, list, error);
+        }
+    });
+}
+
+void ReaderModel::requestPrevious() {
+    previousAsked_ = previousChapter()->id;
+    previousList_.reset();
+    previousCancel_ = net::CancelToken();
+    backend_.pages(previousAsked_, previousCancel_, [this, token = previousCancel_](const ChapterPages& list, const ReaderError& error) {
+        if (!token.cancelled() && error.code.empty()) {
+            previousList_ = list;
         }
     });
 }

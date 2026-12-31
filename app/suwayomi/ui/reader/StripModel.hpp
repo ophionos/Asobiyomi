@@ -32,6 +32,7 @@ struct StripOptions {
     core::ImageSize screen{1280, 720};  // the same in real pixels (docked: 1920 x 1080): pages decode for it
     core::ReaderOrientation orientation = core::ReaderOrientation::Landscape;  // in effect (docked is landscape)
     core::StripWidth width = core::StripWidth::Half;                           // ReaderSettings::stripWidth
+    bool between = true;       // ours: always a band between two chapters
     double screensBehind = 1;  // RuntimeProfile::stripScreensBehind
     double screensAhead = 3;   // RuntimeProfile::stripScreensAhead
     int pagesAheadOnCard = 0;  // RuntimeProfile::pagesAheadOnCard
@@ -95,6 +96,7 @@ class StripModel {
     // and the decode box follow; the place under the middle line stays.
     void setScreen(core::ImageSize units, core::ImageSize screen, core::ReaderOrientation orientation);
     void setStripWidth(core::StripWidth width);
+    void setBetween(bool always);  // ours: without, the band stays only where chapters are missing
     core::StripWidth stripWidthSetting() const { return options_.width; }
     core::ImageSize units() const { return options_.units; }  // the reader's screen in view units
 
@@ -183,6 +185,8 @@ class StripModel {
     void arrived(Part& part, int index, image::ImagePtr image);
     void refreshHeight(Part& part, int index);
     core::StripItem bandItem() const;
+    double bandHeight(int k) const;  // of band k
+    void fitBands(bool alsoOnScreen = false);
     int firstItem(std::size_t part) const;  // part k's first page item (k + 1 + the pages above)
     int bandIndexOf(int item) const;        // band k (above part k), -1 if the item isn't a band
     void update();          // the reading chapter, the progress, the window and the ends, after any change
