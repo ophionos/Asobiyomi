@@ -7,12 +7,12 @@
   "more": "More",
   "rest": "…",
   "in_library": "In library",
-  "empty": "Nothing here",
-  "empty_hint": "Try other words or filters.",
-  "all_hidden": "All of these are in your library",
-  "all_hidden_hint": "Your settings hide them here.",
+  "empty": "No results",
+  "empty_hint": "Try a different search or other filters.",
+  "all_hidden": "Everything here is already in your library",
+  "all_hidden_hint": "You chose to hide these in Settings.",
   "no_filters": "This source has no filters.",
-  "settings": "Settings of this source",
-  "reset_filters": "Reset the filters",
-  "reload": "Load again"
+  "settings": "Source settings",
+  "reset_filters": "Reset filters",
+  "reload": "Refresh"
 }

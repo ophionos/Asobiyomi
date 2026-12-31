@@ -1,10 +1,10 @@
 {
   "sources": "Sources",
-  "adult": "Show extensions for adults (18+)",
-  "hide_in_library": "Hide manga in your library while browsing",
-  "reader": "Reading",
+  "adult": "Show 18+ extensions",
+  "hide_in_library": "Hide manga already in your library when browsing",
+  "reader": "Reader",
   "reader_direction": {
-    "title": "Direction",
+    "title": "Reading mode",
     "left_to_right": "Left to right",
     "right_to_left": "Right to left",
     "vertical": "Long strip"
@@ -23,43 +23,43 @@
     "never": "Never"
   },
   "reader_zoom_on_turn": {
-    "title": "Zoom on the next page",
-    "reset": "Start again",
+    "title": "Zoom after turning the page",
+    "reset": "Reset",
     "keep": "Keep"
   },
   "reader_background": {
     "title": "Background",
     "black": "Black",
-    "gray": "Grey",
+    "gray": "Gray",
     "white": "White"
   },
-  "reader_page_number": "Show the page number",
+  "reader_page_number": "Show page number",
   "reader_auto_strip": "Show webtoons as a long strip",
   "reader_strip_width": {
-    "title": "Width of a long strip",
+    "title": "Long strip width",
     "half": "Half",
     "three_quarters": "Three quarters",
     "full": "Full"
   },
   "reader_two_pages": "Two pages side by side on a wide screen",
-  "reader_crop": "Cut off empty borders of pages",
-  "skip_read": "Skip chapters that are read",
-  "skip_hidden": "Skip chapters hidden by “Show”",
-  "read_copies": "Reading a chapter marks the same one by others as read",
+  "reader_crop": "Crop empty borders",
+  "skip_read": "Skip chapters already read",
+  "skip_hidden": "Skip chapters hidden by the filter",
+  "read_copies": "When you read a chapter, mark other versions of it as read",
   "library": "Library",
-  "update_at_start": "Ask for new chapters when the app starts",
-  "update_finished": "Also ask for manga that are completed",
-  "downloads_megabytes": "Space for downloads on the SD card, at most",
-  "downloads_ahead": "While reading, download the next",
-  "downloads_remove_read": "Remove a download once it is read",
+  "update_at_start": "Check for new chapters when the app starts",
+  "update_finished": "Also check completed manga",
+  "downloads_megabytes": "Space limit for downloads",
+  "downloads_ahead": "Download ahead while reading",
+  "downloads_remove_read": "Delete downloads after reading",
   "storage": "Storage",
-  "card_megabytes": "Space for covers and pages on the SD card, at most",
-  "cache": "Covers and pages kept now",
-  "clear_question": "Delete the covers and pages kept on the SD card? They load again when needed. Your library stays.",
+  "card_megabytes": "Space limit for saved covers and pages",
+  "cache": "Saved covers and pages",
+  "clear_question": "Delete the saved covers and pages? They load again when needed. Your library and downloads are kept.",
   "clear": "Delete",
   "about": "About",
   "version": "Version",
-  "licences": "Credits and licences",
-  "notices": "Notices of the libraries",
-  "note": "Asobiyomi is not connected to Nintendo, to Mihon, or to any site or extension."
+  "licences": "Credits and licenses",
+  "notices": "Open-source notices",
+  "note": "Asobiyomi is not affiliated with Nintendo, Mihon, or any site or extension."
 }

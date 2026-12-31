@@ -31,7 +31,7 @@ sleep 1000
 press -
 repeat 3 press down
 press A
-wait menu: Show
+wait menu: Filter chapters
 repeat 4 press down
 press A
 wait screen manga

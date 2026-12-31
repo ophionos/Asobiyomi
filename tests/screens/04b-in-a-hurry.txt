@@ -95,6 +95,6 @@ sleep 300
 press left
 press up
 wait screen browse
-wait is ready
+wait is installed
 picture installed-elsewhere
 quit

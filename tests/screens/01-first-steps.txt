@@ -21,7 +21,7 @@ wait screen extensions
 picture extensions
 press right
 press A
-wait is ready
+wait is installed
 picture extension-installed
 press left
 press up
