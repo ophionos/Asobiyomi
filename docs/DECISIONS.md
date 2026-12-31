@@ -155,3 +155,8 @@ JPEG without transparency.
 **D41. Tests run only for what changed.** (2026-12-31, owner) A run takes about 17 minutes, ran twice for each push to a pull request, and
 ran for documents too. Now it runs once, and `tools/tests-needed.sh` leaves out what a change can't break. It looks at the whole pull
 request, not at the last push, and runs everything for a file it doesn't know: a test too many costs minutes, one too few hides a mistake.
+
+**D43. Compiled code comes from a cache that goes by content.** (2026-12-31) `sccache` keeps what was compiled, by what is in the files and
+the compiler's settings. GitHub's cache of cargo's `target` folder helped only with downloaded libraries, and C++ had none. Giving files their old
+dates back, so that cargo and ninja skip them, was turned down: a wrong date would leave old code in the app without a word. The Switch
+build unpacks curl and mbedTLS in folders with fixed names, so the same source gives the same `asobiyomi.nro`, byte for byte.
