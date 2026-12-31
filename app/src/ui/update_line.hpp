@@ -2,6 +2,7 @@
 #pragma once
 
 #include <borealis.hpp>
+#include <optional>
 
 #include "../core.hpp"
 
@@ -18,5 +19,5 @@ class UpdateLine : public brls::Box
     core::Requests requests;
 };
 
-// Starts one, or asks whether to stop the one that runs.
-void updateLibrary(core::Requests& requests);
+// Starts one, or asks whether to stop the one that runs. `category`: only what is in there, 0 for what is in none.
+void updateLibrary(core::Requests& requests, std::optional<int64_t> category = std::nullopt);

@@ -1,0 +1,26 @@
+{
+  "title": "Categories",
+  "empty": "No categories yet",
+  "empty_hint": "Categories sort your library, for example into “Reading” and “Later”.",
+  "add": "Add category",
+  "name": "Name of the category",
+  "change": "Change the name",
+  "rename": "Rename",
+  "up": "Move up",
+  "down": "Move down",
+  "remove": "Delete",
+  "remove_question": "Delete the category “{}”? Its manga stay in your library.",
+  "manga": {
+    "one": "{} manga",
+    "other": "{} manga"
+  },
+  "default": "Default",
+  "tab_count": "{} ({})",
+  "some": "Some",
+  "choose": "Set categories",
+  "none_here": "No manga in this category",
+  "none_here_hint": "To put manga here, open another category and choose Select several under −.",
+  "not_found": "No results for “{}” in this category",
+  "none_fit": "No manga in this category match your filter",
+  "update": "Check this category for new chapters"
+}
