@@ -12,6 +12,8 @@ fn main() {
             url: format!("/invented/{i}"),
             title: format!("Invented manga {i}"),
             cover: format!("https://uploads.mangadex.org/{i}.jpg"),
+            // Every fourth is completed.
+            status: if i % 4 == 3 { 2 } else { 0 },
             ..Default::default()
         })
         .collect();
