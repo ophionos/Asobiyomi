@@ -1,4 +1,4 @@
-# after 04-every-source: a user who doesn't wait, on a slow network.
+# after 03-sources: a user who doesn't wait, on a slow network.
 # slow
 wait screen library
 sleep 500

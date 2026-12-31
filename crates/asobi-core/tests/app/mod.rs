@@ -12,10 +12,13 @@ pub struct App {
     pub dir: PathBuf,
 }
 
-/// The invented store, made once.
+/// The invented store, made once. tools/test-core.sh has made one for all test files.
 pub fn store() -> &'static Path {
     static STORE: OnceLock<PathBuf> = OnceLock::new();
     STORE.get_or_init(|| {
+        if let Some(made) = std::env::var_os("ASOBI_TEST_STORE") {
+            return made.into();
+        }
         let to = std::env::temp_dir().join(format!("asobi-store-{}", std::process::id()));
         let from = format!("{}/../../fixtures", env!("CARGO_MANIFEST_DIR"));
         let status = std::process::Command::new(env!("CARGO"))

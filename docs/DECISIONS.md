@@ -1,6 +1,7 @@
 # Decisions
 
-Newest last. Change one only on purpose, and write down why.
+Change one only on purpose, and write down why. **New ones are files in [decisions](decisions)**, one for each and without a number, named like
+`2026-12-31-subject.md`, so that sessions at work at the same time don't get in each other's way. These are the older ones, newest last.
 
 **D1. A new app, not a fork.** (2026-12-30) Mihon's code is tied to Android. suwayomi-nx is good, but every feature assumes
 a Suwayomi server. We follow Mihon's behaviour and reuse suwayomi-nx's reader later.
