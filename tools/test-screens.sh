@@ -19,6 +19,8 @@ if [ -n "${ASOBI_XVFB:-}" ]; then
     export ASOBIYOMI_DIR="$OUT/data/$name"
     [ -z "${DARK:-}" ] || export BOREALIS_THEME=DARK
     source tools/script-wishes.sh
+    # The browser of 18b-login.
+    export PATH="$PWD/tests/screens/browser:$PATH"
     LOG="$ASOBIYOMI_DIR/log.txt"
     tools/prepare-script.sh "$script" "$ASOBIYOMI_DIR"
     rm -f "$LOG" "$OUT/$name"-*.png

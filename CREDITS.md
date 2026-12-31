@@ -43,6 +43,7 @@ The behaviour to match is [Mihon](https://github.com/mihonapp/mihon)'s (Apache-2
 - `vendor/dexvm/src/vm/mod.rs`: on the Switch (`target_os = "horizon"`) extensions get the in-memory files that
   dexvm-wasm made for WebAssembly, so they never touch the SD card.
 - `vendor/dexvm-bridge/src/cookies.rs`: one cookie jar for all threads.
+- `vendor/dexvm-bridge/src/engine.rs`: cookies from answers that the app fetched itself (`store`).
 - `vendor/dexvm-bridge/src/engine.rs`: a clean-up when a thread's memory has grown since its last one, not when the whole app is
   above a limit.
 - `vendor/dexvm/src/vm/native/android/graphics.rs`: parts of pictures are drawn row by row, without copying the pictures first.
@@ -60,4 +61,5 @@ The behaviour to match is [Mihon](https://github.com/mihonapp/mihon)'s (Apache-2
   without sending it, and answered later. A limit of requests per second doesn't sleep meanwhile, and counts it once.
 - `vendor/dexvm/src/vm`: how long an extension paused by itself is counted (`pause`), and the members of a JSON object are matched
   without copying them, nor the names of a class's fields.
+- `vendor/dexvm-bridge/src/engine.rs` (`preference_json`): the numbers in an extension's settings keep their kind.
 - `vendor/dexvm-bridge/Cargo.toml`: paths, and no release profile.

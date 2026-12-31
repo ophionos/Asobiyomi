@@ -31,6 +31,22 @@ pub fn stopped() -> bool {
     STOP.with(|s| s.borrow().as_ref().is_some_and(|s| s.load(Ordering::Relaxed)))
 }
 
+thread_local! {
+    static ARRIVED: RefCell<Option<Box<dyn Fn(usize)>>> = const { RefCell::new(None) };
+}
+
+/// Runs `work`, and tells `arrived` about 20 times a second how many bytes of an answer this thread has.
+pub fn telling<T>(arrived: impl Fn(usize) + 'static, work: impl FnOnce() -> T) -> T {
+    ARRIVED.with(|a| *a.borrow_mut() = Some(Box::new(arrived)));
+    let result = work();
+    ARRIVED.with(|a| *a.borrow_mut() = None);
+    result
+}
+
+fn arrived(bytes: usize) {
+    ARRIVED.with(|a| a.borrow().iter().for_each(|tell| tell(bytes)));
+}
+
 /// What the network took of this thread's time.
 #[derive(Clone, Copy, Default)]
 pub struct Spent {
@@ -80,7 +96,11 @@ impl Host for Real {
             limit: 0,
             stay: !r.follow,
         };
-        let answer = self.0.fetch(&request, &stopped).map_err(|e| e.to_string())?;
+        let stop = |bytes| {
+            arrived(bytes);
+            stopped()
+        };
+        let answer = self.0.fetch_telling(&request, &stop).map_err(|e| e.to_string())?;
         if answer.asks_for_a_browser() {
             return Err(format!("browser: status {}", answer.status));
         }
@@ -141,6 +161,44 @@ impl TestSites {
     }
 }
 
+/// One of the four sites as it would be if it wanted a login, which its extension leaves to a browser. The password is "test". It uses what
+/// real ones do: full addresses, also in scripts, another host for the login itself, a redirect, and a cookie that scripts can't see.
+fn wants_a_login(r: &HttpRequest) -> Option<Result<HttpResponse, String>> {
+    let (host, path) = r.url.strip_prefix("https://")?.split_once('/')?;
+    if !matches!(host, "mangapill.com" | "account.mangapill.com") {
+        return None;
+    }
+    let header = |name: &str| r.headers.iter().find(|(n, _)| n.eq_ignore_ascii_case(name)).map_or("", |(_, v)| v);
+    // This extension calls itself a browser too, with more headers than the relay passes on.
+    let (known, browser) = (header("cookie").contains("session=secret"), header("upgrade-insecure-requests").is_empty());
+    let answer = |status, headers: &[(&str, &str)], body: &str| {
+        let headers = [("Content-Type", "text/html"), ("Content-Security-Policy", "default-src 'self'")].iter().chain(headers);
+        let headers = headers.map(|(n, v)| (n.to_string(), v.to_string())).collect();
+        Some(Ok(HttpResponse { status, headers, body: body.into(), final_url: r.url.clone() }))
+    };
+    match (host, path) {
+        ("account.mangapill.com", "enter") if r.method == "POST" => {
+            let body = String::from_utf8_lossy(r.body.as_deref().unwrap_or_default()).into_owned();
+            // A site refuses a form that seems to come from elsewhere.
+            if !body.contains("password=test") || header("origin") != "https://account.mangapill.com" {
+                return answer(403, &[], "<title>Wrong</title><h1>Wrong</h1>");
+            }
+            answer(302, &[
+                ("Location", "https://mangapill.com/"),
+                ("Set-Cookie", "session=secret; Domain=mangapill.com; Path=/; Max-Age=86400; Secure; HttpOnly"),
+                ("Set-Cookie", "seen=1; Domain=mangapill.com; Path=/; Secure"),
+            ], "")
+        }
+        ("account.mangapill.com", _) => answer(200, &[], "<title>Log in</title><style>*{font-size:32px;margin:12px}</style><h1>Log in</h1>\
+            <form method=post action=\"/enter\"><input name=user><input name=password type=password><button>Go</button></form></body>"),
+        _ if browser && known => answer(200, &[], "<title>Welcome</title><h1>Welcome</h1></body>"),
+        _ if browser => answer(200, &[], "<title>Home</title><h1>Home</h1><p id=place></p><a href=\"https://account.mangapill.com/\">Log in</a>\
+            <script>document.getElementById('place').textContent='https:\\/\\/account.mangapill.com\\/'</script></body>"),
+        _ if known => None,
+        _ => Some(Err("login: Log in via WebView".into())),
+    }
+}
+
 impl Host for TestSites {
     fn http(&mut self, r: &HttpRequest) -> Result<HttpResponse, String> {
         if stopped() {
@@ -152,8 +210,11 @@ impl Host for TestSites {
         }
         // The file may say how many milliseconds.
         if let Ok(slow) = std::fs::read_to_string(self.store.join("slow")) {
-            for _ in 0..slow.trim().parse().unwrap_or(5000) / 50 {
+            let times = slow.trim().parse().unwrap_or(5000) / 50;
+            let length = self.replaced(&r.url).and_then(Result::ok).map_or(0, |answer| answer.body.len());
+            for i in 0..times {
                 std::thread::sleep(std::time::Duration::from_millis(50));
+                arrived(length * i / times);
                 if stopped() {
                     return Err("cancelled: ".into());
                 }
@@ -175,6 +236,11 @@ impl Host for TestSites {
         let list = self.store.join("list.json");
         if let Some((status, body)) = asobi_testsites::tracking::answer(&r.method, &r.url, token, r.body.as_deref().unwrap_or_default(), &list) {
             return Ok(HttpResponse { status, body: body.into_bytes(), final_url: r.url.clone(), ..Default::default() });
+        }
+        if self.store.join("login").exists() {
+            if let Some(answer) = wants_a_login(r) {
+                return answer;
+            }
         }
         if let Some(answer) = self.replaced(&r.url) {
             return answer;

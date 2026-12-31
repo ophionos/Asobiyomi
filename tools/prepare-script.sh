@@ -3,7 +3,7 @@
 # makes each answer take 5 seconds ("# slow 300": 300 ms), "# backup-look 300" makes an automatic backup so soon, "# library 1000" fills the library, "# behind 2" adds every manga that was
 # opened to the library and takes its two newest chapters away, "# weekly" adds them too and lets their chapters come once a week, "# nothing kept" removes the pages that other scripts
 # left, "# from 0.1" puts a library of version 0.1 there, "# crashed" and "# crashed often" pretend that the last run or runs did, "# awkward" puts awkward
-# content on the test site, "# local files" manga on the card, "# gone: path" deletes a file or folder, "# big" very much of it, "# newer" newer extensions in the store. Used by test-screens.sh and run-emulator.sh.
+# content on the test site, "# local files" manga on the card, "# gone: path" deletes a file or folder, "# big" very much of it, "# newer" newer extensions in the store, "# login" lets one site ask for a login, "# release 99.1.0" an invented release of the app. "# mihon backup" puts the invented one from Mihon among the backups. Used by test-screens.sh and run-emulator.sh.
 # Usage: tools/prepare-script.sh script folder
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -16,6 +16,7 @@ done
 if grep -qE '^# (slow|offline|awkward|big)' "$1" && [ -d "$2/cache/pages" ]; then
     { grep -rlZ '^{"at":' "$2/cache/pages" || true; } | xargs -0r rm -f
 fi
+if grep -q '^# login' "$1"; then touch "$2/login" "$2/test-sites/login"; else rm -f "$2/login" "$2/test-sites/login"; fi
 if grep -q '^# from 0.1' "$1"; then tools/make-old-library.py "$2"; fi
 if grep -q '^# nothing kept' "$1"; then rm -rf "$2/cache/pages"; fi
 if grep -q '^# awkward' "$1"; then python3 tools/make-awkward-sites.py "$2/test-sites" ${ASOBI_PAGES:+"$ASOBI_PAGES"}; fi
@@ -23,9 +24,12 @@ if grep -q '^# local files' "$1"; then python3 tools/make-local-files.py "$2/loc
 gone="$(sed -n 's/^# gone: //p' "$1")"
 [ -z "$gone" ] || rm -r "${2:?}/$gone"
 if grep -q '^# big' "$1"; then python3 tools/make-big-site.py "$2/test-sites"; fi
+version="$(sed -n 's/^# release //p' "$1")"
+[ -z "$version" ] || python3 tools/make-release.py "$2/test-sites" "$version"
 if grep -q '^# newer' "$1"; then
     sed -i -E 's/"code":[0-9]+/"code":999999999/g' "$2/test-sites/index.min.json"
 fi
+if grep -q '^# mihon backup$' "$1"; then mkdir -p "$2/backups" && cp crates/asobi-core/tests/backup/mihon.tachibk "$2/backups/"; fi
 if grep -q '^# crashed$' "$1"; then echo "an invented report" > "$2/crash.txt"; fi
 if grep -q '^# crashed often' "$1"; then echo 2 > "$2/running"; fi
 count="$(sed -n 's/^# library //p' "$1")"

@@ -1,0 +1,26 @@
+{
+  "title": "Backups",
+  "open": "Make or restore a backup",
+  "make": "Back up now",
+  "making": "Making a backup…",
+  "made": {
+    "one": "Backup made: {} manga",
+    "other": "Backup made: {} manga"
+  },
+  "empty": "No backups yet",
+  "empty_hint": "To bring your library from Mihon, make a backup there and copy the file to\nswitch/asobiyomi/backups on the SD card.",
+  "when": "{}, {}",
+  "progress": "{} of {} manga",
+  "restore": "Restore this backup",
+  "restore_note": "Nothing you already have is removed. The settings of sources are taken from the backup.",
+  "manga": "Manga",
+  "categories": "Categories",
+  "app_settings": "This backup also has Mihon's app settings. They are not used here.",
+  "missing": "Extensions you don't have",
+  "missing_note": "Their manga are restored too. To read them, install the extension.",
+  "restoring": "Restoring…",
+  "restoring_note": "If you go back now, the rest is not restored. You can restore this backup again later.",
+  "restored": "Manga restored",
+  "added": "New in this app",
+  "failed": "Could not be restored"
+}

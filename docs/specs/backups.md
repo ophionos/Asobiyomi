@@ -1,8 +1,8 @@
 # Backups (0.3)
 
 Goal: a Mihon backup restores here, and one made here restores in Mihon. `crates/asobi-core/src/backup.rs` reads and writes the file,
-`backups.rs` beside it has the requests, and `crates/asobi-db/src/backups.rs` what happens in the library. Not there yet (#15): the screen, and
-the settings of sources whose extension is installed.
+`backups.rs` beside it has the requests, and `crates/asobi-db/src/backups.rs` what happens in the library. The screens are in
+`app/src/screens/backups.cpp`.
 
 The file is a gzipped protobuf (`.tachibk`). Unzipped ones exist too, so look at the first bytes. Field numbers from Mihon 0.21.3, the
 newest release, read on 2026-12-31. "Later" is in its unreleased code of the day before:
@@ -48,15 +48,16 @@ As Mihon does it (`RestoreRepositoryImpl.kt`). It adds to what is there and neve
 - 100 manga in one transaction. If that fails, one by one, and those that fail are named at the end.
 - Stores are added unless we have one with the same address or key.
 - App settings are not restored: they are Mihon's, not ours. They can hold passwords. Nothing of them is kept.
-- Settings of sources are kept, not used yet. A manga that was only seen in a list here takes the backup's flags.
+- Settings of a source go to its extension, and win over those it has, but not over a value of another kind. Without the extension
+  they wait in `backup_leftovers`, and are used once when it is installed. A manga that was only seen in a list here takes the backup's flags.
 - What we don't use (`rest`) goes to `manga_leftovers`, `chapter_leftovers` and `backup_leftovers`, unless there is some already. A chapter's
   is dropped when the source changes the chapter's name, number or groups.
 - A restore that is cancelled keeps the parts that were done. Restoring again does the rest.
 
 ## Making one
 
-The library, and what was read without being in it. A category's `order` is its place, counted from 0. The settings of a source are left out if
-its extension is installed, since they may have changed here. The file is written as `asobiyomi.new`, read back, and then gets its name, with
+The library, and what was read without being in it. A category's `order` is its place, counted from 0. The settings of a source are those its extension
+has now, or without it, those that wait. Only its own file, `source_` and the id, as in Mihon. They can hold a password for the site. The file is written as `asobiyomi.new`, read back, and then gets its name, with
 the time in UTC. Both kinds are in `switch/asobiyomi/backups`.
 
 ## By itself (#31)
@@ -68,6 +69,11 @@ runs nothing in the background, so the app looks a minute after its start, and t
   beside the user's settings, and kept when those are reset), and only those are deleted, after the new one is complete.
 - An empty library gets no backup. When a damaged library was put aside, the list is emptied: the backups from before then stay for good.
 - If one fails, Settings says so, and the next look tries again.
+
+## Numbers in the settings
+
+Android keeps a number's kind, and an extension that asks for another one fails. So the engine writes `{"int": 5}`, `{"long": 5}` or
+`{"float": 0.5}` into `user_preferences`. A plain number is from version 0.2 or older: it is used, but not written into a backup.
 
 ## Testing
 

@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+"""Stands in for the user's browser when tools/test-screens.sh walks through the screens: logs in to the invented site (`wants_a_login` in
+crates/asobi-core/src/network.rs) and presses the button that the app added. What it saw is in browser.txt, in the app's folder."""
+import http.cookiejar
+import os
+import re
+import sys
+import urllib.parse
+import urllib.request
+
+if os.fork():
+    sys.exit()  # The app waits for the program that opens a browser, not for the browser.
+start = sys.argv[1]
+browser = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()), urllib.request.ProxyHandler({}))
+browser.addheaders = [("Accept", "text/html")]
+with open(os.path.join(os.environ["ASOBIYOMI_DIR"], "browser.txt"), "w") as said:
+    place, form = start, None
+    while True:
+        request = urllib.request.Request(place, form, {"Origin": "http://" + urllib.parse.urlsplit(place).netloc})
+        with browser.open(request, timeout=20) as answer:
+            place, page = answer.geturl(), answer.read().decode()
+        title = (re.search("<title>(.*?)</title>", page) or [""])[0]
+        print(title, file=said, flush=True)
+        link = {"Home": r'href="([^"]+)">Log in', "Welcome": r'href="([^"]+)"[^>]*>Done', "Log in": r'action="([^"]+)"'}
+        link = next((re.search(find, page) for name, find in link.items() if f">{name}<" in title), None)
+        if not link:
+            break
+        place = urllib.parse.urljoin(place, link[1])
+        form = b"user=me&password=test" if "Log in" in title else None

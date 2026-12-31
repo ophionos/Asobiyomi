@@ -1,4 +1,5 @@
-// One HTTP client for one thread, on curl. It keeps connections open, and asks `stop` 20 times a second whether to go on.
+// One HTTP client for one thread, on curl. It keeps connections open, and asks `stop` 20 times a second whether to go on: it hears how
+// many bytes have come.
 #include <curl/curl.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -98,7 +99,7 @@ Client *asobi_net_open(const char *certificates, size_t certificates_length, con
 // Call asobi_net_free afterwards either way. `fresh`: don't use a connection that is already open.
 // `stay`: don't follow redirects.
 int asobi_net_fetch(Client *c, const char *method, const char *url, const char *const *headers, size_t header_count,
-                    const char *body, size_t body_length, size_t limit, int fresh, int stay, int (*stop)(void *), void *stop_data,
+                    const char *body, size_t body_length, size_t limit, int fresh, int stay, int (*stop)(void *, size_t), void *stop_data,
                     Response *out) {
     memset(out, 0, sizeof *out);
     out->body.limit = limit;
@@ -154,7 +155,7 @@ int asobi_net_fetch(Client *c, const char *method, const char *url, const char *
     if (curl_multi_add_handle(c->multi, easy) == CURLM_OK) {
         int running = 1;
         while (running) {
-            if (stop(stop_data)) {
+            if (stop(stop_data, out->body.length)) {
                 code = STOPPED;
                 break;
             }

@@ -728,17 +728,28 @@ fn preference_value(v: &Value) -> PreferenceValue {
                 PreferenceValue::Float(n.as_f64().unwrap_or(0.0) as f32)
             }
         }
+        // Numbers with their kind, as preference_json writes them.
+        Value::Object(o) => {
+            if let Some(i) = o.get("int").and_then(Value::as_i64) {
+                PreferenceValue::Int(i as i32)
+            } else if let Some(l) = o.get("long").and_then(Value::as_i64) {
+                PreferenceValue::Long(l)
+            } else {
+                PreferenceValue::Float(o.get("float").and_then(Value::as_f64).unwrap_or(0.0) as f32)
+            }
+        }
         _ => PreferenceValue::String(String::new()),
     }
 }
 
+/// A number says its kind: an extension that asks for another kind than it stored gets nothing.
 fn preference_json(v: &PreferenceValue) -> Value {
     match v {
         PreferenceValue::Bool(b) => json!(b),
         PreferenceValue::String(s) => json!(s),
-        PreferenceValue::Int(i) => json!(i),
-        PreferenceValue::Long(l) => json!(l),
-        PreferenceValue::Float(f) => json!(f),
+        PreferenceValue::Int(i) => json!({ "int": i }),
+        PreferenceValue::Long(l) => json!({ "long": l }),
+        PreferenceValue::Float(f) => json!({ "float": f }),
         PreferenceValue::StringSet(items) => json!(items),
     }
 }
@@ -991,6 +1002,12 @@ fn op_cookies(req: &Value) -> R<Value> {
     }
     if let Some(import) = req.get("import") {
         crate::cookies::import(import);
+    }
+    // What a site answered to a request that the host made itself: "store" is a list of [address, Set-Cookie].
+    for pair in req.get("store").and_then(|v| v.as_array()).into_iter().flatten() {
+        if let (Some(url), Some(line)) = (pair[0].as_str(), pair[1].as_str()) {
+            crate::cookies::store_set_cookie(url, line);
+        }
     }
     if let Some(url) = req.get("get").and_then(|v| v.as_str()) {
         return Ok(json!({ "cookie": crate::cookies::cookie_header(url) }));
