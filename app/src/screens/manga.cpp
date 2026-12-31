@@ -5,6 +5,8 @@
 #include "../images.hpp"
 #include "../settings.hpp"
 #include "../ui/keeping.hpp"
+#include "../ui/moving.hpp"
+#include "browse.hpp"
 #include "downloads.hpp"
 #include "ui/TextFit.hpp"
 #include "reader.hpp"
@@ -629,7 +631,21 @@ void MangaScreen::menu()
     choices.push_back({ "manga/for_all"_i18n, [this] { forAll(); } });
     if (!manga["unreadable"].empty())
         choices.push_back({ "manga/show_unreadable"_i18n, [this] { popups::inform(brls::getStr("manga/unreadable_files", unreadable())); } });
+    if (manga["favorite"].get<bool>())
+        choices.push_back({ "moving/title"_i18n, [this] { move(); } });
     popups::menu("manga/more"_i18n, choices);
+}
+
+// To another source. This screen then shows the manga there.
+void MangaScreen::move()
+{
+    const auto moved = [this](int64_t to) {
+        id    = to;
+        manga = Json();
+        asked = placed = false;
+        list->set({});
+    };
+    searchEverywhere(requests, manga["title"], std::make_shared<moving::Plan>(moving::Plan { id, this, moved }));
 }
 
 // The order and filter of this manga's chapters for others too.

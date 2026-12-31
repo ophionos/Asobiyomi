@@ -25,7 +25,10 @@ Problem problem(const core::Json& event);
 
 // Milliseconds since 1970. An empty text for 0.
 std::string date(int64_t ms);
-// Today, yesterday, tomorrow, or the date.
+// In one of the ways that the setting "date_format" chooses from.
+constexpr int DATE_FORMS = 7;
+std::string date(int64_t ms, int form);
+// Today, yesterday, tomorrow, or the date. The user may want only the date.
 std::string day(int64_t ms);
 std::string time(int64_t ms);
 // Which day it is, to compare.
@@ -41,6 +44,8 @@ std::string language(const std::string& code);
 
 // A source's name. The core has none for the reader's own files.
 std::string source(const std::string& name);
+// With its language, if it has one.
+std::string source(const std::string& name, const std::string& language);
 // The sources of a "sources" event, each with a name.
 core::Json sources(const core::Json& event);
 // The reader's own files, and there are none: as good as no source.

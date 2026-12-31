@@ -4,11 +4,13 @@ mod backups;
 mod categories;
 mod downloads;
 mod library;
+mod moving;
 pub mod vfs;
 pub use backups::*;
 pub use categories::*;
 pub use downloads::*;
 pub use library::*;
+pub use moving::*;
 
 pub use rusqlite::Connection;
 use rusqlite::OpenFlags;

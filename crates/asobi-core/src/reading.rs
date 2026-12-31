@@ -11,7 +11,7 @@
 //! | `reset_reading`: no manga is read in a way of its own any more | `done` |
 //! | `read` with `chapters` (ids), or `manga` (one id or several) for all their chapters, `on` | `done` |
 //! | `bookmark` with `chapters` (ids), `on` | `done` |
-//! | `library` with `sort`: `title`, `added`, `read`, `unread`, `chapters`, `latest` (its latest chapter), `found` (when one was found) or `random` with `seed`: the same number gives the same order; `down`, `query`, and perhaps `category` or `tab` (categories.rs), `downloaded`, `unread`, `started`, `bookmarked`, `completed`: true for only those, false for only the others | `library`: a list of `id`, `title`, `unread`, `last_read` (a chapter's name, or null), `started`, `downloaded` (how many chapters), `language` (of its source, or null); `total`: how many there are without `query` and the filters |
+//! | `library` with `sort`: `title`, `added`, `read`, `unread`, `chapters`, `latest` (its latest chapter), `found` (when one was found) or `random` with `seed`: the same number gives the same order; `down`, `query`, and perhaps `source`, `category` or `tab` (categories.rs), `downloaded`, `unread`, `started`, `bookmarked`, `completed`: true for only those, false for only the others | `library`: a list of `id`, `title`, `unread`, `last_read` (a chapter's name, or null), `started`, `downloaded` (how many chapters), `language` (of its source, or null); `total`: how many there are without `query` and the filters |
 //! | `history` with `before`, and perhaps `query`: words in the manga's title | `history`: a list, newest first; `more` |
 //! | `forget` with `chapter`, or `manga`, or none for all | `done` |
 //! | `pages` with `chapter` | `pages` with `count`, and `chapter`, `previous`, `next`, `manga`, `online`; `skipped` in `chapter` and `next`: how many are missing before it |
@@ -176,7 +176,7 @@ pub(crate) fn ask_for_update(extension: Result<&Extension, &Error>, m: &Manga) -
 }
 
 /// Whether a visit should ask the source: when something is missing, or after a day. The console's clock may have been set back.
-fn is_old(m: &Manga, now: i64) -> bool {
+pub(crate) fn is_old(m: &Manga, now: i64) -> bool {
     let age = now - m.asked_at;
     // Files are looked at each time: there is no site to be spared.
     m.source == SOURCE || !m.initialized || m.chapters == 0 || !(0..MANGA_OLD.as_millis() as i64).contains(&age)
@@ -520,7 +520,7 @@ impl App {
     }
 
     /// A source's name and language. Files on the card have none: what they are called is up to the interface.
-    fn name_of(&mut self, source: i64) -> Result<(String, String), Fail> {
+    pub(crate) fn name_of(&mut self, source: i64) -> Result<(String, String), Fail> {
         if source == SOURCE { Ok(Default::default()) } else { Ok(self.library(|l| l.source_name(source))?.unwrap_or_default()) }
     }
 
@@ -801,7 +801,8 @@ pub(crate) fn picture(bytes: Vec<u8>) -> Result<Vec<u8>, Fail> {
 /// The first bytes of something that is none of the formats the app shows, for the log.
 fn strange_start(bytes: &[u8]) -> Option<String> {
     let at = |i: usize, name: &[u8]| bytes.get(i..).is_some_and(|b| b.starts_with(name));
-    let known = at(0, b"\xFF\xD8\xFF") || at(0, b"\x89PNG") || at(0, b"GIF8") || at(8, b"WEBP") || (at(4, b"ftyp") && at(8, b"avi"));
+    let known = at(0, b"\xFF\xD8\xFF") || at(0, b"\x89PNG") || at(0, b"GIF8") || at(8, b"WEBP") || (at(4, b"ftyp") && at(8, b"avi"))
+        || at(0, b"\xFF\x0A") || at(4, b"JXL ");
     (!known).then(|| bytes[..bytes.len().min(48)].escape_ascii().to_string())
 }
 
@@ -931,7 +932,9 @@ mod tests {
         assert!(!is_text(b"\xFF\xD8\xFF\xE0") && !is_text(b"<svg xmlns=") && !is_text(b""));
         assert_eq!(strange_start(b"\x00\x00\x00\x1Cftypavif\x00"), None);
         assert_eq!(strange_start(b"RIFF\x00\x00\x00\x00WEBP"), None);
-        assert_eq!(strange_start(b"\xFF\x0A"), Some("\\xff\\n".into()));
+        assert_eq!(strange_start(b"\xFF\x0A\xFA"), None);
+        assert_eq!(strange_start(b"\x00\x00\x00\x0CJXL \r\n\x87\n"), None);
+        assert_eq!(strange_start(b"BM\x0A"), Some("BM\\n".into()));
     }
 
     #[test]

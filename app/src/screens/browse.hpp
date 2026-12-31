@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../ui/moving.hpp"
 #include "screen.hpp"
 
 class BrowseTab : public Tab
@@ -21,14 +22,14 @@ class BrowseTab : public Tab
     Switcher* place;
 };
 
-// Asks for `text` in every source whose language is shown.
-void searchEverywhere(core::Requests& requests, const std::string& text);
+// Asks for `text` in every source whose language is shown. With a plan, what is chosen there is where a manga moves to.
+void searchEverywhere(core::Requests& requests, const std::string& text, const moving::Plans& plan = nullptr);
 
 // Several results of each source, under its name.
 class SearchAllScreen : public Screen
 {
   public:
-    SearchAllScreen(const std::string& query, const Json& sources);
+    SearchAllScreen(const std::string& query, const Json& sources, const moving::Plans& plan = nullptr);
     brls::View* content() override;
     void onContentAvailable() override;
     void onResume() override;
@@ -58,6 +59,7 @@ class SearchAllScreen : public Screen
 
     std::string query;
     Json sources;
+    moving::Plans plan;
     std::vector<Part> parts;
     std::vector<Place> places;
     List* list      = nullptr;

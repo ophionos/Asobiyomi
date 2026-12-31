@@ -133,6 +133,18 @@ void ExtensionsTab::rebuild(bool stay)
             [] { Screen::open(new StoresScreen()); });
 }
 
+void deleteCookies(const std::string& question, const Json& package)
+{
+    popups::ask(question, "hints/delete"_i18n, [package] {
+        Json request = { { "request", "delete_cookies" } };
+        if (package.is_string())
+            request["package"] = package;
+        core::lasting().send(request, [](const Json& event) {
+            failed(event) ? complain(event) : popups::message(event["count"] == 0 ? "extensions/no_cookies"_i18n : "extensions/cookies_deleted"_i18n);
+        });
+    });
+}
+
 void ExtensionsTab::select(size_t index)
 {
     const Json e            = all[shown[index]];
@@ -166,8 +178,10 @@ void ExtensionsTab::select(size_t index)
             if (source.value("configurable", false))
                 choices.push_back({ brls::getStr("extensions/settings_of", name), [source] { Screen::open(new SourceSettingsScreen(source)); } });
         }
-        if (!choices.empty())
-            popups::menu(e["name"], choices);
+        choices.push_back({ "extensions/delete_cookies"_i18n, [e] {
+                               deleteCookies(brls::getStr("extensions/delete_cookies_question", e["name"].get<std::string>()), e["package"]);
+                           } });
+        popups::menu(e["name"], choices);
     });
 }
 

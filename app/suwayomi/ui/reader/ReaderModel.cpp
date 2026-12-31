@@ -80,7 +80,27 @@ bool ReaderModel::splitting() const {
 
 core::ImageSize ReaderModel::boxFor(const Slot& slot) const {
     // A spread known to split decodes twice as wide, so each half has the pixels a page would (WP-13c).
-    return slot.spread && splitting() ? core::splitDecodeBox(pageBox()) : pageBox();
+    return boxAt(slot.source, 1, slot.spread && splitting());
+}
+
+core::ImageSize ReaderModel::boxAt(core::ImageSize source, float zoom, bool split) const {
+    core::ImageSize screen = options_.screen;
+    core::PageLook look = core::pageLook(options_.spreadSplit, orientation_, fit_, source, screen);
+    if (look.turned != 0) {
+        look.fit = core::turnedFit(look.fit);
+        std::swap(screen.width, screen.height);
+    }
+    return core::zoomDecodeBox(look.fit, screen, zoom, options_.maxZoom, options_.maxDecodeScale, split);
+}
+
+core::PageLook ReaderModel::look() const {
+    const image::ImagePtr& image = current().image;
+    return core::pageLook(options_.spreadSplit, orientation_, fit_, image ? image->sourceSize() : core::ImageSize{}, options_.screen);
+}
+
+void ReaderModel::learnShape(Slot& slot) const {
+    slot.source = slot.page.image->sourceSize();
+    slot.spread = core::isSpread(slot.source);
 }
 
 bool ReaderModel::split() const {
@@ -429,10 +449,11 @@ void ReaderModel::startLoad(Slot& slot, std::int64_t chapterId, int index, net::
         slot.page.state = ReaderPage::State::Ready;
         slot.page.image = std::move(hit);
         slot.page.reloading = false;
-        if (!slot.spread && core::isSpread(slot.page.image->sourceSize())) {
+        const bool known = slot.spread;
+        learnShape(slot);
+        if (!known && slot.spread) {
             // A spread's plain-box image from the memory cache (a reader opened again, WP-21): found only now, as in
             // onLoaded, so one that splits loads again at its doubled box (most likely from the memory cache too).
-            slot.spread = true;
             sharpenSpread(slot, chapterId, index, priority);
         }
         return;
@@ -473,8 +494,8 @@ void ReaderModel::onLoaded(std::int64_t chapterId, int index, const image::Image
         page.error = image::ImageError{};
         page.reloading = false;
         slot.fresh = false;
-        if (core::isSpread(page.image->sourceSize())) {
-            slot.spread = true;
+        learnShape(slot);
+        if (slot.spread) {
             // Found only now: one that splits decodes again at its doubled box at once (usually before it is on screen).
             sharpenSpread(slot, chapterId, index, onScreen ? net::Priority::Reader : net::Priority::Prefetch);
         }
@@ -591,12 +612,9 @@ void ReaderModel::setSpreadSplit(core::SpreadSplit mode) {
     if (mode == options_.spreadSplit) {
         return;
     }
-    const bool splitBefore = splitting();
     options_.spreadSplit = mode;
-    if (splitting() != splitBefore) {
-        half_ = 0;
-        setSpreadBoxes();
-    }
+    half_ = 0;
+    setSpreadBoxes();
 }
 
 void ReaderModel::setSpreadBoxes() {
@@ -752,7 +770,7 @@ core::ImageSize ReaderModel::wantedBox() const {
 
 core::ImageSize ReaderModel::boxForZoom(float zoom) const {
     // A split spread: the doubled box times the zoom (WP-13c), capped like any page.
-    return core::zoomDecodeBox(fit_, options_.screen, zoom, options_.maxZoom, options_.maxDecodeScale, split());
+    return boxAt(onPage() ? slots_[static_cast<std::size_t>(position_)].source : core::ImageSize{}, zoom, split());
 }
 
 void ReaderModel::onFrame() {

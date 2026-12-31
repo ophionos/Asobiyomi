@@ -27,5 +27,9 @@
   "is_installed": "{} is installed",
   "remove_question": "Remove {}? Its manga stay in your library, but you can't read them until you install it again.",
   "update_all": "Update all",
-  "refresh": "Refresh"
+  "refresh": "Refresh",
+  "delete_cookies": "Delete cookies",
+  "delete_cookies_question": "Delete the cookies of {}? You will be logged out of its sites. Your library and the extension's settings are kept.",
+  "cookies_deleted": "Cookies deleted",
+  "no_cookies": "There were no cookies to delete."
 }

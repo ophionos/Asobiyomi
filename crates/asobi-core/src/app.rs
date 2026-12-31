@@ -256,7 +256,7 @@ impl App {
         });
     }
 
-    fn save_cookies(&mut self) {
+    pub(crate) fn save_cookies(&mut self) {
         let now = asobi_engine::save_cookies();
         if now != self.cookies {
             match replace_file(&self.dir.join("cookies.json"), now.as_bytes()) {
@@ -315,6 +315,7 @@ impl App {
             Some(name) => {
                 let left = (self.extension_request(name, reply, &request))
                     .and_then(|reply| self.reading_request(name, reply, &request))
+                    .and_then(|reply| self.moving_request(name, reply, &request))
                     .and_then(|reply| self.category_request(name, reply, &request))
                     .and_then(|reply| self.backup_request(name, reply, &request))
                     .and_then(|reply| self.download_request(name, reply, &request))

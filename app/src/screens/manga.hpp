@@ -31,6 +31,7 @@ class MangaScreen : public Screen
     void markMenu();
     void mark(const std::vector<int64_t>& chapters, bool on);
     void menu();
+    void move();
     void downloadMenu();
     // The reader's own files, which are never downloaded.
     bool isLocal() const { return manga["source"] == 0; }

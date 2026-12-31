@@ -72,7 +72,7 @@ fn one(file: &Path) {
     println!("end\t");
 }
 
-/// Image formats our app has no decoder for that the extension's code names, other than as `image/avif`: every extension
+/// Newer image formats that the extension's code names, other than as `image/avif`: every extension
 /// has that in the list of what a browser accepts.
 fn formats(apk: &[u8]) -> Vec<&'static str> {
     let mut code = Vec::new();

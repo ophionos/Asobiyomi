@@ -8,6 +8,7 @@
 //! | `install` with `package` and `store` | `done` |
 //! | `trust` with `file`: use a file that the user put on the card | `done` |
 //! | `remove_extension` with `package` | `done` |
+//! | `delete_cookies` with `package`: those of its sources' addresses; without: all | `done` with `count` |
 //! | `counts`, for the tabs | `counts`: how many `new` chapters since `new_seen` (updates.rs), and how many `extensions` have an update |
 //! | `sources` | `sources`: a list of `id`, `name`, `language`, `latest`, `configurable`, `adult`, `package`. The last one is the reader's own files: `local`, without a name, and `empty` if there are none |
 //! | `languages` | `languages`: of all installed sources and all offers |
@@ -189,6 +190,25 @@ impl App {
                 }
                 reply.end("done", result.map(|()| json!({})));
             }
+            "delete_cookies" => match r["package"].as_str() {
+                None => {
+                    let count = asobi_engine::delete_cookies(None);
+                    self.save_cookies();
+                    reply.send("done", json!({ "count": count }));
+                }
+                Some(package) => {
+                    let back = self.back.clone();
+                    // The extension knows its addresses. Some let the user change them.
+                    self.workers.run(package, reply.stop.clone(), move |e| {
+                        let homes = e.map_err(Fail::from).and_then(|e| Ok(e.sources()?.into_iter().map(|s| s.home).collect::<Vec<_>>()));
+                        back.run(move |app| {
+                            let result = homes.map(|homes| json!({ "count": asobi_engine::delete_cookies(Some(&homes)) }));
+                            app.save_cookies();
+                            reply.end("done", result);
+                        });
+                    });
+                }
+            },
             "sources" => {
                 let mut list: Vec<_> = self.sources.iter().collect();
                 list.sort_by_key(|(id, s)| (s.language.clone(), s.name.to_lowercase(), **id));

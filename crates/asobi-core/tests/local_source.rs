@@ -161,3 +161,18 @@ fn files_that_are_gone_or_damaged() {
     let kept = app.ok("manga", json!({ "id": id }));
     assert_eq!((kept["total"].as_i64(), kept["unread"].as_i64()), (Some(3), Some(2)), "what was read stays known");
 }
+
+#[test]
+fn moves_like_any_other() {
+    let app = with_files("local-move");
+    let all = list(&app, "");
+    let (to, from) = (&all[0]["id"], &all[1]["id"]);
+    app.ok("manga", json!({ "id": from, "refresh": true }));
+    app.ok("favorite", json!({ "manga": from, "on": true }));
+    let sources = app.ok("library_sources", json!({}));
+    assert_eq!((&sources["sources"][0]["name"], &sources["sources"][0]["installed"]), (&json!(""), &json!(true)));
+    let compared = app.ok("compare", json!({ "from": from, "to": to }));
+    assert_eq!((&compared["to"]["chapters"], &compared["to"]["source_name"]), (&json!(1), &json!("")));
+    app.ok("move", json!({ "from": from, "to": to }));
+    assert_eq!(app.ok("library", json!({}))["library"][0]["title"], "Another");
+}

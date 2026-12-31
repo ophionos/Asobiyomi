@@ -398,3 +398,50 @@ fn new_chapters_are_listed_once() {
     l.set_favorite(manga, false).unwrap();
     assert!(new(&l).is_empty() && l.count_new(0).unwrap() == 0, "not in the library");
 }
+
+#[test]
+fn a_manga_moves_to_another_source_and_back() {
+    let mut l = new("moves");
+    let old = l.remember(1, &[info("/old", "A")]).unwrap()[0].id;
+    let to = l.remember(2, &[info("/new", "A")]).unwrap()[0].id;
+    l.merge_chapters(old, &[ch("/3", 3.0), ch("/2", 2.0), ch("/1", 1.0)]).unwrap();
+    l.merge_chapters(to, &[ch("/n4", 4.0), ch("/n3", 3.0), ch("/n3b", 3.0), ch("/n1", 1.0), ch("/n0", 0.5)]).unwrap();
+    l.set_favorite(old, true).unwrap();
+    let added = l.manga(old).unwrap().unwrap().favorite_at;
+    l.set_reader_flags(old, 3).unwrap();
+    l.set_chapter_flags(old, 0x100).unwrap();
+    let id = |l: &Library, manga, url: &str| l.chapters(manga).unwrap().into_iter().find(|c| c.info.url == url).unwrap().id;
+    let category = l.add_category("Reading", 0).unwrap();
+    l.categorize(&[old], &[category], &[]).unwrap();
+    for (url, page, finished) in [("/1", 9, true), ("/2", 9, true), ("/3", 7, false)] {
+        l.save_progress(id(&l, old, url), page, finished, 1000).unwrap();
+    }
+    l.set_bookmark(&[id(&l, old, "/1")], true).unwrap();
+
+    let state = |l: &Library, manga| -> Vec<(String, bool, bool, i64)> {
+        l.chapters(manga).unwrap().into_iter().map(|c| (c.info.url, c.read, c.bookmark, c.last_page)).collect()
+    };
+    let s = |url: &str, read, bookmark, page| (url.to_string(), read, bookmark, page);
+    l.move_manga(old, to, false, |_| true).unwrap();
+    assert_eq!(state(&l, to), [s("/n4", false, false, 0), s("/n3", false, false, 7), s("/n3b", false, false, 0), s("/n1", true, true, 0), s("/n0", true, false, 0)]);
+    let m = l.manga(to).unwrap().unwrap();
+    assert_eq!((m.favorite_at, m.reader_flags, m.chapter_flags, m.unread), (added, 3, 0x100, 3));
+    assert_eq!(l.categories_of(to).unwrap(), [category]);
+    assert_eq!(l.library().unwrap().len(), 1);
+    // Chapter 2 isn't there: when it was read stays with the old manga.
+    let history = |l: &Library| -> Vec<(i64, String)> { l.history(i64::MAX, 9, |_| true).unwrap().into_iter().map(|h| (h.manga, h.chapter_name)).collect() };
+    assert_eq!(history(&l), [(to, "Chapter 3".to_string()), (old, "Chapter 2".to_string())]);
+
+    // Back, after reading on.
+    l.set_read(&[id(&l, to, "/n3")], true).unwrap();
+    l.move_manga(to, old, false, |_| true).unwrap();
+    assert_eq!(state(&l, old), [s("/3", true, false, 0), s("/2", true, false, 0), s("/1", true, true, 0)]);
+    let ids: Vec<i64> = l.library().unwrap().iter().map(|e| e.manga.id).collect();
+    assert_eq!((ids, l.manga(old).unwrap().unwrap().favorite_at), (vec![old], added));
+    assert_eq!(history(&l), [(old, "Chapter 3".to_string())]);
+
+    // Both stay.
+    l.move_manga(old, to, true, |_| true).unwrap();
+    assert_eq!(l.library().unwrap().len(), 2);
+    assert_eq!(history(&l).len(), 2);
+}

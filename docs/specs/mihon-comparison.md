@@ -41,7 +41,7 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Say when chapters are missing | Between chapters, and in the manga's list | No | Done (#45). Ours doesn't count chapters as missing that the user's own filter hides |
 | Back to the general reading settings | For one manga, and for all | No: a choice for one manga stays | Done (#52) |
 | Go to the next chapter without a page between | A setting | No | Done: a setting (#54) |
-| Where a zoomed page starts, wide pages turned or zoomed | Yes | No | #55 |
+| Where a zoomed page starts, wide pages turned or zoomed | Yes | No | Done (#55): turned only when the console is held upright |
 | Animated pages | Yes | The first picture only | #17 |
 | Volume keys, notch, flash for e-paper screens | Yes | - | Never: not on a Switch |
 
@@ -61,7 +61,7 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Mark several chapters | Yes | One, or all before it | Done (#11) |
 | Leave out groups | Yes | No | 0.3 |
 | Warn when a manga is already there from another source | Yes | No | Done (#11) |
-| Move to another source | Yes | No | #19 |
+| Move to another source | One, or many at once | No | Done (#19): one after the other, also when the extension is gone |
 | Notes, own cover, statistics | Yes | No | Later, when someone asks |
 | Local files | Yes, also RAR, 7z and EPUB | No | Done for zip files and folders (#16) |
 | Several manga at once: read, download, remove | Yes | No | Done (#47), and their categories (#14) |
@@ -88,8 +88,8 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Search in all sources: pinned ones, or only those with results | Yes | All of them | Done (#50) |
 | Search by a genre or author from a manga's page | Yes | No | Done (#50) |
 | Incognito mode | For the app, or for single extensions | No | Done for the app (#51) |
-| Light or dark, black, colours, how dates look | Settings | Light or dark as the console | #58 |
-| Delete the cookies of an extension | Yes | No | #59 |
+| Light or dark, black, colours, how dates look | Settings | Light or dark as the console | Done, without other colours (#58, D50) |
+| Delete the cookies of an extension | Yes | No | Done (#59) |
 | Log in and pass checks in a browser | Yes | No | Left out (README.md) |
 | DNS over HTTPS, own user agent | Yes | No | When someone asks |
 | App lock, widgets, notifications, updates in the background | Yes | - | Never: not on a Switch, or the console does it |

@@ -1,0 +1,35 @@
+{
+  "title": "Move to another source",
+  "several": "Move manga to another source",
+  "choose_source": "Move manga from…",
+  "count": {
+    "one": "{} manga",
+    "other": "{} manga"
+  },
+  "gone": "Not installed",
+  "none": "Your library is empty",
+  "none_left": "None of your manga are from this source any more",
+  "results": "Move to: “{}”",
+  "search": "Search",
+  "open": "Open this manga",
+  "comparing": "Comparing the chapters…",
+  "question": "Move to “{}”?\n\nNow: {}\n\nNew: {}",
+  "facts": "{}\n{}, up to {}",
+  "facts_unnumbered": "{}\n{}",
+  "read": {
+    "one": "{} chapter will be marked as read.",
+    "other": "{} chapters will be marked as read."
+  },
+  "lost": {
+    "one": "{} chapter you have read is missing at the new source.",
+    "other": "{} chapters you have read are missing at the new source."
+  },
+  "move": "Move",
+  "keep_both": "Keep both",
+  "downloads_question": {
+    "one": "The manga you are moving has {} download from the old source. Keep it on the SD card?",
+    "other": "The manga you are moving has {} downloads from the old source. Keep them on the SD card?"
+  },
+  "moved": "Moved to the new source",
+  "both_kept": "Both are in your library"
+}
