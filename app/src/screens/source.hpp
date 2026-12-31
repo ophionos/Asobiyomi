@@ -44,10 +44,12 @@ class SourceScreen : public Screen
     bool loading = false;
     bool asked   = false; // for the filters
     std::vector<int64_t> ids;
-    size_t before = 0; // how many there were when the page was asked for
+    size_t shown  = 0; // how many were in the list when the page was asked for
+    size_t before = 0; // how many were seen when the page was asked for
     std::vector<std::string> titles;
     std::unordered_map<int64_t, size_t> places; // of each manga in `ids`
     std::unordered_set<int64_t> favorites;
+    std::unordered_set<int64_t> seen; // all that the site named, also those that are hidden
     uint64_t running = 0;
     List* list       = nullptr;
     Switcher* place  = nullptr;

@@ -141,6 +141,7 @@ SettingsTab::SettingsTab()
     box->addView(cell("stores/title"_i18n, "", [] { Screen::open(new StoresScreen()); }));
     box->addView(cell("browse/languages"_i18n, "", [this] { chooseLanguages(requests, [] {}); }));
     box->addView(toggle("adult", true));
+    box->addView(toggle("hide_in_library", false));
 
     box->addView(heading("settings/reader"_i18n));
     box->addView(choice("reader_direction", { "left_to_right", "right_to_left", "vertical" }, 1));

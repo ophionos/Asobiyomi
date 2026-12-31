@@ -1,0 +1,38 @@
+# after 05d-new-chapters: a source without the manga that are in the library already.
+wait screen library: 3
+repeat 5 press down
+wait screen settings
+press right
+repeat 3 press down
+press A
+sleep 500
+picture setting
+press left
+repeat 2 press up
+wait screen browse
+press right
+# The first one is pinned, and is for another language.
+press down
+press A
+wait screen source: 19
+sleep 1500
+picture hidden
+press B
+wait screen browse
+press left
+repeat 2 press down
+wait screen settings
+press right
+repeat 3 press down
+press A
+sleep 500
+press left
+repeat 2 press up
+wait screen browse
+press right
+press down
+press A
+wait screen source: 20
+sleep 1500
+picture shown
+quit

@@ -65,7 +65,7 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 |---|---|---|---|
 | Stores, install, update, trust, settings of a source, filters, search in all | Yes | Yes | - |
 | Pin sources, last used first | Yes | No | Done (#11) |
-| Hide what is in the library already | Yes | A mark says so | #11 if it is little work |
+| Hide what is in the library already | Yes | A mark says so | Done (#11), as a setting |
 | Log in and pass checks in a browser | Yes | No | Left out (README.md) |
 | DNS over HTTPS, own user agent | Yes | No | When someone asks |
 | App lock, widgets, notifications, updates in the background | Yes | - | Never: not on a Switch, or the console does it |

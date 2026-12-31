@@ -1,6 +1,7 @@
 {
   "sources": "Sources",
   "adult": "Show extensions for adults (18+)",
+  "hide_in_library": "Hide manga in your library while browsing",
   "reader": "Reading",
   "reader_direction": {
     "title": "Direction",

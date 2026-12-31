@@ -136,6 +136,7 @@ void SourceScreen::start(Mode mode, bool fresh)
     ids.clear();
     titles.clear();
     places.clear();
+    seen.clear();
     place->status()->loading();
     list->set({});
     load(fresh);
@@ -144,7 +145,8 @@ void SourceScreen::start(Mode mode, bool fresh)
 void SourceScreen::load(bool fresh)
 {
     loading                   = true;
-    before                    = ids.size();
+    before                    = seen.size();
+    shown                     = ids.size();
     static const char* LISTS[] = { "popular", "latest", "search" };
     Json request = { { "request", "browse" }, { "source", source["id"] }, { "list", LISTS[mode] }, { "page", page + 1 }, { "parts", true }, { "fresh", fresh } };
     if (mode == Search)
@@ -176,16 +178,21 @@ void SourceScreen::show(const Json& event)
         return complain(event);
     }
     const size_t first = ids.size();
+    const bool hide    = settings::get("hide_in_library", false).get<bool>();
     std::vector<Item> items;
     for (const Json& manga : event["manga"])
     {
         const int64_t id = manga["id"];
         // Sites repeat a manga when their list moves while it is read.
-        if (!places.emplace(id, ids.size()).second)
+        if (!seen.insert(id).second)
             continue;
+        const bool favorite = manga.value("favorite", false);
+        if (favorite && hide)
+            continue;
+        places.emplace(id, ids.size());
         ids.push_back(id);
         titles.push_back(manga["title"]);
-        if (manga.value("favorite", false))
+        if (favorite)
             favorites.insert(id);
         items.push_back(item(ids.size() - 1));
     }
@@ -193,8 +200,13 @@ void SourceScreen::show(const Json& event)
     {
         page++;
         // A page with nothing new ends the list, or it would never stop.
-        more = event.value("more", false) && ids.size() > before;
+        more = event.value("more", false) && seen.size() > before;
         core::log("screen source: " + std::to_string(ids.size()) + " after page " + std::to_string(page) + core::memory());
+        // All of this page is hidden, and nobody can scroll to the next one.
+        if (more && ids.size() == shown)
+            return load();
+        if (ids.empty() && !seen.empty())
+            return place->status()->message("source/all_hidden"_i18n, "source/all_hidden_hint"_i18n);
         if (ids.empty())
             return place->status()->message("source/empty"_i18n, mode == Search ? "source/empty_hint"_i18n : "");
     }
