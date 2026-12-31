@@ -19,6 +19,6 @@ int main(void) {
     while (getchar() != EOF) {}
     Seen s = server_seen();
     server_stop();
-    printf("requests=%d form=%d login=%d welcome=%d kept=%d leaked=%d script=%d agent=%s\n", s.requests, s.form_shown, s.logged_in,
-        s.welcome_shown, s.cookies_kept, s.cookie_leaked, s.script_called, s.agent);
+    printf("requests=%d form=%d login=%d welcome=%d typed=%d kept=%d leaked=%d script=%d agent=%s\n", s.requests, s.form_shown, s.logged_in,
+        s.welcome_shown, s.typed, s.cookies_kept, s.cookie_leaked, s.script_called, s.agent);
 }
