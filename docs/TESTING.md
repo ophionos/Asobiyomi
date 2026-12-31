@@ -33,7 +33,10 @@ To use it: `cd build/desktop && ./asobiyomi`. Arrows, Enter and Escape work, and
 
 `tools/test-screens.sh` runs the scripts in `tests/screens` on the desktop app: an invented store, invented sites, every screen, with
 pictures in `build/screens` (`DARK=1` for the dark look). Scripts run side by side, and what each one left is in `build/screens/data`. The whole
-walk takes about 5 minutes: put something long in a script of its own, so that no other script waits for it. `EMULATOR_RUN=screens tools/run-emulator.sh` runs the same ones in the
+walk takes about 4 minutes. `SHARE=1/2` and `SHARE=2/2` in front run one half each, as two of GitHub's machines do, and `SHARE=few` the
+important ones, as for a draft. Most scripts start from a library that `make-read-library` prepares: when 01 or 02 leave something else,
+the walk fails and says what to change there. Put something long in a script of its own, so that no other script waits for it.
+`EMULATOR_RUN=screens tools/run-emulator.sh` runs the same ones in the
 emulator, and `EMULATOR_SCRIPTS` chooses some. `app/src/script.hpp` lists the steps. A script's comments prepare its run:
 
 `12-big` opens a list of 18,000 manga and a manga with 5,000 chapters, and fails if an answer keeps the interface busy.
@@ -43,6 +46,8 @@ emulator, and `EMULATOR_SCRIPTS` chooses some. `app/src/script.hpp` lists the st
 | Comment | Means |
 |---|---|
 | `# after 02-reading` | Goes on with a copy of what that script left. Without it the data start empty |
+| `# also for drafts` | One of the few that a draft pull request runs |
+| `# alone` | Runs with nothing beside it, because it measures how smooth the app is |
 | `# offline`, `# slow` | No network, or 5 seconds for each answer |
 | `# not in the log: words` | The run fails if they are in `log.txt`. One line for each. Only checked on a PC |
 | `# library 1000` | So many invented manga in the library |
@@ -62,15 +67,17 @@ files, so a change is never missed (D43). `ASOBI_CACHE=no` in front of a build d
 ## The test of the hidden browser
 
 `switch/browser-test` is a small app of its own for #29: can the console's hidden browser, or a phone, log in for Asobiyomi? It uses an
-invented site inside the app. `switch/browser-test/build.sh` builds it (with Docker if there is no devkitPro), and `switch/browser-test/test.sh`
-tests its pages on a PC. GitHub does neither. An emulator has no such browser: there, only the check at the start and the phone work.
+invented site inside the app. It is in each "Switch app" run on the Actions page, as `asobiyomi-browser-test`.
+`switch/browser-test/build.sh` builds it by hand (with Docker if there is no devkitPro), and `switch/browser-test/test.sh`
+tests its pages on a PC. GitHub doesn't run that test. An emulator has no such browser: there, only the check at the start and the phone work.
 
-On a console: copy `build/browser-test/asobiyomi-browser-test.nro` to `/switch/`, hold R while starting a game, and open it from there.
+On a console, about ten minutes: copy `asobiyomi-browser-test.nro` to `/switch/`, hold R while starting a game, and open it from there.
+Press A, X and Y, one after the other. If the browser never closes, press HOME and close the game: what was found so far is in the file.
 
 | Button | Does |
 |---|---|
-| A | Opens the browser. Press "Log in" there, then "Back to the app" |
-| X | Starts the browser out of sight, for up to 30 seconds. Note whether the screen changes |
+| A | Opens the browser. Type the word it asks for, press "Log in", then "Back to the app" |
+| X | Starts the browser out of sight, for up to 30 seconds. Watch the screen: the app asks afterwards whether anything showed |
 | Y | Shows an address for a phone in the same Wi-Fi |
 | − | If the browser can't reach the page: use the console's Wi-Fi address, then A and X again |
 | + | Quits |

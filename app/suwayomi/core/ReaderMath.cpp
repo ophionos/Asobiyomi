@@ -372,6 +372,16 @@ bool isSharp(ImageSize decoded, ImageSize source, ImageSize box) {
     return decoded.width + 1 >= wanted.width && decoded.height + 1 >= wanted.height;
 }
 
+float sliderShare(int page, int count, ReadingDirection direction) {
+    const float share = count > 1 ? std::clamp(static_cast<float>(page) / static_cast<float>(count - 1), 0.0f, 1.0f) : 0.0f;
+    return direction == ReadingDirection::RightToLeft ? 1.0f - share : share;
+}
+
+int sliderPage(float share, int count, ReadingDirection direction) {
+    const float along = std::clamp(direction == ReadingDirection::RightToLeft ? 1.0f - share : share, 0.0f, 1.0f);
+    return count > 1 ? static_cast<int>(std::lround(along * static_cast<float>(count - 1))) : 0;
+}
+
 std::vector<int> prefetchOrder(int current, int count, int behind, int ahead) {
     std::vector<int> order;
     const auto add = [&](int page) {

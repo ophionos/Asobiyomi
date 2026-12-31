@@ -32,6 +32,7 @@ class MangaScreen : public Screen
     void mark(const std::vector<int64_t>& chapters, bool on);
     void menu();
     void downloadMenu();
+    void forAll();
     // How the chapters on this screen stand with the downloads.
     void downloads(const Json& event);
     // Choosing several chapters: A picks one, B ends it.
@@ -52,9 +53,15 @@ class MangaScreen : public Screen
     int64_t id;
     Json manga;
     Json chapters = Json::array(); // of an answer that isn't complete
-    std::vector<Item> items;       // and what the list shows of them
-    std::vector<size_t> rowOf;     // for each chapter
-    std::vector<size_t> chapterOf; // for each row
+    // The rows of the list. They are made with each part of an answer: all at once would hold up a frame.
+    struct Rows
+    {
+        std::vector<Item> items;
+        std::vector<size_t> rowOf;     // for each chapter
+        std::vector<size_t> chapterOf; // for each row
+    };
+    Rows coming; // of an answer that isn't complete
+    Rows rows;   // those in the list, which has their items
     std::set<int64_t> chosen;
     bool choosing = false;
     Json fetching; // what the core said last about the downloads

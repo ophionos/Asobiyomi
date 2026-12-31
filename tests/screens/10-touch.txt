@@ -1,4 +1,5 @@
 # after 02-reading: only fingers.
+# also for drafts
 # only on a PC: the emulator without its own window menu passes no mouse on.
 wait screen library: 1
 tap 130 286
@@ -20,6 +21,12 @@ tap 640 680
 picture strip
 tap 640 360
 picture menu
+# The slider, first by a tap and then along it.
+tap 640 610
+sleep 800
+picture slider
+swipe 640 610 1000 610
+wait reader: strip menu 40 / 40
 tap 132 669
 sleep 1000
 tap 1030 690

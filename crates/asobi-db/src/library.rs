@@ -103,12 +103,14 @@ pub struct HistoryEntry {
 }
 
 /// What [`Library::merge_chapters`] did.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Merged {
     pub added: usize,
     pub removed: usize,
     /// Of the added ones, how many took over from a removed one.
     pub moved: usize,
+    /// The added ones that took over from nobody.
+    pub new: Vec<i64>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -257,14 +259,21 @@ impl Library {
     }
 
     /// Puts a manga into the library or takes it out. Its chapters and progress stay either way.
-    pub fn set_favorite(&self, id: i64, favorite: bool) -> Result<()> {
+    pub fn set_favorite(&mut self, id: i64, favorite: bool) -> Result<()> {
+        self.set_favorites(&[id], favorite)
+    }
+
+    /// The same for several, all or none.
+    pub fn set_favorites(&mut self, ids: &[i64], favorite: bool) -> Result<()> {
         let at = favorite.then(now_ms);
-        // A second "add" keeps the first date.
-        self.db.execute(
-            "UPDATE manga SET user_favorite_at = iif(?2 IS NULL, NULL, coalesce(user_favorite_at, ?2)) WHERE id = ?1",
-            params![id, at],
-        )?;
-        Ok(())
+        let change = self.db.transaction()?;
+        for id in ids {
+            // A second "add" keeps the first date.
+            change
+                .prepare_cached("UPDATE manga SET user_favorite_at = iif(?2 IS NULL, NULL, coalesce(user_favorite_at, ?2)) WHERE id = ?1")?
+                .execute(params![id, at])?;
+        }
+        change.commit()
     }
 
     pub fn set_reader_flags(&self, id: i64, flags: i64) -> Result<()> {
@@ -273,6 +282,23 @@ impl Library {
 
     pub fn set_chapter_flags(&self, id: i64, flags: i64) -> Result<()> {
         self.db.execute("UPDATE manga SET user_chapter_flags = ?2 WHERE id = ?1", [id, flags]).map(drop)
+    }
+
+    /// The same order and filter of chapters for every manga outside the library, and if wanted for those in it. Only the bits in `mask`
+    /// change: the others are kept for backups.
+    pub fn set_all_chapter_flags(&self, flags: i64, mask: i64, library: bool) -> Result<()> {
+        self.db
+            .execute(
+                "UPDATE manga SET user_chapter_flags = (user_chapter_flags & ~?2) | (?1 & ?2)
+                 WHERE (?3 OR user_favorite_at IS NULL) AND user_chapter_flags & ?2 <> ?1 & ?2",
+                params![flags, mask, library],
+            )
+            .map(drop)
+    }
+
+    /// Every manga is read as the settings say.
+    pub fn reset_reader_flags(&self) -> Result<()> {
+        self.db.execute("UPDATE manga SET user_reader_flags = 0 WHERE user_reader_flags <> 0", []).map(drop)
     }
 
     /// Everything in the library, by title.
@@ -371,6 +397,7 @@ impl Library {
                 // Several groups may have made the same chapter: any of them being read counts, as in Mihon.
                 let same: Vec<&Chapter> = gone.values().filter(|o| number >= 0.0 && o.info.number == number).collect();
                 if same.is_empty() {
+                    merged.new.push(id);
                     continue;
                 }
                 merged.moved += 1;
@@ -413,6 +440,20 @@ impl Library {
         change.commit()
     }
 
+    /// The same for every chapter of these manga.
+    pub fn set_manga_read(&mut self, manga: &[i64], read: bool) -> Result<()> {
+        let change = self.db.transaction()?;
+        for id in manga {
+            change
+                .prepare_cached(
+                    "UPDATE chapter SET user_read = ?2, user_last_page_read = 0
+                     WHERE manga_id = ?1 AND (user_read <> ?2 OR user_last_page_read <> 0)",
+                )?
+                .execute(params![id, read])?;
+        }
+        change.commit()
+    }
+
     pub fn set_bookmark(&mut self, chapters: &[i64], bookmark: bool) -> Result<()> {
         let change = self.db.transaction()?;
         for id in chapters {
@@ -439,8 +480,8 @@ impl Library {
 
     // ---- History ----
 
-    /// The last chapter read of each manga, newest first. `before` continues an earlier list.
-    pub fn history(&self, before: i64, count: usize) -> Result<Vec<HistoryEntry>> {
+    /// The last chapter read of each manga that `fits`, newest first. `before` continues an earlier list.
+    pub fn history(&self, before: i64, count: usize, fits: impl Fn(&HistoryEntry) -> bool) -> Result<Vec<HistoryEntry>> {
         self.db
             .prepare_cached(
                 "SELECT h.manga_id, h.chapter_id, m.source_id, m.remote_title, m.remote_cover, c.remote_name, c.remote_number,
@@ -448,9 +489,9 @@ impl Library {
                  FROM history h JOIN manga m ON m.id = h.manga_id JOIN chapter c ON c.id = h.chapter_id
                  WHERE h.read_at < ?1 AND NOT EXISTS (SELECT 1 FROM history later WHERE later.manga_id = h.manga_id
                     AND (later.read_at, later.id) > (h.read_at, h.id))
-                 ORDER BY h.read_at DESC LIMIT ?2",
+                 ORDER BY h.read_at DESC",
             )?
-            .query_map(params![before, count as i64], |r| {
+            .query_map([before], |r| {
                 Ok(HistoryEntry {
                     manga: r.get(0)?,
                     chapter: r.get(1)?,
@@ -464,12 +505,19 @@ impl Library {
                     read_at: r.get(9)?,
                 })
             })?
+            .filter(|h| h.as_ref().map_or(true, &fits))
+            .take(count)
             .collect()
     }
 
     /// Forgets when a manga was read, not what was read. `None` means all manga.
     pub fn forget_history(&self, manga: Option<i64>) -> Result<()> {
         self.db.execute("DELETE FROM history WHERE ?1 IS NULL OR manga_id = ?1", [manga]).map(drop)
+    }
+
+    /// Forgets when one chapter was read. The one read before it is then its manga's last.
+    pub fn forget_reading(&self, chapter: i64) -> Result<()> {
+        self.db.execute("DELETE FROM history WHERE chapter_id = ?1", [chapter]).map(drop)
     }
 
     // ---- Sources, stores and extensions ----
@@ -595,7 +643,7 @@ mod tests {
         let m = library.manga(1).unwrap().unwrap();
         assert_eq!((m.favorite_at, m.initialized, m.chapters, m.unread, m.asked_at), (Some(5), true, 2, 1, 0));
         assert!(library.chapters(1).unwrap()[0].read);
-        assert!(library.download_queue().unwrap().is_empty() && library.new_chapters((i64::MAX, 0), 9).unwrap().is_empty());
+        assert!(library.download_queue().unwrap().is_empty() && library.new_chapters((i64::MAX, 0), 9, |_| true).unwrap().is_empty());
         assert_eq!(titles(&dir.join("library.db.bak")), 1);
         drop(library);
         std::fs::remove_dir_all(&dir).unwrap();

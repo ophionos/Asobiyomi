@@ -2,15 +2,17 @@
 //!
 //! | Request | Events |
 //! |---|---|
-//! | `download` with `chapters` (ids), or `manga` and `next`: how many after the last one read, 0 for all unread | `done` with `count` |
+//! | `download` with `chapters` (ids), or `manga` (one id or several) and `next`: how many of each after the last one read, 0 for all unread | `done` with `count` |
 //! | `downloads` | `downloads`: `queue`, `manga` with what is there of each, `bytes`, `limit`, `now` (below) |
 //! | `download_states` with `manga` | `done` with `states`: a word for each chapter that has one |
 //! | `cancel_downloads` with `chapters`, or none for all that wait | `done` |
 //! | `retry_downloads`: all that failed, and goes on at once | `done` |
-//! | `download_first` with `chapter` | `done` |
+//! | `move_downloads` with `chapters`, or `manga` for all of its chapters, `to`: `first` or `last` | `done` |
+//! | `sort_downloads` with `by`: `number` or `uploaded`, `down` | `done` |
 //! | `remove_downloads` with `chapters`, or `manga` and perhaps `read`: only those, without bookmarked ones; or none for all | `done` with `count` |
 //!
-//! The setting `downloads_paused` pauses them.
+//! The setting `downloads_paused` pauses them. With `downloads_new`, chapters that an update of the library finds are added (`downloads_new_unread`:
+//! not if one with that number was read), and `downloads_remove_marked` removes those that are marked as read by hand.
 //!
 //! The core tells by itself how it stands, with the event `downloads`: `chapter` and `manga` being fetched, `done` of `count` pages,
 //! how many are `waiting`, whether it is `paused`, `stuck` with a code when it can't go on, and `changes`: another number when the
@@ -22,13 +24,13 @@
 use crate::app::App;
 use crate::cache::Cache;
 use crate::chapter_file::{about, pack, place, remove};
-use crate::following::{next_chapter, step};
+use crate::following::{next_chapter, step, worth_downloading};
 use crate::limits::{DOWNLOADS, DOWNLOADS_WAIT, DOWNLOAD_AGAIN};
 use crate::network::Stop;
 use crate::page_loads::Place;
 use crate::reading::in_reading_order;
 use crate::{log, titles, Fail, Reply};
-use asobi_db::{Chapter, Download, DownloadState};
+use asobi_db::{Chapter, Download, DownloadOrder, DownloadState};
 use asobi_engine::Error;
 use serde_json::{json, Value};
 use std::collections::HashSet;
@@ -126,8 +128,9 @@ fn parts(folder: &Path) -> (HashSet<usize>, u64) {
     (pages.collect(), bytes)
 }
 
+/// A list of numbers, or a single one.
 pub(crate) fn ids(list: &Value) -> Vec<i64> {
-    list.as_array().into_iter().flatten().filter_map(Value::as_i64).collect()
+    list.as_array().map_or(std::slice::from_ref(list), Vec::as_slice).iter().filter_map(Value::as_i64).collect()
 }
 
 impl Downloads {
@@ -174,11 +177,16 @@ impl App {
                 self.downloads_changed();
                 json!({})
             }),
-            "download_first" => self.library(|l| l.download_first(r["chapter"].as_i64().unwrap_or_default())).map(|()| {
-                self.stop_download();
-                self.downloads_changed();
-                json!({})
-            }),
+            "move_downloads" => {
+                let (chapters, manga) = (ids(&r["chapters"]), r["manga"].as_i64());
+                let which = |d: &Download| Some(d.manga) == manga || chapters.contains(&d.chapter);
+                let moved = self.library(|l| l.move_downloads(which, r["to"] != "last"));
+                moved.map(|()| self.downloads_in_new_order())
+            }
+            "sort_downloads" => {
+                let by = if r["by"] == "uploaded" { DownloadOrder::Uploaded } else { DownloadOrder::Number };
+                self.library(|l| l.sort_downloads(by, r["down"] == true)).map(|()| self.downloads_in_new_order())
+            }
             "remove_downloads" => self.remove_asked(r).map(|count| json!({ "count": count })),
             _ => return Some(reply),
         };
@@ -187,10 +195,10 @@ impl App {
     }
 
     fn queue(&mut self, r: &Value) -> Result<usize, Fail> {
-        let chapters = match r["manga"].as_i64() {
-            Some(manga) => self.unread(manga, r["next"].as_u64().unwrap_or(0) as usize)?,
-            None => ids(&r["chapters"]),
-        };
+        let mut chapters = ids(&r["chapters"]);
+        for manga in ids(&r["manga"]) {
+            chapters.extend(self.unread(manga, r["next"].as_u64().unwrap_or(0) as usize)?);
+        }
         let count = self.library(|l| l.queue_downloads(&chapters))?;
         self.downloads_changed();
         Ok(count)
@@ -275,6 +283,16 @@ impl App {
         if before != (self.downloads.stuck.clone(), self.loads.download.is_some()) {
             self.tell_downloads();
         }
+    }
+
+    /// Another chapter may be the first now. The one being fetched keeps its pages for when its turn comes.
+    fn downloads_in_new_order(&mut self) -> Value {
+        let first = self.library(|l| l.next_download()).ok().flatten().map(|d| d.chapter);
+        if self.loads.download.as_ref().is_some_and(|run| Some(run.place.chapter) != first && !run.packing) {
+            self.stop_download();
+        }
+        self.downloads_changed();
+        json!({})
     }
 
     fn stick(&mut self, fail: Fail) {
@@ -473,6 +491,7 @@ impl App {
 
     fn cancel_downloads(&mut self, chapters: Option<Vec<i64>>) -> Result<(), Fail> {
         let waiting = self.library(|l| l.download_queue())?;
+        let chapters: Option<HashSet<i64>> = chapters.map(|l| l.into_iter().collect());
         let gone: Vec<i64> = waiting.iter().map(|d| d.chapter).filter(|c| chapters.as_ref().is_none_or(|l| l.contains(c))).collect();
         self.library(|l| l.forget_downloads(&gone))?;
         if self.loads.download.as_ref().is_some_and(|r| gone.contains(&r.place.chapter)) {
@@ -507,6 +526,18 @@ impl App {
             all.retain(|d| d.read && !d.bookmark);
         }
         self.remove_downloads(all)
+    }
+
+    /// Everything of these manga: on the card, and in the queue.
+    pub(crate) fn drop_downloads(&mut self, manga: &[i64]) -> Result<(), Fail> {
+        let manga: HashSet<i64> = manga.iter().copied().collect();
+        let theirs = |d: &Download| manga.contains(&d.manga);
+        let waiting: Vec<i64> = self.library(|l| l.download_queue())?.iter().filter(|d| theirs(d)).map(|d| d.chapter).collect();
+        if !waiting.is_empty() {
+            self.cancel_downloads(Some(waiting))?;
+        }
+        let there: Vec<Download> = self.library(|l| l.downloads(None))?.into_iter().filter(theirs).collect();
+        if there.is_empty() { Ok(()) } else { self.remove_downloads(there).map(drop) }
     }
 
     fn remove_downloads(&mut self, which: Vec<Download>) -> Result<usize, Fail> {
@@ -564,6 +595,35 @@ impl App {
             self.downloads_changed();
         }
         Ok(())
+    }
+
+    /// What the settings want for chapters that an update of the library found.
+    pub(crate) fn download_new(&mut self, manga: i64, new: &[i64]) -> Result<(), Fail> {
+        if new.is_empty() || !self.is_on("downloads_new") {
+            return Ok(());
+        }
+        let manga = self.stored_manga(manga)?;
+        // It may have left the library since the update began.
+        if manga.favorite_at.is_none() {
+            return Ok(());
+        }
+        let chapters = in_reading_order(self.library(|l| l.chapters(manga.id))?, manga.chapter_flags);
+        let wanted = worth_downloading(&chapters, new, &self.languages(), self.is_on("downloads_new_unread"));
+        if !wanted.is_empty() {
+            self.library(|l| l.queue_downloads(&wanted))?;
+            self.downloads_changed();
+        }
+        Ok(())
+    }
+
+    /// The user marked these chapters, or all of these manga, as read.
+    pub(crate) fn marked_as_read(&mut self, chapters: &[i64], manga: &[i64]) -> Result<(), Fail> {
+        if !self.is_on("downloads_remove_marked") {
+            return Ok(());
+        }
+        let mut there = self.library(|l| l.downloads(None))?;
+        there.retain(|d| d.read && !d.bookmark && (chapters.contains(&d.chapter) || manga.contains(&d.manga)));
+        if there.is_empty() { Ok(()) } else { self.remove_downloads(there).map(drop) }
     }
 
     /// The reader was closed.

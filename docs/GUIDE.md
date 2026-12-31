@@ -36,6 +36,9 @@ While reading:
 | Y | Hold the console sideways | The same |
 | Touch | Sides turn, the middle opens the menu, two fingers zoom | Drag, or tap at the top or bottom; two fingers zoom |
 
+In the menu, L and R go to the chapter before or after, left and right move the slider to another page, X sets a bookmark, and **−** opens the
+reading settings. A finger can do all of it too.
+
 The app picks pages or a strip by the shape of the pages. The reading settings change it for one manga, or for all of them in
 **Settings**.
 
@@ -55,7 +58,6 @@ list. The library has its own choice, and all sources share another. Both stay a
 **Browse > −** hides a source that you don't need, and "Shown sources" there brings it back. In a search in all sources, **−** limits it to
 the pinned ones, or hides those without results. On a manga's page, choose the author or the genres to search the source for them.
 
-<<<<<<< HEAD
 ## Finding something in the library
 
 - **Y** sorts: by title, by what was added or read last, by unread chapters or all of them, by the latest chapter, by when the app last found a
@@ -64,25 +66,36 @@ the pinned ones, or hides those without results. On a manga's page, choose the a
 - **X** searches titles, authors and genres. If nothing fits, it offers to search all sources.
 - **− > Marks on covers** can show how many chapters are downloaded, and the language of the source ("Multi": several).
 - **− > Open a random manga** picks one of those on the screen.
-=======
+
 ## Reading without a trace
 
 **Settings > Incognito mode**: while it is on, the app saves no history, no page and no read marks, and a line at the top of the first screen says so.
 It turns off when you close the app. Covers and pages are still saved on the SD card: **Settings > Storage** deletes them.
->>>>>>> f57406e (Incognito mode (#51))
+
+## Several manga at once
+
+**− > Select several** in the library. **A** picks a manga, **X** all of them, and **−** turns the selection around. **Y** then marks them as read or
+unread, downloads their next chapters, or removes them from the library, with or without their downloads. **B** ends it.
 
 ## New chapters
 
 **Updates > X** asks the sources of all manga in your library. What they found is in the same list, newest first. A setting does this at each
 start of the app. Manga that are completed are left out, unless you choose otherwise. If some could not be asked, **−** says which, and why.
+There is a filter under **−** too, for chapters that are unread, started, downloaded or bookmarked.
+
+The number beside **Updates** says how many chapters were found since you last looked at the list, and the one beside **Extensions** how many
+of them have an update. In the history, **X** searches and **−** removes one chapter, or all of a manga.
 
 ## Downloads and reading without a connection
 
 - In a manga, press **−** and choose "Download…", or press **Y** on a chapter. With Y you can also choose several.
 - A small arrow marks a chapter that is on the SD card, a clock one that waits.
-- **Library > − > Downloads** shows what is left to fetch and what takes up space. X stops it for a while.
+- **Library > − > Downloads** shows what is left to fetch and what takes up space. X stops it for a while. A on a chapter that waits moves it, or all of its manga, to
+  the top or the end; **−** sorts them all.
 - Downloads go on while you read or look around, but only while the app is open. Close it at any time: the rest comes at the next start.
 - They may take 5 GB. In **Settings** you allow more or less, fetch the next chapters while you read, or remove what was read.
+  You can also have every new chapter that **Updates** finds downloaded, and downloads deleted when you mark a chapter as read.
+- When you take a manga with downloads out of your library, the app asks whether to keep or delete them.
 - Each chapter is a `.cbz` file in `switch/asobiyomi/downloads`, which other readers open too.
 
 Without a connection the library, the history and downloaded chapters work as always. **Library > − > Filter** finds the manga with downloads.

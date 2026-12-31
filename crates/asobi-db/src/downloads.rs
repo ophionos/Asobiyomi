@@ -1,7 +1,7 @@
 //! Chapters on the card, the queue of those to fetch, and the list of new chapters.
 
 use crate::{now_ms, Library, Result};
-use rusqlite::{params, OptionalExtension, Row};
+use rusqlite::{params, Connection, OptionalExtension, Row};
 use std::collections::HashMap;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,10 +34,14 @@ pub struct Download {
     pub error: String,
     pub read: bool,
     pub bookmark: bool,
+    /// Negative: nobody knows.
+    pub number: f64,
+    /// 0: nobody knows.
+    pub uploaded: i64,
 }
 
 const DOWNLOAD: &str = "SELECT d.chapter_id, c.manga_id, m.remote_title, c.remote_name, d.state, d.file, d.bytes, d.pages, d.error,
-    c.user_read, c.user_bookmark FROM download d JOIN chapter c ON c.id = d.chapter_id JOIN manga m ON m.id = c.manga_id";
+    c.user_read, c.user_bookmark, c.remote_number, c.remote_date_upload FROM download d JOIN chapter c ON c.id = d.chapter_id JOIN manga m ON m.id = c.manga_id";
 
 fn download(r: &Row) -> Result<Download> {
     Ok(Download {
@@ -52,6 +56,8 @@ fn download(r: &Row) -> Result<Download> {
         error: r.get(8)?,
         read: r.get(9)?,
         bookmark: r.get(10)?,
+        number: r.get(11)?,
+        uploaded: r.get(12)?,
     })
 }
 
@@ -73,8 +79,26 @@ pub struct NewChapter {
     pub name: String,
     pub scanlators: String,
     pub read: bool,
+    pub bookmark: bool,
+    pub last_page: i64,
     pub at: i64,
     pub download: Option<DownloadState>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DownloadOrder {
+    /// By the chapter's number.
+    Number,
+    /// By when the source got it.
+    Uploaded,
+}
+
+fn put_in_order<'a>(db: &Connection, queue: impl Iterator<Item = &'a Download>) -> Result<()> {
+    let mut put = db.prepare_cached("UPDATE download SET place = ?2 WHERE chapter_id = ?1 AND place <> ?2")?;
+    for (place, d) in queue.enumerate() {
+        put.execute([d.chapter, place as i64])?;
+    }
+    Ok(())
 }
 
 impl Library {
@@ -82,14 +106,15 @@ impl Library {
     pub fn queue_downloads(&mut self, chapters: &[i64]) -> Result<usize> {
         let change = self.db.transaction()?;
         let mut added = 0;
+        // Asked once: for each chapter it would take longer the longer the queue is.
+        let last: i64 = change.query_row("SELECT coalesce(max(place), 0) FROM download", [], |r| r.get(0))?;
         for id in chapters {
             added += change
                 .prepare_cached(
-                    "INSERT INTO download (chapter_id, place) SELECT id, (SELECT coalesce(max(place), 0) + 1 FROM download)
-                     FROM chapter WHERE id = ?1
+                    "INSERT INTO download (chapter_id, place) SELECT id, ?2 FROM chapter WHERE id = ?1
                      ON CONFLICT DO UPDATE SET state = 0, error = '', place = excluded.place WHERE state = 1",
                 )?
-                .execute([id])?;
+                .execute([*id, last + 1 + added as i64])?;
         }
         change.commit()?;
         Ok(added)
@@ -158,14 +183,34 @@ impl Library {
         self.db.execute("UPDATE download SET state = 0, error = '' WHERE state = 1", []).map(drop)
     }
 
-    /// To the front of the queue.
-    pub fn download_first(&self, chapter: i64) -> Result<()> {
-        self.db
-            .execute(
-                "UPDATE download SET place = (SELECT min(place) FROM download) - 1, state = 0, error = '' WHERE chapter_id = ?1 AND state < 2",
-                [chapter],
-            )
-            .map(drop)
+    /// Moves chapters to the front or the end of the queue. Among themselves they stay as they were. A failed one waits again.
+    pub fn move_downloads(&mut self, which: impl Fn(&Download) -> bool, first: bool) -> Result<()> {
+        let queue = self.download_queue()?;
+        let (moved, others): (Vec<_>, Vec<_>) = queue.into_iter().partition(which);
+        let change = self.db.transaction()?;
+        for d in &moved {
+            change.prepare_cached("UPDATE download SET state = 0, error = '' WHERE chapter_id = ?1")?.execute([d.chapter])?;
+        }
+        let order = if first { moved.iter().chain(&others) } else { others.iter().chain(&moved) };
+        put_in_order(&change, order)?;
+        change.commit()
+    }
+
+    /// Puts the whole queue in order. What has no number or date comes last, and equal ones stay as they were.
+    pub fn sort_downloads(&mut self, by: DownloadOrder, down: bool) -> Result<()> {
+        let mut queue = self.download_queue()?;
+        let key = |d: &Download| match by {
+            DownloadOrder::Number => Some(d.number).filter(|n| *n >= 0.0),
+            DownloadOrder::Uploaded => Some(d.uploaded as f64).filter(|t| *t > 0.0),
+        };
+        queue.sort_by(|a, b| match (key(a), key(b)) {
+            (Some(a), Some(b)) if down => b.total_cmp(&a),
+            (Some(a), Some(b)) => a.total_cmp(&b),
+            (a, b) => b.is_some().cmp(&a.is_some()),
+        });
+        let change = self.db.transaction()?;
+        put_in_order(&change, queue.iter())?;
+        change.commit()
     }
 
     /// Forgets them. The files are the caller's.
@@ -177,17 +222,18 @@ impl Library {
         change.commit()
     }
 
-    /// New chapters of manga in the library, newest first. `before` continues an earlier list: the time and the chapter of its last.
-    pub fn new_chapters(&self, before: (i64, i64), count: usize) -> Result<Vec<NewChapter>> {
+    /// New chapters of manga in the library that `fits` takes, newest first. `before` continues an earlier list: the time and the
+    /// chapter of its last.
+    pub fn new_chapters(&self, before: (i64, i64), count: usize, fits: impl Fn(&NewChapter) -> bool) -> Result<Vec<NewChapter>> {
         self.db
             .prepare_cached(
                 "SELECT c.id, m.id, m.remote_title, c.remote_name, c.remote_scanlators, c.user_read, c.state_new_at,
-                    (SELECT d.state FROM download d WHERE d.chapter_id = c.id)
+                    (SELECT d.state FROM download d WHERE d.chapter_id = c.id), c.user_bookmark, c.user_last_page_read
                  FROM chapter c JOIN manga m ON m.id = c.manga_id
                  WHERE c.state_new_at > 0 AND m.user_favorite_at IS NOT NULL AND (c.state_new_at, -c.id) < (?1, -?2)
-                 ORDER BY c.state_new_at DESC, c.id LIMIT ?3",
+                 ORDER BY c.state_new_at DESC, c.id",
             )?
-            .query_map(params![before.0, before.1, count as i64], |r| {
+            .query_map([before.0, before.1], |r| {
                 Ok(NewChapter {
                     chapter: r.get(0)?,
                     manga: r.get(1)?,
@@ -197,9 +243,28 @@ impl Library {
                     read: r.get(5)?,
                     at: r.get(6)?,
                     download: r.get::<_, Option<i64>>(7)?.map(DownloadState::from),
+                    bookmark: r.get(8)?,
+                    last_page: r.get(9)?,
                 })
             })?
+            .filter(|c| c.as_ref().map_or(true, &fits))
+            .take(count)
             .collect()
+    }
+
+    /// How many of them were found after `seen` and aren't read.
+    pub fn count_new(&self, seen: i64) -> Result<i64> {
+        self.db
+            .prepare_cached(
+                "SELECT count(*) FROM chapter c JOIN manga m ON m.id = c.manga_id
+                 WHERE c.state_new_at > max(?1, 0) AND c.user_read = 0 AND m.user_favorite_at IS NOT NULL",
+            )?
+            .query_row([seen], |r| r.get(0))
+    }
+
+    /// When the newest of them was found, or 0.
+    pub fn newest_new(&self) -> Result<i64> {
+        self.db.prepare_cached("SELECT coalesce(max(state_new_at), 0) FROM chapter WHERE state_new_at > 0")?.query_row([], |r| r.get(0))
     }
 
     /// The list of new chapters starts anew. The chapters stay.

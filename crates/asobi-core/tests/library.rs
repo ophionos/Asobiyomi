@@ -7,6 +7,8 @@ use serde_json::{json, Value};
 /// Four manga, A to D, with chapters whose numbers say everything about them.
 fn filled(name: &str) -> App {
     App::new(name).restart_after(|dir| {
+        // Nobody could fetch their chapters.
+        std::fs::write(dir.join("settings.json"), json!({ "values": { "downloads_paused": true } }).to_string()).unwrap();
         let db = asobi_db::connect(&dir.join("library.db").to_string_lossy(), asobi_db::vfs::NAME).unwrap();
         db.execute_batch(
             "INSERT INTO source VALUES (1, 'One', 'en'), (2, 'Two', 'pt-BR');
@@ -53,4 +55,33 @@ fn only_these_and_not_these() {
     assert_eq!((&c["downloaded"], &c["language"]), (&json!(2), &json!("pt-BR")));
     let d = app.ok("library", json!({ "query": "d" }))["library"][0].clone();
     assert_eq!((&d["downloaded"], &d["language"]), (&json!(0), &Value::Null), "nobody knows its source");
+}
+
+#[test]
+fn several_manga_at_once() {
+    let app = filled("several");
+    let unread = || titles(&app, json!({ "unread": true }));
+    app.ok("read", json!({ "manga": [2, 3], "on": true }));
+    assert_eq!(unread(), "");
+    app.ok("read", json!({ "manga": [1, 3], "on": false }));
+    assert_eq!(unread(), "AC");
+    app.ok("read", json!({ "chapters": [4], "on": false }));
+    assert_eq!(unread(), "ABC");
+
+    // B's chapter waits already, and C's are there.
+    assert_eq!(app.ok("download", json!({ "manga": [1, 2, 3], "next": 2 }))["count"], 2);
+    assert_eq!(app.ok("download", json!({ "manga": [1, 2, 3], "next": 0 }))["count"], 1);
+    let downloads = || {
+        let all = app.ok("downloads", json!({}));
+        (all["queue"].as_array().unwrap().len(), all["there"].as_array().unwrap().len())
+    };
+    assert_eq!(downloads(), (4, 1));
+
+    // Out of the library, first with what they have on the card and in the queue, then without a word about it.
+    app.ok("favorite", json!({ "manga": [2, 3], "on": false, "downloads": true }));
+    assert_eq!((titles(&app, json!({})), downloads()), ("AD".into(), (3, 0)));
+    app.ok("favorite", json!({ "manga": [1, 4], "on": false }));
+    assert_eq!((titles(&app, json!({})), downloads()), (String::new(), (3, 0)));
+    app.ok("favorite", json!({ "manga": 1, "on": true }));
+    assert_eq!(titles(&app, json!({})), "A");
 }

@@ -21,9 +21,14 @@ class NewTab : public Tab
     void load();
     void show(const Json& event);
     void menu();
+    void filter();
     void failures();
 
     std::vector<Entry> entries;
+    // The filters that are on.
+    std::vector<std::string> only;
+    brls::Label* shownOnly;
+    std::shared_ptr<bool> alive = std::make_shared<bool>(true);
     int64_t day  = 0;
     bool more    = false;
     bool loading = false;

@@ -27,6 +27,8 @@ class MainScreen : public brls::Activity
     static void go(Name tab);
     // What the open tab shows has changed.
     static void refreshTab();
+    // The numbers on the tabs may have changed.
+    static void count();
     // Shows or hides the line that says that incognito mode is on.
     static void sayIncognito();
     // Makes everything on this screen anew, in other colors. Only while no other screen lies over it.
@@ -36,6 +38,7 @@ class MainScreen : public brls::Activity
     void takeB();
     void addTabs();
     void hear();
+    void showCount(Name tab, int count);
 
     bool coreRuns;
     std::function<void()> ready;
@@ -45,6 +48,7 @@ class MainScreen : public brls::Activity
     StatusView* status   = nullptr;
     brls::Box* hidden    = nullptr; // the line for incognito mode
     Tab* tab             = nullptr;
+    std::map<Name, brls::Label*> numbers;
     // What goes on behind the screens.
     std::unique_ptr<core::News> downloads, update;
     std::string stuck;
