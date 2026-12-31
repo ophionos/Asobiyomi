@@ -1,0 +1,46 @@
+# after 02-reading
+# awkward
+# not in the log: no letter for
+wait screen library
+press down
+press down
+press down
+wait screen browse
+press right
+press A
+wait screen source: 20
+sleep 1500
+repeat 3 press down
+sleep 1000
+picture titles
+press A
+wait screen manga
+sleep 1500
+press down
+press down
+sleep 600
+repeat 6 press down
+sleep 600
+picture arabic
+press B
+sleep 800
+press right
+sleep 300
+press right
+press A
+wait screen manga
+sleep 1500
+picture hebrew
+press B
+sleep 800
+press right
+press A
+wait screen manga
+sleep 1500
+press down
+press down
+sleep 600
+repeat 6 press down
+sleep 600
+picture indian
+quit
