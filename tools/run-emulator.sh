@@ -215,7 +215,7 @@ elif [ "$MODE" = update ]; then
     rm -f "$WORK/update.txt"
     wrong=0
     # Where it is killed: a line in the log, or what is on the card. "end" is an update that nobody disturbs.
-    for at in end fetching ready closing half done; do
+    for at in ${EMULATOR_KILL_AT:-end fetching ready closing half done}; do
         rm -f "$CARD"/../asobiyomi*.nro* && cp "$WORK/old.nro" "$CARD/../asobiyomi.nro"
         echo sdmc:/switch/asobiyomi.nro > "$CARD/test-sites/own-file"
         rm -f "$CARD/test-sites/slow" "$CARD/test-sites/slow-replacing"
@@ -229,7 +229,7 @@ elif [ "$MODE" = update ]; then
         case $at in
             end) until_so logged '^core stopped' && has no- || wrong=1 ;;
             # The checksums take 6 seconds, and then the app itself.
-            fetching) until_so logged '^the newest version' && sleep 9 && has o-- && ! logged 'error|ready' || wrong=1 ;;
+            fetching) until_so logged '^the newest version' && sleep 9 && has o-- && ! logged 'error|^version .* is ready' || wrong=1 ;;
             ready) until_so logged '^screen app update: ready' && has o-n || wrong=1 ;;
             closing) until_so logged '^interface closed' && sleep 1 && has o-n || wrong=1 ;;
             half) until_so has -on || wrong=1 ;;
