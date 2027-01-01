@@ -16,6 +16,7 @@ use crate::stores::Offer;
 use crate::tracking::{Tracking, ACCOUNTS};
 use crate::updates::Update;
 use crate::workers::Workers;
+use crate::benchmark::Own;
 use crate::{diagnostics, log, Fail, Platform, Reply, VERSION};
 use asobi_db::{Library, Opened};
 use asobi_engine::Page;
@@ -317,6 +318,7 @@ impl App {
                     "little_memory": (1..LITTLE_MEMORY).contains(&(self.platform.memory_total)()) }));
             }
             Some("diagnostics") => self.diagnostics(reply, &request),
+            Some("report") => self.report(reply, &request),
             // The app goes to the background, where the console may end it without asking.
             Some("pause") => {
                 self.save_cookies();
@@ -458,7 +460,8 @@ impl App {
         // `every`: also the files that the user hasn't allowed. For tests that are started by a file on the card.
         let allowed = (request["every"] != true)
             .then(|| self.library(|l| l.extensions()).unwrap_or_default().into_iter().map(|e| e.file).collect());
-        self.test = diagnostics::start(which, reply, self.dir.clone(), self.platform, self.host.clone(), allowed);
+        let own = if matches!(which, diagnostics::Test::Measure) { self.own(request) } else { Own::default() };
+        self.test = diagnostics::start(which, reply, self.dir.clone(), self.platform, self.host.clone(), allowed, own);
     }
 }
 
