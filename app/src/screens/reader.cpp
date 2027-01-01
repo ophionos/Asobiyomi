@@ -81,10 +81,18 @@ struct Own
     static constexpr int64_t TALL = 0x100;
     bool tall() const { return flags & TALL; }
     void setTall() { flags |= TALL; }
-    // Mihon's other mode, which we only keep for a backup (reading_mode.rs). A choice made here replaces it.
+    // With a strip: one with gaps. Without: a mode of Mihon's that we only keep for a backup (reading_mode.rs).
     static constexpr int64_t OTHER = 0x200;
     // -1: as in the settings. The app then looks at the pages again.
     void setDirection(int d) { flags = (flags & ~(TALL | OTHER | 3)) | (d + 1); }
+    // The reading modes as the settings count them: the directions, and 3 is a strip with gaps.
+    int mode() const { return direction() == 2 && flags & OTHER ? 3 : direction(); }
+    void setMode(int m)
+    {
+        setDirection(std::min(m, 2));
+        if (m == 3)
+            flags |= OTHER;
+    }
     void setFit(int f) { flags = (flags & ~int64_t(7 << 2)) | int64_t(f + 1) << 2; }
 };
 
@@ -227,7 +235,10 @@ class ReaderScreen : public brls::Activity
     void begin(int64_t chapter, int page);
     // Why this manga is a long strip, or nothing.
     const char* whyStrip() const;
-    void setDirection(int chosen);
+    void setMode(int chosen);
+    int generalMode() const { return reader.gaps ? 3 : static_cast<int>(reader.direction); }
+    bool isWebtoon() const;
+    bool gaps() const;
     void startStrip(int64_t chapter, int page, const char* why);
     void stopStrip();
     void checkShape();
@@ -569,6 +580,18 @@ void ReaderScreen::begin(int64_t chapter, int page)
     changed();
 }
 
+// What the app sees by itself.
+bool ReaderScreen::isWebtoon() const
+{
+    return own.tall() || math::looksLikeStrip(backend.manga["genres"].get<std::vector<std::string>>());
+}
+
+// A webtoon is one picture: gaps for all manga aren't meant for it.
+bool ReaderScreen::gaps() const
+{
+    return own.direction() < 0 ? reader.gaps && !(decidesItself() && isWebtoon()) : own.mode() == 3;
+}
+
 const char* ReaderScreen::whyStrip() const
 {
     if (direction() == ReadingDirection::Vertical)
@@ -577,19 +600,21 @@ const char* ReaderScreen::whyStrip() const
         return nullptr;
     if (own.tall())
         return "tall pages before";
-    return math::looksLikeStrip(backend.manga["genres"].get<std::vector<std::string>>()) ? "tagged" : nullptr;
+    return isWebtoon() ? "tagged" : nullptr;
 }
 
 // What the user chose for this manga, or -1: as in the settings.
-void ReaderScreen::setDirection(int chosen)
+void ReaderScreen::setMode(int chosen)
 {
-    own.setDirection(chosen);
+    own.setMode(chosen);
     shapeChecked = !decidesItself();
     keep();
     const char* why = whyStrip();
     if (why && !strip)
         startStrip(model->chapter().id, std::clamp(model->position(), 0, std::max(0, model->pageCount() - 1)), why);
-    else if (!why)
+    else if (why)
+        strip->setGaps(gaps());
+    else
     {
         model->setDirection(direction());
         if (strip)
@@ -601,9 +626,10 @@ void ReaderScreen::setDirection(int chosen)
 
 void ReaderScreen::startStrip(int64_t chapter, int page, const char* why)
 {
-    core::log(fmt::format("reader: a long strip ({})", why));
     model->park();
     StripOptions options = stripOptionsFrom(images::profile(), reader);
+    options.gaps         = gaps();
+    core::log(fmt::format("reader: a long strip{} ({})", options.gaps ? " with gaps" : "", why));
     options.clock        = now;
     strip                = std::make_unique<StripModel>(backend, images::loader(), options);
     canvas               = std::make_unique<StripCanvas>(*strip, images::textures(), images::profile().webtoonTilesAround);
@@ -631,6 +657,19 @@ void ReaderScreen::stopStrip()
 // A first page much taller than wide: a webtoon that nobody tagged.
 void ReaderScreen::checkShape()
 {
+    if (!shapeChecked && strip && strip->gaps() && strip->page() >= 0)
+    {
+        const ReaderPage& page = strip->pageAt(strip->layout().find(chapter().id, strip->page()));
+        shapeChecked           = page.state == ReaderPage::State::Ready || page.state == ReaderPage::State::Failed;
+        if (page.image && math::isStripPage(page.image->sourceSize()))
+        {
+            own.setTall();
+            keep();
+            core::log("reader: no gaps (tall pages)");
+            strip->setGaps(false);
+        }
+        return;
+    }
     if (shapeChecked || strip || model->state() != ReaderModel::State::Ready || !model->onPage())
         return;
     const ReaderPage& page = model->current();
@@ -1097,7 +1136,7 @@ void ReaderScreen::settingsMenu()
     if (!model)
         return;
     brls::Application::giveFocus(view);
-    static const std::vector<std::string> DIRECTIONS = { "left_to_right", "right_to_left", "vertical" }, FITS = { "screen", "width", "height", "original" },
+    static const std::vector<std::string> MODES = { "left_to_right", "right_to_left", "vertical", "vertical_gaps" }, FITS = { "screen", "width", "height", "original" },
                                           SPLITS = { "portrait", "always", "never", "turn_left", "turn_right", "enlarge" }, ZOOMS = { "reset", "keep" },
                                           BACKGROUNDS = { "black", "gray", "white" }, STARTS = { "direction", "left", "right", "middle" },
                                           WIDTHS = { "half", "three_quarters", "full" };
@@ -1124,13 +1163,13 @@ void ReaderScreen::settingsMenu()
     }
     heading("reader/this_manga"_i18n);
     // A strip that nobody chose: the app saw that the pages are tall.
-    const bool byItself = own.direction() < 0 && strip && reader.direction != ReadingDirection::Vertical;
+    const bool byItself = own.direction() < 0 && strip && generalMode() != (strip->gaps() ? 3 : 2);
     const auto general  = [](const std::string& value) { return brls::getStr("reader/from_settings", value); };
-    const std::string direction = byItself ? brls::getStr("reader/automatic", valueOf("reader_direction", DIRECTIONS, 2))
-        : own.direction() < 0              ? general(valueOf("reader_direction", DIRECTIONS, static_cast<int>(reader.direction)))
-                                           : valueOf("reader_direction", DIRECTIONS, own.direction());
-    rows.push_back({ "settings/reader_direction/title"_i18n, direction, [this] {
-                        chooseOwn("reader_direction", DIRECTIONS, own.direction(), static_cast<int>(reader.direction), [this](int chosen) { setDirection(chosen); });
+    const std::string mode = byItself ? brls::getStr("reader/automatic", valueOf("reader_direction", MODES, 2))
+        : own.direction() < 0         ? general(valueOf("reader_direction", MODES, generalMode()))
+                                      : valueOf("reader_direction", MODES, own.mode());
+    rows.push_back({ "settings/reader_direction/title"_i18n, mode, [this] {
+                        chooseOwn("reader_direction", MODES, own.mode(), generalMode(), [this](int chosen) { setMode(chosen); });
                     } });
     if (!strip)
         rows.push_back({ "settings/reader_fit/title"_i18n,
@@ -1155,12 +1194,15 @@ void ReaderScreen::settingsMenu()
                         });
                     } });
     if (strip)
+    {
         value("reader_strip_width", WIDTHS, reader.stripWidth, [this] {
             choose<math::StripWidth>("reader_strip_width", WIDTHS, reader.stripWidth, [this](math::StripWidth chosen) {
                 settings::set("reader_strip_width", static_cast<int>(reader.stripWidth = chosen));
                 strip->setStripWidth(chosen);
             });
         });
+        toggle("reader_strip_crop", reader.stripCrop, [this] { strip->setCrop(reader.stripCrop); });
+    }
     else
     {
         toggle("reader_two_pages", reader.twoPages, [this] { model->setTwoPages(reader.twoPages); });

@@ -356,11 +356,15 @@ std::string MangaScreen::unreadable() const
 {
     // As many as fit.
     constexpr size_t MOST = 8;
-    const Json& names = manga["unreadable"];
+    const Json& files = manga["unreadable"];
     std::string all;
-    for (size_t i = 0; i < names.size() && i < MOST; i++)
-        all += (i ? "\n" : "") + names[i].get<std::string>();
-    return names.size() > MOST ? all + "\n…" : all;
+    for (size_t i = 0; i < files.size() && i < MOST; i++)
+    {
+        const std::string name = files[i]["name"], why = files[i]["why"];
+        const bool known       = why == "novel_file" || why == "locked_file";
+        all += (i ? "\n" : "") + (known ? brls::getStr("manga/why/" + why, name) : name);
+    }
+    return files.size() > MOST ? all + "\n…" : all;
 }
 
 void MangaScreen::showChapters()

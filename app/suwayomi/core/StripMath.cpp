@@ -56,6 +56,29 @@ double stripPageHeight(ImageSize source, double stripWidth) {
     return std::max(kMinItemHeight, stripWidth * source.height / source.width);
 }
 
+double stripPageHeight(ImageSize source, StripCut cut, double stripWidth) {
+    return cut.width > 0 ? std::max(kMinItemHeight, stripPageHeight(source, stripWidth) * cut.height / cut.width) : kMinItemHeight;
+}
+
+ImageSize stripCutBox(ImageSize box, StripCut cut) {
+    return {static_cast<int>(std::lround(box.width / std::clamp(cut.width, 0.5, 1.0))), box.height};
+}
+
+StripCut commonCut(const std::vector<std::optional<StripSides>>& pages) {
+    std::optional<StripSides> common;
+    for (const std::optional<StripSides>& sides : pages) {
+        if (sides) {
+            common = common ? StripSides{std::min(common->left, sides->left), std::min(common->right, sides->right)} : *sides;
+        }
+    }
+    if (!common) {
+        return {};
+    }
+    const double most = common->left + common->right;
+    const double keep = most > 0.5 ? 0.5 / most : 1;
+    return {common->left * keep, 0, 1 - most * keep, 1};
+}
+
 double estimatedPageHeight(std::optional<ImageSize> lastKnownShape, double stripWidth) {
     if (lastKnownShape && lastKnownShape->width > 0 && lastKnownShape->height > 0) {
         return stripPageHeight(*lastKnownShape, stripWidth);

@@ -106,12 +106,22 @@ fn into_an_empty_library_and_back() {
     let mut expected: Vec<Manga> = manga.into_iter().filter(|m| m.favorite_at.is_some()).collect();
     expected[0].categories = vec![0, 1];
     assert_eq!(ours, expected);
-    assert_eq!(back.categories.iter().map(|c| (c.name.as_str(), c.order, c.flags)).collect::<Vec<_>>(), [("Reading", 0, 0), ("Later", 1, 68)]);
+    assert_eq!(back.categories.iter().map(|c| (c.name.as_str(), c.order, c.flags)).collect::<Vec<_>>(), [("Reading", 0, 0x100), ("Later", 1, 68)], "0 is a choice at Mihon");
+    let order = |name: &str| {
+        let id = categories["categories"].as_array().unwrap().iter().find(|c| c["name"] == name).unwrap()["id"].clone();
+        let facts = app.ok("library", json!({ "tab": id, "each": true }));
+        (facts["sort"].as_str().unwrap().to_string(), facts["down"] == true)
+    };
+    assert_eq!((order("Reading"), order("Later")), (("title".into(), true), ("read".into(), true)));
+    // Without an order of its own it has the library's.
+    app.ok("add_category", json!({ "name": "Ours" }));
+    app.ok("set", json!({ "values": { "library_sort": "added" } }));
+    assert_eq!(made(&app).1.categories[2].flags, 0x1C);
     assert_eq!((&back.stores, &back.source_settings, &back.rest), (&others.stores, &others.source_settings, &others.rest));
     assert!(back.app_settings.is_empty());
     assert_eq!(back.sources.iter().find(|s| s.id < 0).unwrap().name, "Invented Source");
     let there: Vec<_> = std::fs::read_dir(app.dir.join("backups")).unwrap().map(|f| f.unwrap().file_name()).collect();
-    assert_eq!(there.len(), 3, "nothing unfinished: {there:?}");
+    assert_eq!(there.len(), 4, "nothing unfinished: {there:?}");
     // Two in one minute.
     assert_ne!(finished(&app, "make_backup", json!({}))["file"], finished(&app, "make_backup", json!({}))["file"]);
 }
@@ -193,6 +203,26 @@ fn into_a_library_that_has_some_of_it() {
     let chapters: Vec<_> = m.chapters.iter().map(|c| (c.url.as_str(), c.name.as_str(), c.read, c.bookmark, c.last_page, c.fetched_at)).collect();
     assert_eq!(chapters, [("a", "a", true, true, 3, 0), ("b", "b", false, false, 4, 5), ("ours", "ours", false, false, 0, 0),
         ("theirs", "theirs", true, true, 0, 0)]);
+}
+
+/// Its lists in Mihon's numbers, and a score with a part: both come back as they were.
+#[test]
+fn links_at_mangaupdates() {
+    let app = App::new("backup-mangaupdates");
+    let link = |list: i64, score: f64| Link { service: 7, id: 70_000_000_000 + list, read: 3.0, score, status: list, ..Default::default() };
+    let all: Vec<_> = (0..5).map(|n| Manga { url: format!("/{n}"), title: n.to_string(), links: vec![link(n, n as f64 + 0.5)], ..one(Vec::new()) }).collect();
+    put(&app, "1.tachibk", &file(&all, &Others::default()));
+    finished(&app, "restore", json!({ "file": "1.tachibk" }));
+    let mut found: Vec<_> = app.ok("library", json!({}))["library"].as_array().unwrap().iter().map(|m| {
+        let t = app.ok("tracks", json!({ "manga": m["id"] }))["tracks"][0].clone();
+        (m["title"].as_str().unwrap().to_string(), t["status"].as_str().unwrap().to_string(), t["score"].as_i64().unwrap())
+    }).collect();
+    found.sort();
+    let found: Vec<_> = found.iter().map(|(_, status, score)| (status.as_str(), *score)).collect();
+    assert_eq!(found, [("reading", 5), ("planned", 15), ("completed", 25), ("dropped", 35), ("on_hold", 45)]);
+    let mut back: Vec<_> = made(&app).0.into_iter().flat_map(|m| m.links).collect();
+    back.sort_by_key(|l| l.id);
+    assert_eq!(back, all.into_iter().flat_map(|m| m.links).collect::<Vec<_>>());
 }
 
 /// One manga for each number, and what the library has for them after `file` was restored.

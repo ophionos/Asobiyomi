@@ -9,7 +9,8 @@
     "title": "Reading mode",
     "left_to_right": "Left to right",
     "right_to_left": "Right to left",
-    "vertical": "Long strip"
+    "vertical": "Long strip",
+    "vertical_gaps": "Long strip with gaps"
   },
   "reader_fit": {
     "title": "Page size",
@@ -53,6 +54,7 @@
     "three_quarters": "Three quarters",
     "full": "Full"
   },
+  "reader_strip_crop": "Crop empty borders of long strips",
   "reader_two_pages": "Two pages side by side on a wide screen",
   "reader_crop": "Crop empty borders",
   "reader_between": "Always show a page between chapters",
@@ -84,6 +86,7 @@
   },
   "hide_missing": "Hide the notes about missing chapters in chapter lists",
   "category_numbers": "Show the number of manga in each category",
+  "category_sort": "Sort each category in its own way",
   "downloads_megabytes": "Space limit for downloads",
   "downloads_ahead": "Download ahead while reading",
   "downloads_new": "Download new chapters",
@@ -142,7 +145,7 @@
   "about_library": "New chapters, categories",
   "about_downloads": "Space, automatic downloads",
   "about_sources": "Stores, languages, 18+",
-  "about_tracking": "AniList, MyAnimeList",
+  "about_tracking": "AniList, MyAnimeList, MangaUpdates",
   "about_backups": "Make, restore, automatic",
   "about_privacy_storage": "Incognito mode, saved pages, cookies",
   "about_about": "Version, updates, licenses"

@@ -3,7 +3,7 @@
 # makes each answer take 5 seconds ("# slow 300": 300 ms), "# backup-look 300" makes an automatic backup so soon, "# update-look 300" looks so soon for new chapters, "# library 1000" fills the library ("# library 3 Title": they are called "Title 0" and so on, as at the invented sites), "# behind 2" adds every manga that was
 # opened to the library and takes its two newest chapters away, "# weekly" adds them too and lets their chapters come once a week, "# nothing kept" removes the pages that other scripts
 # left, "# from 0.1" puts a library of version 0.1 there, "# crashed" and "# crashed often" pretend that the last run or runs did, "# awkward" puts awkward
-# content on the test site, "# local files" manga on the card, "# gone: path" deletes a file or folder, "# big" very much of it, "# newer" newer extensions in the store, "# login" lets one site ask for a login, "# release 99.1.0" an invented release of the app. "# a picture" puts one where saved ones are. "# two groups" says that two groups made the chapters, each every other one. "# mihon backup" puts the invented one from Mihon there as the only backup. Used by test-screens.sh and run-emulator.sh.
+# content on the test site, "# local files" manga on the card ("# wide borders": one with empty borders), "# gone: path" deletes a file or folder, "# big" very much of it, "# newer" newer extensions in the store, "# login" lets one site ask for a login, "# release 99.1.0" an invented release of the app. "# a picture" puts one where saved ones are. "# two groups" says that two groups made the chapters, each every other one. "# mihon backup" puts the invented one from Mihon there as the only backup. Used by test-screens.sh and run-emulator.sh.
 # Usage: tools/prepare-script.sh script folder
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -25,6 +25,7 @@ fi
 if grep -q '^# nothing kept' "$1"; then rm -rf "$2/cache/pages"; fi
 if grep -q '^# awkward' "$1"; then python3 tools/make-awkward-sites.py "$2/test-sites" ${ASOBI_PAGES:+"$ASOBI_PAGES"}; fi
 if grep -q '^# local files' "$1"; then python3 tools/make-local-files.py "$2/local"; fi
+if grep -q '^# wide borders' "$1"; then python3 tools/make-local-files.py "$2/local" borders; fi
 gone="$(sed -n 's/^# gone: //p' "$1")"
 [ -z "$gone" ] || rm -r "${2:?}/$gone"
 if grep -q '^# big' "$1"; then python3 tools/make-big-site.py "$2/test-sites"; fi

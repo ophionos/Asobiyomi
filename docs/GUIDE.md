@@ -43,6 +43,9 @@ The app picks pages or a strip by the shape of the pages. The reading settings (
 the page size of this one, **All manga** is the same as in **Settings > Reader**. There you show two pages side by side, cut off empty
 borders, or make the screen darker than the console allows. Each row says what is chosen now.
 
+**Long strip with gaps** is for a manga that you like to scroll through although it isn't a webtoon: a narrow stripe divides its pages. A strip
+has its own setting for empty borders. In a webtoon only the left and the right are cut off, because empty space above and below is often meant.
+
 ## The same everywhere
 
 - **−** opens more of what a screen can do. **Downloads** is always at the top of it.
@@ -53,7 +56,9 @@ borders, or make the screen darker than the console allows. Each row says what i
 ## How manga are shown
 
 **− > View** in the library, or in a source: a compact grid with the title on the cover, a comfortable grid with the title below it, or a
-list. The library has its own choice, and all sources share another. Both stay after a restart.
+list. The library can also show covers only, without titles. The library has its own choice, and all sources share another. Both stay after a restart.
+
+**− > View > Number of columns** in the library makes the covers larger or smaller: 3 to 8 side by side, or as many as fit.
 
 ## How the app looks
 
@@ -66,8 +71,9 @@ the pinned ones, or hides those without results. On a manga's page, choose the a
 
 ## Finding something in the library
 
-- **Y** sorts: by title, by what was added or read last, by unread chapters or all of them, by the latest chapter, by when the app last found a
+- **Y** sorts: by title, by what was added or read last, by when the app last checked for new chapters, by unread chapters or all of them, by the latest chapter, by when the app last found a
   new one, or at random. Choosing "Random" again gives another order.
+  With **Settings > Library > Sort each category in its own way**, this changes only the category that is open. A Mihon backup brings such orders along.
 - **− > Filter**: A goes from "Any" to "Include" and "Exclude", and **X** applies it. "Completed: Exclude" shows what is still running.
 - **X** searches titles, authors, artists, genres, descriptions and the names of sources. Each word must be found, in any order.
   The table below says what else you can type. If nothing fits, it offers to search all sources.
@@ -133,9 +139,13 @@ Notes are in backups, and Mihon shows them too. When you move a manga to another
 
 ## Tracking
 
-If you keep a list at AniList or MyAnimeList, the app can mark in it what you read. **Settings > Tracking** shows an address: open it on your phone, in the
+If you keep a list at AniList, MyAnimeList or MangaUpdates, the app can mark in it what you read. For the first two, **Settings > Tracking** shows an address: open it on your phone, in the
 same Wi-Fi, and follow the two steps there. You enter your password only on the service's own site. The way from your phone to the console is not
 encrypted, so do this in a Wi-Fi you trust.
+
+MangaUpdates asks for your username and password on the console instead. They go only to MangaUpdates, encrypted. The password is not saved, so you type
+it again when the login ends. MangaUpdates doesn't say how many chapters a manga has, so you set it to "Completed" yourself. A manga in a list of your own
+there stays in it while you read.
 
 Then, on a manga's page: **− > Tracking**, and choose the manga there. From then on each chapter you finish goes into your list. The app never
 takes chapters away by reading an older one. Choose the manga there again to change the status, the number of chapters or the score, or to unlink it.
@@ -177,10 +187,11 @@ Manga that you have as files can be read too, without an extension or a connecti
 
 1. On the SD card, open the folder `switch/asobiyomi/local`. The app makes it when it starts.
 2. Make a folder for each manga. Its name is the title.
-3. Put the chapters into it: a `.cbz` or `.zip` file, or a folder with pictures, for each one. A picture named `cover.jpg` becomes the cover.
+3. Put the chapters into it: a `.cbz`, `.zip` or `.epub` file, or a folder with pictures, for each one. A picture named `cover.jpg` becomes the cover.
 
 They are in **Browse > Local files**. The app looks for new chapters each time you open the manga, and when it updates the library. It reads
-title, author and more from a `ComicInfo.xml`, if there is one. RAR, 7z and EPUB files don't open: **− > Files that can't be opened** names them.
+title, author and more from a `ComicInfo.xml`, if there is one. RAR and 7z files don't open, nor do novels and files that
+are locked with a password or by a shop: **− > Files that can't be opened** names them.
 
 The app never changes these files. But they are in the app's folder: **if you delete `switch/asobiyomi`, they are gone too.**
 
@@ -229,4 +240,4 @@ read, and has the settings of your sources, also passwords that you entered ther
 | An update was cut short, and Asobiyomi is missing in the Homebrew Menu | Open `asobiyomi-before-update.nro` there. It puts the new version in its place |
 | It crashes at every start | After two times it clears its stored pictures and offers to reset the settings. The library stays |
 
-Not there yet: tracking with other services.
+Not there: tracking with services other than these three.

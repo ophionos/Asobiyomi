@@ -56,5 +56,7 @@ void keyboard(const std::string& title, const std::string& text, std::function<v
 // The same for a text of several lines. So many letters at most, as in Mihon, or as many as it has already.
 constexpr size_t NOTES = 250, LONGEST_NOTES = 500;
 void notes(const std::string& title, const std::string& text, std::function<void(std::string)> done);
+// The same for a password, which the console's keyboard hides.
+void password(const std::string& title, std::function<void(std::string)> done);
 
 } // namespace popups
