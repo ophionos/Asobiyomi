@@ -1,6 +1,7 @@
-//! The reader's own manga on the card (docs/specs/local-files.md): a folder for each manga, in it a zip or a folder for each chapter.
+//! The reader's own manga on the card (docs/specs/local-files.md): a folder for each manga, in it a zip, an EPUB or a folder for each chapter.
 //! Only reads. Addresses are Mihon's, `Manga` and `Manga/Chapter.cbz`, so that a backup fits.
 
+use crate::epub::{Book, LOCKED};
 use crate::limits::{LOCAL_ABOUT, LOCAL_PAGE};
 use crate::{chapter_names, network, Fail};
 use asobi_db::{ChapterInfo, MangaInfo};
@@ -8,6 +9,7 @@ use std::cmp::Ordering;
 use std::fs::File;
 use std::io::{BufReader, Read};
 use std::path::{Path, PathBuf};
+use zip::result::ZipError;
 use zip::ZipArchive;
 
 /// Mihon's number for this source.
@@ -22,8 +24,8 @@ const ARCHIVES: [&str; 9] = ["zip", "cbz", "rar", "cbr", "7z", "cb7", "tar", "cb
 pub struct Chapters {
     /// The newest first, as sources give them.
     pub chapters: Vec<ChapterInfo>,
-    /// Names of files that look like chapters, but can't be opened: other kinds of archives, and damaged ones.
-    pub unreadable: Vec<String>,
+    /// Files that look like chapters, but can't be opened: their names, and the code of the error.
+    pub unreadable: Vec<(String, String)>,
 }
 
 struct Entry {
@@ -81,7 +83,7 @@ fn ending(name: &str) -> String {
     name.rsplit_once('.').map(|n| n.1.to_ascii_lowercase()).unwrap_or_default()
 }
 
-fn is_picture(name: &str) -> bool {
+pub(crate) fn is_picture(name: &str) -> bool {
     PICTURES.contains(&ending(name).as_str())
 }
 
@@ -104,39 +106,58 @@ fn missing(e: std::io::Error) -> Fail {
 enum Pages {
     Folder(PathBuf),
     Zip(Box<ZipArchive<BufReader<File>>>),
+    /// An EPUB, which is a zip too.
+    Book(Box<ZipArchive<BufReader<File>>>, Book),
 }
 
 const UNREADABLE: &str = "unreadable_file";
+
+pub(crate) fn zip_fault(e: ZipError) -> Fail {
+    match e {
+        ZipError::FileNotFound => "not_found",
+        ZipError::UnsupportedArchive(ZipError::PASSWORD_REQUIRED) => LOCKED,
+        _ => UNREADABLE,
+    }
+    .into()
+}
+
+/// Macs add a hidden file for each one, with the same ending.
+fn is_page(name: &str) -> bool {
+    is_picture(name) && !name.split(['/', '\\']).any(|part| part.starts_with('.') || part == "__MACOSX")
+}
 
 impl Pages {
     fn open(path: &Path) -> Result<Pages, Fail> {
         if path.metadata().map_err(missing)?.is_dir() {
             return Ok(Pages::Folder(path.to_path_buf()));
         }
-        // An .epub is a zip too, but its pages are in the order of a list in it.
-        if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("epub")) {
-            return Err(UNREADABLE.into());
-        }
         // Whatever else it is called: many a .cbr is a zip.
-        let zip = ZipArchive::new(BufReader::new(File::open(path).map_err(missing)?)).map_err(|_| UNREADABLE)?;
-        Ok(Pages::Zip(Box::new(zip)))
+        let mut zip = ZipArchive::new(BufReader::new(File::open(path).map_err(missing)?)).map_err(|_| UNREADABLE)?;
+        // The names can be read without the password.
+        let page = (0..zip.len()).find(|i| zip.name_for_index(*i).is_some_and(is_page));
+        if page.is_some_and(|i| zip.by_index_raw(i).is_ok_and(|p| p.encrypted())) {
+            return Err(LOCKED.into());
+        }
+        Ok(match Book::open(&mut zip)? {
+            Some(book) => Pages::Book(Box::new(zip), book),
+            None => Pages::Zip(Box::new(zip)),
+        })
     }
 
-    /// The names of its pictures in reading order. In a zip they may be in folders.
-    fn names(&self) -> Result<Vec<String>, Fail> {
+    /// The names of its pictures in reading order, the first `most` of them. In a zip they may be in folders.
+    fn names(&mut self, most: usize) -> Result<Vec<String>, Fail> {
         match self {
             Pages::Folder(path) => {
                 let all = entries(path).map_err(missing)?;
-                Ok(all.into_iter().filter(|e| !e.folder && is_picture(&e.name)).map(|e| e.name).collect())
+                Ok(all.into_iter().filter(|e| !e.folder && is_picture(&e.name)).map(|e| e.name).take(most).collect())
             }
             Pages::Zip(zip) => {
-                // Macs add a hidden file for each one, with the same ending.
-                let hidden = |name: &str| name.split(['/', '\\']).any(|part| part.starts_with('.') || part == "__MACOSX");
-                let mut names: Vec<String> =
-                    zip.file_names().filter(|n| is_picture(n) && !hidden(n)).map(str::to_string).collect();
+                let mut names: Vec<String> = zip.file_names().filter(|n| is_page(n)).map(str::to_string).collect();
                 names.sort_by(|a, b| natural(a, b));
+                names.truncate(most);
                 Ok(names)
             }
+            Pages::Book(zip, book) => book.pages(zip, most),
         }
     }
 
@@ -145,11 +166,7 @@ impl Pages {
         // One more than allowed, to notice that there is more. What the zip says about sizes isn't trusted.
         let got = match self {
             Pages::Folder(path) => File::open(inside(path, name, 1)?).map_err(missing)?.take(most + 1).read_to_end(&mut bytes),
-            Pages::Zip(zip) => match zip.by_name(name) {
-                Ok(file) => file.take(most + 1).read_to_end(&mut bytes),
-                Err(zip::result::ZipError::FileNotFound) => return Err("not_found".into()),
-                Err(_) => return Err(UNREADABLE.into()),
-            },
+            Pages::Zip(zip) | Pages::Book(zip, _) => zip.by_name(name).map_err(zip_fault)?.take(most + 1).read_to_end(&mut bytes),
         };
         match got {
             Ok(size) if size as u64 <= most => Ok(bytes),
@@ -158,7 +175,11 @@ impl Pages {
     }
 
     fn about(&mut self) -> Option<About> {
-        Some(About::read(&self.read(ABOUT, LOCAL_ABOUT).ok()?))
+        let about = self.read(ABOUT, LOCAL_ABOUT).ok().map(|about| About::read(&about));
+        match self {
+            Pages::Book(_, book) if about.is_none() => Some(std::mem::take(&mut book.about)),
+            _ => about,
+        }
     }
 }
 
@@ -228,9 +249,12 @@ pub fn chapters(base: &Path, address: &str, title: &str) -> Result<Chapters, Fai
         if network::stopped() {
             return Err("cancelled".into());
         }
-        let Ok(mut pages) = Pages::open(&folder.join(&entry.name)) else {
-            found.unreadable.push(entry.name);
-            continue;
+        let mut pages = match Pages::open(&folder.join(&entry.name)) {
+            Ok(pages) => pages,
+            Err(fail) => {
+                found.unreadable.push((entry.name, fail.code));
+                continue;
+            }
         };
         let name = if entry.folder { &entry.name } else { entry.name.rsplit_once('.').map_or(&*entry.name, |n| n.0) };
         let mut chapter = ChapterInfo {
@@ -260,8 +284,8 @@ pub struct Opened {
 
 impl Opened {
     pub fn new(base: &Path, chapter: &str) -> Result<Opened, Fail> {
-        let pages = Pages::open(&inside(base, chapter, 2)?)?;
-        Ok(Opened { names: pages.names()?, pages })
+        let mut pages = Pages::open(&inside(base, chapter, 2)?)?;
+        Ok(Opened { names: pages.names(usize::MAX)?, pages })
     }
 
     /// Of its pages, in reading order.
@@ -286,7 +310,7 @@ pub fn cover(base: &Path, address: &str) -> Result<Vec<u8>, Fail> {
     }
     let first = |e: &Entry| {
         let mut pages = Pages::open(&folder.join(&e.name)).ok()?;
-        let name = pages.names().ok()?.into_iter().next()?;
+        let name = pages.names(1).ok()?.into_iter().next()?;
         pages.read(&name, LOCAL_PAGE).ok()
     };
     all.iter().filter(|e| is_chapter(e)).find_map(first).ok_or_else(|| "not_found".into())
@@ -322,6 +346,24 @@ impl About {
             }
         }
         About(found)
+    }
+
+    /// What an EPUB's list says. Not its title: that is often the series', and the reader has chosen the file's name.
+    pub(crate) fn of_book(list: &str) -> About {
+        let all = About::read(list.as_bytes());
+        let writers: Vec<&str> = all.0.iter().filter(|f| f.0 == "creator" && !f.1.is_empty()).map(|f| f.1.as_str()).collect();
+        // It may be written for a web page, where a word can be bold, and paragraphs follow each other without a space.
+        let text = all.text("description").unwrap_or_default();
+        let mut parts = text.split('<');
+        let mut summary = parts.next().unwrap_or_default().to_string();
+        for part in parts {
+            let (tag, plain) = part.split_once('>').unwrap_or(("p", part));
+            let ends_line = ["p", "br", "div", "li"].contains(&tag.trim_matches('/').split_whitespace().next().unwrap_or_default());
+            summary += if ends_line { " " } else { "" };
+            summary += plain;
+        }
+        let summary = summary.split_whitespace().collect::<Vec<_>>().join(" ");
+        About(vec![("Writer".into(), writers.join(", ")), ("Summary".into(), summary)])
     }
 
     pub(crate) fn text(&self, name: &str) -> Option<String> {
