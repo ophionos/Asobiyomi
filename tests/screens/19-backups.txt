@@ -1,5 +1,6 @@
 # after 02-reading: a backup of Mihon is restored, then one is made here, and both are in the list.
 # mihon backup
+# backup-look 600000
 wait screen library: 1
 repeat 5 press down
 wait screen settings

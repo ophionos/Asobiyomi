@@ -59,7 +59,7 @@ press B
 sleep 800
 press left
 repeat 3 press up
-wait screen history: 2
+wait screen history: 1
 sleep 500
 picture black-history
 quit

@@ -24,7 +24,8 @@ buttons: X all, − turned around, Y what to do, B ends it.
 | Backups | Those on the card, newest first; then what is in one, and which extensions are missing | A open, then restore, X make one, A on a missing extension goes to Extensions |
 | Settings | Sections: appearance, reader, library, downloads, sources, tracking, backups, privacy and storage, about | A opens the page of one, and there changes a setting |
 
-The library's manga of one source are under **Browse > −**, to move them to another source one after the other.
+The library's manga of one source are under **Browse > −**, to move them to another source: one after the other, all, or several. For many, a screen shows the
+match found for each: A ticks it, X moves those with a tick, Y searches by hand, − opens the old or the new one. The library's selection leads there too.
 
 X searches on every tab that can search, and never removes anything.
 

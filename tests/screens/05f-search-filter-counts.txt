@@ -62,11 +62,11 @@ sleep 800
 picture unread-only
 press left
 press down
-wait screen history: 5
+wait screen history: 4
 press right
 type dex
 press X
-wait screen history: 2
+wait screen history: 1
 sleep 800
 picture history-found
 # One chapter less: the one read before it is there instead.
@@ -75,7 +75,7 @@ wait menu: More
 sleep 500
 picture history-menu
 choose Remove this chapter from the history
-wait screen history: 2
+wait screen history: 1
 sleep 800
 picture one-chapter-less
 # All of the manga, behind a question.
@@ -91,7 +91,7 @@ wait screen history: 0
 sleep 500
 picture nothing-found
 press A
-wait screen history: 4
+wait screen history: 3
 sleep 500
 press left
 press down

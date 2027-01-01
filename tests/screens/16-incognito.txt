@@ -4,7 +4,7 @@
 # not in the log: mangadex
 wait screen library: 1
 repeat 2 press down
-wait screen history: 2
+wait screen history: 1
 repeat 3 press down
 wait screen settings
 press right
@@ -56,5 +56,5 @@ sleep 500
 picture not-last-used
 press left
 press up
-wait screen history: 2
+wait screen history: 1
 quit

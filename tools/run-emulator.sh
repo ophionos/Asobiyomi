@@ -118,9 +118,12 @@ run_once() {
     [ "$MODE" != screens ] || moment='^never'
     [[ "$MODE" != network && "$MODE" != live ]] || moment='^(FAILED|OK)'
     local moments=$(said "$moment")
+    # As if it stood in its dock, unless the script holds it in the hand: only there the reader can be turned.
+    local hand=()
+    if [ "$MODE" = screens ] && grep -q '^# in the hand' "$CARD/script"; then hand=(--disable-docked-mode); fi
     # Without a wrapper around it, so that RUN is the emulator itself.
     "${AS_USER[@]}" "$EMULATOR" --no-gui --memory-manager-mode SoftwarePageTable --enable-keyboard \
-        --enable-internet-connection \
+        --enable-internet-connection "${hand[@]}" \
         "$NRO" > "$WORK/emulator.log" 2>&1 &
     RUN=$!
     local end=$((SECONDS + LIMIT))

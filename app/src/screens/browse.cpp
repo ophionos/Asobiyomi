@@ -53,7 +53,7 @@ static bool isShown(const Json& source)
     return source.value("local", false) || settings::showsLanguage(source["language"]);
 }
 
-static bool isPinned(const Json& source)
+bool isPinned(const Json& source)
 {
     return isIn(settings::get("pinned_sources", Json::array()), source);
 }
@@ -216,15 +216,23 @@ void BrowseTab::searchAll()
     });
 }
 
-void searchEverywhere(core::Requests& requests, const std::string& text, const moving::Plans& plan)
+void askForSources(core::Requests& requests, std::function<void(Json)> then)
 {
-    requests.send({ { "request", "sources" } }, [text, plan](const Json& event) {
+    requests.send({ { "request", "sources" } }, [then](const Json& event) {
         if (failed(event))
             return complain(event);
         Json shown = Json::array();
         for (const Json& source : words::sources(event))
             if (isShown(source) && !words::isEmpty(source) && !isLeftOut(source))
                 shown.push_back(source);
+        std::stable_partition(shown.begin(), shown.end(), isPinned);
+        then(shown);
+    });
+}
+
+void searchEverywhere(core::Requests& requests, const std::string& text, const moving::Plans& plan)
+{
+    askForSources(requests, [text, plan](const Json& shown) {
         shown.empty() ? popups::message("browse/empty"_i18n) : Screen::open(new SearchAllScreen(text, shown, plan));
     });
 }

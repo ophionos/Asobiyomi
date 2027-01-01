@@ -14,6 +14,7 @@
 #include "downloads.hpp"
 #include "main_screen.hpp"
 #include "manga.hpp"
+#include "matches.hpp"
 #include "stores.hpp"
 
 using namespace brls::literals;
@@ -425,6 +426,7 @@ void LibraryTab::chosenMenu()
             { "manga/mark_unread"_i18n, mark(false) },
             { "downloads/menu"_i18n, [this] { downloadChosen(); } },
             { "categories/choose"_i18n, [this] { sortChosen(); } },
+            { "moving/title"_i18n, [this] { moveChosen(); } },
             { "manga/drop"_i18n, [this] { removeChosen(); } } });
 }
 
@@ -450,6 +452,16 @@ void LibraryTab::sortChosen()
             change({ { "request", "categorize" }, { "add", add }, { "remove", remove } });
         },
         [] { Screen::open(new CategoriesScreen()); });
+}
+
+void LibraryTab::moveChosen()
+{
+    std::vector<Leaving> manga;
+    for (size_t i = 0; i < ids.size(); i++)
+        if (chosen.count(ids[i]))
+            manga.push_back({ ids[i], items[i].title });
+    choose(false);
+    findMatches(changes, std::move(manga));
 }
 
 void LibraryTab::removeChosen()

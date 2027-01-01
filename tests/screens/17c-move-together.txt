@@ -1,0 +1,109 @@
+# after 03-sources: the library's manga of one source move together. What is found for each is shown first.
+# library 3 Title
+wait screen library: 4
+repeat 3 press down
+wait screen browse
+press right
+sleep 500
+press -
+wait menu: More
+sleep 500
+choose Move manga to another source
+wait screen move: 1 sources
+sleep 500
+press A
+wait screen move: 4 manga
+sleep 1000
+# Two of them: the second, and the one below.
+press down
+press Y
+wait choosing manga
+sleep 500
+press down
+press A
+sleep 500
+picture picked
+press Y
+wait choices: Where to look
+sleep 500
+picture where
+press X
+wait screen matches: 2 of 2
+sleep 1500
+picture matches
+# Without a tick it stays.
+press A
+sleep 400
+press -
+wait menu: More
+sleep 400
+picture menu
+choose Select all
+sleep 400
+press X
+wait question: Move 2 manga
+sleep 600
+picture question
+# Above the other two.
+press up
+press A
+wait moved 2 manga, 0 stayed
+sleep 800
+picture all-moved
+press B
+wait screen move: 2 manga
+sleep 800
+picture left
+# All that are left. One has no match, and is looked for by hand. The other stays in the library too.
+press X
+wait choices: Where to look
+sleep 500
+press X
+wait screen matches: 1 of 2
+sleep 1000
+picture no-match
+press A
+wait screen search
+sleep 2500
+press B
+sleep 500
+press X
+wait question: Move 1 manga
+sleep 600
+press right
+press A
+wait moved 1 manga, 0 stayed
+sleep 800
+picture one-left
+press B
+wait screen move: 2 manga
+sleep 800
+# The same from the library.
+press B
+wait screen move: 
+sleep 500
+press B
+sleep 800
+press left
+repeat 3 press up
+wait screen library: 5
+sleep 500
+press right
+press -
+wait menu: More
+sleep 400
+choose Select several
+wait choosing manga
+sleep 500
+press Y
+wait menu: 1 manga
+sleep 400
+repeat 4 press down
+picture from-library
+press A
+wait choices: Where to look
+sleep 500
+press X
+wait screen matches: 
+sleep 500
+quit

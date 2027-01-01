@@ -5,6 +5,7 @@
 //! | `compare` with `from`, `to`: asks the new source for its chapters if they aren't known | `compared` with `from` and `to`, each with `title`, `source_name`, `language`, `chapters`, `last` (the highest number, or null) and `downloads`; `read`: how many chapters of the new one will be marked as read, `lost`: how many that were read aren't there |
 //! | `library_sources` | `library_sources` with `sources`: where the library has its manga from, a list of `id`, `name`, `language`, `installed` and `count`, those that aren't installed first |
 //! | `move` with `from`, `to`, and perhaps `both`: the old one stays in the library, `downloads`: what is on the card and in the queue of the old one is deleted | `done` |
+//! | `move_all` with `moves`: a list of `[from, to]`, and the rest as for `move`. One that fails doesn't stop the others | `done` with `failed`: a list of `manga`, `title`, `error` |
 //!
 //! `library` (reading.rs) takes a `source`. `compare` and `move` end in `empty` when the new source has no chapters.
 
@@ -14,7 +15,7 @@ use crate::reading::{ask_for_update, is_old};
 use crate::{log, titles, Fail, Reply};
 use asobi_db::{carried, now_ms};
 use serde_json::{json, Value};
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 impl App {
     /// Gives the request back when it isn't one of these.
@@ -31,6 +32,11 @@ impl App {
             "move" => {
                 let moved = self.move_manga(from, to, r["both"] == true, r["downloads"] == true);
                 reply.end("done", moved.map(|()| json!({})));
+            }
+            "move_all" => {
+                let pair = |m: &Value| Some((m[0].as_i64()?, m[1].as_i64()?));
+                let moves = r["moves"].as_array().into_iter().flatten().filter_map(pair).collect();
+                self.move_next(reply, moves, r["both"] == true, r["downloads"] == true, Vec::new());
             }
             _ => return Some(reply),
         }
@@ -91,7 +97,7 @@ impl App {
         });
     }
 
-    fn compared(&mut self, from: i64, to: i64) -> Result<Value, Fail> {
+    pub(crate) fn compared(&mut self, from: i64, to: i64) -> Result<Value, Fail> {
         let (old, new) = self.library(|l| Ok((l.chapters(from)?, l.chapters(to)?)))?;
         if new.is_empty() {
             return Err(Fail::new("empty"));
@@ -110,6 +116,22 @@ impl App {
                 "chapters": chapters.len(), "last": last, "downloads": self.library(|l| l.download_states(id))?.len() });
         }
         Ok(facts)
+    }
+
+    /// One after the other, so that the core answers others in between.
+    fn move_next(&mut self, reply: Reply, mut moves: VecDeque<(i64, i64)>, both: bool, downloads: bool, mut failed: Vec<Value>) {
+        if reply.cancelled() {
+            return;
+        }
+        let Some((from, to)) = moves.pop_front() else {
+            return reply.send("done", json!({ "failed": failed }));
+        };
+        let moved = if from == to { Err(Fail::new("bad_request")) } else { self.move_manga(from, to, both, downloads) };
+        if let Err(fail) = moved {
+            let title = self.stored_manga(from).map(|m| m.info.title).unwrap_or_default();
+            failed.push(json!({ "manga": from, "title": title, "error": fail.code }));
+        }
+        self.back.run(move |app| app.move_next(reply, moves, both, downloads, failed));
     }
 
     fn move_manga(&mut self, from: i64, to: i64, both: bool, downloads: bool) -> Result<(), Fail> {
