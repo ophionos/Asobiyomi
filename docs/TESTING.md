@@ -4,8 +4,8 @@
 |---|---|---|
 | PC tests | Wrong results, memory growth | every pull request that touches them |
 | Desktop app | A screen that doesn't open, wrong labels | every pull request that touches it |
-| Emulator | Start-up, crashes, files, closing | for every work item that touches the app |
-| A real Switch | Real speed, memory, network, sleep | before each release (#3, D15) |
+| Emulator | Start-up, crashes, files, closing | after each build of `main`, and when a branch asks for it |
+| A real Switch | Real speed, memory, network, sleep | before each release (#13) |
 
 An emulator's speed and memory say nothing about the console's.
 
@@ -33,7 +33,7 @@ To use it: `cd build/desktop && ./asobiyomi`. Arrows, Enter and Escape work, and
 
 `tools/test-screens.sh` runs the scripts in `tests/screens` on the desktop app: an invented store, invented sites, every screen, with
 pictures in `build/screens` (`DARK=1` for the dark look). Scripts run side by side, and what each one left is in `build/screens/data`. The whole
-walk takes about 4 minutes. `SHARE=1/2` and `SHARE=2/2` in front run one half each, as two of GitHub's machines do, and `SHARE=few` the
+walk takes about 10 minutes on a machine like GitHub's, and half of that in two halves. `SHARE=1/2` and `SHARE=2/2` in front run one half each, as two of GitHub's machines do, and `SHARE=few` the
 important ones, as for a draft. Most scripts start from a library that `make-read-library` prepares: when 01 or 02 leave something else,
 the walk fails and says what to change there. Put something long in a script of its own, so that no other script waits for it.
 `EMULATOR_RUN=screens tools/run-emulator.sh` runs the same ones in the
@@ -56,9 +56,16 @@ emulator, and `EMULATOR_SCRIPTS` chooses some. `app/src/script.hpp` lists the st
 | `# backup-look 300` | The app looks after 300 ms, and again and again, whether an automatic backup is due, not after a minute. With a large number: not while the script runs |
 | `# update-look 300` | The same for an automatic check for new chapters |
 | `# two groups` | Two groups made the chapters, each every other one |
+| `# awkward` | Content like that of real sites |
+| `# big` | Very long lists (`12-big`) |
+| `# behind 2` | Every manga that was opened is in the library, without its two newest chapters |
+| `# weekly` | They are in the library too, and a chapter comes each week |
+| `# nothing kept` | The pages that other scripts left are gone |
+| `# newer` | The store has newer extensions |
+| `# login` | One site asks for a login |
 | `# a picture` | `Mine.jpg` is in the folder for saved pictures |
 | `# mihon backup` | The invented backup that Mihon made is on the card, and no other |
-| `# library 1000` | So many invented manga in the library |
+| `# library 1000` | So many invented manga in the library. `# library 3 Title`: they are called "Title 0" and so on, as at the invented sites |
 | `# from 0.1` | A library as version 0.1 left it |
 | `# only on a PC` | The emulator skips it: it passes no mouse on and has no browser |
 | `# only in the emulator` | A PC skips it |
@@ -103,9 +110,18 @@ SD card layout:
 /switch/asobiyomi.nro
 /switch/asobiyomi/extensions/*.apk    you add these
 /switch/asobiyomi/out/                the images the diagnostics fetched
-/switch/asobiyomi/log.txt             every run, added at the end
+/switch/asobiyomi/log.txt             every run, added at the end. When it is too long, it becomes log-before.txt
 /switch/asobiyomi/library.db          the library, with library.db-wal while the app runs
-/switch/asobiyomi/cookies.json        what sites asked us to remember
+/switch/asobiyomi/cookies.json        what sites asked us to remember: also logins
+/switch/asobiyomi/accounts.json       logins at tracking services. Never send this file to anyone
+/switch/asobiyomi/settings.json       the settings, and when the app last made a backup or checked for new chapters
+/switch/asobiyomi/stores.json         the extension stores
+/switch/asobiyomi/downloads/          downloaded chapters
+/switch/asobiyomi/local/              the reader's own files
+/switch/asobiyomi/pictures/           saved pages
+/switch/asobiyomi/own-covers/         covers that the reader chose
+/switch/asobiyomi/backups/            backups, and those to restore
+/switch/asobiyomi/cache/              covers, pages and lists. May be deleted
 /switch/asobiyomi/network.json        optional: {"proxy": "http://address:port", "certificates": "file.pem"}
 /switch/asobiyomi/test-sites          optional folder: invented answers instead of the network. With an invented
                                       store in it (`make-test-store`), add https://store.example/repo.json.
@@ -167,7 +183,7 @@ contacted. `EMULATOR_RUN` chooses something else:
 | `kills` | Kills the app at a random moment while it changes a database, 200 times, and checks the database each time | 25 min |
 | `gives-up` | Makes the app give up in two ways, one of them without memory, and expects a crash report of both | 1 min |
 | `network` | The four extensions over real HTTPS, against `tools/test-proxy.py` on the same machine. One accepts only TLS 1.3, one has a wrong certificate | 1 min |
-| `screens` | Walks through every screen (`tests/screens`) and takes pictures. Times of frames are only checked on a PC | 20 min |
+| `screens` | Walks through every screen (`tests/screens`) and takes pictures. Times of frames are only checked on a PC | 55 min |
 | `update` | The app replaces itself by an invented release, once to the end, and is killed while it fetches, before it closes and at each step of the swap. Each time it must start again | 6 min |
 | `live` | The four extensions on their real sites. By hand only: they are other people's servers | 1 min |
 

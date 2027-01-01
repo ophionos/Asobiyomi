@@ -2,7 +2,17 @@
 
 For version 0.2. Asobiyomi reads manga from the sources you add. It brings none along.
 
-## Install and start
+- **Start:** [Install and start](#install-and-start) · [First steps](#first-steps) · [Extensions](#extensions) · [Buttons](#buttons) · [The same everywhere](#the-same-everywhere)
+- **Find and look:** [Finding manga](#finding-manga) · [How manga are shown](#how-manga-are-shown) · [How the app looks](#how-the-app-looks)
+- **Read:** [The reader](#the-reader) · [Chapters of a manga](#chapters-of-a-manga) · [Hiding a group](#hiding-a-group) · [Pictures, covers and notes](#pictures-covers-and-notes) · [Reading without a trace](#reading-without-a-trace)
+- **Your library:** [Finding something in the library](#finding-something-in-the-library) · [Several manga at once](#several-manga-at-once) · [Categories](#categories) · [To another source](#to-another-source) · [Tracking](#tracking)
+- **New chapters, downloads and your own files:** [New chapters](#new-chapters) · [Downloads and reading without a connection](#downloads-and-reading-without-a-connection) · [Your own files](#your-own-files)
+- **The app and your data:** [Your data](#your-data) · [A new version of the app](#a-new-version-of-the-app)
+- **Problems:** [When something goes wrong](#when-something-goes-wrong) · [Pages on the web](#pages-on-the-web) · [When a site can't be reached](#when-a-site-cant-be-reached)
+
+## Start
+
+### Install and start
 
 1. You need a Switch that runs homebrew with Atmosphère.
 2. Copy `asobiyomi.nro` to the folder `switch` on the SD card.
@@ -10,22 +20,59 @@ For version 0.2. Asobiyomi reads manga from the sources you add. It brings none 
 
 From the Album it starts too, but gets little memory and may close by itself. The app tells you when that is so.
 
-## First steps
+### First steps
 
-1. **Extensions > − > Stores > Add**: type the address of an extension store. Use only one that you trust: its extensions run in the
+1. **Extensions > − > Stores**, then **X**: type the address of an extension store. Use only one that you trust: its extensions run in the
    app, and they see what you type into their settings.
 2. **Extensions**: press A on an extension to install it. The app installs it only if the store's key signed it.
 3. **Browse**: open a source, then a manga. **X** puts it in your library. In a source's list, **− > Add to library** does it at once.
 
 Nothing in the list? Under **−** choose the languages you read.
 
-## Buttons
+### Extensions
+
+- **Updates:** the number beside **Extensions** says how many have one. **A** on such an extension updates it, **− > Update all** does all of them.
+- **Remove:** **Y**. Its manga stay in your library, but can't be read until you install it again.
+- **Settings and cookies:** **A** on an installed extension shows its sources, their settings, and "Delete cookies".
+- **18+:** they are shown from the start. **Settings > Sources > Show 18+ extensions** hides them.
+- **From a file:** an extension that you copied to `switch/asobiyomi/extensions` stands under "Untrusted" and stays closed until you press **A** and trust it. It can read what you type
+  into it and reach any site, so do that only with files from people you trust.
+
+### Buttons
 
 The bar at the bottom shows what each button does. B goes back, + closes the app after a question, − opens more. By touch, tap the same things. In a long
 list, ZL and ZR go a screenful up or down. In a manga, L or R puts the oldest or the newest chapter on top; the line above the chapters says
 which. The app remembers it for each manga.
 
-While reading:
+### The same everywhere
+
+- **−** opens more of what a screen can do. **Downloads** is always at the top of it.
+- In a list where several things can be chosen, **A** changes one, **X** applies all of it, and **B** leaves everything as it was.
+- While you select manga or chapters, **X** takes all, **−** turns the selection around, **Y** says what to do with them, and **B** ends it.
+- **Settings** is a list of sections. Press **A** on one to open its page.
+
+## Find and look
+
+### Finding manga
+
+**Browse > −** hides a source that you don't need, and "Shown sources" there brings it back. In a search in all sources, **−** limits it to
+the pinned ones, or hides those without results. On a manga's page, choose the author or the genres to search the source for them.
+**Settings > Sources** can leave out what is in your library already.
+
+### How manga are shown
+
+**− > View** in the library, or in a source: a compact grid with the title on the cover, a comfortable grid with the title below it, or a
+list. The library can also show covers only, without titles. The library has its own choice, and all sources share another. Both stay after a restart.
+
+**− > View > Number of columns** in the library makes the covers larger or smaller: 3 to 8 side by side, or as many as fit.
+
+### How the app looks
+
+**Settings > Appearance > Theme**: light, dark, black, or the same as the console. Black is for reading at night. Below it you choose how dates are written.
+
+## Read
+
+### The reader
 
 | Button | Pages | Long strip |
 |---|---|---|
@@ -50,30 +97,45 @@ strips have a choice each, and at the end of the list the sides can be swapped.
 **Long strip with gaps** is for a manga that you like to scroll through although it isn't a webtoon: a narrow stripe divides its pages. A strip
 has its own setting for empty borders. In a webtoon only the left and the right are cut off, because empty space above and below is often meant.
 
-## The same everywhere
+**Settings > Reader > Use these settings for all manga** takes back what you chose for single ones. A chapter that is there more than once, from several groups or in several languages, comes
+once while you read on. Where the source left chapters out, the reader says so between two chapters, and the manga's page in its list. **Settings > Library** can hide the notes in the lists.
 
-- **−** opens more of what a screen can do. **Downloads** is always at the top of it.
-- In a list where several things can be chosen, **A** changes one, **X** applies all of it, and **B** leaves everything as it was.
-- While you select manga or chapters, **X** takes all, **−** turns the selection around, **Y** says what to do with them, and **B** ends it.
-- **Settings** is a list of sections. Press **A** on one to open its page.
+### Chapters of a manga
 
-## How manga are shown
+**Y** on a chapter marks it as read or unread, or **all previous as read**, sets a bookmark, downloads it, or lets you select several. **− > Sort and filter chapters** sorts by the source's
+order, by number or by date, and can use this for all manga.
 
-**− > View** in the library, or in a source: a compact grid with the title on the cover, a comfortable grid with the title below it, or a
-list. The library can also show covers only, without titles. The library has its own choice, and all sources share another. Both stay after a restart.
+### Hiding a group
 
-**− > View > Number of columns** in the library makes the covers larger or smaller: 3 to 8 side by side, or as many as fit.
+Several groups may translate the same manga. **− > Sort and filter chapters > Hide groups** on a manga's page lists them: switch on those you don't want with **A**, then press **X**. Their chapters leave
+the list, the counts, the list of new chapters and the automatic downloads, and the reader passes over them. The line above the chapters says how many are hidden. It
+counts for this manga only, goes along to another source, and comes from and goes into Mihon backups. Nothing is deleted, and you can show a group again at any time.
 
-## How the app looks
+### Pictures, covers and notes
 
-**Settings > Appearance > Theme**: light, dark, black, or the same as the console. Black is for reading at night. Below it you choose how dates are written.
+While reading, **−** begins with the page you see: **Save page** puts it on the SD card as the site sent it, in `switch/asobiyomi/pictures`, in a folder for the
+manga. **Use as cover** makes it the manga's cover, everywhere in the app.
 
-## Finding manga
+**A** on the cover, on a manga's page, shows it in full. **X** saves it, and **Y** chooses another picture: one you saved of this manga, or any that you copied into
+`switch/asobiyomi/pictures` yourself. The source's cover is at the top of that list. Your own covers stay when saved covers are deleted, but they aren't in backups.
 
-**Browse > −** hides a source that you don't need, and "Shown sources" there brings it back. In a search in all sources, **−** limits it to
-the pinned ones, or hides those without results. On a manga's page, choose the author or the genres to search the source for them.
+**− > Notes** on a manga's page is for whatever you want to remember about it. The library's search finds it, or only there with `notes:word`.
+Notes are in backups, and Mihon shows them too. When you move a manga to another source, its notes and your cover go along.
 
-## Finding something in the library
+### Reading without a trace
+
+**Settings > Privacy and storage > Incognito mode**: while it is on, the app saves no history, no page and no read marks, and a line at the top of the first screen says so.
+It turns off when you close the app.
+
+For one extension only: **Extensions**, press **A** on it, then **Turn on incognito mode**. This one stays on until you turn it off in the same place, also after a restart and if you remove the
+extension. The list of extensions, a manga's page and the reader say "Incognito" then. What was saved before stays. The file `settings.json` on the SD card names the extension, but
+not what you read.
+
+In both, covers and pages are still saved on the SD card: "Saved covers and pages" on the same page deletes them.
+
+## Your library
+
+### Finding something in the library
 
 - **Y** sorts: by title, by what was added or read last, by when the app last checked for new chapters, by unread chapters or all of them, by the latest chapter, by when the app last found a
   new one, or at random. Choosing "Random" again gives another order.
@@ -93,29 +155,12 @@ the pinned ones, or hides those without results. On a manga's page, choose the a
 | `genre:action` | Looks only in the genres. Also `title:`, `author:`, `artist:`, `desc:` (description), `src:` (source) and `lang:` (language, such as `en`) |
 | `-genre:"slice of life"` | Leaves out a genre of several words |
 
-## Reading without a trace
-
-**Settings > Privacy and storage > Incognito mode**: while it is on, the app saves no history, no page and no read marks, and a line at the top of the first screen says so.
-It turns off when you close the app.
-
-For one extension only: **Extensions**, press **A** on it, then **Turn on incognito mode**. This one stays on until you turn it off in the same place, also after a restart and if you remove the
-extension. The list of extensions, a manga's page and the reader say "Incognito" then. What was saved before stays. The file `settings.json` on the SD card names the extension, but
-not what you read.
-
-In both, covers and pages are still saved on the SD card: "Saved covers and pages" on the same page deletes them.
-
-## Hiding a group
-
-Several groups may translate the same manga. **− > Sort and filter chapters > Hide groups** on a manga's page lists them: switch on those you don't want with **A**, then press **X**. Their chapters leave
-the list, the counts, the list of new chapters and the automatic downloads, and the reader passes over them. The line above the chapters says how many are hidden. It
-counts for this manga only, goes along to another source, and comes from and goes into Mihon backups. Nothing is deleted, and you can show a group again at any time.
-
-## Several manga at once
+### Several manga at once
 
 **− > Select several** in the library. **A** picks a manga, **X** all of them, and **−** turns the selection around. **Y** then marks them as read or
 unread, downloads their next chapters, puts them into categories, or removes them from the library, with or without their downloads. **B** ends it.
 
-## Categories
+### Categories
 
 **Library > − > Categories** adds, renames, orders and deletes them. **L** and **R** then go from one to the next above your library, or tap
 one. To sort manga into them, select several, then **Y > Set categories**. A manga can be in more than one; those in none are under "Default".
@@ -123,7 +168,7 @@ Adding a manga asks for its categories: **A** chooses, **X** adds it, **B** does
 **Settings > Library** has one category for all new manga instead, and which categories a check for new chapters includes or leaves out: leaving
 out wins. **Settings > Downloads** has the same choice for downloading new chapters. **− > Check for new chapters > Check this category** asks only for what is in the open one, whatever that setting says. Deleting a category keeps its manga in your library.
 
-## To another source
+### To another source
 
 When a source is gone or falls behind: **− > Move to another source** on a manga's page in your library. The app searches your sources for the
 title, and **X** searches for another one. Choose a result: the app compares the chapters and asks. What you have read, bookmarks, the page, the history
@@ -137,18 +182,7 @@ then one manga, or many at once: **X** for all of them, or **Y** to select some 
    title, there is no tick: look at it, then press **A** to add it. **Y** searches by hand.
 3. **X** moves them, after one question for all.
 
-## Pictures, covers and notes
-
-While reading, **−** begins with the page you see: **Save page** puts it on the SD card as the site sent it, in `switch/asobiyomi/pictures`, in a folder for the
-manga. **Use as cover** makes it the manga's cover, everywhere in the app.
-
-**A** on the cover, on a manga's page, shows it in full. **X** saves it, and **Y** chooses another picture: one you saved of this manga, or any that you copied into
-`switch/asobiyomi/pictures` yourself. The source's cover is at the top of that list. Your own covers stay when saved covers are deleted, but they aren't in backups.
-
-**− > Notes** on a manga's page is for whatever you want to remember about it. The library's search finds it, or only there with `notes:word`.
-Notes are in backups, and Mihon shows them too. When you move a manga to another source, its notes and your cover go along.
-
-## Tracking
+### Tracking
 
 If you keep a list at AniList, MyAnimeList or MangaUpdates, the app can mark in it what you read. For the first two, **Settings > Tracking** shows an address: open it on your phone, in the
 same Wi-Fi, and follow the two steps there. You enter your password only on the service's own site. The way from your phone to the console is not
@@ -163,7 +197,9 @@ takes chapters away by reading an older one. Choose the manga there again to cha
 At AniList and MyAnimeList you can also set the days on which you started and finished. AniList can keep an entry private: then only you see it in your list.
 Without a connection it is sent later. In incognito mode nothing is sent.
 
-## New chapters
+## New chapters, downloads and your own files
+
+### New chapters
 
 **Updates > X** asks the sources of all manga in your library. What they found is in the same list, newest first. **Settings > Library > Check for new
 chapters automatically** does this at each start of the app, or when the last check is a few hours or days old. The second way also works if you only
@@ -172,7 +208,7 @@ put the console to sleep: the check comes a minute or so after you wake it. Noth
 **Settings > Library > Manga to skip when checking** makes a check shorter. Completed manga are skipped unless you choose otherwise. You can also skip
 those with unread chapters, those you haven't started, and those whose next chapter isn't expected yet. That last one is a guess from earlier
 chapters, so a chapter that comes early is found a few days late. Refresh on a manga's page always asks. If some could not be asked, **−** says which, and why.
-There is a filter under **−** too, for chapters that are unread, started, downloaded or bookmarked.
+There is a filter under **−** too, for chapters that are unread, started, downloaded or bookmarked, and **Expected chapters**: a list by day of when the next ones will probably come.
 
 The number beside **Updates** says how many chapters were found since you last looked at the list, and the one beside **Extensions** how many
 of them have an update. In the history, **X** searches and **−** removes one chapter, or all of a manga.
@@ -180,7 +216,7 @@ of them have an update. In the history, **X** searches and **−** removes one c
 **History > − > Statistics** says how much you have read: manga and chapters, the time, and the mean score if you use a tracking service. The time
 belongs to the history, so what you remove there no longer counts. One page counts for five minutes at most, in case you put the console to sleep.
 
-## Downloads and reading without a connection
+### Downloads and reading without a connection
 
 - In a manga, press **−** and choose "Download chapters…", or press **Y** on a chapter. With Y you can also choose several.
 - A small arrow marks a chapter that is on the SD card, a clock one that waits.
@@ -201,7 +237,7 @@ Without a connection the library, the history and downloaded chapters work as al
 **Settings > Downloads > Show only what is downloaded** does it for the whole app: the library, the chapters of each manga, and the next chapter while you read. A line at the top
 says so while it is on, and it stays on after a restart. Sources, the history and the list of new chapters still show everything.
 
-## Your own files
+### Your own files
 
 Manga that you have as files can be read too, without an extension or a connection:
 
@@ -219,32 +255,14 @@ look for a `ComicInfo.xml`: put one into the manga's folder.
 
 The app never changes these files. But they are in the app's folder: **if you delete `switch/asobiyomi`, they are gone too.**
 
-## Pages on the web
+## The app and your data
 
-Some sources need a browser: for a login, for a check, or for a chapter that is a video. This is a trial: turn on **Settings > Developer > Open web
-pages in the console's browser**. Then such an error has the button "Open the web page", and so have the menus (−) of sources, manga and chapters.
-
-- **On your phone:** point its camera at the code. What you do there stays on the phone: a login there doesn't count for Asobiyomi.
-- **Here:** press A. The console's browser needs the memory of a game: hold R while starting one, and open Asobiyomi from there. Opened from
-  a source or from a message about a login, the page goes through Asobiyomi: log in, then press "Done" on the page, and the source knows you.
-- Checks like Cloudflare's can't be passed for the app. You can only look at the page.
-
-## A new version of the app
-
-**Settings > About > Look for a new version** asks GitHub whether there is one, and shows what is new in it. **Update** fetches and checks it, and
-**Restart now** starts it. If you go back and read on instead, the update happens when you close the app. The app never looks by itself.
-Your library and settings stay as they are.
-
-If the new version doesn't start, open the one named `asobiyomi-before-update.nro` in the Homebrew Menu: it is the version you had. The
-menu calls both Asobiyomi and shows the version number beside the name. It disappears once the new one has run for 20 seconds. A
-version from before may not open a library that a newer one has already changed.
-
-You can also copy a new `asobiyomi.nro` over the old one yourself.
-
-## Your data
+### Your data
 
 Everything is in `switch/asobiyomi` on the SD card. The library is `library.db`: copy it while the app is closed to keep a backup.
 Deleting the folder removes everything, also your own files in `local` and the pictures you saved.
+
+**Don't pass the folder on as it is.** `accounts.json` and `cookies.json` in it are your logins, and `library.db` and `log.txt` show what you read.
 
 The app also backs up the library by itself while it is open, every 12 hours unless you choose otherwise in **Settings > Backups**. The last 4 are
 in `switch/asobiyomi/backups`, as `asobiyomi_auto_` and the date. They are in the format of Mihon. Older ones are deleted, but never a file that you put there.
@@ -259,7 +277,48 @@ in `switch/asobiyomi/backups`, as `asobiyomi_auto_` and the date. They are in th
 The other way: press **X** on that screen, copy the new file to the phone, and choose "Restore backup" in Mihon. A backup shows everything you
 read, and has the settings of your sources, also passwords that you entered there. Be careful with whom you share it.
 
-## When a site can't be reached
+### A new version of the app
+
+**Settings > About > Look for a new version** asks GitHub whether there is one, and shows what is new in it. **Update** fetches and checks it, and
+**Restart now** starts it. If you go back and read on instead, the update happens when you close the app. The app never looks by itself.
+Your library and settings stay as they are.
+
+If the new version doesn't start, open the one named `asobiyomi-before-update.nro` in the Homebrew Menu: it is the version you had. The
+menu calls both Asobiyomi and shows the version number beside the name. It disappears once the new one has run for 20 seconds. A
+version from before may not open a library that a newer one has already changed.
+
+You can also copy a new `asobiyomi.nro` over the old one yourself.
+
+## Problems
+
+### When something goes wrong
+
+| Message or problem | Try |
+|---|---|
+| The source needs your username and password | Open the source, press − (More), then "Source settings". Enter them there |
+| A site no longer lets you in, or a login went wrong | **Extensions**: open the extension's menu with A, then "Delete cookies". **Settings > Privacy and storage > Delete all cookies** does it for all sites |
+| The site wants you to log in with a browser | See [Pages on the web](#pages-on-the-web). Or use another source, or a manga there that needs no account |
+| The site wants you to open it in a browser | See [Pages on the web](#pages-on-the-web). If the site checks browsers strictly, only another source helps |
+| A new chapter or manga is missing | The app asks a site again only after a while: a day for a manga, up to an hour for a list. In a manga or a source press − (More), then "Refresh" |
+| "The DNS service doesn't answer" | Choose another one in Settings > Network, or turn it off |
+| Site errors | Wait, or look for an update of the extension under **Extensions** |
+| The app is slow | **Settings > Developer > Benchmarks and tests**, then **A**, measures it in a few minutes. The report has no names in it, so you can send it along |
+| Secure connections don't work | Set the console's date and time |
+| The app crashed | [Report it](https://github.com/ophionos/Asobiyomi/issues/new/choose), with `crash-last.txt` and `log.txt` from the app's folder. They name the extensions and manga you opened, and everyone can read a report: take out what you don't want to show |
+| An update was cut short, and Asobiyomi is missing in the Homebrew Menu | Open `asobiyomi-before-update.nro` there. It puts the new version in its place |
+| It crashes at every start | After two times it clears its stored pictures and offers to reset the settings. The library stays |
+
+### Pages on the web
+
+Some sources need a browser: for a login, for a check, or for a chapter that is a video. This is a trial: turn on **Settings > Developer > Open web
+pages in the console's browser**. Then such an error has the button "Open the web page", and so have the menus (−) of sources, manga and chapters.
+
+- **On your phone:** point its camera at the code. What you do there stays on the phone: a login there doesn't count for Asobiyomi.
+- **Here:** press A. The console's browser needs the memory of a game: hold R while starting one, and open Asobiyomi from there. Opened from
+  a source or from a message about a login, the page goes through Asobiyomi: log in, then press "Done" on the page, and the source knows you.
+- Checks like Cloudflare's can't be passed for the app. You can only look at the page.
+
+### When a site can't be reached
 
 **Settings > Network** has two settings that hardly anyone needs.
 
@@ -268,21 +327,3 @@ read, and has the settings of your sources, also passwords that you entered ther
   If your console has a DNS server of its own in the System Settings, the app goes around that one too.
 - **User agent** is how the app introduces itself to sites. If a site refuses the default, enter another one. **A > Use the default** brings ours back. Some
   extensions use one of their own.
-
-## When something goes wrong
-
-| Message or problem | Try |
-|---|---|
-| The source needs your username and password | Open the source, press − (More), then "Source settings". Enter them there |
-| A site no longer lets you in, or a login went wrong | **Extensions**: open the extension's menu with A, then "Delete cookies". **Settings > Privacy and storage > Delete all cookies** does it for all sites |
-| The site wants you to log in with a browser | See "Pages on the web" above. Or use another source, or a manga there that needs no account |
-| The site wants you to open it in a browser | See "Pages on the web" above. If the site checks browsers strictly, only another source helps |
-| A new chapter or manga is missing | The app asks a site again only after a while: a day for a manga, up to an hour for a list. In a manga or a source press − (More), then "Refresh" |
-| "The DNS service doesn't answer" | Choose another one in Settings > Network, or turn it off |
-| Site errors | Wait, or look for an update of the extension |
-| Secure connections don't work | Set the console's date and time |
-| The app crashed | [Report it](https://github.com/ophionos/Asobiyomi/issues/new/choose), with `crash-last.txt` and `log.txt` from the app's folder. They name the extensions and manga you opened, and everyone can read a report: take out what you don't want to show |
-| An update was cut short, and Asobiyomi is missing in the Homebrew Menu | Open `asobiyomi-before-update.nro` there. It puts the new version in its place |
-| It crashes at every start | After two times it clears its stored pictures and offers to reset the settings. The library stays |
-
-Not there: tracking with services other than these three.

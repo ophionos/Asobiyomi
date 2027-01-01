@@ -15,20 +15,22 @@ SQLite, one file: `sdmc:/switch/asobiyomi/library.db`. The columns follow Mihon'
 
 ## Tables
 
+A number in brackets, or "step", is the step of the database that added something (`crates/asobi-db/src/v2.sql` and so on). Without one it was there from the start.
+
 | Table | Columns |
 |---|---|
-| `manga` | `id`, `source_id`, `remote_url`, `remote_title`, `remote_author`, `remote_artist`, `remote_description`, `remote_genre`, `remote_status`, `remote_cover`, `remote_update_strategy`, `remote_memo`, `user_favorite_at`, `user_reader_flags`, `user_chapter_flags`, `state_initialized`, `state_chapters`, `state_unread`, `state_asked_at` (since 0.2), `state_hidden` (since 1.0: how many chapters are by hidden groups; `state_chapters` and `state_unread` count the others), `user_notes` and `user_cover` (since 1.0: a file in `own-covers`, or empty) |
-| `chapter` | `id`, `manga_id`, `remote_url`, `remote_name`, `remote_scanlators`, `remote_number`, `remote_date_upload`, `remote_order`, `remote_memo`, `user_read`, `user_bookmark`, `user_last_page_read`, `state_date_fetch`, `state_new_at` (since 0.2: when it was found as a new one, until the list of new chapters is emptied), `state_hidden` (since 1.0) |
-| `hidden_group` | since 1.0: `manga_id`, `name`: groups whose chapters the user doesn't want to see ([why so](../decisions/2027-01-01-hidden-groups.md)). Triggers keep `state_hidden` |
-| `download` | since 0.2: `chapter_id`, `state` (0 waits, 1 failed, 2 on the card), `place` (order), `file`, `bytes`, `pages`, `error` (JSON) |
-| `category` | since 0.3: `id`, `name`, `place` (the user's order), `flags` (Mihon's numbers for its own order, `sorting.rs`; 0: none) |
-| `manga_category` | since 0.3: `manga_id`, `category_id`. A manga in no category has no row; Mihon has a category 0 for those, we don't store one |
-| `manga_leftovers`, `chapter_leftovers`, `backup_leftovers` | since 0.3: what a backup had and we don't use, as it was in the file (docs/specs/backups.md) |
+| `manga` | `id`, `source_id`, `remote_url`, `remote_title`, `remote_author`, `remote_artist`, `remote_description`, `remote_genre`, `remote_status`, `remote_cover`, `remote_update_strategy`, `remote_memo`, `user_favorite_at`, `user_reader_flags`, `user_chapter_flags`, `state_initialized`, `state_chapters`, `state_unread`, `state_asked_at` (2), `state_hidden` (7: how many chapters are by hidden groups; `state_chapters` and `state_unread` count the others), `user_notes` and `user_cover` (8: a file in `own-covers`, or empty) |
+| `chapter` | `id`, `manga_id`, `remote_url`, `remote_name`, `remote_scanlators`, `remote_number`, `remote_date_upload`, `remote_order`, `remote_memo`, `user_read`, `user_bookmark`, `user_last_page_read`, `state_date_fetch`, `state_new_at` (3: when it was found as a new one, until the list of new chapters is emptied), `state_hidden` (7) |
+| `hidden_group` | step 7: `manga_id`, `name`: groups whose chapters the user doesn't want to see ([why so](../decisions/2027-01-01-hidden-groups.md)). Triggers keep `state_hidden` |
+| `download` | step 3: `chapter_id`, `state` (0 waits, 1 failed, 2 on the card), `place` (order), `file`, `bytes`, `pages`, `error` (JSON) |
+| `category` | step 4: `id`, `name`, `place` (the user's order), `flags` (Mihon's numbers for its own order, `sorting.rs`; 0: none) |
+| `manga_category` | step 4: `manga_id`, `category_id`. A manga in no category has no row; Mihon has a category 0 for those, we don't store one |
+| `manga_leftovers`, `chapter_leftovers`, `backup_leftovers` | step 5: what a backup had and we don't use, as it was in the file (docs/specs/backups.md) |
 | `history` | `id`, `manga_id`, `chapter_id` (unique), `read_at`, `read_duration` |
 | `source` | `id`, `name`, `language`: names for sources whose extension is gone |
 | `extension_store` | `index_url`, `name`, `badge_label`, `signing_key`, `contact_website`, `contact_discord`, `is_legacy`, `extension_list_url`, `icon_url` |
 | `extension` | ours: `package`, `name`, `version_code`, `version_name`, `lib_version`, `store_url`, `signing_key`, `file`, `sources` (JSON), `user_preferences` (JSON) |
-| `manga_track` | since 1.0: a manga in the user's list at a tracking service (docs/specs/tracking.md). `manga_id`, `service` (1 MyAnimeList, 2 AniList, 7 MangaUpdates, as in Mihon), `remote_id`, `remote_entry`, `remote_title`, `remote_url`, `remote_total`, `remote_private`, `user_status`, `user_read`, `user_score` (of 100), `user_started_at`, `user_finished_at`, `state_pending` |
+| `manga_track` | step 6: a manga in the user's list at a tracking service (docs/specs/tracking.md). `manga_id`, `service` (1 MyAnimeList, 2 AniList, 7 MangaUpdates, as in Mihon), `remote_id`, `remote_entry`, `remote_title`, `remote_url`, `remote_total`, `remote_private`, `user_status`, `user_read`, `user_score` (of 100), `user_started_at`, `user_finished_at`, `state_pending` |
 
 Mihon has more `remote_` columns (rating, banner,
 links and others). Add them when a screen shows them; until then a backup import keeps what we can't store in
