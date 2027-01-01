@@ -4,6 +4,7 @@
 #include <cstdlib>
 
 #include "../images.hpp"
+#include "../ui/day_picker.hpp"
 
 using namespace brls::literals;
 
@@ -221,6 +222,8 @@ void TrackingScreen::show()
                            total > 0 ? brls::getStr("tracking/read_of", read, total) : brls::getStr("tracking/read", read));
             if ((*track)["score"] > 0)
                 item.detail = joined(item.detail, brls::getStr("tracking/score", decimal((*track)["score"].get<int>() / 10.0)));
+            if (track->value("private", false))
+                item.detail = joined(item.detail, "tracking/private"_i18n);
             if ((*track)["waiting"].get<bool>())
                 item.subtitle = joined("tracking/not_sent"_i18n, item.subtitle);
             core::log("tracking: " + item.detail);
@@ -289,13 +292,31 @@ void TrackingScreen::choose(size_t index)
             answers.push_back({ "tracking/remove_there"_i18n, run(true) });
         popups::ask(brls::getStr("tracking/unlink_question", tracker["name"].get<std::string>()), answers);
     };
-    std::vector<popups::Choice> choices { { "tracking/status/title"_i18n, status }, { "tracking/set_read"_i18n, read },
-        { "tracking/set_score"_i18n, score } };
+    const int points = track["score"];
+    std::vector<popups::Row> choices { { "tracking/status/title"_i18n, brls::getStr("tracking/status/" + track["status"].get<std::string>()), status },
+        { "tracking/set_read"_i18n, decimal(track["read"]), read },
+        { "tracking/set_score"_i18n, points == 0 ? "tracking/no_score"_i18n : decimal(points / 10.0), score } };
+    // Only what the service has.
+    for (const char* which : { "started", "finished" })
+    {
+        if (!track.contains(which))
+            continue;
+        const std::string title = brls::getStr("tracking/set_" + std::string(which)), now = track[which].is_string() ? track[which].get<std::string>() : "";
+        choices.push_back({ title, now.empty() ? "dates/none"_i18n : day_picker::shown(now), [this, which, title, now, service, track] {
+                               day_picker::ask(title, now, track["undated"], [this, which, service](const std::string& day) {
+                                   set(service, which, day.empty() ? Json() : Json(day));
+                               });
+                           } });
+    }
+    if (track.contains("private"))
+        choices.push_back({ "tracking/private_menu"_i18n, track["private"].get<bool>() ? "hints/on"_i18n : "hints/off"_i18n, [this, service, track] {
+                               set(service, "private", !track["private"].get<bool>());
+                           } });
     if (in)
-        choices.push_back({ "tracking/link_other"_i18n, [this, tracker] { find(tracker); } });
+        choices.push_back({ "tracking/link_other"_i18n, "", [this, tracker] { find(tracker); } });
     else
-        choices.push_back({ brls::getStr("tracking/login/title", tracker["name"].get<std::string>()), [tracker] { Screen::open(new LoginScreen(tracker)); } });
-    choices.push_back({ "tracking/unlink"_i18n, unlink });
+        choices.push_back({ brls::getStr("tracking/login/title", tracker["name"].get<std::string>()), "", [tracker] { Screen::open(new LoginScreen(tracker)); } });
+    choices.push_back({ "tracking/unlink"_i18n, "", unlink });
     popups::menu(track["title"], choices);
 }
 

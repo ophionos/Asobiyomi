@@ -19,9 +19,10 @@
 
 using namespace brls::literals;
 
-static const std::vector<std::string> SORTS = { "title", "added", "read", "checked", "unread", "latest", "found", "chapters", "random" };
-// The core's names for what the library can be narrowed down to.
+static const std::vector<std::string> SORTS = { "title", "added", "read", "checked", "unread", "latest", "found", "chapters", "score", "random" };
+// The core's names for what the library can be narrowed down to. Where someone is logged in, `TRACKED` and the service come after them.
 static const std::vector<std::string> FILTERS = { "downloaded", "unread", "started", "bookmarked", "completed" };
+static const std::string TRACKED = "tracked_";
 // What the user wants to see of them, in two lists: the first is older than the second.
 static constexpr const char *ONLY = "library_only", *NOT = "library_not";
 // Marks on the covers. Each is a setting, off at first.
@@ -58,9 +59,10 @@ LibraryTab::LibraryTab()
     button("library/sort"_i18n, brls::BUTTON_Y, [this] { sort(); });
     button("library/more"_i18n, brls::BUTTON_BACK, [this] { menu(); });
     const Json only = settings::get(ONLY, Json::array()), without = settings::get(NOT, Json::array());
-    const auto has = [](const Json& list, const std::string& name) { return std::find(list.begin(), list.end(), name) != list.end(); };
-    for (const std::string& name : FILTERS)
-        filters.push_back(has(only, name) ? 1 : has(without, name) ? 2 : 0);
+    for (const auto& [names, state] : { std::pair { only, 1 }, std::pair { without, 2 } })
+        for (const Json& name : names)
+            if (name.is_string())
+                filters.emplace(name, state);
     refresh();
 }
 
@@ -73,18 +75,44 @@ void LibraryTab::refresh()
     list->setColumns(views::columns());
     sayAbove();
     Json request = { { "request", "library" }, { "sort", by }, { "down", down }, { "query", query }, { "local", words::source("") }, { "seed", settings::get("library_seed", 0) }, { "tab", settings::get("library_tab", 0) }, { "each", settings::get("category_sort", false) } };
-    for (size_t i = 0; i < FILTERS.size(); i++)
-        if (filters[i])
-            request[FILTERS[i]] = filters[i] == 1;
+    // The core passes over a service where nobody is logged in.
+    for (const auto& [name, state] : filters)
+        request[name] = state == 1;
     requests.send(request, [this](const Json& event) { show(event); });
+}
+
+// What can be filtered by now, with its words.
+std::vector<std::pair<std::string, LibraryTab::Filter>> LibraryTab::offered() const
+{
+    std::vector<std::pair<std::string, Filter>> all;
+    for (const std::string& name : FILTERS)
+        all.push_back({ name, { brls::getStr("library/only_" + name), brls::getStr("library/not_" + name) } });
+    for (const Json& one : trackers)
+    {
+        const std::string name = one["name"];
+        all.push_back({ TRACKED + one["service"].get<std::string>(), { brls::getStr("library/only_tracked", name), brls::getStr("library/not_tracked", name) } });
+    }
+    return all;
+}
+
+int LibraryTab::stateOf(const std::string& filter) const
+{
+    const auto found = filters.find(filter);
+    return found == filters.end() ? 0 : found->second;
+}
+
+bool LibraryTab::filtered() const
+{
+    const auto all = offered();
+    return std::any_of(all.begin(), all.end(), [this](const auto& one) { return stateOf(one.first) != 0; });
 }
 
 void LibraryTab::sayAbove()
 {
     std::string words;
-    for (size_t i = 0; i < FILTERS.size(); i++)
-        if (filters[i])
-            words += (words.empty() ? "" : ", ") + brls::getStr((filters[i] == 1 ? "library/only_" : "library/not_") + FILTERS[i]);
+    for (const auto& [name, label] : offered())
+        if (const int state = stateOf(name))
+            words += (words.empty() ? "" : ", ") + (state == 1 ? label.only : label.without);
     if (!words.empty())
         words = brls::getStr("library/shown_only", words);
     if (choosing)
@@ -101,7 +129,7 @@ static std::string nameOf(const Json& tab)
 void LibraryTab::sayTabs()
 {
     // Numbers always if the user wants them, else only when they say where something was found.
-    const bool numbers = settings::get("category_numbers", false) || !query.empty() || filters != std::vector<int>(filters.size());
+    const bool numbers = settings::get("category_numbers", false) || !query.empty() || filtered();
     std::vector<std::string> names;
     for (const Json& one : tabs)
     {
@@ -152,6 +180,7 @@ void LibraryTab::show(const Json& event)
     sortedDown = event["down"];
     tab   = 0;
     forSources = event["for_sources"];
+    trackers   = event["trackers"];
     for (size_t i = 0; i < tabs.size(); i++)
         if (tabs[i]["id"] == event["tab"])
             tab = i;
@@ -203,9 +232,9 @@ void LibraryTab::show(const Json& event)
 void LibraryTab::empty()
 {
     list->set({});
-    if (query.empty() && filters != std::vector<int>(filters.size()))
+    if (query.empty() && filtered())
         return place->status()->message(tabs.empty() ? "library/none_fit"_i18n : "categories/none_fit"_i18n, "", "library/show_all"_i18n, [this] {
-            filters.assign(filters.size(), 0);
+            filters.clear();
             settings::set(ONLY, Json::array());
             settings::set(NOT, Json::array());
             refresh();
@@ -263,6 +292,8 @@ void LibraryTab::sort()
     int selected = 0;
     for (const std::string& sort : SORTS)
     {
+        if (sort == "score" && trackers.empty() && sort != sortedBy)
+            continue;
         if (sort == sortedBy)
             selected = static_cast<int>(choices.size());
         choices.push_back({ brls::getStr("library/sort_" + sort), [use, sort] {
@@ -318,15 +349,24 @@ void LibraryTab::update()
 
 void LibraryTab::filter()
 {
-    std::vector<std::string> labels;
-    for (const std::string& name : FILTERS)
-        labels.push_back(brls::getStr("library/only_" + name));
-    popups::chooseStates("library/filter"_i18n, labels, filters, [this](std::vector<int> chosen) {
-        filters   = chosen;
+    std::vector<std::string> names, labels;
+    std::vector<int> states;
+    for (const auto& [name, label] : offered())
+    {
+        names.push_back(name);
+        labels.push_back(label.only);
+        states.push_back(stateOf(name));
+    }
+    popups::chooseStates("library/filter"_i18n, labels, states, [this, names](std::vector<int> chosen) {
+        // One for a service that isn't there now stays for later.
+        for (size_t i = 0; i < names.size(); i++)
+            if (chosen[i])
+                filters[names[i]] = chosen[i];
+            else
+                filters.erase(names[i]);
         Json only = Json::array(), without = Json::array();
-        for (size_t i = 0; i < filters.size(); i++)
-            if (filters[i])
-                (filters[i] == 1 ? only : without).push_back(FILTERS[i]);
+        for (const auto& [name, state] : filters)
+            (state == 1 ? only : without).push_back(name);
         settings::set(ONLY, only);
         settings::set(NOT, without);
         refresh();

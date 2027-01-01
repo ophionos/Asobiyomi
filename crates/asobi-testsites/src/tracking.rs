@@ -45,7 +45,7 @@ pub fn answer(method: &str, url: &str, token: &str, body: &[u8], list: &Path) ->
         json!({ "Page": { "media": (101..=105).map(|id| media(id, &known)).collect::<Vec<_>>() } })
     } else if query.contains("SaveMediaListEntry") {
         known[id.to_string()] = json!({ "id": id + 1000, "status": v["status"], "progress": v["progress"], "score": v["score"],
-            "startedAt": v["from"], "completedAt": v["to"] });
+            "startedAt": v["from"], "completedAt": v["to"], "private": v["private"] });
         put(list, &known);
         json!({ "SaveMediaListEntry": { "id": id + 1000 } })
     } else if query.contains("DeleteMediaListEntry") {
