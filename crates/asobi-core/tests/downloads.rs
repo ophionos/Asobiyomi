@@ -3,7 +3,7 @@
 mod app;
 use app::*;
 use serde_json::{json, Value};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 /// Asks until it is so.
@@ -314,4 +314,121 @@ fn what_an_update_finds_is_downloaded_if_wanted() {
     assert_eq!((&d["there"], &d["queue"]), (&json!([]), &json!([])));
     let app = app.restart();
     assert!(files(&app).is_empty(), "{:?}", files(&app));
+}
+
+/// The app starts with a new library, as after the old one was lost. What is on the card stays.
+fn without_library(app: App, change: impl FnOnce(&Path)) -> App {
+    app.restart_after(|dir| {
+        for f in std::fs::read_dir(dir).unwrap().map(|f| f.unwrap().path()) {
+            if f.file_name().unwrap().to_str().unwrap().starts_with("library.db") {
+                std::fs::remove_file(f).unwrap();
+            }
+        }
+        std::fs::write(dir.join("test-sites/asked"), "").unwrap();
+        change(dir);
+    })
+}
+
+/// The last event, after those that tell how far it is.
+fn finished(app: &App, request: Value) -> Value {
+    let id = app.core.request(&request.to_string());
+    loop {
+        let e = app.wait(id);
+        if e["event"] != "progress" {
+            assert_eq!(e["event"], "done", "{e}");
+            return e;
+        }
+    }
+}
+
+/// Downloads two chapters with the same name, and makes a backup. Gives the last page of both and the backup's name.
+fn two_of_one_name(name: &str) -> (App, [Vec<u8>; 2], Value) {
+    let (app, chapter) = opened(name, PILL);
+    let manga = manga_of(&app, &chapter);
+    app.ok("favorite", json!({ "manga": manga, "on": true }));
+    let app = app.restart_after(|dir| {
+        let db = asobi_db::connect(&dir.join("library.db").to_string_lossy(), asobi_db::vfs::NAME).unwrap();
+        db.execute("UPDATE chapter SET remote_name = 'The same', remote_scanlators = ''", []).unwrap();
+    });
+    app.ok("download", json!({ "manga": manga, "next": 2 }));
+    until(&app, "done", idle);
+    let next = app.ok("pages", json!({ "chapter": chapter }))["next"]["id"].clone();
+    let pages = [&chapter, &next].map(|c| {
+        app.ok("pages", json!({ "chapter": c }));
+        app.image(json!({ "kind": "page", "chapter": c, "index": 11 }))
+    });
+    let backup = finished(&app, json!({ "request": "make_backup" }))["file"].clone();
+    (app, pages, backup)
+}
+
+#[test]
+fn downloads_are_found_again_after_a_restore() {
+    let (app, pages, backup) = two_of_one_name("found-again");
+    let bytes = app.ok("downloads", json!({}))["bytes"].clone();
+    // Nothing but the files: no extension, no kept pages, no network. The folder has another name, as if the manga's title had changed.
+    let app = without_library(app, |dir| {
+        std::fs::write(dir.join("test-sites/offline"), "").unwrap();
+        std::fs::remove_dir_all(dir.join("cache")).unwrap();
+        let source = std::fs::read_dir(dir.join("downloads")).unwrap().map(|f| f.unwrap().path()).find(|f| !f.ends_with("parts")).unwrap();
+        let manga = std::fs::read_dir(&source).unwrap().next().unwrap().unwrap().path();
+        let old = source.join("An old title");
+        std::fs::rename(manga, &old).unwrap();
+        // What isn't a whole chapter of ours: cut off, unfinished, and from elsewhere.
+        let one = std::fs::read(std::fs::read_dir(&old).unwrap().next().unwrap().unwrap().path()).unwrap();
+        std::fs::write(old.join("damaged.cbz"), &one[..one.len() / 2]).unwrap();
+        std::fs::write(old.join("unfinished.new"), &one).unwrap();
+        std::fs::write(old.join("empty.cbz"), "").unwrap();
+        std::fs::create_dir_all(dir.join("downloads/parts/7")).unwrap();
+        std::fs::write(source.join("note.txt"), "mine").unwrap();
+    });
+    let d = until(&app, "looked through", |d| d["unknown"]["chapters"] == 2);
+    assert_eq!((&d["there"], &d["unknown"]["bytes"], &d["bytes"]), (&json!([]), &bytes, &bytes), "they take space all the same");
+    finished(&app, json!({ "request": "restore", "file": backup }));
+    let d = until(&app, "linked", |d| d["unknown"]["chapters"] == 0);
+    assert_eq!((&d["there"][0]["chapters"], &d["bytes"]), (&json!(2), &bytes));
+
+    let library = app.ok("library", json!({ "downloaded": true }));
+    let manga = app.ok("manga", json!({ "id": library["library"][0]["id"] }));
+    let first = manga["next"]["id"].clone();
+    let next = app.ok("pages", json!({ "chapter": first }))["next"]["id"].clone();
+    for (chapter, page) in [first, next].iter().zip(&pages) {
+        assert_eq!(app.ok("pages", json!({ "chapter": chapter }))["count"], 40);
+        assert!(app.image(json!({ "kind": "page", "chapter": chapter, "index": 11 })) == *page, "each has its own file");
+    }
+    assert_eq!(app.asked(), Vec::<String>::new());
+    assert_eq!(files(&app).len(), 6, "nothing was deleted: {:?}", files(&app));
+    // It is written down, and not found a second time.
+    let app = app.restart();
+    std::thread::sleep(Duration::from_millis(300));
+    let d = app.ok("downloads", json!({}));
+    assert_eq!((&d["there"][0]["chapters"], &d["unknown"]["chapters"], &d["bytes"]), (&json!(2), &json!(0), &bytes));
+}
+
+#[test]
+fn downloads_are_found_again_when_their_manga_is_opened() {
+    let (app, _, _) = two_of_one_name("found-later");
+    let app = without_library(app, |_| ());
+    let d = until(&app, "looked through", |d| d["unknown"]["chapters"] == 2);
+    app.ok("add_store", json!({ "url": ADDRESS }));
+    assert_eq!(app.install(PILL)["event"], "done");
+    let source = app.from_extensions()[0]["id"].clone();
+    let all = app.ok("browse", json!({ "source": source, "list": "popular" }))["manga"].clone();
+    assert_eq!(app.ok("downloads", json!({}))["unknown"]["chapters"], 2, "a title alone is not enough");
+
+    // They count: with no room left, nothing more is fetched.
+    let most = d["bytes"].as_u64().unwrap() >> 20;
+    app.ok("set", json!({ "values": { "downloads_megabytes": most } }));
+    let manga = app.ok("manga", json!({ "id": all[0]["id"], "refresh": true }));
+    let d = app.ok("downloads", json!({}));
+    assert_eq!((&d["there"][0]["chapters"], &d["unknown"]["chapters"]), (&json!(2), &json!(0)), "{d}");
+    assert_eq!(app.ok("pages", json!({ "chapter": manga["next"]["id"] }))["next"]["download"], "there");
+
+    // The same again, and now they are to go. What else is in the folder stays.
+    let app = without_library(app, |dir| std::fs::write(dir.join("downloads/mine.cbz"), "mine").unwrap());
+    until(&app, "looked through", |d| d["unknown"]["chapters"] == 2);
+    assert_eq!(app.ok("remove_downloads", json!({}))["count"], 0, "only if asked by name");
+    assert_eq!(app.ok("remove_downloads", json!({ "unknown": true }))["count"], 2);
+    assert_eq!(app.ok("downloads", json!({}))["bytes"], 0);
+    let app = app.restart();
+    assert_eq!(files(&app), [app.dir.join("downloads/mine.cbz")]);
 }

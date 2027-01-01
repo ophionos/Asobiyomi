@@ -61,6 +61,15 @@ fn download(r: &Row) -> Result<Download> {
     })
 }
 
+/// A file on the card that belongs to a chapter.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FoundDownload {
+    pub chapter: i64,
+    pub file: String,
+    pub bytes: i64,
+    pub pages: i64,
+}
+
 /// A manga with chapters on the card.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Downloaded {
@@ -174,6 +183,26 @@ impl Library {
                 params![chapter, file, bytes, pages],
             )
             .map(|n| n > 0)
+    }
+
+    /// These are there, also if they waited or failed. One that has a file already keeps it.
+    pub fn downloads_found(&mut self, found: &[FoundDownload]) -> Result<()> {
+        let change = self.db.transaction()?;
+        for f in found {
+            change
+                .prepare_cached(
+                    "INSERT INTO download (chapter_id, state, place, file, bytes, pages) VALUES (?1, 2, 0, ?2, ?3, ?4)
+                     ON CONFLICT DO UPDATE SET state = 2, file = excluded.file, bytes = excluded.bytes, pages = excluded.pages, error = ''
+                        WHERE state < 2",
+                )?
+                .execute(params![f.chapter, f.file, f.bytes, f.pages])?;
+        }
+        change.commit()
+    }
+
+    /// Every manga that is stored: its source, and its id.
+    pub fn manga_by_source(&self) -> Result<Vec<(i64, i64)>> {
+        self.db.prepare_cached("SELECT source_id, id FROM manga")?.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect()
     }
 
     pub fn download_failed(&self, chapter: i64, error: &str) -> Result<()> {

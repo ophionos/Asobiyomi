@@ -179,6 +179,8 @@ impl App {
             }),
             "restore" => self.with_backup("done", reply, &folder, r, |reply, back, path| {
                 let result = restore(reply, back, path);
+                // Also after a part of it.
+                back.run(App::link_all_downloads);
                 log::line(&match &result {
                     Ok(facts) => format!("a backup was restored: {} manga, {} new", facts["manga"], facts["added"]),
                     Err(fail) => format!("a backup was not restored to its end: {}", fail.code),
