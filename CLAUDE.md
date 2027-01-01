@@ -19,15 +19,15 @@ in plain words, and say what was not tested.
 
 ## Merging
 
-The owner decides what goes into `main`. A session may merge its own pull request without asking only if all of this is true, and tells the
-owner afterwards (docs/decisions/2026-12-31-who-merges.md):
+Until 1.0, a session merges its own pull request without asking, also when the owner can see the change, and tells the owner afterwards
+what is different (docs/decisions/2027-01-01-green-is-enough-for-now.md). All of this must be true:
 
-- Nothing the owner can see or notice in the app changes: no screen, label, button or behaviour.
-- The stored library, settings and backups aren't affected: no new database version, and nothing that writes to them differently.
 - All checks passed on the newest commit, in the full run after it left draft. GitHub says "mergeable" before that run has even started.
-- It doesn't change this section, and nobody has an open question or objection on it.
+- Nobody has an open question or objection on it.
+- It doesn't change this section, unless the owner asked for that.
 
-In doubt, ask.
+From 1.0 on, the owner decides again about everything that can be seen or noticed in the app, and about what changes the stored library, settings or
+backups (docs/decisions/2026-12-31-who-merges.md).
 
 ## Rules
 
