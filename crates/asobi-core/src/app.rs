@@ -134,6 +134,7 @@ pub(crate) fn run(inbox: Receiver<Message>, to_self: Sender<Message>, news: Send
     }
     app.end_login();
     app.loads.stop();
+    app.downloads.unknown.stop.store(true, std::sync::atomic::Ordering::Relaxed);
     app.update.stop();
     app.tracking.stop.store(true, std::sync::atomic::Ordering::Relaxed);
     app.close_door();

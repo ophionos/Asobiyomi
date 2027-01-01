@@ -42,6 +42,7 @@ mod expected;
 mod extensions;
 pub mod ffi;
 mod following;
+mod found_downloads;
 mod kept_lists;
 mod last_run;
 mod limits;

@@ -124,6 +124,8 @@ of them have an update. In the history, **X** searches and **−** removes one c
   You can also have every new chapter that **Updates** finds downloaded, and downloads deleted when you mark a chapter as read.
 - When you take a manga with downloads out of your library, the app asks whether to keep or delete them.
 - Each chapter is a `.cbz` file in `switch/asobiyomi/downloads`, which other readers open too.
+- If you start anew or restore a backup, keep that folder: the chapters show as downloaded again once their manga is back. Until then they are under "Not recognized yet" on the
+  Downloads screen, where **A** deletes them.
 
 Without a connection the library, the history and downloaded chapters work as always. **Library > − > Filter** finds the manga with downloads.
 

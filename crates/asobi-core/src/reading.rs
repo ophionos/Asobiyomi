@@ -565,13 +565,15 @@ impl App {
         let chapters: Vec<_> = chapters.into_iter().map(|c| stored_chapter(c, title)).collect();
         // A new one starts as the user wants all of them, unless a backup brought its own.
         let flags = self.settings["values"]["chapter_flags"].as_i64().filter(|_| !m.initialized && m.chapter_flags == 0);
-        self.library(|l| {
+        let merged = self.library(|l| {
             if let Some(flags) = flags {
                 l.set_chapter_flags(m.id, flags & HOW_SHOWN)?;
             }
             l.set_details(m.id, &details)?;
             l.merge_chapters(m.id, &chapters)
-        })
+        })?;
+        self.link_downloads(m.id);
+        Ok(merged)
     }
 
     fn library_facts(&mut self, r: &Value) -> Result<Value, Fail> {
