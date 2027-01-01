@@ -1,0 +1,27 @@
+// The page of a source, a manga or a chapter on the web, for what an extension leaves to a browser: as a QR code for a phone, and in a
+// browser that isn't ours: the console's, or on a PC the user's. (crates/asobi-core/src/web.rs and login.rs)
+#pragma once
+
+#include <functional>
+#include <string>
+
+#include "screen.hpp"
+
+namespace web
+{
+
+// The switch in Settings > Developer. Off until it has been tried on a console (#29).
+inline const std::string SETTING = "browser";
+bool offered();
+// It is on, and a browser may help where this went wrong.
+bool helps(const std::string& error);
+// What extensions ask for in so many words, and not a fault.
+bool asked(const std::string& error);
+
+// `what`: a `source`, a `manga` or a `chapter`, each with its id. With `keep`, the browser goes through the app, so that a login there counts
+// for the extension; `done` runs when it has closed.
+void open(const Json& what, bool keep = false, std::function<void()> done = nullptr);
+// Adds a button for that to an error that is already shown.
+void offer(StatusView* status, const Json& event, const Json& what, bool keep, std::function<void()> retry);
+
+} // namespace web

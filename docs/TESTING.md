@@ -75,25 +75,15 @@ files, so a change is never missed (D43). `ASOBI_CACHE=no` in front of a build d
 - For the Switch: `switch/sccache.sh` downloads its own. The cache is in `switch/.build/sccache-results`: keep it when you delete the rest.
 - GitHub keeps one for each job, and starts from the newest one of the branch or of `main`.
 
-## The test of the hidden browser
+## The console's browser
 
-`switch/browser-test` is a small app of its own for #29: can the console's hidden browser, or a phone, log in for Asobiyomi? It uses an
-invented site inside the app. It is in each "Switch app" run on the Actions page, as `asobiyomi-browser-test`.
-`switch/browser-test/build.sh` builds it by hand (with Docker if there is no devkitPro), and `switch/browser-test/test.sh`
-tests its pages on a PC. GitHub doesn't run that test. An emulator has no such browser: there, only the check at the start and the phone work.
+**Settings > Developer** has the switch (#29). An emulator has no such browser. Hold R while starting a game, and open Asobiyomi from there.
 
-On a console, about ten minutes: copy `asobiyomi-browser-test.nro` to `/switch/`, hold R while starting a game, and open it from there.
-Press A, X and Y, one after the other. If the browser never closes, press HOME and close the game: what was found so far is in the file.
+1. In a source that needs a login: − (More), "Open the web page", A. Log in, then press "Done" on the page. The source must know you now.
+2. In a chapter's menu: "Open the web page", A. The site itself opens. Close it with the console's button for that.
+3. Open Asobiyomi from the Album. The same screen shows only the code. Read it with a phone.
 
-| Button | Does |
-|---|---|
-| A | Opens the browser. Type the word it asks for, press "Log in", then "Back to the app" |
-| X | Starts the browser out of sight, for up to 30 seconds. Watch the screen: the app asks afterwards whether anything showed |
-| Y | Shows an address for a phone in the same Wi-Fi |
-| − | If the browser can't reach the page: use the console's Wi-Fi address, then A and X again |
-| + | Quits |
-
-`/switch/asobiyomi-browser-test.txt` then has the answers as rows for the table in #29. No passwords and no addresses are in it.
+If the browser never closes, press HOME and close the game. `log.txt` says what the browser answered, without addresses.
 
 ## Backups
 
@@ -121,12 +111,11 @@ SD card layout:
                                       store in it (`make-test-store`), add https://store.example/repo.json.
                                       A file `offline` or `slow` in it cuts or slows that network. `slow` may hold milliseconds
 /switch/asobiyomi/script              optional: presses buttons by itself, see "Walking through the screens"
-/switch/asobiyomi/login               optional, empty: offers "Log in" where a source wants a login in a browser (#29). Not tried on a console yet
 /switch/asobiyomi/crash-last.txt      a report, if the app crashed
 /switch/asobiyomi/autorun             optional: "tests" runs the offline tests and closes, "start" closes at once
 ```
 
-**Settings > About > Version** opens the diagnostics.
+**Settings > Developer > Diagnostics** opens them.
 
 | Button | Does |
 |---|---|

@@ -94,6 +94,7 @@ dependencies = [
  "asobi-testsites",
  "flate2",
  "p256",
+ "qrcodegen",
  "rsa",
  "serde_json",
  "sha2",
@@ -1166,6 +1167,12 @@ checksum = "00f528c9ee4b908f08eb962dc889d0131b4f10de6eecd9e83c18fbaee1bef229"
 dependencies = [
  "unicode-ident",
 ]
+
+[[package]]
+name = "qrcodegen"
+version = "1.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4339fc7a1021c9c1621d87f5e3505f2805c8c105420ba2f2a4df86814590c142"
 
 [[package]]
 name = "quick-error"

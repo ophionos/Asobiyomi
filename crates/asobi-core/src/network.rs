@@ -279,6 +279,14 @@ impl Host for TestSites {
                 return answer;
             }
         }
+        // A check that only a real browser passes.
+        if self.store.join("check").exists() {
+            return Err("browser: ".into());
+        }
+        // A chapter that is no pictures, such as a video.
+        if ["/chapters/", "/at-home/"].iter().any(|part| r.url.contains(part)) && self.store.join("only-web").exists() {
+            return Err("browser: Open this chapter in WebView".into());
+        }
         if let Some(answer) = self.replaced(&r.url) {
             return answer;
         }

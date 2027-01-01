@@ -23,7 +23,8 @@ class SettingsPage : public Screen
         Backups,
         Privacy,
         Network,
-        About
+        About,
+        Developer
     };
 
     explicit SettingsPage(Section section);
@@ -41,6 +42,7 @@ class SettingsPage : public Screen
     void privacy();
     void network();
     void about();
+    void developer();
 
     void space();
     void sayAgent(const Json& event);

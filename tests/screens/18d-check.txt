@@ -1,0 +1,40 @@
+# after 03-sources: a site that checks the browser. The app's own way through it fails, so the page opens without the app in between.
+# check
+# nothing kept
+# only on a PC: the emulator has no browser.
+wait screen library
+repeat 5 press down
+wait screen settings
+press right
+choose Developer
+wait screen settings page: developer
+sleep 500
+choose Open web pages in the console's browser
+sleep 500
+picture setting
+press B
+sleep 800
+press left
+repeat 2 press up
+wait screen browse
+press right
+sleep 500
+repeat 2 press down
+press A
+wait source: error browser
+sleep 500
+picture check
+press A
+wait screen web page
+sleep 500
+press A
+wait login: failed, browser
+sleep 500
+picture failed
+press A
+wait web page: the browser opens
+press B
+sleep 800
+press B
+wait screen browse
+quit
