@@ -123,6 +123,8 @@ fn from_log(log: &str) -> Vec<&str> {
     let mut last: Vec<_> = log
         .lines()
         .rev()
+        // Those are of an earlier report.
+        .filter(|l| !l.starts_with("earlier: "))
         .filter(|l| {
             let kind = KINDS.iter().position(|k| if k.starts_with(' ') { l.contains(k) } else { l.starts_with(k) });
             let Some(kind) = kind.filter(|k| *k > 0 || l.starts_with("reader: ")) else { return false };
@@ -474,7 +476,8 @@ mod tests {
     #[test]
     fn only_lines_without_names_leave_the_log() {
         let log = "screen manga: A Secret Title\nreader: 20 turns, 19 to pages that were ready, 30 ms at most\nreader: A Secret Title\n\
-            steps of a manga, 12 chapters: site 3 ms\nsteps of A Secret Title\n5 files among the downloads, 0 unknown to the library, 0 not ours or damaged, 3 ms";
+            steps of a manga, 12 chapters: site 3 ms\nsteps of A Secret Title\n5 files among the downloads, 0 unknown to the library, 0 not ours or damaged, 3 ms\n\
+            earlier: 7 files among the downloads, 0 unknown to the library, 0 not ours or damaged, 4 ms";
         let found = from_log(log);
         assert_eq!(found.len(), 3, "{found:?}");
         assert!(!found.join(" ").contains("Secret"));

@@ -365,13 +365,18 @@ impl Library {
     /// Of each manga in the library that has chapters: when its latest one was published, and when one was last found. Apart from
     /// [`Library::library`], because it looks at every chapter.
     pub fn latest_chapters(&self) -> Result<HashMap<i64, (i64, i64)>> {
-        self.db
-            .prepare_cached(
-                "SELECT c.manga_id, max(c.remote_date_upload), max(c.state_date_fetch) FROM manga m JOIN chapter c ON c.manga_id = m.id
-                 WHERE m.user_favorite_at IS NOT NULL AND NOT c.state_hidden GROUP BY c.manga_id",
-            )?
-            .query_map([], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?))))?
-            .collect()
+        // One manga at a time. As one question, SQLite looks at the chapters of all manga that were ever opened, also outside the library.
+        let mut times = self.db.prepare_cached(
+            "SELECT max(remote_date_upload), max(state_date_fetch) FROM chapter WHERE manga_id = ?1 AND NOT state_hidden",
+        )?;
+        let mut found = HashMap::new();
+        for id in self.db.prepare_cached("SELECT id FROM manga WHERE user_favorite_at IS NOT NULL")?.query_map([], |r| r.get(0))? {
+            let id = id?;
+            if let (Some(latest), Some(fetched)) = times.query_row([id], |r| Ok((r.get(0)?, r.get(1)?)))? {
+                found.insert(id, (latest, fetched));
+            }
+        }
+        Ok(found)
     }
 
     // ---- Chapters ----
