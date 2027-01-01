@@ -182,6 +182,8 @@ impl Service {
     }
 }
 
+const AGENT: &str = concat!("Asobiyomi/", env!("CARGO_PKG_VERSION"));
+
 /// The way to a service, for one user.
 struct Ask<'a> {
     host: &'a mut dyn Host,
@@ -223,7 +225,7 @@ impl Ask<'_> {
         let mut headers = vec![
             ("Accept".into(), "application/json".into()),
             ("Content-Type".into(), kind.into()),
-            ("User-Agent".into(), concat!("Asobiyomi/", env!("CARGO_PKG_VERSION")).into()),
+            ("User-Agent".into(), if address.starts_with(mangaupdates::API) { mangaupdates::AGENT } else { AGENT }.into()),
         ];
         if !self.token.is_empty() {
             headers.push(("Authorization".into(), format!("Bearer {}", self.token)));

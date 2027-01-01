@@ -38,7 +38,7 @@ The number that a service gave this app is in the code. It is public, and says o
 - Adding, changing and scoring are separate requests. Only what is different there is sent, so a second try finishes what a refusal cut short.
 - Its rules (read on 2027-01-01 in https://api.mangaupdates.com/openapi.yaml): name it where its data is shown, with a link where possible, about
   two searches a second, keep answers, wait after 429 and 503, name the app and how to reach its makers, and don't look like a browser. So the
-  login screen names it, the user agent from the settings isn't used here, and after each change five seconds pass before the next.
+  login screen names it, the user agent is the app's name with the address of its GitHub page (never the one from the settings), and after each change five seconds pass before the next.
 - Compared with the real service on the same day, without an account: search, one manga, an unknown manga, a wrong login and a refused token
   answer as the code expects. Lists and scores were compared only with its description.
 

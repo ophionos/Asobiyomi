@@ -6,7 +6,9 @@ use crate::local::plain_text;
 use crate::Fail;
 use serde_json::{json, Value};
 
-const API: &str = "https://api.mangaupdates.com/v1";
+pub(super) const API: &str = "https://api.mangaupdates.com/v1";
+/// Its rules ask for a way to reach the app's makers.
+pub(super) const AGENT: &str = concat!("Asobiyomi/", env!("CARGO_PKG_VERSION"), " (+https://github.com/ophionos/Asobiyomi)");
 const JSON: &str = "application/json";
 /// Its own lists by their number there. Lists that the user made have higher ones.
 pub(super) const LISTS: [i64; 5] = [READING, PLANNED, COMPLETED, DROPPED, ON_HOLD];
