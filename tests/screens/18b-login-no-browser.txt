@@ -28,7 +28,7 @@ wait screen web page
 sleep 500
 press A
 wait login: the browser opens
-wait the console's browser has closed
+wait the console's browser for Wi-Fi has closed
 sleep 500
 picture no-browser
 press B

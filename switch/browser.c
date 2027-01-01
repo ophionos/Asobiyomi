@@ -3,7 +3,8 @@
 #include <string.h>
 #include <switch.h>
 
-unsigned asobi_browser(const char* url, int (*state)(void));
+unsigned asobi_browser(const char* url, int (*state)(void), int* reason);
+unsigned asobi_small_browser(const char* url);
 
 typedef struct {
     WebCommonConfig config;
@@ -20,13 +21,15 @@ static void close_at_the_end(void* arg) {
     if (!b->gone) webConfigRequestExit(&b->config);
 }
 
-// Returns the system's result, which is an error in some cases where the browser worked. It needs the memory of a game.
-unsigned asobi_browser(const char* url, int (*state)(void)) {
+// Returns the system's result, which is an error in some cases where the browser worked. It needs the memory of a game. `reason`: why it
+// closed (WebExitReason), 7 after it only showed a message, or -1 if it didn't say.
+unsigned asobi_browser(const char* url, int (*state)(void), int* reason) {
     static Browser b;
     static WebCommonReply reply;
     memset(&b, 0, sizeof b);
     memset(&reply, 0, sizeof reply);
     b.state = state;
+    *reason = -1;
     Result rc = webPageCreate(&b.config, url);
     // It opens no page that isn't on this list.
     if (R_SUCCEEDED(rc)) rc = webConfigSetWhitelist(&b.config, ".*");
@@ -43,5 +46,18 @@ unsigned asobi_browser(const char* url, int (*state)(void)) {
         threadWaitForExit(&closer);
         threadClose(&closer);
     }
+    WebExitReason why;
+    if (R_SUCCEEDED(webReplyGetExitReason(&reply, &why))) *reason = why;
     return rc;
+}
+
+// The browser that the console has for the login page of a Wi-Fi. It plays no videos, and only the user closes it.
+unsigned asobi_small_browser(const char* url) {
+    static WebWifiConfig config;
+    WebWifiReturnValue answer = {0};
+    Uuid network = {0};
+    if (strlen(url) >= sizeof config.arg.initial_url) return MAKERESULT(Module_Libnx, LibnxError_BadInput);
+    webWifiCreate(&config, NULL, url, network, 0);
+    Result rc = webWifiShow(&config, &answer);
+    return R_SUCCEEDED(rc) ? answer.res : rc;
 }
