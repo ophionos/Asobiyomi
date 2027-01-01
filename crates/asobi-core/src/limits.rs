@@ -42,6 +42,8 @@ pub const DOOR_STACK: usize = 128 << 10;
 pub const TRACKING_WAIT: std::time::Duration = std::time::Duration::from_secs(5 * 60);
 /// The same when a service has a problem, or says that it was asked too often. AniList then wants a minute.
 pub const TRACKING_BUSY: std::time::Duration = std::time::Duration::from_secs(61);
+/// MangaUpdates takes one change in five seconds.
+pub const TRACKING_SPACE: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// How many bytes of covers and of pages, together `all`. Covers are small and needed without a network.
 pub fn covers_and_pages(all: u64) -> (u64, u64) {
