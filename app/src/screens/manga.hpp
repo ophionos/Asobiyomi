@@ -36,6 +36,7 @@ class MangaScreen : public Screen
     // The reader's own files, which are never downloaded.
     bool isLocal() const { return manga["source"] == 0; }
     // The names of files that can't be opened, a line each.
+    bool onlyDownloaded() const;
     std::string unreadable() const;
     void forAll();
     // How the chapters on this screen stand with the downloads.

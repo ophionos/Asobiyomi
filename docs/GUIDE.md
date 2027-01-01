@@ -34,7 +34,7 @@ While reading:
 | ZL and ZR | Zoom out and in | Zoom out and in |
 | Right stick | Move a zoomed page | Scroll |
 | Y | Hold the console sideways | The same |
-| Touch | Sides turn, the middle opens the menu, two fingers zoom | Drag, or tap at the top or bottom; two fingers zoom |
+| Touch (you can change the zones) | Sides turn, the middle opens the menu, two fingers zoom | Drag, or tap at the top or bottom; two fingers zoom |
 
 In the menu, L and R go to the chapter before or after, left and right move the slider to another page, X sets a bookmark, and **−** opens the
 reading settings. A finger can do all of it too.
@@ -42,6 +42,10 @@ reading settings. A finger can do all of it too.
 The app picks pages or a strip by the shape of the pages. The reading settings (**−**) have two parts: **This manga** is the reading mode and
 the page size of this one, **All manga** is the same as in **Settings > Reader**. There you show two pages side by side, cut off empty
 borders, or make the screen darker than the console allows. Each row says what is chosen now.
+
+**Tint** lays a color over everything while you read, such as a warm one for the evening, as strong as you like. **Grayscale** takes the colors out of the
+pages, and **Inverted colors** makes white paper black. **Touch zones** shows pictures of the screen with what a tap does in each place; pages and long
+strips have a choice each, and at the end of the list the sides can be swapped.
 
 **Long strip with gaps** is for a manga that you like to scroll through although it isn't a webtoon: a narrow stripe divides its pages. A strip
 has its own setting for empty borders. In a webtoon only the left and the right are cut off, because empty space above and below is often meant.
@@ -75,6 +79,7 @@ the pinned ones, or hides those without results. On a manga's page, choose the a
   new one, or at random. Choosing "Random" again gives another order.
   With **Settings > Library > Sort each category in its own way**, this changes only the category that is open. A Mihon backup brings such orders along.
 - **− > Filter**: A goes from "Any" to "Include" and "Exclude", and **X** applies it. "Completed: Exclude" shows what is still running.
+- While you are logged in at a tracking service, **− > Filter** also has "Tracked at…", and **Y** sorts by your score: the mean if several services have one.
 - **X** searches titles, authors, artists, genres, descriptions and the names of sources. Each word must be found, in any order.
   The table below says what else you can type. If nothing fits, it offers to search all sources.
 - **− > View > Marks on covers** can show how many chapters are downloaded, and the language of the source ("Multi": several).
@@ -149,6 +154,7 @@ there stays in it while you read.
 
 Then, on a manga's page: **− > Tracking**, and choose the manga there. From then on each chapter you finish goes into your list. The app never
 takes chapters away by reading an older one. Choose the manga there again to change the status, the number of chapters or the score, or to unlink it.
+At AniList and MyAnimeList you can also set the days on which you started and finished. AniList can keep an entry private: then only you see it in your list.
 Without a connection it is sent later. In incognito mode nothing is sent.
 
 ## New chapters
@@ -172,7 +178,9 @@ of them have an update. In the history, **X** searches and **−** removes one c
 - **Library > − > Downloads** shows what is left to fetch and what takes up space. X stops it for a while. A on a chapter that waits moves it, or all of its manga, to
   the top or the end; **−** sorts them all.
 - Downloads go on while you read or look around, but only while the app is open. Close it at any time: the rest comes at the next start.
-- They may take 5 GB. In **Settings > Downloads** you allow more or less, fetch the next chapters while you read, or remove what was read.
+- They may take 5 GB. In **Settings > Downloads** you allow more or less, or fetch the next chapters while you read.
+- **Delete downloads after reading**, in the same place, removes a chapter right after you finish it, or keeps the last 1 to 4 that you read. Bookmarked chapters always stay, and
+  so does everything in the **categories whose downloads are never deleted automatically**. What you delete by hand goes all the same.
   You can also have every new chapter that **Updates** finds downloaded, and downloads deleted when you mark a chapter as read.
 - When you take a manga with downloads out of your library, the app asks whether to keep or delete them.
 - Each chapter is a `.cbz` file in `switch/asobiyomi/downloads`, which other readers open too.
@@ -180,6 +188,9 @@ of them have an update. In the history, **X** searches and **−** removes one c
   Downloads screen, where **A** deletes them.
 
 Without a connection the library, the history and downloaded chapters work as always. **Library > − > Filter** finds the manga with downloads.
+
+**Settings > Downloads > Show only what is downloaded** does it for the whole app: the library, the chapters of each manga, and the next chapter while you read. A line at the top
+says so while it is on, and it stays on after a restart. Sources, the history and the list of new chapters still show everything.
 
 ## Your own files
 
@@ -225,6 +236,16 @@ in `switch/asobiyomi/backups`, as `asobiyomi_auto_` and the date. They are in th
 The other way: press **X** on that screen, copy the new file to the phone, and choose "Restore backup" in Mihon. A backup shows everything you
 read, and has the settings of your sources, also passwords that you entered there. Be careful with whom you share it.
 
+## When a site can't be reached
+
+**Settings > Network** has two settings that hardly anyone needs.
+
+- **DNS over HTTPS** helps where your internet provider blocks sites by their names. The service you choose looks the names up instead, so it sees which
+  sites the app asks for. It counts for everything in the app, and only there. Names in your own network, such as `nas.local`, are still looked up at home.
+  If your console has a DNS server of its own in the System Settings, the app goes around that one too.
+- **User agent** is how the app introduces itself to sites. If a site refuses the default, enter another one. **A > Use the default** brings ours back. Some
+  extensions use one of their own.
+
 ## When something goes wrong
 
 | Message or problem | Try |
@@ -234,6 +255,7 @@ read, and has the settings of your sources, also passwords that you entered ther
 | The site wants you to log in with a browser | The app can't do this yet. Use another source, or a manga there that needs no account |
 | The site wants to check your browser | The app can't do this yet. Use another source |
 | A new chapter or manga is missing | The app asks a site again only after a while: a day for a manga, up to an hour for a list. In a manga or a source press − (More), then "Refresh" |
+| "The DNS service doesn't answer" | Choose another one in Settings > Network, or turn it off |
 | Site errors | Wait, or look for an update of the extension |
 | Secure connections don't work | Set the console's date and time |
 | The app crashed | [Report it](https://github.com/ophionos/Asobiyomi/issues/new/choose), with `crash-last.txt` and `log.txt` from the app's folder. They name the extensions and manga you opened, and everyone can read a report: take out what you don't want to show |

@@ -98,6 +98,7 @@ class StripModel {
     // and the decode box follow; the place under the middle line stays.
     void setScreen(core::ImageSize units, core::ImageSize screen, core::ReaderOrientation orientation);
     void setStripWidth(core::StripWidth width);
+    void reload();  // ours: the loader gives other pictures now
     void setBetween(bool always);  // ours: without, the band stays only where chapters are missing
     // Ours: with gaps, each page is a picture of its own. Without, they are parts of one.
     void setGaps(bool on);

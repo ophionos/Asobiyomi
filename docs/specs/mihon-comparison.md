@@ -36,9 +36,9 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Reading one version marks the others as read | A setting | No | Done: a setting (#11) |
 | Cut off empty borders | Yes | No | Done for pages (#11, D45) and for strips (#107): in a webtoon the same for the whole chapter, so that the picture doesn't break between two pages |
 | A strip with gaps between the pages | A reading mode | No | Done (#107) |
-| Darker than the console allows, colour filter, grey | Yes | No | Done: darker (#11). The rest when someone asks |
+| Darker than the console allows, colour filter, grey | Yes | No | Done: darker (#11); four tints with a strength, grayscale and inverted (#108). Not four sliders: tedious with a controller |
 | Two pages side by side | Not in 0.21.3; in its unreleased code | No | Done: a wide screen is where it helps most (#11, D46) |
-| Turning pages by touch zones | Five layouts | One | When someone asks |
+| Turning pages by touch zones | Five layouts | One | Done (#108): the same, and swapped |
 | Save or share a page | Yes | No | Saving: done (#109). A Switch has nothing to share it with |
 | Next chapter, bookmark and a page slider in the reader's menu | Yes | No: only a list of page numbers | Done (#44) |
 | Say when chapters are missing | Between chapters, and in the manga's list | No | Done (#45). Ours doesn't count chapters as missing that the user's own filter hides |
@@ -59,7 +59,8 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Filters: unread, started, bookmarked, completed, downloaded | Yes | No | Done (#11, #9) |
 | New chapters | A list, and updates | No | Done (#10) |
 | Downloads, reading offline | Yes | No | Done (#8, #9) |
-| Download ahead while reading, remove after reading | Yes | No | Done, off unless chosen (#8) |
+| Download ahead while reading, remove after reading | Yes | No | Done, off unless chosen (#8). Keeps the last few, and some categories (#114) |
+| Show only what is downloaded, in the whole app | A switch | No | Done (#114) |
 | Categories | Yes | No | Done (#14), each with its own order if wanted (#110) |
 | Backups | Yes | Yes, both ways, without Mihon's app settings | Done (#15) |
 | Automatic backups | Every 12 hours, keeps 4 | The same, while the app is open | Done (#31) |
@@ -82,6 +83,7 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Filter the updates, counts on the tabs | Yes | No | Done (#49) |
 | When the next chapter is expected, and a calendar of them | Yes | No | Done (#57), as a list by day. Ours says nothing for a manga that stopped |
 | Tracking | 12 services | No | Done (#18, #113): AniList, MyAnimeList, MangaUpdates. Most others need a secret key, which a public app can't keep |
+| Filter and sort the library by tracking, edit dates, private entries | Yes | No | Done (#112). MyAnimeList's dates can be changed, not removed, as in Mihon |
 
 ## Sources and the rest
 
@@ -98,7 +100,7 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Light or dark, black, colours, how dates look | Settings | Light or dark as the console | Done, without other colours (#58, D50) |
 | Delete the cookies of an extension | Yes | No | Done (#59) |
 | Log in and pass checks in a browser | Yes | No | Left out (README.md) |
-| DNS over HTTPS, own user agent | Yes | No | When someone asks |
+| DNS over HTTPS, own user agent | 12 services | No | Done (#117), with the three services that are known to take HTTP/1.1 |
 | App lock, widgets, notifications, updates in the background | Yes | - | Never: not on a Switch, or the console does it |
 | Languages | Dozens | English | #20 |
 

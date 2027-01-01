@@ -11,6 +11,7 @@
 #include "categories.hpp"
 #include "cover.hpp"
 #include "downloads.hpp"
+#include "main_screen.hpp"
 #include "ui/TextFit.hpp"
 #include "reader.hpp"
 #include "source.hpp"
@@ -280,7 +281,11 @@ void MangaScreen::downloads(const Json& event)
     if (!manga.is_object() || !manga["chapters"].is_array())
         return;
     Json& chapters = manga["chapters"];
-    if (before.is_object() && before["changes"] != event["changes"])
+    const bool changed = before.is_object() && before["changes"] != event["changes"];
+    // Then other chapters are in the list.
+    if (changed && onlyDownloaded())
+        return choosing ? void() : load(false);
+    if (changed)
         requests.send({ { "request", "download_states" }, { "manga", id } }, [this](const Json& event) {
             if (failed(event))
                 return;
@@ -346,10 +351,18 @@ void MangaScreen::show(const Json& event)
         upcoming->setText(with(fitted(upcoming, name, 1, room)));
     }
     upcoming->setVisibility(chapter.is_object() ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
+    // None to go on with, and none to start again with.
+    const bool nothing = manga["total"] == 0 || (!chapter.is_object() && manga["chapters"].empty());
     if (!chapter.is_object())
-        next->setText(manga["total"] == 0 ? "manga/start"_i18n : "manga/again"_i18n);
-    next->setState(manga["total"] == 0 ? brls::ButtonState::DISABLED : brls::ButtonState::ENABLED);
+        next->setText(!nothing ? "manga/again"_i18n : manga["begun"] ? "manga/continue"_i18n : "manga/start"_i18n);
+    next->setState(nothing ? brls::ButtonState::DISABLED : brls::ButtonState::ENABLED);
     showChapters();
+}
+
+// The whole app shows only those. Files of the user's own are always there.
+bool MangaScreen::onlyDownloaded() const
+{
+    return settings::downloadedOnly() && !isLocal();
 }
 
 std::string MangaScreen::unreadable() const
@@ -375,6 +388,8 @@ void MangaScreen::showChapters()
     std::string words   = words::amount("manga/chapters", total);
     if (static_cast<size_t>(total) > shown)
         words = brls::getStr("manga/filtered", shown, total);
+    if (onlyDownloaded())
+        words = brls::getStr("manga/chapter_facts", words, "manga/only_downloaded"_i18n);
     const int64_t hidden = manga["hidden"];
     if (hidden > 0)
         words = brls::getStr("manga/chapter_facts", words, words::amount("manga/hidden", hidden));
@@ -397,6 +412,11 @@ void MangaScreen::showChapters()
         list->set({});
         if (asking || (!asked && total + hidden == 0))
             place->status()->loading();
+        else if (total > 0 && onlyDownloaded())
+            place->status()->message("manga/none_downloaded"_i18n, "", "library/show_everything"_i18n, [this] {
+                MainScreen::showOnlyDownloaded(false);
+                load(false);
+            });
         else if (total > 0)
             place->status()->message("manga/all_hidden"_i18n, "", "manga/show_all"_i18n, [this] { setFlags(FILTERS, 0); });
         else if (hidden > 0)

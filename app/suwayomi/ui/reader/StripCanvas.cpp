@@ -1,5 +1,7 @@
 #include "ui/reader/StripCanvas.hpp"
 
+#include "ui/reader/Colors.hpp"
+
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -702,6 +704,9 @@ void StripCanvas::drawItem(NVGcontext* vg, int item, float left, float top, floa
             nvgFillPaint(vg, nvgImagePattern(vg, tx, ty, tw, th, 0, tile->second.texture, alpha_));
         }
         nvgFill(vg);
+        if (inverted_ && tile != held.tiles.end()) {
+            invertColors(vg, x0, y0, x1 - x0, y1 - y0, alpha_);
+        }
     }
 }
 
