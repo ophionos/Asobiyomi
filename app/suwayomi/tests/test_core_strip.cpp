@@ -344,16 +344,6 @@ TEST_SUITE("core") {
         CHECK(kStripGlideShare * 1280 == doctest::Approx(960));          // a bottom tap in portrait: 960 units
     }
 
-    TEST_CASE("stripTapArea: top 30 % back, middle 40 % menu, bottom 30 % on") {
-        CHECK(stripTapArea(0, 720) == StripTapArea::Back);
-        CHECK(stripTapArea(215, 720) == StripTapArea::Back);
-        CHECK(stripTapArea(217, 720) == StripTapArea::Middle);
-        CHECK(stripTapArea(503, 720) == StripTapArea::Middle);
-        CHECK(stripTapArea(505, 720) == StripTapArea::On);
-        CHECK(stripTapArea(1279, 1280) == StripTapArea::On);
-        CHECK(stripTapArea(10, 0) == StripTapArea::Middle);
-    }
-
     TEST_CASE("zoom in the strip: the left edge centred while the strip fits, else no gap at either side") {
         // Landscape at half width (640 on 1280): 1.5 x is 960 wide, still centred; 2 x fills the screen; 3 x pans.
         CHECK(clampStripLeft(0, 960, 1280) == doctest::Approx(160));
@@ -418,17 +408,6 @@ TEST_SUITE("core") {
         CHECK(stripPinchView(start, {350, 640}, {370, 640}, 720, 720, 4).zoom == doctest::Approx(1));
         const StripPinchStart dot{{2, -100, 500}, {300, 300}, {300, 300}};
         CHECK(stripPinchView(dot, {200, 300}, {400, 300}, 720, 720, 4).zoom == doctest::Approx(2));
-    }
-
-    TEST_CASE("zoom in the strip: a double tap is two taps close by and in time, in the middle band") {
-        // The reader's screen 1280 tall: the middle band is 384 .. 896.
-        CHECK(isStripDoubleTap({360, 640}, 1000, {360, 640}, 1100, 1280));
-        CHECK(isStripDoubleTap({360, 640}, 1000, {400, 640}, 1250, 1280));       // 40 units, 250 ms: still
-        CHECK_FALSE(isStripDoubleTap({360, 640}, 1000, {360, 640}, 1251, 1280));  // too late
-        CHECK_FALSE(isStripDoubleTap({360, 640}, 1000, {401, 640}, 1100, 1280));  // too far
-        CHECK_FALSE(isStripDoubleTap({360, 640}, 1000, {360, 640}, 990, 1280));   // before the first lifted
-        CHECK_FALSE(isStripDoubleTap({360, 200}, 1000, {360, 200}, 1100, 1280));  // the top band glides back
-        CHECK_FALSE(isStripDoubleTap({360, 1100}, 1000, {360, 1100}, 1100, 1280));  // the bottom band glides on
     }
 
     TEST_CASE("zoom in the strip: the pages that decode sharper are on screen, nearest the middle line first") {

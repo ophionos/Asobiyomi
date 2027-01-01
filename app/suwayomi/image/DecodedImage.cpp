@@ -29,6 +29,16 @@ int plain(const std::uint8_t* p) {
 
 }  // namespace
 
+void toGray(RgbaImage& image) {
+    std::uint8_t* p = image.pixels.data();
+    const std::size_t count = image.pixels.size() / 4;
+    for (std::size_t i = 0; i < count; ++i) {
+        const unsigned light = (77U * p[i * 4] + 150U * p[i * 4 + 1] + 29U * p[i * 4 + 2]) >> 8;
+        p[i * 4] = p[i * 4 + 1] = p[i * 4 + 2] = static_cast<std::uint8_t>(light);
+    }
+    image.gray = true;
+}
+
 core::TileRect findContent(const RgbaImage& image) {
     const int width = image.size.width, height = image.size.height;
     const core::TileRect whole{0, 0, width, height};

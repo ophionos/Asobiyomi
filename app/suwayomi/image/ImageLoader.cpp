@@ -43,13 +43,13 @@ core::ImageSize ImageLoader::clampBox(core::ImageSize box) const {
 }
 
 ImagePtr ImageLoader::cached(const std::string& url, core::ImageSize box, ImageKind kind) {
-    return cacheFor(kind).get(cacheKey(url, clampBox(box)));
+    return cacheFor(kind).get(keyFor(url, clampBox(box), grayFor(kind)));
 }
 
 void ImageLoader::load(LoadRequest request, net::CancelToken cancel, LoadCallback done) {
-    Waiter waiter{clampBox(request.box), request.kind, cancel, std::move(done)};
+    Waiter waiter{clampBox(request.box), request.kind, grayFor(request.kind), cancel, std::move(done)};
     if (!request.fresh) {
-        if (ImagePtr hit = cacheFor(request.kind).get(cacheKey(request.url, waiter.box))) {
+        if (ImagePtr hit = cacheFor(request.kind).get(keyFor(request.url, waiter.box, waiter.gray))) {
             ++counts_.hits;
             answer(waiter, std::move(hit));
             return;
@@ -59,7 +59,7 @@ void ImageLoader::load(LoadRequest request, net::CancelToken cancel, LoadCallbac
         // The same picture is being decoded at the same size.
         for (const JobPtr& job : decoding_) {
             for (std::size_t i = 0; job->url == request.url && i < job->sizes; ++i) {
-                if (job->waiters[i].box == waiter.box && !job->cancel.cancelled()) {
+                if (job->waiters[i].box == waiter.box && job->waiters[i].gray == waiter.gray && !job->cancel.cancelled()) {
                     job->late.emplace_back(i, std::move(waiter));
                     return;
                 }
@@ -106,7 +106,7 @@ void ImageLoader::poll() {
         }
         const auto give = [&](const Waiter& waiter, const ImageResult& result) {
             if (result.ok()) {
-                cacheFor(waiter.kind).put(cacheKey(d.job->url, waiter.box), result.value());
+                cacheFor(waiter.kind).put(keyFor(d.job->url, waiter.box, waiter.gray), result.value());
             }
             answer(waiter, result);
         };
@@ -201,13 +201,16 @@ void ImageLoader::decode(const JobPtr& job, std::shared_ptr<const std::string> b
         out.job = job;
         std::map<std::string, ImageResult> done;  // two waiters may want the same box
         for (const Waiter& waiter : job->waiters) {
-            const std::string key = cacheKey("", waiter.box);
+            const std::string key = keyFor("", waiter.box, waiter.gray);
             auto found = done.find(key);
             if (found == done.end()) {
                 DecodeInfo info;
                 auto pixels = decodeImage(*bytes, waiter.box, decodeLimitsFrom(profile_), job->cancel, &info);
                 if (!pixels.ok() && pixels.error().kind != ImageErrorKind::Cancelled) {
                     out.problem = pixels.error().message;
+                }
+                if (pixels.ok() && waiter.gray) {
+                    toGray(pixels.value());
                 }
                 const bool moves = info.header.animated && waiter.kind == ImageKind::Page;
                 ImageResult result = pixels.ok()

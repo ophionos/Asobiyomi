@@ -29,15 +29,69 @@ TEST_SUITE("core") {
         CHECK(pageStep(Side::Right, ReadingDirection::Vertical) == 1);  // like left to right until WP-13
     }
 
-    TEST_CASE("ReaderMath: tap zones are the outer 30 % on each side") {
-        CHECK(tapArea(0, 1280) == TapArea::Left);
-        CHECK(tapArea(380, 1280) == TapArea::Left);
-        CHECK(tapArea(388, 1280) == TapArea::Middle);
-        CHECK(tapArea(640, 1280) == TapArea::Middle);
-        CHECK(tapArea(892, 1280) == TapArea::Middle);
-        CHECK(tapArea(900, 1280) == TapArea::Right);
-        CHECK(tapArea(1279, 1280) == TapArea::Right);
-        CHECK(tapArea(10, 0) == TapArea::Middle);
+    // What a tap does in nine places, row by row: the middles of thirds of the screen.
+    std::string zones(TapRules rules, SizeF screen) {
+        std::string all;
+        for (int row = 0; row < 3; ++row) {
+            for (int column = 0; column < 3; ++column) {
+                const PointF at{screen.width * (2 * column + 1) / 6, screen.height * (2 * row + 1) / 6};
+                all += "MBOLR"[static_cast<int>(tapZone(rules, at, screen))];
+            }
+            all += row < 2 ? " " : "";
+        }
+        return all;
+    }
+
+    TEST_CASE("where a tap lands, in each layout, held sideways and upright") {
+        for (const SizeF screen : {SizeF{1280, 720}, SizeF{720, 1280}}) {
+            const auto page = [&](TapLayout layout, TapSwap swap = TapSwap::None) { return zones({layout, swap, false}, screen); };
+            const auto strip = [&](TapLayout layout, TapSwap swap = TapSwap::None) { return zones({layout, swap, true}, screen); };
+            CHECK(page(TapLayout::Standard) == "LMR LMR LMR");
+            CHECK(strip(TapLayout::Standard) == "BBB MMM OOO");
+            CHECK(page(TapLayout::LShape) == "BBB BMO OOO");
+            CHECK(strip(TapLayout::LShape) == "BBB BMO OOO");
+            CHECK(page(TapLayout::Reader) == "MMM BOO BOO");
+            CHECK(page(TapLayout::Edges) == "OMO OMO OBO");
+            CHECK(page(TapLayout::Sides) == "LMR LMR LMR");
+            CHECK(strip(TapLayout::Sides) == "BMO BMO BMO");
+            CHECK(page(TapLayout::Off) == "MMM MMM MMM");
+            // With the sides swapped.
+            CHECK(page(TapLayout::Standard, TapSwap::Sideways) == "RML RML RML");
+            CHECK(page(TapLayout::Standard, TapSwap::UpDown) == "LMR LMR LMR");
+            CHECK(strip(TapLayout::Standard, TapSwap::UpDown) == "OOO MMM BBB");
+            CHECK(page(TapLayout::LShape, TapSwap::Sideways) == "BBB OMB OOO");
+            CHECK(page(TapLayout::LShape, TapSwap::UpDown) == "OOO BMO BBB");
+            CHECK(page(TapLayout::LShape, TapSwap::Both) == "OOO OMB BBB");
+            CHECK(page(TapLayout::Reader, TapSwap::Sideways) == "MMM OOB OOB");
+            CHECK(page(TapLayout::Edges, TapSwap::UpDown) == "OBO OMO OMO");
+        }
+    }
+
+    TEST_CASE("a side turns with the reading direction, going on does not") {
+        CHECK(tapStep(TapZone::Left, ReadingDirection::RightToLeft) == 1);
+        CHECK(tapStep(TapZone::Left, ReadingDirection::LeftToRight) == -1);
+        CHECK(tapStep(TapZone::Right, ReadingDirection::RightToLeft) == -1);
+        CHECK(tapStep(TapZone::Right, ReadingDirection::LeftToRight) == 1);
+        for (const auto direction : {ReadingDirection::RightToLeft, ReadingDirection::LeftToRight}) {
+            CHECK(tapStep(TapZone::On, direction) == 1);
+            CHECK(tapStep(TapZone::Back, direction) == -1);
+            CHECK(tapStep(TapZone::Menu, direction) == 0);
+        }
+    }
+
+    TEST_CASE("the usual zones are the outer 30 %, of a strip above and below") {
+        const SizeF screen{1280, 720};
+        const auto page = [&](float x) { return tapZone({}, {x, 360}, screen); };
+        CHECK(page(380) == TapZone::Left);
+        CHECK(page(388) == TapZone::Menu);
+        CHECK(page(892) == TapZone::Menu);
+        CHECK(page(900) == TapZone::Right);
+        const auto strip = [&](float y) { return tapZone({TapLayout::Standard, TapSwap::None, true}, {640, y}, screen); };
+        CHECK(strip(215) == TapZone::Back);
+        CHECK(strip(217) == TapZone::Menu);
+        CHECK(strip(503) == TapZone::Menu);
+        CHECK(strip(505) == TapZone::On);
+        CHECK(tapZone({}, {10, 10}, {0, 0}) == TapZone::Menu);
     }
 
     TEST_CASE("ReaderMath: a swipe turns only when long enough and mostly sideways") {

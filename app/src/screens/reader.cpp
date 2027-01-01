@@ -16,6 +16,7 @@
 #include "../script.hpp"
 #include "../settings.hpp"
 #include "../ui/page_slider.hpp"
+#include "../ui/touch_zones.hpp"
 #include "screen.hpp"
 #include "ui/TextFit.hpp"
 #include "ui/reader/ReaderModel.hpp"
@@ -245,15 +246,20 @@ class ReaderScreen : public brls::Activity
     void updateMessage();
     void updateBars();
     void look();
+    void useColors();
     void layout();
     void followScreen();
     // How the chapter goes on: to the right in a strip.
     ReadingDirection across() const { return strip || !model ? ReadingDirection::Vertical : model->direction(); }
     void turn(math::Side side)
     {
+        if (!strip && model)
+            turn(math::pageStep(side, model->direction()));
+    }
+    void turn(int by)
+    {
         if (strip || !model)
             return;
-        const int by = math::pageStep(side, model->direction());
         if (!view->goOn(by))
             step(by);
     }
@@ -361,7 +367,6 @@ ReaderScreen::~ReaderScreen()
     view->onSwipe    = nullptr;
     view->onFrame    = nullptr;
     view->onDrawn    = nullptr;
-    view->onStripTap = nullptr;
     view->setStrip(nullptr);
     brls::Application::getPlatform()->disableScreenDimming(false);
 }
@@ -503,24 +508,23 @@ void ReaderScreen::onContentAvailable()
     action(brls::BUTTON_BACK, [this] { settingsMenu(); });
     action(brls::BUTTON_B, [this, toggle] { menu ? toggle() : close(); });
 
-    view->onTap = [this, toggle](math::TapArea area) {
-        if (menu || area == math::TapArea::Middle)
+    view->onTap = [this, toggle](math::TapZone zone) {
+        if (menu || zone == math::TapZone::Menu)
             return toggle();
-        turn(area == math::TapArea::Left ? math::Side::Left : math::Side::Right);
+        if (!strip)
+            turn(model ? math::tapStep(zone, model->direction()) : 0);
+        else if (!strip->retryNearest())
+            canvas->glide(zone == math::TapZone::Back ? -1 : 1);
     };
-    view->onSwipe    = [this](math::Side side) { turn(side); };
-    view->onStripTap = [this, toggle](math::StripTapArea area) {
-        if (menu || area == math::StripTapArea::Middle)
-            return toggle();
-        if (!strip->retryNearest())
-            canvas->glide(area == math::StripTapArea::Back ? -1 : 1);
-    };
+    view->onSwipe = [this](math::Side side) { turn(side); };
     view->onFrame = [this] { poll(); };
     view->onDrawn = [this] { drawn(); };
     view->setKeepZoomOnTurn(reader.zoomOnTurn == math::ZoomOnTurn::Keep);
     view->setCrop(reader.crop);
     view->setStart(reader.start);
-    view->setDim(reader.dim / 100.0f);
+    view->setTapRules(touch_zones::chosen(false), touch_zones::chosen(true));
+    useColors();
+    images::loader().setGray(reader.gray);
 
     brls::Application::getPlatform()->disableScreenDimming(true);
     // HOME or sleep: save now.
@@ -869,6 +873,21 @@ void ReaderScreen::look()
         canvas->setTextColor(color);
 }
 
+// White at full strength. Warm is a lamp's light, and red leaves the eyes used to the dark.
+static NVGcolor tintOf(int tint, int percent)
+{
+    static const float TINTS[][3] = { { 1, 1, 1 }, { 1, 0.67f, 0.34f }, { 1, 0.2f, 0.12f }, { 0.5f, 0.9f, 0.5f }, { 0.45f, 0.68f, 1 } };
+    const auto mixed              = [&](int i) { return 1 - (1 - TINTS[tint][i]) * percent / 100.0f; };
+    return nvgRGBf(mixed(0), mixed(1), mixed(2));
+}
+
+void ReaderScreen::useColors()
+{
+    view->setDim(reader.dim / 100.0f);
+    view->setTint(tintOf(reader.tint, reader.tintStrength));
+    view->setInverted(reader.inverted);
+}
+
 static constexpr float buttonWidth(bool upright) { return upright ? 162 : 200; }
 static constexpr float chapterButtonWidth(bool upright) { return upright ? 162 : 240; }
 
@@ -1113,7 +1132,7 @@ void ReaderScreen::settingsMenu()
         return;
     brls::Application::giveFocus(view);
     static const std::vector<std::string> MODES = { "left_to_right", "right_to_left", "vertical", "vertical_gaps" }, FITS = { "screen", "width", "height", "original" },
-                                          SPLITS = { "portrait", "always", "never", "turn_left", "turn_right", "enlarge" }, ZOOMS = { "reset", "keep" },
+                                          TINTS = { "none", "warm", "red", "green", "blue" }, SPLITS = { "portrait", "always", "never", "turn_left", "turn_right", "enlarge" }, ZOOMS = { "reset", "keep" },
                                           BACKGROUNDS = { "black", "gray", "white" }, STARTS = { "direction", "left", "right", "middle" },
                                           WIDTHS = { "half", "three_quarters", "full" };
     std::vector<popups::Row> rows;
@@ -1150,17 +1169,33 @@ void ReaderScreen::settingsMenu()
             } });
 
     heading("reader/all_manga"_i18n);
-    rows.push_back({ "reader/darker"_i18n, reader.dim ? brls::getStr("reader/percent", reader.dim) : "hints/off"_i18n, [this] {
-                        static const std::vector<int> STEPS = { 0, 20, 40, 60, 80 };
-                        std::vector<std::string> labels { "hints/off"_i18n };
-                        for (size_t i = 1; i < STEPS.size(); i++)
-                            labels.push_back(brls::getStr("reader/percent", STEPS[i]));
-                        const auto now = std::find(STEPS.begin(), STEPS.end(), reader.dim);
-                        popups::choose("reader/darker"_i18n, labels, now == STEPS.end() ? 0 : static_cast<int>(now - STEPS.begin()), [this](int which) {
-                            settings::set("reader_dim", reader.dim = STEPS[which]);
-                            view->setDim(reader.dim / 100.0f);
-                        });
-                    } });
+    // One of some numbers of percent. 0 is "Off".
+    const auto percent = [this, &rows](const std::string& name, const std::vector<int>& steps, int& now) {
+        std::vector<std::string> labels;
+        for (const int step : steps)
+            labels.push_back(step ? brls::getStr("reader/percent", step) : "hints/off"_i18n);
+        const auto at = std::max<std::ptrdiff_t>(0, std::find(steps.begin(), steps.end(), now) - steps.begin()) % static_cast<std::ptrdiff_t>(steps.size());
+        rows.push_back({ brls::getStr("settings/" + name), labels[at], [this, name, labels, steps, at, &now] {
+                            popups::choose(brls::getStr("settings/" + name), labels, static_cast<int>(at), [this, name, steps, &now](int which) {
+                                settings::set(name, now = steps[which]);
+                                useColors();
+                            });
+                        } });
+    };
+    percent("reader_dim", { 0, 20, 40, 60, 80 }, reader.dim);
+    value("reader_tint", TINTS, reader.tint, [this] {
+        choose<int>("reader_tint", TINTS, reader.tint, [this](int chosen) {
+            settings::set("reader_tint", reader.tint = chosen);
+            useColors();
+        });
+    });
+    if (reader.tint)
+        percent("reader_tint_strength", { 25, 50, 75, 100 }, reader.tintStrength);
+    toggle("reader_gray", reader.gray, [this] {
+        images::loader().setGray(reader.gray);
+        strip ? strip->reload() : model->reload();
+    });
+    toggle("reader_inverted", reader.inverted, [this] { useColors(); });
     if (strip)
     {
         value("reader_strip_width", WIDTHS, reader.stripWidth, [this] {
@@ -1194,6 +1229,9 @@ void ReaderScreen::settingsMenu()
             });
         });
     }
+    rows.push_back({ strip ? "settings/reader_strip_touch"_i18n : "settings/reader_touch/title"_i18n, touch_zones::name(touch_zones::chosen(strip != nullptr)), [this] {
+                        touch_zones::choose(strip != nullptr, [this] { view->setTapRules(touch_zones::chosen(false), touch_zones::chosen(true)); });
+                    } });
     value("reader_background", BACKGROUNDS, reader.background, [this] {
         choose<math::ReaderBackground>("reader_background", BACKGROUNDS, reader.background, [this](math::ReaderBackground chosen) {
             settings::set("reader_background", static_cast<int>(reader.background = chosen));

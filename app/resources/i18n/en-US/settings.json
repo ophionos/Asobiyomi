@@ -46,6 +46,37 @@
     "gray": "Gray",
     "white": "White"
   },
+  "colors": "Colors",
+  "reader_dim": "Extra dimming",
+  "reader_tint": {
+    "title": "Tint",
+    "none": "Off",
+    "warm": "Warm",
+    "red": "Red",
+    "green": "Green",
+    "blue": "Blue"
+  },
+  "reader_tint_strength": "Tint strength",
+  "reader_gray": "Grayscale",
+  "reader_inverted": "Inverted colors",
+  "reader_touch": {
+    "title": "Touch zones",
+    "sides": "Left and right",
+    "ends": "Top and bottom",
+    "l_shape": "L shape",
+    "reader": "Like an e-reader",
+    "edges": "Edges",
+    "off": "Off",
+    "menu": "Menu",
+    "back": "Back",
+    "on": "Next",
+    "swap": "Swap touch zones",
+    "swap_none": "Off",
+    "swap_sideways": "Left and right",
+    "swap_up_down": "Top and bottom",
+    "swap_both": "Both"
+  },
+  "reader_strip_touch": "Touch zones in long strips",
   "reader_page_number": "Show page number",
   "reader_auto_strip": "Show webtoons as a long strip",
   "reader_strip_width": {

@@ -73,6 +73,37 @@ using Strings = std::vector<std::string>;
 }  // namespace
 
 TEST_SUITE("loader") {
+    TEST_CASE("without color: pages, not covers, and beside those that have it") {
+        Kit k;
+        k.page = readFixture("images/beta-spread.png");
+        const auto get = [&](ImageKind kind) {
+            image::ImagePtr got;
+            k.loader.load({"a", {100, 0}, net::Priority::Reader, kind}, {}, [&](const image::ImageResult& r) { got = r.value(); });
+            k.loader.poll();
+            if (!k.fetcher.asked.empty()) k.fetcher.give(0, {k.page, "", ""});
+            k.settle();
+            REQUIRE(got);
+            return got;
+        };
+        const auto colored = [](const image::ImagePtr& image) {
+            for (int i = 0; i < image->size().width * image->size().height; ++i) {
+                const std::uint8_t* p = image->pixels() + i * 4;
+                if (p[0] != p[1] || p[1] != p[2]) return true;
+            }
+            return false;
+        };
+        CHECK(colored(get(ImageKind::Page)));
+        k.loader.setGray(true);
+        const image::ImagePtr gray = get(ImageKind::Page);
+        CHECK(gray->gray());
+        CHECK_FALSE(colored(gray));
+        CHECK(get(ImageKind::Page) == gray);  // from memory
+        CHECK(colored(get(ImageKind::Cover)));
+        k.loader.setGray(false);
+        CHECK(colored(get(ImageKind::Page)));
+        CHECK(k.loader.counts().fetched == 3);
+    }
+
     TEST_CASE("one fetch for all who want the same page, each in its size, and then from memory") {
         Kit k;
         k.load("a");

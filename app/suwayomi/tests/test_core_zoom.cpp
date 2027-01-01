@@ -146,17 +146,23 @@ TEST_SUITE("core") {
     }
 
     TEST_CASE("Zoom: a double tap is quick, close and in the middle") {
-        const float width = 1280;
-        CHECK(isDoubleTap({640, 360}, 1000, {650, 370}, 1200, width));
-        CHECK(isDoubleTap({640, 360}, 1000, {640, 360}, 1250, width));       // 250 ms: still in time
-        CHECK_FALSE(isDoubleTap({640, 360}, 1000, {640, 360}, 1251, width)); // too late
-        CHECK_FALSE(isDoubleTap({640, 360}, 1000, {640, 360}, 999, width));  // before the first lifted (not a sequence)
-        CHECK_FALSE(isDoubleTap({640, 360}, 1000, {700, 360}, 1100, width)); // 60 units away
-        CHECK(isDoubleTap({640, 360}, 1000, {668, 388}, 1100, width));       // ~39.6 units: close enough
-        CHECK_FALSE(isDoubleTap({100, 360}, 1000, {100, 360}, 1100, width)); // the left edge turns pages
-        CHECK_FALSE(isDoubleTap({1200, 360}, 1000, {1200, 360}, 1100, width));
-        CHECK_FALSE(isDoubleTap({400, 360}, 1000, {370, 360}, 1100, width)); // the second one is in the left zone (< 384)
-        CHECK(isDoubleTap({360, 400}, 0, {360, 410}, 100, 720));             // portrait: the reader screen's width
+        const SizeF screen{1280, 720};
+        CHECK(isDoubleTap({640, 360}, 1000, {650, 370}, 1200, {}, screen));
+        CHECK(isDoubleTap({640, 360}, 1000, {640, 360}, 1250, {}, screen));       // 250 ms: still in time
+        CHECK_FALSE(isDoubleTap({640, 360}, 1000, {640, 360}, 1251, {}, screen)); // too late
+        CHECK_FALSE(isDoubleTap({640, 360}, 1000, {640, 360}, 999, {}, screen));  // before the first lifted (not a sequence)
+        CHECK_FALSE(isDoubleTap({640, 360}, 1000, {700, 360}, 1100, {}, screen)); // 60 units away
+        CHECK(isDoubleTap({640, 360}, 1000, {668, 388}, 1100, {}, screen));       // ~39.6 units: close enough
+        CHECK_FALSE(isDoubleTap({100, 360}, 1000, {100, 360}, 1100, {}, screen)); // the left edge turns pages
+        CHECK_FALSE(isDoubleTap({1200, 360}, 1000, {1200, 360}, 1100, {}, screen));
+        CHECK_FALSE(isDoubleTap({400, 360}, 1000, {370, 360}, 1100, {}, screen)); // the second one is in the left zone (< 384)
+        CHECK(isDoubleTap({360, 400}, 0, {360, 410}, 100, {}, {720, 1280}));             // portrait: the reader screen's width
+        // On a strip, above and below scroll. And without zones it is one anywhere.
+        const TapRules strip{TapLayout::Standard, TapSwap::None, true};
+        CHECK(isDoubleTap({100, 360}, 1000, {100, 360}, 1100, strip, screen));
+        CHECK_FALSE(isDoubleTap({640, 100}, 1000, {640, 100}, 1100, strip, screen));
+        CHECK_FALSE(isDoubleTap({640, 700}, 1000, {640, 700}, 1100, strip, screen));
+        CHECK(isDoubleTap({100, 100}, 1000, {100, 100}, 1100, {TapLayout::Off, TapSwap::None, false}, screen));
     }
 
     TEST_CASE("Zoom: what a D-pad press does, zoomed or not, and the fresh-press rule") {
