@@ -15,7 +15,7 @@ sleep 500
 picture login
 press A
 wait login: the browser opens
-wait login: ended with 0 cookies
+wait message: The console's browser did not open
 wait source: error login
 sleep 500
 picture no-browser
