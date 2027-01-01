@@ -256,8 +256,8 @@ static brls::View* languageCell()
 }
 
 static const char* const TITLES[] = { "settings/appearance", "settings/reader", "settings/library", "downloads/title", "settings/sources", "tracking/title",
-    "settings/backups", "settings/privacy_storage", "settings/about" };
-static const char* const ABOUT[] = { "appearance", "reader", "library", "downloads", "sources", "tracking", "backups", "privacy_storage", "about" };
+    "settings/backups", "settings/privacy_storage", "settings/network", "settings/about" };
+static const char* const ABOUT[] = { "appearance", "reader", "library", "downloads", "sources", "tracking", "backups", "privacy_storage", "network", "about" };
 
 SettingsTab::SettingsTab()
 {
@@ -307,6 +307,9 @@ brls::View* SettingsPage::content()
             break;
         case Privacy:
             privacy();
+            break;
+        case Network:
+            network();
             break;
         default:
             about();
@@ -445,6 +448,44 @@ void SettingsPage::privacy()
         });
     }));
     box->addView(cell("settings/delete_cookies"_i18n, "", [] { deleteCookies("settings/delete_cookies_question"_i18n); }));
+}
+
+void SettingsPage::network()
+{
+    // In the order of `name_service` in crates/asobi-core/src/network.rs.
+    box->addView(choice("dns", { "off", "cloudflare", "google", "controld" }, 0));
+    brls::Label* about = note("settings/dns_note"_i18n);
+    // The frame around the next row would cover its last line.
+    about->setMarginBottom(20);
+    box->addView(about);
+    box->addView(agent = cell("settings/user_agent/title"_i18n, "", [this] { chooseAgent(); }));
+    box->addView(note("settings/user_agent/note"_i18n));
+    requests.send({ { "request", "user_agent" } }, [this](const Json& event) { sayAgent(event); });
+}
+
+void SettingsPage::sayAgent(const Json& event)
+{
+    if (failed(event))
+        return complain(event);
+    agentText = event["text"];
+    ownAgent  = event["own"];
+    agent->setDetailText(ownAgent ? fitted(agentText) : "settings/user_agent/default"_i18n);
+    core::log("user agent: " + std::string(ownAgent ? "chosen" : "ours"));
+}
+
+// The core checks what was typed, and keeps the one before if it is no good.
+void SettingsPage::chooseAgent()
+{
+    const auto send = [this](const char* what, const Json& value) {
+        requests.send({ { "request", "user_agent" }, { what, value } }, [this](const Json& event) { sayAgent(event); });
+    };
+    const auto change = [this, send] {
+        popups::keyboard("settings/user_agent/title"_i18n, agentText, [send](const std::string& typed) { send("text", typed); });
+    };
+    if (!ownAgent)
+        return change();
+    popups::menu("settings/user_agent/title"_i18n,
+        { { "settings/user_agent/change"_i18n, change }, { "settings/user_agent/reset"_i18n, [send] { send("reset", true); } } });
 }
 
 void SettingsPage::about()

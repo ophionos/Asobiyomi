@@ -213,6 +213,16 @@ in `switch/asobiyomi/backups`, as `asobiyomi_auto_` and the date. They are in th
 The other way: press **X** on that screen, copy the new file to the phone, and choose "Restore backup" in Mihon. A backup shows everything you
 read, and has the settings of your sources, also passwords that you entered there. Be careful with whom you share it.
 
+## When a site can't be reached
+
+**Settings > Network** has two settings that hardly anyone needs.
+
+- **DNS over HTTPS** helps where your internet provider blocks sites by their names. The service you choose looks the names up instead, so it sees which
+  sites the app asks for. It counts for everything in the app, and only there. Names in your own network, such as `nas.local`, are still looked up at home.
+  If your console has a DNS server of its own in the System Settings, the app goes around that one too.
+- **User agent** is how the app introduces itself to sites. If a site refuses the default, enter another one. **A > Use the default** brings ours back. Some
+  extensions use one of their own.
+
 ## When something goes wrong
 
 | Message or problem | Try |
@@ -222,6 +232,7 @@ read, and has the settings of your sources, also passwords that you entered ther
 | The site wants you to log in with a browser | The app can't do this yet. Use another source, or a manga there that needs no account |
 | The site wants to check your browser | The app can't do this yet. Use another source |
 | A new chapter or manga is missing | The app asks a site again only after a while: a day for a manga, up to an hour for a list. In a manga or a source press − (More), then "Refresh" |
+| "The DNS service doesn't answer" | Choose another one in Settings > Network, or turn it off |
 | Site errors | Wait, or look for an update of the extension |
 | Secure connections don't work | Set the console's date and time |
 | The app crashed | [Report it](https://github.com/ophionos/Asobiyomi/issues/new/choose), with `crash-last.txt` and `log.txt` from the app's folder. They name the extensions and manga you opened, and everyone can read a report: take out what you don't want to show |

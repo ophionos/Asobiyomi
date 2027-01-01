@@ -1,0 +1,42 @@
+# after 02-reading: a service for DNS over HTTPS, and another user agent and back
+wait screen library: 1
+repeat 5 press down
+wait screen settings
+press right
+choose Network
+wait screen settings page: network
+wait user agent: ours
+sleep 800
+picture ours
+choose DNS over HTTPS
+sleep 500
+picture services
+press down
+press A
+sleep 300
+sleep 500
+type é
+choose User agent
+wait message: This can't be used
+sleep 800
+picture broken
+type Invented/1.0 (Test)
+choose User agent
+wait user agent: chosen
+sleep 800
+picture chosen
+choose User agent
+wait menu: User agent
+sleep 500
+choose Use the default
+wait user agent: ours
+sleep 500
+choose DNS over HTTPS
+sleep 500
+press up
+press A
+sleep 300
+sleep 500
+press B
+sleep 500
+quit
