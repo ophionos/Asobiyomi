@@ -23,8 +23,11 @@
 //!
 //! `manga` holds what is stored about it, its `chapters` in the order to show them, and `next`: the chapter to continue with. `missing`:
 //! how many chapters the source left out, and `skipped` in a chapter: how many of them before it (missing.rs). Both only where the order
-//! goes by number or source, and not with the setting `hide_missing`. `unreadable`: names of files that can't be opened. `expected`: a
+//! goes by number or source, and not with the setting `hide_missing`. `unreadable`: files that can't be opened, each with `name` and `why`, a code. `expected`: a
 //! moment of the day on which the next one is likely to come (expected.rs), or null. `old`: a visit should ask the source. `others`: sources from which the library has a manga of the same title.
+//!
+//! With the setting `downloaded_only`, `chapters`, `next` and `previous` have only what is on the card. Local files always are. `library`
+//! doesn't know of it: the interface asks for `downloaded` then, because moving manga must see all of them.
 //!
 //! `groups`: who made its chapters, each with `name`, `chapters` and `hidden`: the user doesn't want to see them. Their chapters are in no
 //! list and no count but `hidden`. `begun`: some chapter was read, hidden or not.
@@ -167,8 +170,19 @@ fn shown(c: &Chapter, flags: i64) -> bool {
 }
 
 /// Which of the user's filters for chapters mean something here: whether they are downloaded doesn't for files on the card.
-fn filters(m: &Manga) -> i64 {
-    if m.source == SOURCE { m.chapter_flags & !(ONLY_DOWNLOADED | NOT_DOWNLOADED) } else { m.chapter_flags }
+/// `downloaded`: the whole app shows only those.
+fn filters(m: &Manga, downloaded: bool) -> i64 {
+    let others = m.chapter_flags & !(ONLY_DOWNLOADED | NOT_DOWNLOADED);
+    match m.source {
+        SOURCE => others,
+        _ if downloaded => others | ONLY_DOWNLOADED,
+        _ => m.chapter_flags,
+    }
+}
+
+/// What isn't on the card counts as hidden: never the next one, but it still says how far the user is.
+fn only_downloaded(chapters: &[Chapter]) -> Vec<Chapter> {
+    chapters.iter().map(|c| Chapter { hidden: c.hidden || c.download != Some(DownloadState::There), ..c.clone() }).collect()
 }
 
 /// Who made these chapters, by name, and whether the user hid them. Also those who were hidden and have none now.
@@ -518,7 +532,9 @@ impl App {
         let mut chapters = in_reading_order(self.library(|l| l.chapters(id))?, flags);
         let groups = groups(&chapters, &self.library(|l| l.hidden_groups(id))?);
         let begun = chapters.iter().any(|c| c.read);
-        let next = next_chapter(&chapters, &self.languages()).map(|c| json!({ "id": c.id, "name": c.info.name, "page": c.last_page }));
+        let downloaded = m.source != SOURCE && self.is_on("downloaded_only");
+        let next = |chapters: &[Chapter], languages| next_chapter(chapters, languages).map(|c| json!({ "id": c.id, "name": c.info.name, "page": c.last_page }));
+        let next = if downloaded { next(&only_downloaded(&chapters), &self.languages()) } else { next(&chapters, &self.languages()) };
         chapters.retain(|c| !c.hidden);
         let says_missing = matches!(flags & SORT_BY, 0 | BY_NUMBER) && !self.is_on("hide_missing");
         let gaps = if says_missing { missing::before_each(&chapters) } else { vec![0; chapters.len()] };
@@ -527,7 +543,7 @@ impl App {
         for (c, gap) in chapters.iter().zip(gaps) {
             // A gap before a hidden chapter is told at the next one.
             skipped += gap;
-            if shown(c, filters(&m)) {
+            if shown(c, filters(&m, downloaded)) {
                 let mut c = chapter_json(c);
                 c["skipped"] = std::mem::take(&mut skipped).into();
                 list.push(c);
@@ -660,8 +676,15 @@ impl App {
             let whole = in_reading_order(self.library(|l| l.chapters(m.id))?, m.chapter_flags);
             let mut all = whole.clone();
             // As in Mihon: those the filter hides are left out unless the user wants them, and those by hidden groups always.
+            // With "downloaded only", what isn't on the card is left out too, whatever the setting for the filter says.
             let (read, hidden) = (self.is_on("skip_read"), self.settings["values"]["skip_hidden"] != false);
-            all.retain(|c| c.id == id || !(c.hidden || read && c.read || hidden && !shown(c, filters(&m))));
+            let downloaded = self.is_on("downloaded_only");
+            let filter = match filters(&m, downloaded) {
+                all if hidden => all,
+                all if downloaded => all & ONLY_DOWNLOADED,
+                _ => 0,
+            };
+            all.retain(|c| c.id == id || !(c.hidden || read && c.read || !shown(c, filter)));
             let at = all.iter().position(|c| c.id == id).unwrap_or_default();
             let languages = self.languages();
             let beside = |forward| step(&all, at, forward, &languages).map(|i| &all[i]);

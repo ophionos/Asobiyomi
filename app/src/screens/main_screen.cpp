@@ -75,7 +75,11 @@ void MainScreen::onContentAvailable()
             else if (last == "crashed")
                 popups::inform("app/crashed"_i18n);
             else if (last == "early")
-                popups::ask("app/crashed_often"_i18n, "app/reset"_i18n, [] { settings::reset(); });
+                popups::ask("app/crashed_often"_i18n, "app/reset"_i18n, [] {
+                    settings::reset();
+                    sayOnlyDownloaded();
+                    refreshTab();
+                });
             else if (little)
                 popups::inform("app/little_memory"_i18n);
             if (ready)
@@ -103,23 +107,31 @@ void MainScreen::addTabs()
     add("app/extensions"_i18n, [] { return new ExtensionsTab(); });
     add("app/settings"_i18n, [] { return new SettingsTab(); });
     tabs->setGrow(1);
-    brls::Theme theme = brls::Application::getTheme();
-    // Over all tabs, so that nobody forgets it.
-    hidden = new brls::Box();
-    hidden->setBackgroundColor(theme["brls/accent"]);
-    hidden->setJustifyContent(brls::JustifyContent::CENTER);
-    hidden->setPadding(8, 0, 6, 0);
-    auto* text = new brls::Label();
-    text->setText("app/incognito"_i18n);
-    text->setFontSize(18);
-    text->setTextColor(theme["brls/button/primary_enabled_text"]);
-    hidden->addView(text);
-    place->addView(hidden);
+    hidden   = line("app/incognito"_i18n);
+    narrowed = line("app/only_downloaded"_i18n);
     sayIncognito();
+    sayOnlyDownloaded();
     place->addView(tabs);
     brls::Application::giveFocus(tabs->getDefaultFocus());
     place->removeView(status);
     status = nullptr;
+}
+
+// Over all tabs, so that nobody forgets it.
+brls::Box* MainScreen::line(const std::string& words)
+{
+    brls::Theme theme = brls::Application::getTheme();
+    auto* line        = new brls::Box();
+    line->setBackgroundColor(theme["brls/accent"]);
+    line->setJustifyContent(brls::JustifyContent::CENTER);
+    line->setPadding(8, 0, 6, 0);
+    auto* text = new brls::Label();
+    text->setText(words);
+    text->setFontSize(18);
+    text->setTextColor(theme["brls/button/primary_enabled_text"]);
+    line->addView(text);
+    place->addView(line);
+    return line;
 }
 
 void MainScreen::stayAwake(const std::string& who, bool on)
@@ -229,6 +241,19 @@ void MainScreen::sayIncognito()
 {
     if (shown && shown->hidden)
         shown->hidden->setVisibility(incognito::on() ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
+}
+
+void MainScreen::showOnlyDownloaded(bool on)
+{
+    settings::set("downloaded_only", on);
+    core::log(on ? "only downloaded: on" : "only downloaded: off");
+    sayOnlyDownloaded();
+}
+
+void MainScreen::sayOnlyDownloaded()
+{
+    if (shown && shown->narrowed)
+        shown->narrowed->setVisibility(settings::downloadedOnly() ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
 }
 
 void MainScreen::rebuild(Name tab)

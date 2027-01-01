@@ -23,8 +23,8 @@ pub(crate) struct Local {
     folder: PathBuf,
     /// The chapters being read, by address, the last one used at the end. One page is read at a time, as the card would do anyway.
     open: Arc<Mutex<Vec<(String, Opened)>>>,
-    /// Names of files that couldn't be opened, by manga, since the app started.
-    unreadable: Arc<Mutex<HashMap<i64, Vec<String>>>>,
+    /// Files that couldn't be opened and why, by manga, since the app started.
+    unreadable: Arc<Mutex<HashMap<i64, Vec<(String, String)>>>>,
 }
 
 /// In words that fit a file.
@@ -48,8 +48,9 @@ impl Local {
             "local": true, "empty": !local::any(&self.folder) })
     }
 
-    pub fn unreadable(&self, manga: i64) -> Vec<String> {
-        lock(&self.unreadable).get(&manga).cloned().unwrap_or_default()
+    pub fn unreadable(&self, manga: i64) -> Vec<Value> {
+        let all = lock(&self.unreadable);
+        all.get(&manga).into_iter().flatten().map(|(name, why)| json!({ "name": name, "why": why })).collect()
     }
 
     /// What the card has of a manga.

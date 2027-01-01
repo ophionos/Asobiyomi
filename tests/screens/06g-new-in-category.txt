@@ -94,6 +94,14 @@ press A
 press A
 press X
 sleep 500
+choose Categories whose downloads are never deleted automatically
+wait choices: Categories whose
+sleep 500
+press A
+press down
+press A
+press X
+sleep 500
 picture downloads
 press B
 sleep 800
