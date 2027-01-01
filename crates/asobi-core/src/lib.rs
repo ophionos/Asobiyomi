@@ -75,6 +75,7 @@ pub mod stores;
 mod titles;
 mod tracking;
 mod updates;
+mod video;
 mod web;
 mod workers;
 

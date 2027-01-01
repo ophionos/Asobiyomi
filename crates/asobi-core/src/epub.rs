@@ -164,7 +164,7 @@ fn path(from: &str, address: &str) -> String {
 }
 
 /// "%20" is a space.
-fn unescaped(address: &str) -> String {
+pub(crate) fn unescaped(address: &str) -> String {
     let bytes = address.as_bytes();
     let mut plain = Vec::with_capacity(bytes.len());
     let mut at = 0;
@@ -182,13 +182,13 @@ fn unescaped(address: &str) -> String {
 }
 
 /// The beginning of an element. Names are without what is in front of a colon.
-struct Tag<'a> {
-    name: &'a str,
+pub(crate) struct Tag<'a> {
+    pub name: &'a str,
     rest: &'a str,
 }
 
 impl Tag<'_> {
-    fn value(&self, wanted: &str) -> Option<String> {
+    pub fn value(&self, wanted: &str) -> Option<String> {
         let mut rest = self.rest;
         while let Some((name, after)) = rest.split_once('=') {
             let name = name.split_whitespace().next_back().unwrap_or_default();
@@ -207,7 +207,7 @@ impl Tag<'_> {
     }
 }
 
-fn tags(text: &str) -> impl Iterator<Item = Tag<'_>> {
+pub(crate) fn tags(text: &str) -> impl Iterator<Item = Tag<'_>> {
     let mut rest = text;
     std::iter::from_fn(move || loop {
         rest = &rest[rest.find('<')? + 1..];

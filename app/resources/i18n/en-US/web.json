@@ -12,5 +12,10 @@
   "needs_browser": "This source wants you to open its site in a browser.",
   "check_failed": "The site checks the browser in a way that Asobiyomi can't pass. You can still look at the page, here or on your phone.",
   "over_a_game": "To open it here, the console's browser needs more memory: close Asobiyomi, hold R while starting a game, and open it from there.",
+  "play": "Play the video",
+  "video": "There is a video on this page. To play it, Asobiyomi closes and SwitchWave opens.",
+  "no_player": "There is a video on this page. To play it on the console, install the homebrew app SwitchWave.",
+  "video_refused": "There is a video on this page, but the site gives it only to a browser.",
+  "not_from_here": "Asobiyomi can't start SwitchWave from here. Open Asobiyomi from the Homebrew Menu.",
   "no_browser": "The console's browser did not open. Use your phone."
 }

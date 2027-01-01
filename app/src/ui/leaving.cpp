@@ -51,6 +51,8 @@ void usePlus()
 }
 
 static bool again = false;
+// The other program, and what it is started with.
+static std::string other, otherStart;
 
 bool canRestart()
 {
@@ -67,9 +69,26 @@ void restart()
     brls::Application::quit();
 }
 
+bool startOther(const std::string& program, const std::string& argument)
+{
+#ifdef __SWITCH__
+    if (!envHasNextLoad())
+        return false;
+#endif
+    other      = program;
+    otherStart = "\"" + program + "\" \"" + argument + "\"";
+    brls::Application::quit();
+    return true;
+}
+
 void startNext()
 {
 #ifdef __SWITCH__
+    if (!other.empty())
+    {
+        envSetNextLoad(other.c_str(), otherStart.c_str());
+        return;
+    }
     if (!again)
         return;
     std::string file = asobi_own_file();

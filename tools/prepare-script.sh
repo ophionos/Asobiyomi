@@ -18,6 +18,7 @@ if grep -qE '^# (slow|offline|awkward|big)' "$1" && [ -d "$2/cache/pages" ]; the
 fi
 if grep -q '^# login' "$1"; then touch "$2/test-sites/login"; else rm -f "$2/test-sites/login"; fi
 if grep -q '^# check' "$1"; then touch "$2/test-sites/check"; else rm -f "$2/test-sites/check"; fi
+if grep -q '^# a video' "$1"; then touch "$2/test-sites/video"; else rm -f "$2/test-sites/video"; fi
 if grep -q '^# only on the web' "$1"; then touch "$2/test-sites/only-web"; else rm -f "$2/test-sites/only-web"; fi
 if grep -q '^# from 0.1' "$1"; then tools/make-old-library.py "$2"; fi
 if grep -q '^# two groups' "$1"; then

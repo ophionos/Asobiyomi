@@ -1,9 +1,11 @@
 #include "web_page.hpp"
 
 #include <chrono>
+#include <filesystem>
 
 #include "../asobi_core.h"
 #include "../settings.hpp"
+#include "../ui/leaving.hpp"
 #include "../ui/qr.hpp"
 
 #ifdef __SWITCH__
@@ -40,6 +42,22 @@ bool launch(const std::string& url, bool ours)
 #else
     brls::Application::getPlatform()->openBrowser(url);
     return true;
+#endif
+}
+
+// A video player that the user installed, or nothing. It is a program of its own: https://github.com/averne/SwitchWave
+std::string player()
+{
+#ifdef __SWITCH__
+    for (const char* file : { "sdmc:/switch/SwitchWave/SwitchWave.nro", "sdmc:/switch/SwitchWave.nro" })
+    {
+        std::error_code none;
+        if (std::filesystem::exists(file, none))
+            return file;
+    }
+    return "";
+#else
+    return "a browser";
 #endif
 }
 
@@ -86,6 +104,20 @@ class WebPageScreen : public Screen
         });
         here->addGestureRecognizer(new brls::TapGestureRecognizer(here));
         side->addView(here);
+        film = text("", 20, 14);
+        film->setMarginTop(26);
+        film->setVisibility(brls::Visibility::GONE);
+        play = new brls::Button();
+        play->setStyle(&brls::BUTTONSTYLE_PRIMARY);
+        play->setFontSize(22);
+        play->setText("web/play"_i18n);
+        play->setVisibility(brls::Visibility::GONE);
+        play->registerClickAction([this](brls::View*) {
+            watch();
+            return true;
+        });
+        play->addGestureRecognizer(new brls::TapGestureRecognizer(play));
+        side->addView(play);
         // Something must have the focus, or B does nothing.
         address->setFocusable(!hasBrowser());
         address->setHideHighlight(true);
@@ -113,7 +145,53 @@ class WebPageScreen : public Screen
             say(!hasBrowser() ? "web/over_a_game"_i18n : keep ? "web/keep"_i18n : "");
             core::log("screen web page: " + std::to_string(squares));
             place->showContent();
+            if (!what.contains("source"))
+                lookForVideo();
         });
+    }
+
+    // Afterwards, because it asks the site: the code for the phone needn't wait for it.
+    void lookForVideo()
+    {
+        Json request       = what;
+        request["request"] = "web_video";
+        requests.send(request, [this](const Json& event) {
+            // The page can still be opened, so a failure here says nothing new.
+            if (failed(event))
+                return core::log("web video: failed, " + event.value("error", ""));
+            video = event.value("address", "");
+            list  = event.value("list", "");
+            if (video.empty())
+            {
+                if (event.value("refused", false))
+                    tell("web/video_refused"_i18n);
+                return;
+            }
+            const bool ready = !player().empty();
+            tell(ready ? "web/video"_i18n : "web/no_player"_i18n);
+            if (!ready)
+                return;
+            play->setVisibility(brls::Visibility::VISIBLE);
+            if (!running)
+                brls::Application::giveFocus(play);
+        });
+    }
+
+    void tell(const std::string& words)
+    {
+        film->setText(words);
+        film->setVisibility(brls::Visibility::VISIBLE);
+    }
+
+    void watch()
+    {
+        core::log("web video: the player opens");
+#ifdef __SWITCH__
+        if (!leaving::startOther(player(), list))
+            tell("web/not_from_here"_i18n);
+#else
+        brls::Application::getPlatform()->openBrowser(video);
+#endif
     }
 
     // The words above the button, and what it does now.
@@ -179,12 +257,12 @@ class WebPageScreen : public Screen
     Json what;
     bool keep;
     std::function<void()> done;
-    std::string url;
+    std::string url, video, list;
     uint64_t running = 0;
     Switcher* place  = nullptr;
     QrView* code     = nullptr;
-    brls::Label *scan = nullptr, *address = nullptr, *note = nullptr;
-    brls::Button* here = nullptr;
+    brls::Label *scan = nullptr, *address = nullptr, *note = nullptr, *film = nullptr;
+    brls::Button *here = nullptr, *play = nullptr;
 };
 
 } // namespace

@@ -1,0 +1,28 @@
+# after 18c-web-page: a chapter that is a video. On a PC, the player is the user's browser too.
+# a video
+# only on the web
+# nothing kept
+# only on a PC: the emulator has no browser and no player.
+# not in the log: video.mp4
+wait screen library
+press right
+press A
+wait screen manga
+sleep 800
+press right
+repeat 3 press down
+press A
+sleep 3000
+picture chapter
+press Y
+wait screen web page
+sleep 2000
+picture video
+press A
+wait web video: the player opens
+sleep 300
+press B
+sleep 800
+press B
+wait screen manga
+quit
