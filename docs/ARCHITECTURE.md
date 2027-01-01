@@ -9,6 +9,7 @@
         v
  asobi-core (Rust)             library, sources, downloads, stores, settings
    |        |         |
+   |        |         +--> asobi-archive  RAR, 7z and tar files, with libarchive
    |        |         +--> asobi-net      HTTP: curl, on the Switch our own build (D22)
    |        +------------> asobi-db       SQLite and its migrations
    +---------------------> asobi-engine   the only user of dexvm (D3)
@@ -39,6 +40,7 @@ in `switch/` set up threads and system services.
 | Core | Takes requests, owns the database, sends events |
 | One for each open extension, at most 4 | Runs it |
 | Pool (4) | Covers, stores, files on the card |
+| Local files (1) | Pages of the reader's own files |
 | Pages (5, from the Album 2) | Fetch pages for the extensions (D47) |
 | Login (5, only while one is open) | Serve a source's site to a browser (`login.rs`) |
 | Image workers (2) | Decode and scale pages |
@@ -63,6 +65,7 @@ Over a game an app has about 3.2 GB; from the Album about 260 MB. First budgets,
 | Covers | 32 MB |
 | Each opened extension | cleans up after 48 MB more, also in the middle of a request (D37). Half of all memory at most |
 | Opened extensions kept at once | 4, the least used is closed |
+| Unpacking a RAR or 7z | 256 MB, from the Album a sixth of all. Two can be open |
 | Pages between their fetch and their extension | 5, from the Album 2, each as large as its file |
 
 ## Between C++ and Rust

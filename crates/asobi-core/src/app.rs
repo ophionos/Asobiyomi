@@ -7,7 +7,7 @@ use crate::downloads::Downloads;
 use crate::kept_lists::KeptList;
 use crate::last_run::{LastRun, HEALTHY};
 use crate::local_source::Local;
-use crate::limits::{covers_and_pages, LITTLE_MEMORY, ON_CARD, POOL_THREADS};
+use crate::limits::{covers_and_pages, unpack_memory, LITTLE_MEMORY, ON_CARD, POOL_THREADS};
 use crate::network::{MakeHost, Real, Stop, TestSites};
 use crate::own_file::OwnFile;
 use crate::page_loads::{List, Loads};
@@ -147,6 +147,7 @@ pub(crate) fn run(inbox: Receiver<Message>, to_self: Sender<Message>, news: Send
     app.workers.close();
     app.loads.pool.close();
     app.pool.close();
+    app.local.end();
     // What those had to say before they ended, such as a finished installation.
     for message in inbox.try_iter() {
         if let Message::Then(then) = message {
@@ -201,7 +202,9 @@ impl App {
         let (library, library_state) = open_library(&dir.join("library.db"));
         let cache = dir.join("cache");
         let settings = Some(read_json(&dir.join("settings.json"))).filter(Value::is_object).unwrap_or_default();
+        asobi_archive::limit_memory(unpack_memory((platform.memory_total)()));
         let (covers, pages) = covers_and_pages(room_on_card(&settings));
+        let local = Local::new(dir, &host);
         let mut app = App {
             dir: dir.into(),
             platform,
@@ -229,7 +232,7 @@ impl App {
             checks: Checks::new(dir),
             tracking: Tracking::new(dir),
             own: OwnFile::of((platform.own_file)(), dir),
-            local: Local::new(dir),
+            local,
             backup: Arc::default(),
             automatic: Automatic::new(dir),
             wake: None,
