@@ -40,5 +40,10 @@
   "this_manga": "This manga",
   "all_manga": "All manga",
   "from_settings": "{} (from Settings)",
-  "automatic": "{} (automatic)"
+  "automatic": "{} (automatic)",
+  "this_page": "This page",
+  "save_page": "Save page",
+  "as_cover": "Use as cover",
+  "which_page": "Which page?",
+  "page": "Page {}"
 }

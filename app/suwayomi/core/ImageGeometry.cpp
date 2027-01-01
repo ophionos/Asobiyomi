@@ -74,6 +74,18 @@ ImageSize fitInside(ImageSize image, ImageSize box) {
     return out;
 }
 
+ImageSize fitAround(ImageSize image, ImageSize box) {
+    if (empty(image)) {
+        return {0, 0};
+    }
+    const double scale = std::max(static_cast<double>(box.width) / image.width, static_cast<double>(box.height) / image.height);
+    if (scale >= 1.0) {
+        return image;
+    }
+    return {std::max(box.width, static_cast<int>(std::lround(image.width * scale))),
+            std::max(box.height, static_cast<int>(std::lround(image.height * scale)))};
+}
+
 ImageSize fitDecoded(ImageSize image, ImageSize box, std::uint64_t maxBytes) {
     ImageSize out = fitInside(image, box);
     // Each step shrinks both sides by the square root of how much too big it is; rounding down can leave it a hair over,

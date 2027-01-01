@@ -39,7 +39,7 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Darker than the console allows, colour filter, grey | Yes | No | Done: darker (#11); four tints with a strength, grayscale and inverted (#108). Not four sliders: tedious with a controller |
 | Two pages side by side | Not in 0.21.3; in its unreleased code | No | Done: a wide screen is where it helps most (#11, D46) |
 | Turning pages by touch zones | Five layouts | One | Done (#108): the same, and swapped |
-| Save or share a page | Yes | No | Later; the console has its own screenshots |
+| Save or share a page | Yes | No | Saving: done (#109). A Switch has nothing to share it with |
 | Next chapter, bookmark and a page slider in the reader's menu | Yes | No: only a list of page numbers | Done (#44) |
 | Say when chapters are missing | Between chapters, and in the manga's list | No | Done (#45). Ours doesn't count chapters as missing that the user's own filter hides |
 | Back to the general reading settings | For one manga, and for all | No: a choice for one manga stays | Done (#52) |
@@ -68,7 +68,8 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Leave out groups | Yes | No | Done (#100). Also in the list of new chapters, where Mihon has a switch that is off at first |
 | Warn when a manga is already there from another source | Yes | No | Done (#11) |
 | Move to another source | One, or many at once | No | Done (#19, #105), also when the extension is gone. Only a match with the same title is taken without asking |
-| Notes, own cover, statistics | Yes | No | Later, when someone asks |
+| Notes, own cover | Yes | No | Done (#109) |
+| Statistics | Yes | No | #111 |
 | Local files | Yes, also RAR, 7z and EPUB | No | Done for zip files and folders (#16), and RAR, 7z, tar and EPUB (#115) |
 | Several manga at once: read, download, remove | Yes | No | Done (#47), and their categories (#14) |
 | Sort by latest chapter, chapters in total or random; filters that exclude | Yes | No | Done (#48), and by the last check (#110): when we asked, where Mihon goes by when something changed |

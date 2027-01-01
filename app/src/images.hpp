@@ -21,6 +21,8 @@ const snx::core::RuntimeProfile& profile();
 
 // Names for LoadRequest::url.
 std::string cover(int64_t manga);
+// It has another one now: it gets another name, so that nobody shows the old one from memory.
+void coverChanged(int64_t manga);
 std::string page(int64_t chapter, int index);
 std::string icon(const std::string& package);
 // A cover that a tracking service showed, by its address.

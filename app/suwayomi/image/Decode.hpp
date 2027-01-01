@@ -49,6 +49,7 @@ struct DecodeLimits {
     std::uint64_t maxDecodeBytes = 0;   // RuntimeProfile::maxDecodeBytes: everything one decode has alive at once
     int shrinkSlackPercent = 0;         // RuntimeProfile::shrinkSlackPercent (0: always shrink to the box)
     std::uint64_t maxOutputBytes = 0;   // RuntimeProfile::maxOutputBytes (0: only the limit above)
+    bool fills = false;                 // ours: the box is filled, and what stands out is cut off later
 };
 DecodeLimits decodeLimitsFrom(const core::RuntimeProfile& profile);
 

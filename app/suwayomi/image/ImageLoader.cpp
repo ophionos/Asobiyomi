@@ -201,11 +201,14 @@ void ImageLoader::decode(const JobPtr& job, std::shared_ptr<const std::string> b
         out.job = job;
         std::map<std::string, ImageResult> done;  // two waiters may want the same box
         for (const Waiter& waiter : job->waiters) {
-            const std::string key = keyFor("", waiter.box, waiter.gray);
+            const bool fills      = waiter.kind == ImageKind::Cover;
+            const std::string key = keyFor(fills ? "cover" : "", waiter.box, waiter.gray);
             auto found = done.find(key);
             if (found == done.end()) {
                 DecodeInfo info;
-                auto pixels = decodeImage(*bytes, waiter.box, decodeLimitsFrom(profile_), job->cancel, &info);
+                DecodeLimits limits = decodeLimitsFrom(profile_);
+                limits.fills        = fills;
+                auto pixels = decodeImage(*bytes, waiter.box, limits, job->cancel, &info);
                 if (!pixels.ok() && pixels.error().kind != ImageErrorKind::Cancelled) {
                     out.problem = pixels.error().message;
                 }
