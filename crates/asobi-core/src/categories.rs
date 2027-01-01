@@ -9,6 +9,8 @@
 //! | `remove_category` with `category`: its manga stay in the library | `done` |
 //! | `categorize` with `manga` (ids), and `add` and `remove`: ids of categories | `done` |
 //!
+//! With the setting `category_sort`, a new one starts with the order of the library (sorting.rs).
+//!
 //! Errors of their own: `name_missing`, and `name_taken` when another category has that name.
 //!
 //! `library` (reading.rs) and `update_library` (updates.rs) take a `category`; 0 there means the manga in none. `library` with `tab`
@@ -43,7 +45,10 @@ impl App {
                 return None;
             }
             "add_category" => (self.free_name(r, None))
-                .and_then(|name| self.library(|l| l.add_category(&name, 0)))
+                .and_then(|name| {
+                    let flags = if self.is_on("category_sort") { self.or_librarys_order(0) } else { 0 };
+                    self.library(|l| l.add_category(&name, flags))
+                })
                 .map(|id| json!({ "category": id })),
             "rename_category" => {
                 self.free_name(r, Some(id)).and_then(|name| self.library(|l| l.rename_category(id, &name))).and_then(there)

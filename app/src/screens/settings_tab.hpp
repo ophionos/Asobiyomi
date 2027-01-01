@@ -59,5 +59,6 @@ class SettingsPage : public Screen
     brls::DetailCell *used = nullptr, *fetchedSize = nullptr, *skipped = nullptr;
     brls::DetailCell *categories = nullptr, *forNew = nullptr, *checked = nullptr, *fetched = nullptr, *spared = nullptr;
     brls::View* numbers      = nullptr;
+    brls::View* orders       = nullptr;
     brls::Label* lastBackup = nullptr;
 };

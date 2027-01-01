@@ -1,0 +1,67 @@
+# A long strip whose pages have empty borders: as it is, with the borders cut off, and with gaps between the pages.
+# offline
+# wide borders
+wait screen library: 0
+sleep 600
+repeat 3 press down
+wait screen browse: 2
+press right
+press A
+wait screen source: 1 after page 1
+sleep 500
+press A
+wait screen manga: 1 chapters
+sleep 500
+press A
+wait reader: page 1 / 8
+sleep 500
+press -
+wait menu: Reading settings
+choose Reading mode
+sleep 500
+choose Long strip
+wait reader: a long strip (chosen)
+sleep 1500
+picture as-it-is
+press -
+wait menu: Reading settings
+choose Crop empty borders of long strips
+sleep 1500
+picture cropped
+# The place where two pages meet, and the one where the picture gets wider.
+repeat 2 press down
+sleep 1000
+picture over-the-edge
+repeat 11 press down
+sleep 1000
+picture wider
+press -
+wait menu: Reading settings
+sleep 500
+picture settings
+choose Reading mode
+sleep 500
+choose Long strip with gaps
+sleep 1500
+picture gaps-cropped
+press -
+wait menu: Reading settings
+choose Crop empty borders of long strips
+sleep 1500
+picture gaps
+press B
+wait screen manga
+sleep 500
+press A
+wait reader: a long strip with gaps (chosen)
+sleep 500
+press -
+wait menu: Reading settings
+choose Reading mode
+sleep 500
+go to As in Settings (Right to left)
+press A
+wait reader: page
+sleep 500
+press B
+quit

@@ -352,6 +352,7 @@ impl App {
                     .and_then(|reply| self.moving_request(name, reply, &request))
                     .and_then(|reply| self.matching_request(name, reply, &request))
                     .and_then(|reply| self.category_request(name, reply, &request))
+                    .and_then(|reply| self.sorting_request(name, reply, &request))
                     .and_then(|reply| self.backup_request(name, reply, &request))
                     .and_then(|reply| self.automatic_backup_request(name, reply))
                     .and_then(|reply| self.download_request(name, reply, &request))

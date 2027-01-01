@@ -21,7 +21,7 @@ SQLite, one file: `sdmc:/switch/asobiyomi/library.db`. The columns follow Mihon'
 | `chapter` | `id`, `manga_id`, `remote_url`, `remote_name`, `remote_scanlators`, `remote_number`, `remote_date_upload`, `remote_order`, `remote_memo`, `user_read`, `user_bookmark`, `user_last_page_read`, `state_date_fetch`, `state_new_at` (since 0.2: when it was found as a new one, until the list of new chapters is emptied), `state_hidden` (since 1.0) |
 | `hidden_group` | since 1.0: `manga_id`, `name`: groups whose chapters the user doesn't want to see ([why so](../decisions/2027-01-01-hidden-groups.md)). Triggers keep `state_hidden` |
 | `download` | since 0.2: `chapter_id`, `state` (0 waits, 1 failed, 2 on the card), `place` (order), `file`, `bytes`, `pages`, `error` (JSON) |
-| `category` | since 0.3: `id`, `name`, `place` (the user's order), `flags` (Mihon's sorting of it, kept for backups) |
+| `category` | since 0.3: `id`, `name`, `place` (the user's order), `flags` (Mihon's numbers for its own order, `sorting.rs`; 0: none) |
 | `manga_category` | since 0.3: `manga_id`, `category_id`. A manga in no category has no row; Mihon has a category 0 for those, we don't store one |
 | `manga_leftovers`, `chapter_leftovers`, `backup_leftovers` | since 0.3: what a backup had and we don't use, as it was in the file (docs/specs/backups.md) |
 | `history` | `id`, `manga_id`, `chapter_id` (unique), `read_at`, `read_duration` |

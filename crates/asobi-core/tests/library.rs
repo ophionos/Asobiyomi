@@ -12,9 +12,9 @@ fn filled(name: &str) -> App {
         let db = asobi_db::connect(&dir.join("library.db").to_string_lossy(), asobi_db::vfs::NAME).unwrap();
         db.execute_batch(
             "INSERT INTO source VALUES (1, 'One', 'en'), (2, 'Two', 'pt-BR');
-             INSERT INTO manga (id, source_id, remote_url, remote_title, remote_status, user_favorite_at) VALUES
-                (1, 1, '/a', 'A', 2, 10), (2, 1, '/b', 'B', 1, 40), (3, 2, '/c', 'C', 1, 30), (4, 3, '/d', 'D', 2, 20),
-                (5, 1, '/e', 'Not in the library', 1, NULL);
+             INSERT INTO manga (id, source_id, remote_url, remote_title, remote_status, user_favorite_at, state_asked_at) VALUES
+                (1, 1, '/a', 'A', 2, 10, 60), (2, 1, '/b', 'B', 1, 40, 50), (3, 2, '/c', 'C', 1, 30, 70), (4, 3, '/d', 'D', 2, 20, 0),
+                (5, 1, '/e', 'Not in the library', 1, NULL, 0);
              INSERT INTO chapter (id, manga_id, remote_url, remote_name, remote_date_upload, state_date_fetch, user_read) VALUES
                 (1, 1, '/1', '1', 100, 900, 1), (2, 1, '/2', '2', 300, 900, 1), (3, 1, '/3', '3', 200, 900, 1),
                 (4, 2, '/1', '1', 500, 700, 0),
@@ -32,7 +32,7 @@ fn titles(app: &App, facts: Value) -> String {
 #[test]
 fn every_order() {
     let app = filled("orders");
-    for (sort, order) in [("title", "ABCD"), ("added", "BCDA"), ("unread", "CBAD"), ("chapters", "ACBD"), ("latest", "BCAD"), ("found", "ACBD")] {
+    for (sort, order) in [("title", "ABCD"), ("added", "BCDA"), ("unread", "CBAD"), ("chapters", "ACBD"), ("latest", "BCAD"), ("found", "ACBD"), ("checked", "CABD")] {
         assert_eq!(titles(&app, json!({ "sort": sort })), order, "{sort}");
         assert_eq!(titles(&app, json!({ "sort": sort, "down": true })), order.chars().rev().collect::<String>(), "{sort}");
     }
@@ -42,6 +42,35 @@ fn every_order() {
     assert!(orders.len() > 10, "{orders:?}");
     assert!(orders.iter().all(|o| o.len() == 4 && "ABCD".chars().all(|c| o.contains(c))));
     assert_eq!(random(1_798_736_734_000), random(1_798_736_734_000));
+}
+
+#[test]
+fn each_category_in_its_own_order() {
+    let app = filled("own-orders");
+    app.ok("set", json!({ "values": { "library_sort": "added" } }));
+    let add = |name: &str| app.ok("add_category", json!({ "name": name }))["category"].clone();
+    let (x, y) = (add("X"), add("Y"));
+    app.ok("categorize", json!({ "manga": [1, 2, 3], "add": [x, y] }));
+    let shown = |tab: &Value, each: bool, sort: &str| {
+        let facts = app.ok("library", json!({ "tab": tab, "each": each, "sort": sort }));
+        let titles: String = facts["library"].as_array().unwrap().iter().map(|m| m["title"].as_str().unwrap()).collect();
+        (titles, facts["sort"].as_str().unwrap().to_string(), facts["down"] == true)
+    };
+    let is = |titles: &str, sort: &str, down| (titles.to_string(), sort.to_string(), down);
+    assert_eq!(shown(&x, true, "title"), is("ABC", "title", false), "none of its own yet");
+    app.ok("sort_category", json!({ "category": x, "sort": "title", "down": true }));
+    assert_eq!(shown(&x, true, "added"), is("CBA", "title", true));
+    assert_eq!(shown(&x, false, "added"), is("BCA", "added", false), "the setting is off");
+    // Each goes its own way from here, also a new one.
+    app.ok("sort_categories", json!({}));
+    app.ok("set", json!({ "values": { "category_sort": true, "library_sort": "unread" } }));
+    let z = add("Z");
+    app.ok("categorize", json!({ "manga": [1, 2, 3], "add": [z] }));
+    assert_eq!((shown(&x, true, "title"), shown(&y, true, "title")), (is("CBA", "title", true), is("BCA", "added", false)));
+    assert_eq!(shown(&z, true, "title"), is("CBA", "unread", false));
+    assert_eq!(shown(&json!(0), true, "title"), is("D", "title", false), "manga in none follow the library");
+    assert_eq!(app.error("sort_category", json!({ "category": 99, "sort": "title" })), "not_found");
+    assert_eq!(app.error("sort_category", json!({ "category": x, "sort": "nothing" })), "bad_request");
 }
 
 #[test]

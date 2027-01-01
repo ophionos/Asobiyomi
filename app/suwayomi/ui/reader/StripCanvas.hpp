@@ -169,6 +169,8 @@ class StripCanvas {
     bool upload(NVGcontext* vg, const Key& key, const image::ImagePtr& image, const std::vector<Key>& keepOrder);
     void freeTile(NVGcontext* vg, Held& held);
     void freePage(NVGcontext* vg, HeldPage& page);
+    // Ours: where a page's tiles are, as if nothing of it were cut off.
+    core::StripPageTiles tilesOf(int item, core::ImageSize decoded, const std::vector<core::TileRect>& tiles) const;
     void drawItem(NVGcontext* vg, int item, float left, float top, float width, float height, core::SizeF screen,
                   float x, float y, bool& waiting);
     void drawText(NVGcontext* vg, const std::vector<std::string>& lines, float cx, float cy, float maxWidth);

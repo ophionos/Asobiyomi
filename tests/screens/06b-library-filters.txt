@@ -76,15 +76,15 @@ picture marks
 press Y
 wait menu: Sort
 sleep 400
-repeat 4 press down
+go to Latest chapter
+sleep 300
 picture orders
 press A
 wait screen library: 21
 press Y
 wait menu: Sort
 sleep 400
-repeat 3 press down
-press A
+choose Random
 wait screen library: 21
 sleep 1000
 picture random

@@ -17,6 +17,7 @@ class LibraryTab : public Tab
     void sort();
     void search();
     void menu();
+    void view();
     void update();
     void filter();
     void chooseMarks();
@@ -44,6 +45,8 @@ class LibraryTab : public Tab
     Json tabs     = Json::array();
     size_t tab    = 0;
     int64_t total = 0; // of the whole library
+    std::string sortedBy = "title"; // what is shown
+    bool sortedDown      = false;
     bool turned   = false; // to another category, whose manga aren't here yet
     TabRow* row;
     // For each of FILTERS: 0 both, 1 only these, 2 not these.
