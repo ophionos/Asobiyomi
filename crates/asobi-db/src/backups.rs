@@ -1,6 +1,6 @@
 //! What a backup needs of the library, and how one is restored into it (docs/specs/backups.md).
 
-use crate::{Chapter, ChapterInfo, Library, Manga, MangaInfo, Result};
+use crate::{Chapter, ChapterInfo, Library, Manga, MangaInfo, Result, Track};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::{Map, Value};
 use std::collections::HashMap;
@@ -20,6 +20,8 @@ pub struct Restored {
     pub chapters: Vec<RestoredChapter>,
     /// The address of a chapter, when it was read last, and for how long.
     pub history: Vec<(String, i64, i64)>,
+    /// Its links at tracking services. `manga` in them doesn't count.
+    pub tracks: Vec<Track>,
     pub leftovers: Vec<u8>,
 }
 
@@ -42,6 +44,7 @@ pub struct Whole {
     /// As in [`Restored`].
     pub history: Vec<(String, i64, i64)>,
     pub categories: Vec<i64>,
+    pub tracks: Vec<Track>,
     pub leftovers: Vec<u8>,
     /// By the chapter's id.
     pub chapter_leftovers: HashMap<i64, Vec<u8>>,
@@ -171,6 +174,18 @@ fn restore_history(db: &Connection, manga: i64, all: &[(String, i64, i64)]) -> R
     Ok(())
 }
 
+/// A link of ours stays. If it is the same manga there, what was read further counts.
+fn restore_tracks(db: &Connection, manga: i64, all: &[Track]) -> Result<()> {
+    for t in all {
+        match crate::tracking::track_of(db, manga, t.service)? {
+            None => crate::tracking::save(db, &Track { manga, ..t.clone() })?,
+            Some(ours) if ours.remote == t.remote && t.read > ours.read => crate::tracking::save(db, &Track { read: t.read, ..ours })?,
+            Some(_) => (),
+        }
+    }
+    Ok(())
+}
+
 impl Library {
     /// Adds manga from a backup to what is here, all of them or none. Nothing is taken away. How many were not here before.
     pub fn restore(&mut self, all: &[Restored]) -> Result<usize> {
@@ -189,6 +204,7 @@ impl Library {
             }
             restore_chapters(&change, id, &r.chapters)?;
             restore_history(&change, id, &r.history)?;
+            restore_tracks(&change, id, &r.tracks)?;
             if !r.leftovers.is_empty() {
                 change.prepare_cached("INSERT OR IGNORE INTO manga_leftovers VALUES (?1, ?2)")?.execute(params![id, r.leftovers])?;
             }
@@ -235,7 +251,15 @@ impl Library {
             .prepare_cached("SELECT l.chapter_id, l.bytes FROM chapter c JOIN chapter_leftovers l ON l.chapter_id = c.id WHERE c.manga_id = ?1")?
             .query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))?
             .collect::<Result<_>>()?;
-        Ok(Some(Whole { chapters: self.chapters(id)?, categories: self.categories_of(id)?, manga, history, leftovers, chapter_leftovers }))
+        Ok(Some(Whole {
+            chapters: self.chapters(id)?,
+            categories: self.categories_of(id)?,
+            tracks: self.tracks(id)?,
+            manga,
+            history,
+            leftovers,
+            chapter_leftovers,
+        }))
     }
 
     /// What a backup had besides manga and we don't use.

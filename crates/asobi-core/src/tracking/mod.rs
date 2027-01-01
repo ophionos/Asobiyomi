@@ -25,6 +25,7 @@ pub(crate) use accounts::ACCOUNTS;
 use accounts::Accounts;
 
 use crate::app::App;
+use crate::backup::Link;
 use crate::door::Door;
 use crate::limits::{TRACKING_BUSY, TRACKING_WAIT};
 use crate::network::Stop;
@@ -48,6 +49,7 @@ const STATUSES: [&str; 6] = ["reading", "completed", "on_hold", "dropped", "plan
 const READING: i64 = 1;
 const COMPLETED: i64 = 2;
 const PLANNED: i64 = 5;
+const REREADING: i64 = 6;
 
 /// A manga as a service lists it.
 struct Found {
@@ -239,6 +241,64 @@ fn day(ms: i64) -> (i64, i64, i64) {
     let month = (5 * of_year + 2) / 153;
     let (d, m) = (of_year - (153 * month + 2) / 5 + 1, if month < 10 { month + 3 } else { month - 9 });
     (year + era * 400 + i64::from(m <= 2), m, d)
+}
+
+/// Mihon's numbers for "planned" and "reading again" at MyAnimeList are others than at AniList. Ours are AniList's.
+const MAL_PLANNED: i64 = 6;
+const MAL_REREADING: i64 = 7;
+
+pub(crate) const KNOWN_SERVICES: [i64; 2] = [1, 2];
+
+pub(crate) fn from_backup(l: &Link) -> Option<Track> {
+    let service = SERVICES.into_iter().find(|s| s.number() == l.service)?;
+    let mal = service == Service::MyAnimeList;
+    let status = match l.status {
+        MAL_PLANNED if mal => PLANNED,
+        MAL_REREADING if mal => REREADING,
+        status @ 1..=4 => status,
+        status @ (PLANNED | REREADING) if !mal => status,
+        _ => READING,
+    };
+    let score = if mal { l.score * 10.0 } else { l.score };
+    Some(Track {
+        manga: 0,
+        service: l.service,
+        remote: l.id,
+        entry: l.entry,
+        title: l.title.clone(),
+        url: l.url.clone(),
+        total: l.total.max(0),
+        status,
+        read: l.read.max(0.0),
+        score: (score.round() as i64).clamp(0, 100),
+        started_at: l.started_at.max(0),
+        finished_at: l.finished_at.max(0),
+        private: l.private,
+        pending: Pending::Nothing,
+    })
+}
+
+pub(crate) fn to_backup(t: &Track) -> Option<Link> {
+    let service = SERVICES.into_iter().find(|s| s.number() == t.service)?;
+    let mal = service == Service::MyAnimeList;
+    Some(Link {
+        service: t.service,
+        entry: t.entry,
+        id: t.remote,
+        url: t.url.clone(),
+        title: t.title.clone(),
+        read: t.read,
+        total: t.total,
+        score: if mal { ((t.score + 5) / 10) as f64 } else { t.score as f64 },
+        status: match t.status {
+            PLANNED if mal => MAL_PLANNED,
+            REREADING if mal => MAL_REREADING,
+            status => status,
+        },
+        started_at: t.started_at,
+        finished_at: t.finished_at,
+        private: t.private,
+    })
 }
 
 /// The start of a day, as a time.

@@ -16,7 +16,7 @@ use crate::app::{App, Back};
 use crate::backup::{self, summary, Others, Reader, Setting, SourceSettings, Writer};
 use crate::limits::{RESTORE_CHAPTERS, RESTORE_MANGA};
 use crate::network::Stop;
-use crate::{log, Fail, Reply};
+use crate::{log, tracking, Fail, Reply};
 use asobi_db::{now_ms, LOCAL, ChapterInfo, MangaInfo, Restored, RestoredChapter, Whole};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
@@ -98,6 +98,7 @@ fn restored(m: backup::Manga, categories: &HashMap<i64, i64>) -> Restored {
             })
             .collect(),
         history: m.history.into_iter().map(|h| (h.url, h.read_at, h.duration)).collect(),
+        tracks: m.links.iter().filter_map(tracking::from_backup).collect(),
         leftovers: m.rest,
     }
 }
@@ -141,7 +142,8 @@ fn to_write(w: Whole, orders: &HashMap<i64, i64>) -> backup::Manga {
             })
             .collect(),
         history: w.history.into_iter().map(|(url, read_at, duration)| backup::History { url, read_at, duration }).collect(),
-        rest: w.leftovers,
+        rest: backup::without_links(&w.leftovers, &w.tracks.iter().map(|t| t.service).collect::<Vec<_>>()),
+        links: w.tracks.iter().filter_map(tracking::to_backup).collect(),
     }
 }
 

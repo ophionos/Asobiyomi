@@ -55,4 +55,25 @@ picture other-login
 press B
 wait screen tracking: 1
 sleep 500
+# Reads on: the chapter that is finished shows up there.
+press B
+wait screen manga
+sleep 800
+press left
+press A
+wait reader: strip
+sleep 1000
+repeat 6 press down
+sleep 1500
+press B
+wait screen manga
+sleep 800
+press -
+wait menu: More
+sleep 400
+repeat 8 press down
+press A
+wait tracking: Reading · Chapter 487 of 500
+sleep 800
+picture read-on
 quit

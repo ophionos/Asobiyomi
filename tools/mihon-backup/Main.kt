@@ -74,7 +74,12 @@ private val entries = listOf(
         ),
         categories = listOf(0, 2),
         tracking = listOf(
-            BackupTracking(syncId = 2, libraryId = 3, title = "Tracked", lastChapterRead = 10.1f, score = 8.5f, mediaId = 77),
+            // MyAnimeList's own number for "planned".
+            BackupTracking(syncId = 1, libraryId = 0, mediaId = 5, trackingUrl = "https://myanimelist.net/manga/5", totalChapters = 12, score = 8f,
+                status = 6, startedReadingDate = 1_700_000_000_000, private = true),
+            BackupTracking(syncId = 2, libraryId = 3, title = "Tracked", lastChapterRead = 10.1f, score = 85f, status = 1, mediaId = 77),
+            // One that we don't know.
+            BackupTracking(syncId = 3, libraryId = 9, title = "Elsewhere", status = 2, mediaId = 6),
         ),
         chapterFlags = 0x00100102,
         viewer_flags = 0x2A,
