@@ -27,17 +27,59 @@ int pageStep(Side side, ReadingDirection direction) {
     return next ? 1 : -1;
 }
 
-TapArea tapArea(float x, float width) {
-    if (width <= 0) {
-        return TapArea::Middle;
+TapZone tapZone(TapRules rules, PointF at, SizeF screen) {
+    if (screen.width <= 0 || screen.height <= 0) {
+        return TapZone::Menu;
     }
-    if (x < width * kTapSideShare) {
-        return TapArea::Left;
+    float x = at.x / screen.width;
+    float y = at.y / screen.height;
+    if (rules.swap == TapSwap::Sideways || rules.swap == TapSwap::Both) {
+        x = 1 - x;
     }
-    if (x >= width * (1 - kTapSideShare)) {
-        return TapArea::Right;
+    if (rules.swap == TapSwap::UpDown || rules.swap == TapSwap::Both) {
+        y = 1 - y;
     }
-    return TapArea::Middle;
+    constexpr float kThird = 1 / 3.0f;
+    constexpr float kTwo = 2 / 3.0f;
+    const auto sides = [&](float share) { return x < share ? TapZone::Left : x >= 1 - share ? TapZone::Right : TapZone::Menu; };
+    TapZone zone = TapZone::Menu;
+    switch (rules.layout) {
+        case TapLayout::Standard:
+            zone = !rules.strip            ? sides(kTapSideShare)
+                   : y < kTapSideShare      ? TapZone::Back
+                   : y >= 1 - kTapSideShare ? TapZone::On
+                                            : TapZone::Menu;
+            break;
+        case TapLayout::LShape:
+            zone = y < kThird || (y < kTwo && x < kThird) ? TapZone::Back : y >= kTwo || x >= kTwo ? TapZone::On : TapZone::Menu;
+            break;
+        case TapLayout::Reader:
+            zone = y < kThird ? TapZone::Menu : x < kThird ? TapZone::Back : TapZone::On;
+            break;
+        case TapLayout::Edges:
+            zone = x < kThird || x >= kTwo ? TapZone::On : y >= kTwo ? TapZone::Back : TapZone::Menu;
+            break;
+        case TapLayout::Sides:
+            zone = sides(kThird);
+            break;
+        case TapLayout::Off:
+            break;
+    }
+    if (rules.strip && (zone == TapZone::Left || zone == TapZone::Right)) {
+        return zone == TapZone::Left ? TapZone::Back : TapZone::On;
+    }
+    return zone;
+}
+
+int tapStep(TapZone zone, ReadingDirection direction) {
+    switch (zone) {
+        case TapZone::Left: return pageStep(Side::Left, direction);
+        case TapZone::Right: return pageStep(Side::Right, direction);
+        case TapZone::On: return 1;
+        case TapZone::Back: return -1;
+        case TapZone::Menu: break;
+    }
+    return 0;
 }
 
 std::optional<Side> swipeSide(float dx, float dy, float minDistance) {
@@ -220,11 +262,11 @@ ZoomView pinchView(const PinchStart& start, PointF a, PointF b, SizeF fit, SizeF
     return {zoom, clampPosition(cornerFor(u, v, middle(a, b), after), after, screen)};
 }
 
-bool isDoubleTap(PointF first, std::int64_t firstUpMs, PointF second, std::int64_t secondDownMs, float width,
+bool isDoubleTap(PointF first, std::int64_t firstUpMs, PointF second, std::int64_t secondDownMs, TapRules rules, SizeF screen,
                  float maxDistance, int maxGapMs) {
     const std::int64_t gap = secondDownMs - firstUpMs;
     return gap >= 0 && gap <= maxGapMs && distance(first, second) <= maxDistance &&
-           tapArea(first.x, width) == TapArea::Middle && tapArea(second.x, width) == TapArea::Middle;
+           tapZone(rules, first, screen) == TapZone::Menu && tapZone(rules, second, screen) == TapZone::Menu;
 }
 
 bool canMoveToward(PointF position, SizeF page, SizeF screen, Arrow arrow) {

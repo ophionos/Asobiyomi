@@ -34,7 +34,7 @@ While reading:
 | ZL and ZR | Zoom out and in | Zoom out and in |
 | Right stick | Move a zoomed page | Scroll |
 | Y | Hold the console sideways | The same |
-| Touch | Sides turn, the middle opens the menu, two fingers zoom | Drag, or tap at the top or bottom; two fingers zoom |
+| Touch (you can change the zones) | Sides turn, the middle opens the menu, two fingers zoom | Drag, or tap at the top or bottom; two fingers zoom |
 
 In the menu, L and R go to the chapter before or after, left and right move the slider to another page, X sets a bookmark, and **−** opens the
 reading settings. A finger can do all of it too.
@@ -42,6 +42,10 @@ reading settings. A finger can do all of it too.
 The app picks pages or a strip by the shape of the pages. The reading settings (**−**) have two parts: **This manga** is the reading mode and
 the page size of this one, **All manga** is the same as in **Settings > Reader**. There you show two pages side by side, cut off empty
 borders, or make the screen darker than the console allows. Each row says what is chosen now.
+
+**Tint** lays a color over everything while you read, such as a warm one for the evening, as strong as you like. **Grayscale** takes the colors out of the
+pages, and **Inverted colors** makes white paper black. **Touch zones** shows pictures of the screen with what a tap does in each place; pages and long
+strips have a choice each, and at the end of the list the sides can be swapped.
 
 **Long strip with gaps** is for a manga that you like to scroll through although it isn't a webtoon: a narrow stripe divides its pages. A strip
 has its own setting for empty borders. In a webtoon only the left and the right are cut off, because empty space above and below is often meant.

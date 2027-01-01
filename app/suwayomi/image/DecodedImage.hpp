@@ -26,6 +26,7 @@ class DecodedImage {
     core::ImageSize size() const { return image_.size; }
     core::ImageSize sourceSize() const { return sourceSize_; }  // the image as it was stored
     ImageFormat format() const { return format_; }
+    bool gray() const { return image_.gray; }
     bool hasAlpha() const { return image_.hasAlpha; }
     // The part inside of empty borders, in pixels of size(). All of it when there are none, or nobody looked.
     core::TileRect content() const { return content_; }
@@ -58,6 +59,9 @@ class DecodedImage {
     core::ImageSize sourceSize_;
     std::shared_ptr<const std::string> animation_;
 };
+
+// Ours: takes the color out of a picture, as bright as it looked.
+void toGray(RgbaImage& image);
 
 // Ours: the part of a picture that is left when borders of plain white or black are cut off, with a little of them kept. The
 // whole picture when it is empty, or the borders are too narrow to matter.

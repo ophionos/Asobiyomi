@@ -908,6 +908,12 @@ void StripModel::setScreen(core::ImageSize units, core::ImageSize screen, core::
     changed();
 }
 
+void StripModel::reload() {
+    decodeAgain();
+    update();
+    changed();
+}
+
 void StripModel::setBetween(bool always) {
     options_.between = always;
     if (state_ == State::Ready) {
