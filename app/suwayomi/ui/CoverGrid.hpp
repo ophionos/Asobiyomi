@@ -88,6 +88,13 @@ class CoverGrid : public brls::ScrollingFrame {
     brls::View* getDefaultFocus() override;
     void onChildFocusGained(brls::View* directChild, brls::View* focusedView) override;
 
+  protected:
+    // Asobiyomi: for cells whose size depends on the width of the grid. Asked before each layout.
+    virtual GridMetrics metricsFor(float width, const GridMetrics& now) {
+        (void)width;
+        return now;
+    }
+
   private:
     class Content;
 

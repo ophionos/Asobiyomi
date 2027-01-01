@@ -31,6 +31,7 @@ class List : public snx::ui::CoverGrid, private snx::ui::GridSource
         RowsWithCovers,
         // Manga, in one of the ways that the user can choose (views.hpp).
         CompactGrid,     // the title on the cover
+        CoversGrid,   // no titles
         ComfortableGrid, // the title below it
         MangaRows
     };
@@ -40,6 +41,8 @@ class List : public snx::ui::CoverGrid, private snx::ui::GridSource
 
     // From one of the ways to show manga to another. The focus stays on its item.
     void reshape(Shape shape);
+    // Of a grid of manga: so many side by side, as large as they fit. 0: covers of the usual size, as many as fit.
+    void setColumns(int columns);
 
     // Shows other items, from the top or from where it was.
     void set(std::vector<Item> items, bool stay = false);
@@ -74,7 +77,10 @@ class List : public snx::ui::CoverGrid, private snx::ui::GridSource
     void select(size_t index) override;
     bool focusable(size_t index) const override { return !items[index].heading && !items[index].note; }
     void showing(size_t first, size_t last) override;
+    snx::ui::GridMetrics metricsFor(float width, const snx::ui::GridMetrics& now) override;
 
     Shape shape;
+    int columns = 0;
+    float cover; // how wide one is
     std::vector<Item> items;
 };

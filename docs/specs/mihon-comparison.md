@@ -54,12 +54,12 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Sort, search | Yes | Yes | - |
 | Search the library by source or description, exclude words, look in one field only | Yes, also comparing numbers, "or" and brackets | No | Done (#104), without those three: hard to type on a console, and the filters do most of it |
 | Compact grid, comfortable grid, list | In the library and in sources | The comfortable grid | Done (#33, D49) |
-| Covers without titles, number of columns | In the library | No | When someone asks |
+| Covers without titles, number of columns | In the library | No | Done (#110). One number: our library is never upright |
 | Filters: unread, started, bookmarked, completed, downloaded | Yes | No | Done (#11, #9) |
 | New chapters | A list, and updates | No | Done (#10) |
 | Downloads, reading offline | Yes | No | Done (#8, #9) |
 | Download ahead while reading, remove after reading | Yes | No | Done, off unless chosen (#8) |
-| Categories | Yes | No | Done (#14). All are sorted the same way, as Mihon does unless changed |
+| Categories | Yes | No | Done (#14), each with its own order if wanted (#110) |
 | Backups | Yes | Yes, both ways, without Mihon's app settings | Done (#15) |
 | Automatic backups | Every 12 hours, keeps 4 | The same, while the app is open | Done (#31) |
 | Mark several chapters | Yes | One, or all before it | Done (#11) |
@@ -69,7 +69,7 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Notes, own cover, statistics | Yes | No | Later, when someone asks |
 | Local files | Yes, also RAR, 7z and EPUB | No | Done for zip files and folders (#16) |
 | Several manga at once: read, download, remove | Yes | No | Done (#47), and their categories (#14) |
-| Sort by latest chapter, chapters in total or random; filters that exclude | Yes | No | Done (#48), without sorting by the last check |
+| Sort by latest chapter, chapters in total or random; filters that exclude | Yes | No | Done (#48), and by the last check (#110): when we asked, where Mihon goes by when something changed |
 | Downloads and language on the cover, open a random manga | Yes | No | Done (#48) |
 | Download what an update finds | Yes, also for some categories only | No | Done, off unless chosen (#46), also by category (#73) |
 | Delete the downloads of a manga that is removed, or of chapters marked as read | Asks; a setting | No: they stay | Done (#46) |

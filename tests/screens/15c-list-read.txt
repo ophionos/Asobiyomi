@@ -8,8 +8,7 @@ sleep 500
 choose View
 wait menu: View
 sleep 500
-press down
-press A
+choose List
 wait library_view: list
 sleep 1500
 picture list

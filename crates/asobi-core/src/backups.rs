@@ -16,7 +16,7 @@ use crate::app::{App, Back};
 use crate::backup::{self, summary, Others, Reader, Setting, SourceSettings, Writer};
 use crate::limits::{RESTORE_CHAPTERS, RESTORE_MANGA};
 use crate::network::Stop;
-use crate::{log, reading_mode, tracking, Fail, Reply};
+use crate::{log, reading_mode, sorting, tracking, Fail, Reply};
 use asobi_db::{now_ms, LOCAL, ChapterInfo, MangaInfo, Restored, RestoredChapter, Whole};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
@@ -236,7 +236,7 @@ impl App {
     }
 
     /// Ours by its name, or a new one at the end. Gives the id for each place in the backup.
-    fn restore_categories(&mut self, all: &[backup::Category]) -> Result<HashMap<i64, i64>, Fail> {
+    fn restore_categories(&mut self, all: &[backup::Category], mihons: bool) -> Result<HashMap<i64, i64>, Fail> {
         let mut sorted: Vec<&backup::Category> = all.iter().filter(|c| !c.name.is_empty()).collect();
         sorted.sort_by_key(|c| c.order);
         self.library(|l| {
@@ -244,7 +244,7 @@ impl App {
             for c in sorted {
                 let id = match l.category_named(&c.name)? {
                     Some(id) => id,
-                    None => l.add_category(&c.name, c.flags)?,
+                    None => l.add_category(&c.name, if mihons { sorting::from_mihon(c.flags) } else { c.flags })?,
                 };
                 ids.insert(c.order, id);
             }
@@ -338,7 +338,7 @@ impl App {
             }
         }
         others.categories = (categories.into_iter().zip(0..))
-            .map(|(c, order)| backup::Category { name: c.name, order, id: c.id, flags: c.flags })
+            .map(|(c, order)| backup::Category { name: c.name, order, id: c.id, flags: self.or_librarys_order(c.flags) })
             .collect();
         others.stores = stores;
         Ok(others)
@@ -436,9 +436,10 @@ fn restore(reply: &Reply, back: &Back, path: &Path) -> Result<Value, Fail> {
     let (total, mut others, missing) = look(back, &reply.stop, path)?;
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     let old = name.starts_with(OURS) && !others.translated;
+    let mihons = !old && !others.translated;
     let app_settings = !std::mem::take(&mut others.app_settings).is_empty();
     let ids = ask(back, &reply.stop, move |app| {
-        let ids = app.restore_categories(&others.categories)?;
+        let ids = app.restore_categories(&others.categories, mihons)?;
         app.restore_others(others)?;
         Ok(ids)
     })?;
