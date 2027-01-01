@@ -44,6 +44,9 @@ class SettingsPage : public Screen
     // The rows about categories. All but the first are there only if there are any.
     void sortCategories();
     void chooseForNew();
+    brls::View* whenToCheck();
+    void saySkipped();
+    void chooseSkipped();
     // Categories to include or leave out, for one of the two settings that need them.
     void chooseWhich(const std::string& title, const std::string& key);
     brls::View* lookCell();
@@ -52,7 +55,7 @@ class SettingsPage : public Screen
     brls::Box* box = nullptr;
     Json all       = Json::array(); // the categories
     // Each is only on its own page.
-    brls::DetailCell *used = nullptr, *fetchedSize = nullptr;
+    brls::DetailCell *used = nullptr, *fetchedSize = nullptr, *skipped = nullptr;
     brls::DetailCell *categories = nullptr, *forNew = nullptr, *checked = nullptr, *fetched = nullptr;
     brls::View* numbers      = nullptr;
     brls::Label* lastBackup = nullptr;

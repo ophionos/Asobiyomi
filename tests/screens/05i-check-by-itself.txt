@@ -1,0 +1,42 @@
+# after 04-every-source: how often to check for new chapters. Then the app does it by itself. And which manga are skipped.
+# behind 2
+# update-look 300
+wait screen library: 4
+repeat 5 press down
+wait screen settings
+press right
+choose Library
+wait screen settings page
+sleep 500
+choose Check for new chapters automatically
+sleep 800
+picture how-often
+repeat 3 press down
+press A
+# Nobody asked for it.
+wait message: 8 new chapters
+sleep 500
+picture found
+choose Manga to skip when checking
+wait choices: Manga to skip when checking
+press down
+press A
+press down
+press A
+sleep 500
+picture skip
+press X
+sleep 800
+picture rows
+press B
+sleep 800
+# All of these have unread chapters.
+press left
+repeat 4 press up
+wait screen new chapters: 9
+press right
+press X
+wait message: Nothing was checked
+sleep 500
+picture nothing
+quit

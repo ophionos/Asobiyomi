@@ -64,9 +64,25 @@
   "skip_hidden": "Skip chapters hidden by the filter",
   "read_copies": "When you read a chapter, mark other versions of it as read",
   "library": "Library",
-  "update_at_start": "Check for new chapters when the app starts",
+  "update_when": {
+    "title": "Check for new chapters automatically",
+    "never": "Never",
+    "start": "When the app starts",
+    "6": "Every 6 hours",
+    "12": "Every 12 hours",
+    "24": "Every day",
+    "48": "Every 2 days",
+    "168": "Every week"
+  },
+  "update_skip": {
+    "title": "Manga to skip when checking",
+    "nothing": "Nothing",
+    "finished": "Completed",
+    "unread": "With unread chapters",
+    "unstarted": "Not started",
+    "early": "No chapter expected yet"
+  },
   "hide_missing": "Hide the notes about missing chapters in chapter lists",
-  "update_finished": "Also check completed manga",
   "category_numbers": "Show the number of manga in each category",
   "downloads_megabytes": "Space limit for downloads",
   "downloads_ahead": "Download ahead while reading",

@@ -17,6 +17,9 @@
   "remove_read_question": "Delete all downloaded chapters that you have read? Bookmarked chapters are kept.",
   "queue": "Download queue",
   "there": "Downloaded",
+  "unknown": "Not recognized yet",
+  "unknown_hint": "Open their manga, and they show as downloaded",
+  "unknown_question": "These chapters were downloaded before, but their manga isn’t in the app. Once you open the manga, they show as downloaded again. Delete them from the SD card?",
   "room": "{} of {} used",
   "starting": "Starting…",
   "waiting": {

@@ -4,6 +4,11 @@
   "stop_question": "Stop checking for new chapters?",
   "stop": "Stop",
   "nothing_to_ask": "There are no manga in your library to check.",
+  "all_skipped": "Nothing was checked, because your settings skip all of these manga.",
+  "skipped": {
+    "one": "{} manga was skipped.",
+    "other": "{} manga were skipped."
+  },
   "found": {
     "one": "{} new chapter.",
     "other": "{} new chapters."

@@ -101,10 +101,20 @@ void DownloadsScreen::show(const Json& event)
         items.push_back(item);
         rows.push_back(one);
     }
+    const Json& unknown = event["unknown"];
+    if (unknown["chapters"] != 0)
+    {
+        heading("downloads/unknown"_i18n);
+        Item item { words::amount("manga/chapters", unknown["chapters"]) };
+        item.subtitle = "downloads/unknown_hint"_i18n;
+        item.detail   = words::size(unknown["bytes"]);
+        items.push_back(item);
+        rows.push_back({ { "unknown", true } });
+    }
     room = brls::getStr("downloads/room", words::size(event["bytes"]), words::size(event["limit"]));
     const int64_t next = event["queue"].empty() ? 0 : event["queue"][0]["manga"].get<int64_t>();
     const int64_t before = std::exchange(first, next);
-    core::log(fmt::format("screen downloads: {} wait, {} manga there{}", event["queue"].size(), event["there"].size(),
+    core::log(fmt::format("screen downloads: {} wait, {} manga there, {} unknown{}", event["queue"].size(), event["there"].size(), unknown["chapters"].get<int64_t>(),
         before != 0 && next != 0 && before != next ? ", another one first" : ""));
     if (rows.empty())
     {
@@ -151,6 +161,9 @@ void DownloadsScreen::select(size_t index)
     const Json row = rows[index];
     if (!row.is_object())
         return;
+    if (row.contains("unknown"))
+        return popups::ask("downloads/unknown_question"_i18n, "hints/delete"_i18n,
+            [this] { ask({ { "request", "remove_downloads" }, { "unknown", true } }); });
     const int64_t manga = row["manga"];
     if (row.contains("chapters"))
         return popups::menu(row["title"],

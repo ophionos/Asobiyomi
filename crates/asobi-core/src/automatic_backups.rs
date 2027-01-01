@@ -50,7 +50,7 @@ impl Automatic {
 }
 
 /// A clock that was set back must not keep the next one away for years.
-fn is_due(last: i64, now: i64, hours: i64) -> bool {
+pub(crate) fn is_due(last: i64, now: i64, hours: i64) -> bool {
     hours > 0 && (last > now || now - last >= hours.saturating_mul(HOUR))
 }
 

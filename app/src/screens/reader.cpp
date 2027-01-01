@@ -74,13 +74,16 @@ struct Own
 {
     int64_t flags = 0;
     int direction() const { return static_cast<int>(flags & 3) - 1; } // -1: none
-    int fit() const { return static_cast<int>(flags >> 2 & 7) - 1; }
+    // Above 4: copied from a Mihon backup by an older version, where these bits say something else.
+    int fit() const { return (flags >> 2 & 7) > 4 ? -1 : static_cast<int>(flags >> 2 & 7) - 1; }
     // Nobody chose a strip, but its first page was one. So the next chapter opens as one at once.
     static constexpr int64_t TALL = 0x100;
     bool tall() const { return flags & TALL; }
     void setTall() { flags |= TALL; }
+    // Mihon's other mode, which we only keep for a backup (reading_mode.rs). A choice made here replaces it.
+    static constexpr int64_t OTHER = 0x200;
     // -1: as in the settings. The app then looks at the pages again.
-    void setDirection(int d) { flags = (flags & ~(TALL | 3)) | (d + 1); }
+    void setDirection(int d) { flags = (flags & ~(TALL | OTHER | 3)) | (d + 1); }
     void setFit(int f) { flags = (flags & ~int64_t(7 << 2)) | int64_t(f + 1) << 2; }
 };
 

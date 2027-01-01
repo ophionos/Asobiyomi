@@ -13,7 +13,7 @@ use zip::ZipArchive;
 /// Mihon's number for this source.
 pub const SOURCE: i64 = asobi_db::LOCAL;
 
-const ABOUT: &str = "ComicInfo.xml";
+pub(crate) const ABOUT: &str = "ComicInfo.xml";
 /// Also some that no decoder of ours knows: a page that shows an error is better than one that is missing without a word.
 const PICTURES: [&str; 11] = ["jpg", "jpeg", "png", "gif", "webp", "avif", "jxl", "heif", "heic", "bmp", "jfif"];
 const ARCHIVES: [&str; 9] = ["zip", "cbz", "rar", "cbr", "7z", "cb7", "tar", "cbt", "epub"];
@@ -296,10 +296,10 @@ pub fn cover(base: &Path, address: &str) -> Result<Vec<u8>, Fail> {
 
 /// The names and texts in it. The format is flat, so this is no real XML reader: names inside others are found just the same.
 #[derive(Default)]
-struct About(Vec<(String, String)>);
+pub(crate) struct About(Vec<(String, String)>);
 
 impl About {
-    fn read(bytes: &[u8]) -> About {
+    pub(crate) fn read(bytes: &[u8]) -> About {
         let all = String::from_utf8_lossy(bytes);
         let mut found = Vec::new();
         let mut rest = &*all;
@@ -324,7 +324,7 @@ impl About {
         About(found)
     }
 
-    fn text(&self, name: &str) -> Option<String> {
+    pub(crate) fn text(&self, name: &str) -> Option<String> {
         self.0.iter().find(|f| f.0 == name && !f.1.is_empty()).map(|f| f.1.clone())
     }
 
