@@ -21,6 +21,15 @@
       "myanimelist": "That didn't work. Start again with the first step on your phone, and copy the whole address."
     }
   },
+  "password": {
+    "name": "Username",
+    "password": "Password",
+    "log_in": "Log in",
+    "refused": "{} doesn't accept this username and password.",
+    "safe": "Your password goes only to {}, encrypted, and is not saved here.",
+    "account": "No account yet? You can make one on the website of {}.",
+    "credit": "The titles and covers you search for here come from {}."
+  },
   "page": {
     "title": "Log in to {} for Asobiyomi",
     "open": "Log in to {}",
@@ -61,6 +70,9 @@
   "linked": "Linked. What you read from now on goes into your list.",
   "kinds": {
     "manga": "Manga",
+    "manhwa": "Manhwa",
+    "manhua": "Manhua",
+    "doujinshi": "Doujinshi",
     "one_shot": "One-shot"
   },
   "chapters": {

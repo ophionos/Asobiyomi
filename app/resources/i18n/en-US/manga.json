@@ -43,7 +43,11 @@
     "other": "{} files can't be opened"
   },
   "show_unreadable": "Files that can't be opened",
-  "unreadable_files": "These files can't be opened. They are damaged, or not .cbz or .zip files.\n\n{}",
+  "unreadable_files": "These files can't be opened. If no reason is given, they are damaged, or not .cbz, .zip or .epub files.\n\n{}",
+  "why": {
+    "novel_file": "{} (a book of text)",
+    "locked_file": "{} (locked)"
+  },
   "only_downloaded": "downloaded only",
   "none_downloaded": "No chapters of this manga are downloaded.",
   "all_hidden": "No chapters match your filter.",
