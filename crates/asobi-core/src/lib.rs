@@ -6,7 +6,8 @@
 //! | Request | Events |
 //! |---|---|
 //! | `ping` | `pong` with `version`, `library` |
-//! | `diagnostics`, `test`: `offline`, `live`, `endurance`, `database` or `writes` | `line` with `text`, then `done` with `ok` |
+//! | `diagnostics`, `test`: `measure` (with `files`: where the invented pages are), `offline`, `live`, `endurance` or `writes` | `line` with `text`, then `done` with `ok` |
+//! | `report`, `name`, `lines` | keeps the results of the benchmarks: `report` with `file` and `codes`, a QR code for each part of it (benchmark.rs) |
 //! | `pause`: the app goes to the background | `done` |
 //! | `settings`; `set` with `values` | `settings` with `settings`; `done` |
 //! | `user_agent`, perhaps with `text` or `reset` | `user_agent` with `text` and `own`: the user chose it. Error of its own: `bad_user_agent` |
@@ -33,6 +34,7 @@ mod automatic_backups;
 mod automatic_updates;
 pub mod backup;
 mod backups;
+mod benchmark;
 mod cache;
 mod categories;
 mod chapter_file;

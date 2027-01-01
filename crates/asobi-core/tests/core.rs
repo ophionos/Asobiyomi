@@ -162,3 +162,40 @@ fn twenty_starts_through_the_c_interface() {
     assert_eq!(log.matches("ping answered").count(), 20, "{log}");
     assert_eq!(log.matches("core stopped").count(), 20, "{log}");
 }
+
+#[test]
+fn the_benchmarks_run_and_name_nothing() {
+    let dir = folder("measure");
+    add_extension(&dir, "en.mangasushi-v1.6.72");
+    let files = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../app/resources/benchmark");
+    let mine = dir.join("local/A Secret Title");
+    std::fs::create_dir_all(&mine).unwrap();
+    std::fs::copy(files.join("pages.7z"), mine.join("A Secret Chapter.cb7")).unwrap();
+    std::fs::write(mine.join("Another Secret.cbr"), "no RAR").unwrap();
+    let core = Core::start(&dir, Platform::default()).unwrap();
+    asobi_core::log::line("screen manga: A Secret Title");
+    core.request(&serde_json::json!({ "request": "diagnostics", "test": "measure", "files": files, "every": true }).to_string());
+    let mut lines = Vec::new();
+    let done = loop {
+        let e = next(&core);
+        if e["event"] != "line" {
+            break e;
+        }
+        lines.push(e["text"].as_str().unwrap().to_string());
+    };
+    let all = lines.join("\n");
+    println!("{all}");
+    assert_eq!((done["event"].as_str(), done["ok"].as_bool()), (Some("done"), Some(true)), "{all}");
+    for part in ["card, 64 MB", "ms at most, without waiting", "list of 1000", "one excluded", "rar, first page", "7z, first page", "cbz, first page",
+        "your library, 0 manga", "your cb7 of 0 MB, 6 pages", "your cbr of 0 MB, can't be opened", "an extension of"] {
+        assert!(all.contains(part), "{part} is missing in:\n{all}");
+    }
+    assert!(!all.contains("Secret") && !all.to_lowercase().contains("mangasushi"), "{all}");
+    assert!(!dir.join("out/benchmark").exists(), "it cleans up");
+
+    core.request(&serde_json::json!({ "request": "report", "name": "2027-01-01-0100/../x", "lines": lines }).to_string());
+    let e = next(&core);
+    assert_eq!(e["file"], "benchmark-2027-01-01-0100.txt");
+    assert!(e["codes"].as_array().unwrap().iter().all(|c| !c.as_array().unwrap().is_empty()), "each part fits into a code");
+    assert_eq!(std::fs::read_to_string(dir.join("benchmark-2027-01-01-0100.txt")).unwrap(), all + "\n");
+}

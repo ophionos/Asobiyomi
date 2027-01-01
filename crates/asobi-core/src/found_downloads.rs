@@ -75,7 +75,7 @@ pub(crate) fn same(file: &str) -> String {
 }
 
 /// What lies two folders deep, such as `source/manga/chapter.cbz`. Fails if a folder can't be read.
-fn files(folder: &Path, stop: &Stop) -> std::io::Result<Vec<String>> {
+pub(crate) fn files(folder: &Path, stop: &Stop) -> std::io::Result<Vec<String>> {
     let names = |folder: &Path| -> std::io::Result<Vec<String>> {
         let mut names = Vec::new();
         for entry in std::fs::read_dir(folder)? {

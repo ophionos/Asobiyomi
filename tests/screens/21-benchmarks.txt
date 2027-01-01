@@ -1,0 +1,31 @@
+# Measures everything, and shows the report on the screen and as codes.
+# alone
+wait screen library
+repeat 5 press down
+wait screen settings
+press right
+choose Developer
+wait screen settings page: developer
+sleep 500
+choose Benchmarks and tests
+wait screen diagnostics
+sleep 500
+picture start
+press A
+wait drawing covers
+wait benchmarks finished: benchmark-
+sleep 500
+picture report
+press ZR
+sleep 500
+picture report-2
+press -
+wait screen codes: 1 of
+sleep 800
+picture code
+press A
+wait screen codes: 2 of
+press B
+sleep 500
+picture back
+quit

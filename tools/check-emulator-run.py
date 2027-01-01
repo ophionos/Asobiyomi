@@ -81,7 +81,7 @@ if picture.exists():
     image = Image.open(picture).convert("L")
     image.resize((image.width * 2, image.height * 2)).save(pictures / "ocr.png")
     text = subprocess.run(["tesseract", pictures / "ocr.png", "-", "--psm", "11"], capture_output=True, text=True).stdout
-wanted = {"tests": ["Diagnostics", "20 pages"], "network": ["Diagnostics"], "live": ["Diagnostics"]}.get(mode, ["Welcome"])
+wanted = {"tests": ["Benchmarks", "20 pages"], "network": ["Benchmarks"], "live": ["Benchmarks"]}.get(mode, ["Welcome"])
 check(all(w in text for w in wanted), f"the picture shows {' and '.join(map(repr, wanted))}")
 
 if mode == "live":
@@ -96,7 +96,12 @@ if mode == "network":
 if mode == "tests":
     check("4 of 4 passed" in log, "all four extensions went from APK to image")
     check("200 pages" in log, "200 scrambled pages in a row")
-    check(len(re.findall(r"ms each, .* ms at most", log)) == 2, "1,000 small changes to a database, timed twice")
+    check(len(re.findall(r"ms each, .* ms at most", log)) == 2, "300 small changes to a database, timed twice")
+    check(len(re.findall(r"^drawing .* at most", log, re.M)) == 5, "the benchmarks came as far as the last drawing")
+    report = next(card.glob("benchmark-*.txt"), None)
+    check(report is not None and "firmware" in report.read_text(), "their report was kept, and names the console")
+    if report:
+        print(report.read_text())
     check("autorun finished" in log, "the tests reached their end")
     sites = root / "crates/asobi-testsites/sites"
     result = next((card / "out").glob("*shonenjumpplus*"), None)

@@ -1,6 +1,7 @@
 //! The hidden diagnostics screen's tests: the extensions on the SD card, from opening the APK to a page image, with the
-//! time and memory of each step. Their lines are log lines, so they are English and not in the label files.
+//! time and memory of each step. The benchmarks are in benchmark.rs. Their lines are log lines, so they are English and not in the label files.
 
+use crate::benchmark::Own;
 use crate::limits::{EXTENSION_STACK, MB, PAGE_CACHE};
 use crate::network::{stop_with, MakeHost, TestSites, USER_AGENT};
 use crate::{log, Platform, Reply};
@@ -11,21 +12,19 @@ use std::path::{Path, PathBuf};
 use std::thread::JoinHandle;
 use std::time::Instant;
 
-/// How many changes the database test times.
-const CHANGES: u32 = 1000;
 /// How often the endurance test unscrambles a page.
 const PAGES: usize = 200;
 
 #[derive(Clone, Copy)]
 pub enum Test {
+    /// All that the report is made of (benchmark.rs).
+    Measure,
     /// Every extension, on built-in answers.
     Offline,
     /// Every extension that the user has allowed, on its real site.
     Live,
     /// Many scrambled pages, the hardest case for memory, on built-in answers.
     Endurance,
-    /// How long small changes to a database take, with and without the wait until each is safe.
-    Database,
     /// Looks at the database that the last run left, then changes it until something stops it: the emulator's kill, a pulled
     /// plug, or leaving the screen.
     Writes,
@@ -34,10 +33,10 @@ pub enum Test {
 impl Test {
     pub fn named(name: &str) -> Option<Test> {
         Some(match name {
+            "measure" => Test::Measure,
             "offline" => Test::Offline,
             "live" => Test::Live,
             "endurance" => Test::Endurance,
-            "database" => Test::Database,
             "writes" => Test::Writes,
             _ => return None,
         })
@@ -45,11 +44,11 @@ impl Test {
 }
 
 /// Runs a test on its own thread. `None` when there is no memory for one, which the reply then says.
-pub fn start(test: Test, reply: Reply, dir: PathBuf, platform: Platform, host: MakeHost, allowed: Option<Vec<String>>)
+pub fn start(test: Test, reply: Reply, dir: PathBuf, platform: Platform, host: MakeHost, allowed: Option<Vec<String>>, own: Own)
     -> Option<JoinHandle<()>> {
     // Shared, because a thread that doesn't start takes its reply with it.
     let reply = std::sync::Arc::new(reply);
-    let run = Run { reply: reply.clone(), dir, platform, host, allowed };
+    let run = Run { reply: reply.clone(), dir, platform, host, allowed, own };
     match std::thread::Builder::new().name("diagnostics".into()).stack_size(EXTENSION_STACK).spawn(move || run.run(test)) {
         Ok(thread) => Some(thread),
         Err(e) => {
@@ -60,13 +59,14 @@ pub fn start(test: Test, reply: Reply, dir: PathBuf, platform: Platform, host: M
     }
 }
 
-struct Run {
-    reply: std::sync::Arc<Reply>,
-    dir: PathBuf,
-    platform: Platform,
+pub(crate) struct Run {
+    pub reply: std::sync::Arc<Reply>,
+    pub dir: PathBuf,
+    pub platform: Platform,
     host: MakeHost,
     /// Files that may use the real network. `None`: all.
     allowed: Option<Vec<String>>,
+    pub own: Own,
 }
 
 impl Run {
@@ -85,7 +85,7 @@ impl Run {
                 self.every_extension(allowed, &*self.host)
             },
             Test::Endurance => self.endurance(),
-            Test::Database => self.database().map_err(|e| e.to_string()),
+            Test::Measure => self.measure(),
             Test::Writes => self.writes().map_err(|e| e.to_string()),
         };
         if self.reply.cancelled() {
@@ -97,16 +97,16 @@ impl Run {
         self.reply.send("done", json!({ "ok": result.is_ok() }));
     }
 
-    fn line(&self, text: &str) {
+    pub(crate) fn line(&self, text: &str) {
         log::line(text);
         self.reply.send("line", json!({ "text": text }));
     }
 
-    fn memory(&self) -> usize {
+    pub(crate) fn memory(&self) -> usize {
         (self.platform.memory_used)() / MB
     }
 
-    fn extensions(&self) -> Vec<PathBuf> {
+    pub(crate) fn extensions(&self) -> Vec<PathBuf> {
         let mut found: Vec<_> = fs::read_dir(self.dir.join("extensions"))
             .map(|d| d.filter_map(|e| e.ok()).map(|e| e.path()).collect())
             .unwrap_or_default();
@@ -115,7 +115,7 @@ impl Run {
         found
     }
 
-    fn allows(&self, path: &Path) -> bool {
+    pub(crate) fn allows(&self, path: &Path) -> bool {
         let name = path.file_name().unwrap_or_default().to_string_lossy();
         self.allowed.as_ref().is_none_or(|a| a.iter().any(|file| *file == name))
     }
@@ -185,34 +185,13 @@ impl Run {
         Ok(())
     }
 
-    fn test_database(&self, name: &str) -> asobi_db::Result<asobi_db::Connection> {
+    pub(crate) fn test_database(&self, name: &str) -> asobi_db::Result<asobi_db::Connection> {
         let db = asobi_db::connect(&self.dir.join("out").join(name).to_string_lossy(), asobi_db::vfs::NAME)?;
         db.execute_batch(
             "CREATE TABLE IF NOT EXISTS log (n INTEGER PRIMARY KEY, text TEXT);
              CREATE TABLE IF NOT EXISTS total (n INTEGER);",
         )?;
         Ok(db)
-    }
-
-    fn database(&self) -> asobi_db::Result<()> {
-        self.line(&format!("== Database: {CHANGES} small changes"));
-        let db = self.test_database("speed.db")?;
-        for (safe, what) in [("FULL", "each safe before the next"), ("NORMAL", "without waiting")] {
-            db.execute_batch(&format!("PRAGMA synchronous={safe}; DELETE FROM log;"))?;
-            let (started, mut longest) = (Instant::now(), 0);
-            for n in 0..CHANGES {
-                if self.reply.cancelled() {
-                    return Ok(());
-                }
-                let one = Instant::now();
-                db.execute("INSERT INTO log VALUES (?1, 'page 12 of 20')", [n])?;
-                longest = longest.max(one.elapsed().as_millis());
-            }
-            let each = started.elapsed().as_micros() as f64 / 1000.0 / f64::from(CHANGES);
-            self.line(&format!("{each:6.2} ms each, {longest} ms at most, {what}"));
-        }
-        self.line("OK");
-        Ok(())
     }
 
     fn writes(&self) -> asobi_db::Result<()> {
