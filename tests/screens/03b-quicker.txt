@@ -65,6 +65,9 @@ press A
 wait screen manga: 300 chapters
 sleep 1000
 press up
+sleep 300
+# From the cover to the names beside it.
+press right
 sleep 500
 picture people
 press A
