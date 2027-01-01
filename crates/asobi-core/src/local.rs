@@ -382,7 +382,7 @@ fn text(from: &str) -> Option<(String, &str)> {
     }
 }
 
-fn plain_text(xml: &str) -> String {
+pub(crate) fn plain_text(xml: &str) -> String {
     let mut parts = xml.split('&');
     let mut found = parts.next().unwrap_or_default().to_string();
     for part in parts {

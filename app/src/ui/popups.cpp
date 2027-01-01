@@ -1,6 +1,9 @@
 #include "popups.hpp"
 
 #include <borealis.hpp>
+#ifdef __SWITCH__
+#include <switch.h>
+#endif
 
 #include "../core.hpp"
 #include "../incognito.hpp"
@@ -261,6 +264,30 @@ void keyboard(const std::string& title, const std::string& text, std::function<v
     if (const auto typed = script::typed())
         return answer(*typed);
     brls::Application::getImeManager()->openForText(answer, title, hint, LENGTH, text);
+}
+
+void password(const std::string& title, std::function<void(std::string)> done)
+{
+#ifdef __SWITCH__
+    // borealis has no keyboard for one. The preset hides what is typed, and keeps it out of the suggestions.
+    if (const auto text = script::typed())
+        return brls::sync([done, text = *text] { done(text); });
+    SwkbdConfig config;
+    if (R_FAILED(swkbdCreate(&config, 0)))
+        return keyboard(title, "", done);
+    swkbdConfigMakePresetPassword(&config);
+    swkbdConfigSetHeaderText(&config, title.c_str());
+    swkbdConfigSetStringLenMax(&config, 100);
+    swkbdConfigSetBlurBackground(&config, true);
+    // A letter takes up to 3 bytes.
+    char typed[0x200] = {};
+    const bool taken  = R_SUCCEEDED(swkbdShow(&config, typed, sizeof(typed)));
+    swkbdClose(&config);
+    if (taken)
+        brls::sync([done, text = std::string(typed)] { done(text); });
+#else
+    keyboard(title, "", done);
+#endif
 }
 
 } // namespace popups
