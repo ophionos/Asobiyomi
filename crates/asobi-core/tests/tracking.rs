@@ -69,6 +69,11 @@ fn what_is_read_goes_into_the_list() {
     read(&app, 9);
     app.ok("read", json!({ "chapters": [chapters[8]], "on": true }));
     app.ok("incognito", json!({ "on": false }));
+    // Nor when only the extension is incognito.
+    app.ok("incognito", json!({ "package": DEX, "on": true }));
+    read(&app, 9);
+    app.ok("read", json!({ "chapters": [chapters[8]], "on": true }));
+    app.ok("incognito", json!({ "package": DEX, "on": false }));
     assert_eq!(waiting(&app), 0);
 
     // Read further on the site, and given a score there: neither is lost.
@@ -353,8 +358,8 @@ fn a_name_and_a_password_log_in() {
     read(&app, 3);
     until(&app, "read on", |a| there(a) == (Some(101), Some(3)));
     assert!(started.elapsed() > Duration::from_secs(3), "too quick for the site");
-    // The site has it before the app has heard so, and until then the app doesn't ask for the score.
-    until(&app, "told", |a| mu(a)["waiting"] == 0);
+    // The site has it a moment before the app knows that. Until then, asking again leaves ours as it is.
+    until(&app, "told of it", |a| mu(a)["waiting"] == 0);
     let t = app.ok("tracks", json!({ "manga": manga, "refresh": true }))["tracks"][0].clone();
     assert_eq!((&t["status"], &t["score"], &t["read"], &t["total"]), (&json!("reading"), &json!(75), &json!(3.0), &json!(0)));
     assert_eq!(known(&app)["changes"], json!(["POST lists/series", "POST lists/series/update"]));

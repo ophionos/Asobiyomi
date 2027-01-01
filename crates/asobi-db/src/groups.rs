@@ -14,24 +14,8 @@ pub(crate) fn hide(db: &Connection, manga: i64, groups: &[String]) -> Result<()>
 }
 
 /// Backups that were restored before we knew these groups left them among what we don't use.
-pub(crate) fn take_from_leftovers(db: &Connection) -> Result<()> {
-    let all: Vec<(i64, Vec<u8>)> =
-        db.prepare("SELECT manga_id, bytes FROM manga_leftovers")?.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_>>()?;
-    for (manga, bytes) in all {
-        let Some(m) = Message::read(&bytes) else { continue };
-        let groups = m.texts(GROUPS_IN_BACKUP);
-        if groups.is_empty() {
-            continue;
-        }
-        hide(db, manga, &groups)?;
-        let rest = m.without(&[GROUPS_IN_BACKUP]);
-        if rest.is_empty() {
-            db.execute("DELETE FROM manga_leftovers WHERE manga_id = ?1", [manga])?;
-        } else {
-            db.execute("UPDATE manga_leftovers SET bytes = ?2 WHERE manga_id = ?1", params![manga, rest])?;
-        }
-    }
-    Ok(())
+pub(crate) fn groups_from_leftovers(db: &Connection) -> Result<()> {
+    crate::backups::take_from_leftovers(db, GROUPS_IN_BACKUP, |manga, m: &Message| hide(db, manga, &m.texts(GROUPS_IN_BACKUP)))
 }
 
 impl Library {

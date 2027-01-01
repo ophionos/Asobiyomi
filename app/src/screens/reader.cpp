@@ -17,6 +17,7 @@
 #include "../settings.hpp"
 #include "../ui/page_slider.hpp"
 #include "../ui/touch_zones.hpp"
+#include "cover.hpp"
 #include "screen.hpp"
 #include "web_page.hpp"
 #include "ui/TextFit.hpp"
@@ -270,6 +271,9 @@ class ReaderScreen : public brls::Activity
     void close();
     void rotate();
     void settingsMenu();
+    // Does something with the page that is shown. Of two side by side, the user says which.
+    void withPage(std::function<void(int page)> run);
+    void useAsCover(int page);
     void besideChapter(math::Side side);
     void bookmark();
     void slide(int page);
@@ -568,6 +572,12 @@ void ReaderScreen::ask()
                 settings::set("reader_told", true);
                 popups::message("reader/how"_i18n);
             }
+            // Or someone wonders later where their progress is.
+            if (backend.manga["incognito"])
+            {
+                core::log("reader: incognito");
+                popups::message("reader/incognito_note"_i18n);
+            }
         }
         updateMessage();
     });
@@ -840,7 +850,8 @@ void ReaderScreen::updateBars()
     if (model)
     {
         name->setText((marked() ? std::string(words::BOOKMARK) + " " : "") + chapter().name);
-        book->setText(backend.manga["title"]);
+        const std::string title = backend.manga["title"];
+        book->setText(backend.manga["incognito"] ? brls::getStr("manga/chapter_facts", "reader/incognito"_i18n, title) : title);
     }
     numberText->setText(count);
     if (menu && model)
@@ -1145,6 +1156,26 @@ void ReaderScreen::endSlide()
     updateBars();
 }
 
+void ReaderScreen::withPage(std::function<void(int page)> run)
+{
+    const int page = shownPage(), beside = strip ? -1 : model->partner();
+    if (beside < 0)
+        return run(page);
+    popups::choose("reader/which_page"_i18n, { brls::getStr("reader/page", page + 1), brls::getStr("reader/page", beside + 1) }, -1,
+        [run, page, beside](int which) { run(which == 0 ? page : beside); });
+}
+
+void ReaderScreen::useAsCover(int page)
+{
+    const int64_t manga = backend.manga["id"];
+    core::lasting().send({ { "request", "set_cover" }, { "manga", manga }, { "chapter", chapter().id }, { "index", page } }, [manga](const Json& event) {
+        if (failed(event))
+            return complain(event);
+        images::coverChanged(manga);
+        popups::message("manga/cover_changed"_i18n);
+    });
+}
+
 void ReaderScreen::settingsMenu()
 {
     if (!model)
@@ -1167,6 +1198,14 @@ void ReaderScreen::settingsMenu()
                         } });
     };
 
+    if (shownPage() >= 0 && shownPage() < pageCount())
+    {
+        heading("reader/this_page"_i18n);
+        rows.push_back({ "reader/save_page"_i18n, "", [this] {
+                            withPage([this](int page) { CoverScreen::save({ { "request", "save_page" }, { "chapter", chapter().id }, { "index", page } }); });
+                        } });
+        rows.push_back({ "reader/as_cover"_i18n, "", [this] { withPage([this](int page) { useAsCover(page); }); } });
+    }
     heading("reader/this_manga"_i18n);
     // A strip that nobody chose: the app saw that the pages are tall.
     const bool byItself = own.direction() < 0 && strip && generalMode() != (strip->gaps() ? 3 : 2);

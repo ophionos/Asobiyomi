@@ -1,0 +1,22 @@
+# after 16b-incognito-extension: it is still on after a restart, for that extension and not for the app. Then it is switched off.
+# not in the log: Dex Title
+wait screen library: 1
+sleep 500
+picture library
+repeat 4 press down
+wait screen extensions
+press right
+press A
+wait menu: 
+sleep 500
+choose Turn off incognito mode
+wait incognito for an extension: off
+sleep 500
+press left
+repeat 4 press up
+wait screen library: 1
+press right
+press A
+wait screen manga: 500 chapters
+sleep 500
+quit

@@ -119,6 +119,8 @@ impl Library {
             for old in all.iter().filter(|c| c.first && !both).flat_map(|c| &c.from) {
                 forget.execute([old])?;
             }
+            // Before it is in the library: that tells whose notes count.
+            crate::personal::carry(&change, from, to)?;
             change.execute(
                 "UPDATE manga SET user_favorite_at = coalesce(user_favorite_at, iif(?3, NULL, old.added), ?4),
                     user_reader_flags = old.reader, user_chapter_flags = old.chapters

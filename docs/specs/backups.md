@@ -47,6 +47,7 @@ As Mihon does it (`RestoreRepositoryImpl.kt`). It adds to what is there and neve
 - History: the later time and the longer duration. For a chapter that isn't there: skipped.
 - Hidden groups (field 108) of both are hidden. Those of a restore before version 7 of the database waited in `manga_leftovers`: the step to 7 takes
   them from there.
+- Notes (field 110): ours stay, if there are any. Those of a restore before version 8 waited like the groups. A cover that the user chose is in no backup, as in Mihon.
 - Links at AniList, MyAnimeList and MangaUpdates (field 18: 1 service, 2 entry, 3 or 100 the manga there, 4 url, 5 title, 6 read, 7 chapters, 8 score, 9 status,
   10 started, 11 finished, 12 private): one of ours stays, and what was read further counts if both are the same manga there. At MyAnimeList,
   Mihon's 6 is "planned" and 7 "reading again", and its score is of 10. At MangaUpdates (7) the status is the list: 0 reading, 1 planned, 2 completed, 3 dropped, 4 on hold, and a list of
@@ -65,7 +66,7 @@ As Mihon does it (`RestoreRepositoryImpl.kt`). It adds to what is there and neve
 
 ## Making one
 
-The library, and what was read, or has hidden groups, without being in it. A category's `order` is its place, counted from 0. One without an order of its own gets
+The library, and what was read, or has hidden groups or notes, without being in it. A category's `order` is its place, counted from 0. One without an order of its own gets
 that of the library. The settings of a source are those its extension
 has now, or without it, those that wait. Only its own file, `source_` and the id, as in Mihon. They can hold a password for the site. The file is written as `asobiyomi.new`, read back, and then gets its name, with
 the time in UTC. Both kinds are in `switch/asobiyomi/backups`.

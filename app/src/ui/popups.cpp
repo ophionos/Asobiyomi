@@ -1,5 +1,6 @@
 #include "popups.hpp"
 
+#include <algorithm>
 #include <borealis.hpp>
 #ifdef __SWITCH__
 #include <switch.h>
@@ -264,6 +265,37 @@ void keyboard(const std::string& title, const std::string& text, std::function<v
     if (const auto typed = script::typed())
         return answer(*typed);
     brls::Application::getImeManager()->openForText(answer, title, hint, LENGTH, text);
+}
+
+void notes(const std::string& title, const std::string& text, std::function<void(std::string)> done)
+{
+    const size_t letters = static_cast<size_t>(std::count_if(text.begin(), text.end(), [](char c) { return (c & 0xC0) != 0x80; }));
+    if (letters > LONGEST_NOTES)
+        return message("manga/notes_too_long"_i18n);
+    const int most    = static_cast<int>(std::max(NOTES, letters));
+    const auto answer = [done](std::string typed) { brls::sync([done, typed] { done(typed); }); };
+    if (const auto typed = script::typed())
+        return answer(*typed);
+#ifdef __SWITCH__
+    // borealis's has no key for a new line, and takes 255 bytes.
+    SwkbdConfig config;
+    if (R_FAILED(swkbdCreate(&config, 0)))
+        return;
+    swkbdConfigMakePresetDefault(&config);
+    swkbdConfigSetType(&config, SwkbdType_All);
+    swkbdConfigSetHeaderText(&config, title.c_str());
+    swkbdConfigSetStringLenMax(&config, most);
+    swkbdConfigSetReturnButtonFlag(&config, 1);
+    swkbdConfigSetInitialText(&config, text.c_str());
+    swkbdConfigSetBlurBackground(&config, true);
+    std::vector<char> typed(LONGEST_NOTES * 4 + 1);
+    const bool taken = R_SUCCEEDED(swkbdShow(&config, typed.data(), typed.size()));
+    swkbdClose(&config);
+    if (taken)
+        answer(typed.data());
+#else
+    brls::Application::getImeManager()->openForText(answer, title, "", most, text);
+#endif
 }
 
 void password(const std::string& title, std::function<void(std::string)> done)

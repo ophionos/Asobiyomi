@@ -1,0 +1,44 @@
+# after 02-reading: incognito mode for one extension. It stays on after a restart (16c), the reader says so, and the log doesn't name what was read.
+# not in the log: Dex Title
+# not in the log: The chapter
+wait screen library: 1
+repeat 4 press down
+wait screen extensions
+press right
+press A
+wait menu: 
+sleep 500
+picture menu
+choose Turn on incognito mode
+wait incognito for an extension: on
+wait screen extensions
+sleep 800
+picture extensions
+press left
+repeat 4 press up
+wait screen library: 1
+press right
+press A
+wait screen manga: 500 chapters
+sleep 1000
+picture manga
+press A
+wait reader: incognito
+wait reader: strip
+sleep 500
+picture reader
+press A
+wait reader: strip menu
+sleep 500
+picture reader-menu
+press B
+sleep 500
+press B
+wait screen manga
+sleep 500
+press right
+sleep 300
+press Y
+wait menu: (incognito)
+press B
+quit

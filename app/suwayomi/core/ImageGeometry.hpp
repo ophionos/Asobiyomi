@@ -27,6 +27,10 @@ std::uint64_t rgbaBytes(ImageSize size);
 // An empty image gives {0, 0}.
 ImageSize fitInside(ImageSize image, ImageSize box);
 
+// Ours: the other way round, for a cover that fills its box: scaled down until one side fits and the other may stand out. Both
+// sides of the box must be there.
+ImageSize fitAround(ImageSize image, ImageSize box);
+
 // fitInside(), then smaller still (same shape) until the RGBA bytes are at most maxBytes (SAFETY.md S6: no single decoded
 // image over the profile's maxDecodeBytes).
 ImageSize fitDecoded(ImageSize image, ImageSize box, std::uint64_t maxBytes);

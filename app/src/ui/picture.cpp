@@ -22,15 +22,19 @@ void Picture::poll()
     picture->put(decoded);
 }
 
-Picture::Picture(float width, float height)
+Picture::Picture(float width, float height, bool whole)
     : width(width)
     , height(height)
+    , whole(whole)
 {
     setWidth(width);
     setHeight(height);
     setCornerRadius(4);
     setClipsToBounds(true);
-    setBackgroundColor(brls::Application::getTheme()["asobi/placeholder"]);
+    if (!whole)
+        setBackgroundColor(brls::Application::getTheme()["asobi/placeholder"]);
+    setJustifyContent(brls::JustifyContent::CENTER);
+    setAlignItems(brls::AlignItems::CENTER);
     image = new brls::Image();
     image->setWidth(width);
     image->setHeight(height);
@@ -58,7 +62,7 @@ void Picture::show(const std::string& name)
         return;
     const float scale = std::max(1.0f, brls::Application::windowScale);
     const snx::core::ImageSize box { static_cast<int>(width * scale), static_cast<int>(height * scale) };
-    constexpr auto KIND = snx::image::ImageKind::Cover;
+    const auto KIND = whole ? snx::image::ImageKind::Page : snx::image::ImageKind::Cover;
     if (auto ready = images::loader().cached(name, box, KIND))
     {
         waiting.emplace_back(this, ready);
@@ -86,7 +90,7 @@ void Picture::resize(float width, float height)
 
 void Picture::put(const snx::image::ImagePtr& decoded)
 {
-    // At this size there is always one tile.
+    // At this size there is one tile, but for a cover that is a long strip: then its top.
     const auto& tile = decoded->tiles()[0];
     snx::image::TextureLease lease(images::textures(), snx::image::TextureBudget::bytesFor(tile));
     if (!lease.ok())
@@ -98,5 +102,12 @@ void Picture::put(const snx::image::ImagePtr& decoded)
         return;
     image->clear();
     this->lease = std::move(lease);
+    if (whole)
+    {
+        // borealis would repeat the edges of a picture in a box of another shape.
+        const float scale = std::min(width / static_cast<float>(tile.width), height / static_cast<float>(tile.height));
+        image->setWidth(static_cast<float>(tile.width) * scale);
+        image->setHeight(static_cast<float>(tile.height) * scale);
+    }
     image->innerSetImage(texture);
 }
