@@ -1,6 +1,7 @@
 // The C layer between the core and the system: thread pointers and cores for threads, and memory numbers.
 #include <malloc.h>
 #include <pthread.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <switch.h>
 
@@ -120,4 +121,22 @@ int64_t asobi_free_space(void) {
     FsFileSystem* card = fsdevGetDeviceFileSystem("sdmc");
     s64 bytes = 0;
     return card && R_SUCCEEDED(fsFsGetFreeSpace(card, "/", &bytes)) ? bytes : -1;
+}
+
+// ---- For the benchmarks ---------------------------------------------------------------------------------------
+
+// How the console runs, such as "firmware 19.0.1, in the dock, processor at 1020 MHz". The speed is measured: each of these additions
+// waits for the one before, so it takes one tick.
+void asobi_console(char* out, size_t size) {
+    u32 version = hosversionGet();
+    u64 rounds = 4000000, sum = 0, start = armGetSystemTick();
+    __asm__ volatile("1:\n"
+                     ".rept 32\n"
+                     "add %0, %0, #1\n"
+                     ".endr\n"
+                     "subs %1, %1, #1\n"
+                     "b.ne 1b\n" : "+r"(sum), "+r"(rounds) : : "cc");
+    u64 time = armTicksToNs(armGetSystemTick() - start);
+    snprintf(out, size, "firmware %u.%u.%u, %s, processor at about %u MHz", HOSVER_MAJOR(version), HOSVER_MINOR(version), HOSVER_MICRO(version),
+             appletGetOperationMode() == AppletOperationMode_Console ? "in the dock" : "in the hand", (unsigned)(time ? sum * 1000 / time : 0));
 }

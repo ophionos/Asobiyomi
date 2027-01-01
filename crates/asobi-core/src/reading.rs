@@ -600,7 +600,7 @@ impl App {
         Ok(merged)
     }
 
-    fn library_facts(&mut self, r: &Value) -> Result<Value, Fail> {
+    pub(crate) fn library_facts(&mut self, r: &Value) -> Result<Value, Fail> {
         let mut all = self.library_of(r)?;
         let total = all.len();
         let mut sources = HashMap::new();

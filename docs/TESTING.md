@@ -110,31 +110,54 @@ SD card layout:
                                       store in it (`make-test-store`), add https://store.example/repo.json.
                                       A file `offline` or `slow` in it cuts or slows that network. `slow` may hold milliseconds
 /switch/asobiyomi/script              optional: presses buttons by itself, see "Walking through the screens"
+/switch/asobiyomi/benchmark-*.txt     results of the benchmarks
 /switch/asobiyomi/crash-last.txt      a report, if the app crashed
-/switch/asobiyomi/autorun             optional: "tests" runs the offline tests and closes, "start" closes at once
+/switch/asobiyomi/autorun             optional: "tests" runs the offline tests and the benchmarks, and closes, "start" closes at once
 ```
 
-**Settings > Developer > Diagnostics** opens them.
+## Benchmarks and tests on a console
 
-| Button | Does |
+**Settings > Developer > Benchmarks and tests**. A is the one that matters:
+
+1. Start the app over a game: hold **R** on a game to open the Homebrew Menu. Use the app a little first: read a chapter, open the library.
+   The report also takes the last times from `log.txt`.
+2. Press **A**, "Measure everything", and leave the console alone for a few minutes. It needs about 400 MB on the card for a moment, no
+   network and no extension. At the end, pages and covers run over the screen by themselves.
+3. Send `switch/asobiyomi/benchmark-DATE-TIME.txt`. Without taking the card out: press −, and scan the codes with a phone, or take a
+   picture of each page of the report (ZR goes to the next one).
+4. Once in the hand and once in the dock, and if you can once from the Album, where memory is short.
+
+| In the report | Says |
 |---|---|
-| A | Every extension that is installed, on its real site. Files that were only copied are left out until the user allows them |
+| First lines | Date, firmware, dock or hand, the processor's measured speed, version, memory |
+| card, database | The card's own speed, and how long a small change is until it is safe |
+| library | An invented one of 1,000 manga with 54,950 chapters: restored, listed, searched, marked, read for a backup |
+| rar, 7z, cbz | The same pages in each kind of file: the first, the speed of the others, and a jump to the last |
+| your ... | The library, the downloads, and one local file of each kind (`switch/asobiyomi/local`): only counts, sizes and times |
+| an extension | How long the first four take to start |
+| earlier | The last times in `log.txt`: turning pages, lists, looking for downloads |
+| decoding, grayscale, borders, animated | On the threads that the reader uses |
+| drawing | Frames of two seconds each. 16.7 ms is smooth. "Handed over": how long the interface waits for the graphics chip for one picture |
+
+No names of manga, sources, extensions or files are in it. The user's library is only read. What was made for it, in `out/benchmark`, is removed.
+One that can't be measured is a line with FAILED, and the others go on. New work that could be slow gets a line in
+`crates/asobi-core/src/benchmark.rs` or `app/src/benchmark.cpp`. Its invented pages come from `tools/make-benchmark-files.py`.
+
+| Other buttons | Do |
+|---|---|
+| L | Every extension that is installed, on its real site. Files that were only copied are left out until the user allows them |
 | X | The four test extensions on built-in answers, no network. Others fail here |
 | Y | 200 scrambled pages, to check speed and memory. Needs the Shonen Jump+ extension |
-| L | 1,000 small changes to a database, timed |
 | R | Checks a test database, then changes it until you stop it. Pull the plug, start again, press R: it must say "undamaged" |
 | B | Back, and stops the test |
-| + | Quits |
 
-The four files from `tools/fetch-fixtures.sh` work with every button.
-
-On the console: hold **R** on a game to open the Homebrew Menu. Run X first, then Y, then A. Look at the pictures in `out/`,
-then send `log.txt`. If the app closes with an error, also send the newest file in `/atmosphere/crash_reports/`.
+The four files from `tools/fetch-fixtures.sh` work with every button. Results of these are in `log.txt`, and pictures in `out/`. If the app closes
+with an error, also send the newest file in `/atmosphere/crash_reports/`.
 
 ## Emulator
 
 `tools/run-emulator.sh` runs the app in [Ryubing](https://ryujinx.app) 1.4.0 on a virtual screen, without keys or firmware. By
-default it runs the offline tests in the diagnostics, and checks the log, the screen and the unscrambled picture. No site is
+default it runs the offline tests and the benchmarks, and checks the log, the screen and the unscrambled picture. No site is
 contacted. `EMULATOR_RUN` chooses something else:
 
 | Value | Does | Takes |
