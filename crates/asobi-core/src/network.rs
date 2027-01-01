@@ -146,6 +146,7 @@ impl TestSites {
         let body = std::fs::read(self.store.join(&name)).ok();
         let kind = match name.rsplit('.').next() {
             Some("json") => "application/json",
+            Some("html") => "text/html",
             Some("png") => "image/png",
             Some("webp") => "image/webp",
             Some("jxl") => "image/jxl",

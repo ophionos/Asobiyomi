@@ -29,6 +29,8 @@ class MainScreen : public brls::Activity
     static void refreshTab();
     // The numbers on the tabs may have changed.
     static void count();
+    // While something is fetched, the console must not fall asleep by itself. Each that fetches has a name. Its power button still works.
+    static void stayAwake(const std::string& who, bool on);
     // Shows or hides the line that says that incognito mode is on.
     static void sayIncognito();
     // Makes everything on this screen anew, in other colors. Only while no other screen lies over it.

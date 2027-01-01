@@ -31,5 +31,54 @@
     "other": "The manga you are moving has {} downloads from the old source. Keep them on the SD card?"
   },
   "moved": "Moved to the new source",
-  "both_kept": "Both are in your library"
+  "both_kept": "Both are in your library",
+  "find": "Find matches",
+  "where": "Where to look",
+  "choose_where": "Select a source first.",
+  "no_other_source": "There is no other source to look in. Install an extension first.",
+  "looking": "Looking for matches: {} of {} done",
+  "by_hand": "Search by hand",
+  "up_to": "{}, up to {}",
+  "old_and_new": "{} → {}: {}",
+  "called": "“{}” at {}: {}",
+  "no_match": "No match",
+  "no_answer": {
+    "one": "{} source didn't answer",
+    "other": "{} sources didn't answer"
+  },
+  "unsure_title": "Different title, please check",
+  "unsure_author": "Different author, please check",
+  "unsure_several": "Several with this title, please check",
+  "unsure_library": "Already in your library",
+  "lost_short": {
+    "one": "{} read chapter is missing",
+    "other": "{} read chapters are missing"
+  },
+  "open_new": "Open the new manga",
+  "open_old": "Open the old manga",
+  "choose_none": "Select none",
+  "question_all": {
+    "one": "Move {} manga to the source found for it?",
+    "other": "Move {} manga to the sources found for them?"
+  },
+  "lost_all": {
+    "one": "{} chapter you have read is missing at the new sources.",
+    "other": "{} chapters you have read are missing at the new sources."
+  },
+  "moving": "Moving…",
+  "moved_all": {
+    "one": "{} manga moved",
+    "other": "{} manga moved"
+  },
+  "stayed": {
+    "one": "{} manga could not be moved and stays where it was:",
+    "other": "{} manga could not be moved and stay where they were:"
+  },
+  "stayed_here": "Could not be moved",
+  "all_done": "All done",
+  "added_all": {
+    "one": "{} manga is now in your library from both sources",
+    "other": "{} manga are now in your library from both sources"
+  },
+  "find_all": "Find all matches"
 }

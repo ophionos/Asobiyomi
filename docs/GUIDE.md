@@ -101,7 +101,12 @@ title, and **X** searches for another one. Choose a result: the app compares the
 and the settings for this manga go along. **Keep both** leaves the old one in the library too. It is never deleted: search for it at its source, and you can move back.
 
 For all manga of a source: **Browse > − > Move manga to another source**. It lists where your library comes from, extensions that are gone first. Choose a source,
-then one manga after the other.
+then one manga, or many at once: **X** for all of them, or **Y** to select some first. In the library, select several and choose **Y > Move to another source**.
+
+1. Choose where to look. Pinned sources are asked first. The fewer you choose, the faster it goes.
+2. For each manga you see what was found, and how many chapters the old and the new one have. Those with a tick will move. If the app isn't sure, such as with another
+   title, there is no tick: look at it, then press **A** to add it. **Y** searches by hand.
+3. **X** moves them, after one question for all.
 
 ## Tracking
 
