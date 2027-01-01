@@ -27,6 +27,9 @@ newest release, read on 2026-12-31. "Later" is in its unreleased code of the day
 - An empty memo is left out. Written as an empty text, it makes the restore of that manga fail.
 - Chapter 10.1 comes as 10.10000038. We make it 10.1 again, or it would not be the source's 10.1.
 - The categories come after the manga: read the file twice. The first time also shows that the file is whole, before anything is changed.
+- **The reading mode** (103, or 14 in old files) has other numbers than ours: `reading_mode.rs` has the table. What only Mihon has is kept in bits
+  of our number that the reader doesn't use, and what only we have goes into bits that Mihon leaves alone. Field 9103 of the file is ours: it says
+  that this was done. Files named `asobiyomi…` without it are from before 2027-01-01 and have our own numbers.
 - What we don't know or don't keep is kept as it was (`rest`), for a manga, for a chapter, and for the file.
 
 ## Restoring
@@ -37,6 +40,8 @@ As Mihon does it (`RestoreRepositoryImpl.kt`). It adds to what is there and neve
   backup names categories for a manga, they replace the ones it has here.
 - A manga in both: ours keeps its flags and notes, and its details unless only the backup has them (`initialized`). It is in the library if
   it is in either, since the earlier of the two times; 0 means that nobody knows.
+- Until 2027-01-01 a restore copied Mihon's reading mode untranslated. So if ours is above 3 and the same number as the backup's, it is replaced
+  by the right one: restoring the same Mihon backup once more repairs them.
 - A chapter in both: read and bookmarked win, and so does the later page. One that is in the backup twice counts as one, by the same rule.
 - History: the later time and the longer duration. For a chapter that isn't there: skipped.
 - Links at AniList and MyAnimeList (field 18: 1 service, 2 entry, 3 or 100 the manga there, 4 url, 5 title, 6 read, 7 chapters, 8 score, 9 status,

@@ -151,11 +151,20 @@ void MainScreen::hear()
             return;
         count();
         if (event.contains("stuck"))
-            return popups::message(words::problem(event["stuck"]).title);
+        {
+            if (!event["by_itself"])
+                popups::message(words::problem(event["stuck"]).title);
+            return;
+        }
         // Not when the user stopped it.
         if (event["done"] != event["total"])
             return;
+        // Nobody waits for one that the app started, perhaps in the middle of a page.
+        if (event["by_itself"] && event["new"] == 0)
+            return;
         std::string text = words::amount("new/found", event["new"]);
+        if (event["skipped"] != 0)
+            text += " " + words::amount("new/skipped", event["skipped"]);
         if (event["failed"] != 0)
             text += " " + words::amount("new/failed", event["failed"]);
         popups::message(text);

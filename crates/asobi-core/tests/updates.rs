@@ -149,3 +149,180 @@ fn a_page_waits_for_one_question_at_most() {
     assert_eq!(app.ok("update", json!({}))["running"], false);
     app.ok("stop_update", json!({}));
 }
+
+/// Sets what a manga is like, in SQL.
+fn change(dir: &std::path::Path, sql: &str) {
+    let db = asobi_db::connect(&dir.join("library.db").to_string_lossy(), asobi_db::vfs::NAME).unwrap();
+    db.execute_batch(sql).unwrap();
+}
+
+/// Five manga with their chapters, and the ids of them.
+fn five(name: &str) -> (App, Vec<i64>) {
+    let app = App::new(name);
+    app.ok("add_store", json!({ "url": ADDRESS }));
+    assert_eq!(app.install(PILL)["event"], "done");
+    let source = app.from_extensions()[0]["id"].clone();
+    let list = app.ok("browse", json!({ "source": source, "list": "popular" }))["manga"].clone();
+    let ids: Vec<i64> = list.as_array().unwrap().iter().take(5).map(|m| m["id"].as_i64().unwrap()).collect();
+    for id in &ids {
+        app.ok("favorite", json!({ "manga": id, "on": true }));
+    }
+    app.ok("update_library", json!({}));
+    assert_eq!(updated(&app)["done"], 5);
+    (app, ids)
+}
+
+#[test]
+fn settings_say_which_manga_are_skipped() {
+    let (app, ids) = five("skipped");
+    let (finished, unread, read, weekly, overdue) = (ids[0], ids[1], ids[2], ids[3], ids[4]);
+    let day = 24 * 3600 * 1000;
+    let now = asobi_db::now_ms();
+    // All are read but one; one came every week, last today, another last eight days ago. Nobody can tell about the others.
+    // Each time anew, because the site says something else.
+    let set_up = |dir: &std::path::Path| {
+        change(dir, &format!(
+            "UPDATE manga SET remote_status = 1;
+             UPDATE manga SET remote_status = 2 WHERE id = {finished};
+             UPDATE chapter SET user_read = manga_id <> {unread}, remote_date_upload = 0;
+             UPDATE chapter SET remote_date_upload = {now} - {day} * 7 * remote_order WHERE manga_id = {weekly};
+             UPDATE chapter SET remote_date_upload = {now} - {day} * (8 + 7 * remote_order) WHERE manga_id = {overdue};
+             UPDATE manga SET state_unread = (SELECT count(*) FROM chapter c WHERE c.manga_id = manga.id AND NOT c.user_read);"
+        ));
+    };
+    let mut kept = Some(app);
+    let mut skipped = |on: &[&str]| {
+        let app = kept.take().unwrap().restart_after(set_up);
+        let mut values = json!({ "update_finished": true, "update_skip_unread": false, "update_skip_unstarted": false, "update_skip_early": false });
+        for name in on {
+            values[name] = (*name != "update_finished").into();
+        }
+        app.ok("set", json!({ "values": values }));
+        let started = app.ok("update_library", json!({}));
+        let end = updated(&app);
+        assert_eq!((&end["skipped"], &end["total"]), (&started["skipped"], &started["total"]), "{end}");
+        assert_eq!(started["total"].as_u64().unwrap() + started["skipped"].as_u64().unwrap(), 5);
+        kept = Some(app);
+        started["skipped"].as_u64().unwrap()
+    };
+    assert_eq!(skipped(&[]), 0);
+    assert_eq!(skipped(&["update_finished"]), 1);
+    assert_eq!(skipped(&["update_skip_unread"]), 1);
+    assert_eq!(skipped(&["update_skip_unstarted"]), 1, "the unread one");
+    assert_eq!(skipped(&["update_skip_early"]), 1, "not the one whose day has passed, nor those without a guess");
+    let all = ["update_finished", "update_skip_unread", "update_skip_unstarted", "update_skip_early"];
+    assert_eq!(skipped(&all), 3);
+    let app = kept.unwrap().restart_after(set_up);
+    // One that was begun and isn't finished is started.
+    let chapter = app.ok("manga", json!({ "id": unread }))["next"]["id"].clone();
+    app.ok("progress", json!({ "chapter": chapter, "page": 1, "finished": false, "seconds": 1 }));
+    app.ok("set", json!({ "values": { "update_finished": true, "update_skip_unread": false, "update_skip_early": false } }));
+    assert_eq!(app.ok("update_library", json!({}))["skipped"], 0);
+    updated(&app);
+
+    // In one category too, and "Refresh" on a manga's page never skips.
+    let c = app.ok("add_category", json!({ "name": "C" }))["category"].clone();
+    app.ok("categorize", json!({ "manga": [weekly, read], "add": [c] }));
+    let app = app.restart_after(set_up);
+    app.ok("set", json!({ "values": { "update_skip_unstarted": false, "update_skip_early": true } }));
+    let one = app.ok("update_library", json!({ "category": c }));
+    assert_eq!((&one["total"], &one["skipped"]), (&json!(1), &json!(1)));
+    updated(&app);
+    app.asked();
+    app.ok("manga", json!({ "id": weekly, "refresh": true }));
+    assert!(!app.asked().is_empty());
+
+    // Without chapters there is nothing to go by.
+    let app = app.restart_after(|dir| change(dir, "DELETE FROM chapter; UPDATE manga SET state_chapters = 0, state_unread = 0, remote_status = 2"));
+    app.ok("set", json!({ "values": { "update_finished": false, "update_skip_unread": true, "update_skip_unstarted": true } }));
+    assert_eq!(app.ok("update_library", json!({}))["total"], 5);
+}
+
+const HOUR: i64 = 3600 * 1000;
+
+fn last_check(dir: &std::path::Path) -> i64 {
+    let all: Value = serde_json::from_slice(&std::fs::read(dir.join("settings.json")).unwrap()).unwrap();
+    all["updates"]["at"].as_i64().unwrap_or_default()
+}
+
+/// Waits for one that is newer than `before`.
+fn next_check(app: &App, before: i64) {
+    let started = Instant::now();
+    while last_check(&app.dir) <= before {
+        assert!(started.elapsed() < Duration::from_secs(30), "none came");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+#[test]
+fn the_app_checks_by_itself_when_the_last_time_is_long_ago() {
+    let (app, _) = five("by-itself");
+    let first = last_check(&app.dir);
+    assert!(first > 0, "one that the user started counts");
+    let pretend = |app: App, at: i64, offline: bool| {
+        app.restart_after(|dir| {
+            let mut all: Value = serde_json::from_slice(&std::fs::read(dir.join("settings.json")).unwrap()).unwrap();
+            all["updates"]["at"] = at.into();
+            std::fs::write(dir.join("settings.json"), all.to_string()).unwrap();
+            std::fs::write(dir.join("test-sites/update-look"), "20").unwrap();
+            std::fs::write(dir.join("test-sites/asked"), "").unwrap();
+            let _ = std::fs::remove_file(dir.join("test-sites/offline"));
+            if offline {
+                std::fs::write(dir.join("test-sites/offline"), "").unwrap();
+            }
+        })
+    };
+    let a_while = || std::thread::sleep(Duration::from_millis(400));
+
+    // Never, unless it was chosen.
+    let app = pretend(app, 1, false);
+    a_while();
+    assert_eq!((last_check(&app.dir), app.asked().len()), (1, 0));
+    // While the app is open, without a restart. Then not again.
+    app.ok("set", json!({ "values": { "update_hours": 12 } }));
+    next_check(&app, 1);
+    assert_eq!(updated(&app)["by_itself"], true);
+    assert!(!app.asked().is_empty());
+    a_while();
+    assert!(app.asked().is_empty());
+
+    // Not yet due, and a clock that was set back.
+    let now = asobi_db::now_ms();
+    let app = pretend(app, now - 11 * HOUR, false);
+    a_while();
+    assert_eq!(last_check(&app.dir), now - 11 * HOUR);
+    let app = pretend(app, now + 1000 * HOUR, false);
+    let started = Instant::now();
+    while last_check(&app.dir) > now + HOUR {
+        assert!(started.elapsed() < Duration::from_secs(30));
+        std::thread::sleep(Duration::from_millis(5));
+    }
+
+    // Without a network it waits, and says nothing.
+    let app = pretend(app, 1, true);
+    a_while();
+    assert!(app.ok("update", json!({}))["stuck"].is_null());
+    assert_eq!(last_check(&app.dir), 1);
+    std::fs::remove_file(app.dir.join("test-sites/offline")).unwrap();
+    next_check(&app, 1);
+
+    // One that the user stops, of one category, or that nobody answered doesn't count, and isn't started again at once.
+    let app = pretend(app, 1, false);
+    app.slow(200);
+    let started = Instant::now();
+    while app.ok("update", json!({}))["running"] == false {
+        assert!(started.elapsed() < Duration::from_secs(30));
+    }
+    assert_eq!(app.ok("update_library", json!({}))["already"], true, "only one at a time");
+    app.ok("stop_update", json!({}));
+    a_while();
+    assert_eq!((&app.ok("update", json!({}))["running"], last_check(&app.dir)), (&json!(false), 1));
+    app.slow(0);
+    app.ok("update_library", json!({ "category": 0 }));
+    updated(&app);
+    assert_eq!(last_check(&app.dir), 1);
+    std::fs::write(app.dir.join("test-sites/answers.json"), json!([["mangapill", "error:timeout: too slow"]]).to_string()).unwrap();
+    app.ok("update_library", json!({}));
+    assert_eq!(updated(&app)["failed"], 5);
+    assert_eq!(last_check(&app.dir), 1);
+}
