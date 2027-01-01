@@ -113,7 +113,7 @@ fn search(library: &Library, query: &str) -> asobi_db::Result<usize> {
     let (search, all) = (Search::new(query), library.library()?);
     let descriptions = library.descriptions()?;
     let text = |id| descriptions.get(&id).map(String::as_str).unwrap_or_default();
-    Ok(all.iter().filter(|e| search.fits(&e.manga.info, text(e.manga.id), "A source", "en")).count())
+    Ok(all.iter().filter(|e| search.fits(&e.manga, text(e.manga.id), "A source", "en")).count())
 }
 
 /// Lines of the log that say how long something took while the app was used. None of them has a name in it.
