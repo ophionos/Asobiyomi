@@ -90,8 +90,6 @@ files, so a change is never missed (D43). `ASOBI_CACHE=no` in front of a build d
 2. In a chapter's menu: "Open the web page", A. The site itself opens. Close it with the console's button for that.
 3. Open Asobiyomi from the Album. The same screen shows only the code. Read it with a phone.
 
-4. With SwitchWave installed, in a chapter that is a video: "Open the web page", wait, "Play the video". Asobiyomi closes and the video plays.
-
 If the browser never closes, press HOME and close the game. `log.txt` says what the browser answered, without addresses.
 
 ## Backups

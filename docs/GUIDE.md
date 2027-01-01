@@ -317,9 +317,6 @@ pages in the console's browser**. Then such an error has the button "Open the we
 - **Here:** press A. The console's browser needs the memory of a game: hold R while starting one, and open Asobiyomi from there. Opened from
   a source or from a message about a login, the page goes through Asobiyomi: log in, then press "Done" on the page, and the source knows you.
 - Some consoles say "This feature is not available." instead. The app can't change that. Use your phone.
-- **Videos:** if the page of a manga or a chapter has a video, "Play the video" opens it in [SwitchWave](https://github.com/averne/SwitchWave), a
-  video player that you install yourself: unpack its release onto the SD card. Asobiyomi closes for that; afterwards start it again. Some sites
-  give their videos only to a browser. The address of the last video stays in `video.m3u` in the app's folder, and SwitchWave keeps a list of its own.
 - Checks like Cloudflare's can't be passed for the app. You can only look at the page.
 
 ### When a site can't be reached

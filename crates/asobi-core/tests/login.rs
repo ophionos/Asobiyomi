@@ -197,14 +197,6 @@ fn where_things_are_on_the_web() {
     assert_eq!(app.error("web_page", json!({ "manga": 999 })), "not_found");
     assert_eq!(app.error("web_page", json!({ "source": 1 })), "not_installed");
 
-    let none = app.ok("web_video", json!({ "chapter": chapter }));
-    assert_eq!((&none["address"], &none["refused"]), (&json!(""), &json!(false)));
-    std::fs::write(app.dir.join("test-sites/video"), "").unwrap();
-    let video = app.ok("web_video", json!({ "chapter": chapter }));
-    assert_eq!(video["address"], "https://mangapill.com/video.mp4");
-    assert_eq!(std::fs::read_to_string(video["list"].as_str().unwrap()).unwrap(), "#EXTM3U\nhttps://mangapill.com/video.mp4\n");
-    std::fs::remove_file(app.dir.join("test-sites/video")).unwrap();
-
     // A browser can begin at a chapter too.
     std::fs::write(app.dir.join("test-sites/login"), "").unwrap();
     let id = app.core.request(&json!({ "request": "login", "chapter": chapter, "done": "Done" }).to_string());

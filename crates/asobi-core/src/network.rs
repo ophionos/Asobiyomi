@@ -292,17 +292,6 @@ fn wants_a_login(r: &HttpRequest) -> Option<Result<HttpResponse, String>> {
     }
 }
 
-/// Two of the four sites, with a video instead of a chapter's pages.
-fn has_a_video(r: &HttpRequest) -> Option<HttpResponse> {
-    let path = r.url.strip_prefix("https://mangapill.com/").or_else(|| r.url.strip_prefix("https://mangadex.org/"))?;
-    let (kind, body) = match path {
-        "video.mp4" => ("video/mp4", ""),
-        _ if path.starts_with("chapter") => ("text/html", "<title>A video</title><video controls><source src=\"/video.mp4\"></video>"),
-        _ => return None,
-    };
-    Some(HttpResponse { status: 200, headers: vec![("content-type".into(), kind.into())], body: body.into(), final_url: r.url.clone() })
-}
-
 impl Host for TestSites {
     fn http(&mut self, r: &HttpRequest) -> Result<HttpResponse, String> {
         if stopped() {
@@ -357,11 +346,6 @@ impl Host for TestSites {
         // A chapter that is no pictures, such as a video.
         if ["/chapters/", "/at-home/"].iter().any(|part| r.url.contains(part)) && self.store.join("only-web").exists() {
             return Err("browser: Open this chapter in WebView".into());
-        }
-        if self.store.join("video").exists() {
-            if let Some(answer) = has_a_video(r) {
-                return Ok(answer);
-            }
         }
         if let Some(answer) = self.replaced(&r.url) {
             return answer;
