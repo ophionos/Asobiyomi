@@ -78,6 +78,8 @@ void LibraryTab::refresh()
     // The core passes over a service where nobody is logged in.
     for (const auto& [name, state] : filters)
         request[name] = state == 1;
+    if (settings::downloadedOnly())
+        request["downloaded"] = true;
     requests.send(request, [this](const Json& event) { show(event); });
 }
 
@@ -129,7 +131,7 @@ static std::string nameOf(const Json& tab)
 void LibraryTab::sayTabs()
 {
     // Numbers always if the user wants them, else only when they say where something was found.
-    const bool numbers = settings::get("category_numbers", false) || !query.empty() || filtered();
+    const bool numbers = settings::get("category_numbers", false) || !query.empty() || settings::downloadedOnly() || filtered();
     std::vector<std::string> names;
     for (const Json& one : tabs)
     {
@@ -253,6 +255,11 @@ void LibraryTab::empty()
         place->status()->also("library/show_all"_i18n, showAll);
         return;
     }
+    if (total > 0 && settings::downloadedOnly())
+        return place->status()->message(tabs.empty() ? "library/none_downloaded"_i18n : "categories/none_downloaded"_i18n, "", "library/show_everything"_i18n, [this] {
+            MainScreen::showOnlyDownloaded(false);
+            refresh();
+        });
     if (total > 0)
         return place->status()->message("categories/none_here"_i18n, "categories/none_here_hint"_i18n);
     // What to do next depends on how far the user is.

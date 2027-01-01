@@ -163,7 +163,9 @@ of them have an update. In the history, **X** searches and **−** removes one c
 - **Library > − > Downloads** shows what is left to fetch and what takes up space. X stops it for a while. A on a chapter that waits moves it, or all of its manga, to
   the top or the end; **−** sorts them all.
 - Downloads go on while you read or look around, but only while the app is open. Close it at any time: the rest comes at the next start.
-- They may take 5 GB. In **Settings > Downloads** you allow more or less, fetch the next chapters while you read, or remove what was read.
+- They may take 5 GB. In **Settings > Downloads** you allow more or less, or fetch the next chapters while you read.
+- **Delete downloads after reading**, in the same place, removes a chapter right after you finish it, or keeps the last 1 to 4 that you read. Bookmarked chapters always stay, and
+  so does everything in the **categories whose downloads are never deleted automatically**. What you delete by hand goes all the same.
   You can also have every new chapter that **Updates** finds downloaded, and downloads deleted when you mark a chapter as read.
 - When you take a manga with downloads out of your library, the app asks whether to keep or delete them.
 - Each chapter is a `.cbz` file in `switch/asobiyomi/downloads`, which other readers open too.
@@ -172,16 +174,20 @@ of them have an update. In the history, **X** searches and **−** removes one c
 
 Without a connection the library, the history and downloaded chapters work as always. **Library > − > Filter** finds the manga with downloads.
 
+**Settings > Downloads > Show only what is downloaded** does it for the whole app: the library, the chapters of each manga, and the next chapter while you read. A line at the top
+says so while it is on, and it stays on after a restart. Sources, the history and the list of new chapters still show everything.
+
 ## Your own files
 
 Manga that you have as files can be read too, without an extension or a connection:
 
 1. On the SD card, open the folder `switch/asobiyomi/local`. The app makes it when it starts.
 2. Make a folder for each manga. Its name is the title.
-3. Put the chapters into it: a `.cbz` or `.zip` file, or a folder with pictures, for each one. A picture named `cover.jpg` becomes the cover.
+3. Put the chapters into it: a `.cbz`, `.zip` or `.epub` file, or a folder with pictures, for each one. A picture named `cover.jpg` becomes the cover.
 
 They are in **Browse > Local files**. The app looks for new chapters each time you open the manga, and when it updates the library. It reads
-title, author and more from a `ComicInfo.xml`, if there is one. RAR, 7z and EPUB files don't open: **− > Files that can't be opened** names them.
+title, author and more from a `ComicInfo.xml`, if there is one. RAR and 7z files don't open, nor do novels and files that
+are locked with a password or by a shop: **− > Files that can't be opened** names them.
 
 The app never changes these files. But they are in the app's folder: **if you delete `switch/asobiyomi`, they are gone too.**
 

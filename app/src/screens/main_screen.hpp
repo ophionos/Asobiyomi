@@ -33,12 +33,16 @@ class MainScreen : public brls::Activity
     static void stayAwake(const std::string& who, bool on);
     // Shows or hides the line that says that incognito mode is on.
     static void sayIncognito();
+    // For the whole app. Without the line that says so, someone would think that their library is gone.
+    static void showOnlyDownloaded(bool on);
+    static void sayOnlyDownloaded();
     // Makes everything on this screen anew, in other colors. Only while no other screen lies over it.
     static void rebuild(Name tab);
 
   private:
     void takeB();
     void addTabs();
+    brls::Box* line(const std::string& text);
     void hear();
     void showCount(Name tab, int count);
 
@@ -49,6 +53,7 @@ class MainScreen : public brls::Activity
     brls::TabFrame* tabs = nullptr;
     StatusView* status   = nullptr;
     brls::Box* hidden    = nullptr; // the line for incognito mode
+    brls::Box* narrowed  = nullptr; // the one for "downloaded only"
     Tab* tab             = nullptr;
     std::map<Name, brls::Label*> numbers;
     // What goes on behind the screens.

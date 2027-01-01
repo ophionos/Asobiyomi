@@ -51,6 +51,8 @@
   "not_tracked": "Not tracked at {}",
   "last_read": "Last read: {}",
   "none_fit": "No manga match your filter",
+  "none_downloaded": "Nothing in your library is downloaded",
+  "show_everything": "Show what isn’t downloaded too",
   "sort_title": "Title",
   "sort_added": "Date added",
   "sort_read": "Last read",
