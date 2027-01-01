@@ -59,6 +59,7 @@ mod page_loads;
 mod pool;
 mod proto;
 mod reading;
+mod reading_mode;
 mod searching;
 pub mod signature;
 pub mod stores;
