@@ -105,7 +105,7 @@ impl Update {
 
 /// Whether another question to the same site would fare as badly.
 pub(crate) fn site_is_gone(code: &str) -> bool {
-    matches!(code, "timeout" | "connection" | "no_such_site" | "certificate" | "browser" | "login" | "account" | "extension_broken" | "no_thread")
+    matches!(code, "timeout" | "connection" | "no_such_site" | "name_service" | "certificate" | "browser" | "login" | "account" | "extension_broken" | "no_thread")
 }
 
 impl App {

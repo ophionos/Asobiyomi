@@ -23,7 +23,7 @@ buttons: X all, − turned around, Y what to do, B ends it.
 | Login with a password | Username, password, log in: MangaUpdates only | A types or logs in |
 | Tracking | A manga at each service: status, chapters, score, dates, private | A change it, link or unlink it |
 | Backups | Those on the card, newest first; then what is in one, and which extensions are missing | A open, then restore, X make one, A on a missing extension goes to Extensions |
-| Settings | Sections: appearance, reader, library, downloads, sources, tracking, backups, privacy and storage, about | A opens the page of one, and there changes a setting |
+| Settings | Sections: appearance, reader, library, downloads, sources, tracking, backups, privacy and storage, network, about | A opens the page of one, and there changes a setting |
 
 The library's manga of one source are under **Browse > −**, to move them to another source: one after the other, all, or several. For many, a screen shows the
 match found for each: A ticks it, X moves those with a tick, Y searches by hand, − opens the old or the new one. The library's selection leads there too.

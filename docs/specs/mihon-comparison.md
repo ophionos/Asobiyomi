@@ -99,7 +99,7 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Light or dark, black, colours, how dates look | Settings | Light or dark as the console | Done, without other colours (#58, D50) |
 | Delete the cookies of an extension | Yes | No | Done (#59) |
 | Log in and pass checks in a browser | Yes | No | Left out (README.md) |
-| DNS over HTTPS, own user agent | Yes | No | When someone asks |
+| DNS over HTTPS, own user agent | 12 services | No | Done (#117), with the three services that are known to take HTTP/1.1 |
 | App lock, widgets, notifications, updates in the background | Yes | - | Never: not on a Switch, or the console does it |
 | Languages | Dozens | English | #20 |
 

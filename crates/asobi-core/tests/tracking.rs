@@ -329,7 +329,11 @@ fn a_name_and_a_password_log_in() {
         assert_eq!(app.error("track_login", login(user, password)), "login_ended");
     }
     assert_eq!(app.ok("track_login", login("Reader ", PASSWORD))["user"], NAME);
+    let agents = app.dir.join("test-sites/agents");
+    std::fs::write(&agents, "").unwrap();
     let found = app.ok("track_find", json!({ "service": "mangaupdates", "query": "a \"b\"" }))["found"].clone();
+    let sent = std::fs::read_to_string(&agents).unwrap();
+    assert!(sent.starts_with("Asobiyomi/") && sent.contains(" (+https://github.com/ophionos/Asobiyomi)"), "{sent}");
     assert_eq!(found[1], json!({ "id": id, "title": "Manga \"302\"", "cover": "https://cdn.example/cover.jpg", "kind": "manhwa", "year": 2003, "chapters": 0 }));
     assert_eq!(app.error("track", one(json!({ "id": 999 }))), "not_found");
 
