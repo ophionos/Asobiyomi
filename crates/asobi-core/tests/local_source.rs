@@ -77,7 +77,7 @@ fn from_the_card_to_the_reader() {
     assert_eq!(app.ok("manga", json!({ "id": id }))["old"], true, "each visit looks at the files");
     let facts = app.ok("manga", json!({ "id": id, "refresh": true }));
     assert_eq!(chapters(&facts), ["Chapter 3", "Chapter 2", "Chapter 1"]);
-    assert_eq!((&facts["unreadable"], &facts["installed"], &facts["source_name"]), (&json!(["Chapter 4.cbr"]), &json!(true), &json!("")));
+    assert_eq!((&facts["unreadable"], &facts["installed"], &facts["source_name"]), (&json!([{ "name": "Chapter 4.cbr", "why": "unreadable_file" }]), &json!(true), &json!("")));
     assert_eq!((&facts["author"], &facts["old"]), (&json!("Some Author"), &json!(true)));
     assert_eq!(bytes(&app, json!({ "kind": "cover", "manga": id })), page("a1"));
 

@@ -85,6 +85,10 @@ pub const BACKUP_PART: u64 = 32 * MB as u64;
 /// One page of a chapter on the card, and what a file says about a manga.
 pub const LOCAL_PAGE: u64 = 64 * MB as u64;
 pub const LOCAL_ABOUT: u64 = MB as u64;
+/// An EPUB with more than so many bytes of text for each picture is a novel. The text around a picture has about 1 KB.
+pub const BOOK_TEXT: usize = 10 << 10;
+/// Its documents. A page of manga has one.
+pub const BOOK_DOCUMENTS: usize = 5000;
 /// Chapters on the card whose file stays open: the one being read, and the next.
 pub const LOCAL_OPEN: usize = 2;
 /// The app's own file, unpacked. It has about 30 MB.
