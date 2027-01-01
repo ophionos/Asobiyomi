@@ -32,6 +32,7 @@ class LibraryTab : public Tab
     void chosenMenu();
     void downloadChosen();
     void sortChosen();
+    void moveChosen();
     void removeChosen();
     void change(Json request, std::function<void(const Json&)> after = nullptr);
 

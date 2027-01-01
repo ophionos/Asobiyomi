@@ -21,7 +21,8 @@ B always goes back, + asks whether to close the app, - opens the screen's menu. 
 | Backups | Those on the card, newest first; then what is in one, and which extensions are missing | A open, then restore, X make one |
 | Settings | Stores, reader, tracking, storage, about, a new version of the app | A change |
 
-The library's manga of one source are under **Browse > −**, to move them to another source one after the other.
+The library's manga of one source are under **Browse > −**, to move them to another source: one after the other, all, or several. For many, a screen shows the
+match found for each: A ticks it, X moves those with a tick, Y searches by hand, − opens the old or the new one. The library's selection leads there too.
 
 X searches on every tab that can search, and never removes anything.
 

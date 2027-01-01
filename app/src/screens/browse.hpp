@@ -22,6 +22,10 @@ class BrowseTab : public Tab
     Switcher* place;
 };
 
+// The sources that the user wants to see, those that are pinned first.
+void askForSources(core::Requests& requests, std::function<void(Json)> then);
+bool isPinned(const Json& source);
+
 // Asks for `text` in every source whose language is shown. With a plan, what is chosen there is where a manga moves to.
 void searchEverywhere(core::Requests& requests, const std::string& text, const moving::Plans& plan = nullptr);
 

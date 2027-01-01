@@ -1,0 +1,24 @@
+# after 03-sources: a source whose site wants a login, and the console's browser doesn't open. The app says so, and the source is still there.
+# login
+# only in the emulator
+wait screen library
+press down
+press down
+press down
+wait screen browse
+press right
+sleep 500
+repeat 2 press down
+press A
+wait source: error login
+sleep 500
+picture login
+press A
+wait login: the browser opens
+wait message: The console's browser did not open
+wait source: error login
+sleep 500
+picture no-browser
+press B
+wait screen browse
+quit

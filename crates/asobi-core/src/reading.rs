@@ -90,7 +90,7 @@ fn shuffled(id: i64, seed: i64) -> u64 {
     x ^ (x >> 31)
 }
 
-fn stored(m: asobi_engine::Manga) -> MangaInfo {
+pub(crate) fn stored(m: asobi_engine::Manga) -> MangaInfo {
     MangaInfo {
         url: m.url,
         title: m.title.trim().into(),

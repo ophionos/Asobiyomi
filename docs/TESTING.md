@@ -52,13 +52,15 @@ emulator, and `EMULATOR_SCRIPTS` chooses some. `app/src/script.hpp` lists the st
 | `# not in the log: words` | The run fails if they are in `log.txt`. One line for each. Only checked on a PC |
 | `# local files` | Manga in the folder for the reader's own files (`tools/make-local-files.py`) |
 | `# gone: path` | That file or folder in the app's folder was deleted |
-| `# backup-look 300` | The app looks after 300 ms, and again and again, whether an automatic backup is due, not after a minute |
+| `# backup-look 300` | The app looks after 300 ms, and again and again, whether an automatic backup is due, not after a minute. With a large number: not while the script runs |
 | `# update-look 300` | The same for an automatic check for new chapters |
 | `# two groups` | Two groups made the chapters, each every other one |
-| `# mihon backup` | The invented backup that Mihon made is on the card |
+| `# mihon backup` | The invented backup that Mihon made is on the card, and no other |
 | `# library 1000` | So many invented manga in the library |
 | `# from 0.1` | A library as version 0.1 left it |
-| `# only on a PC` | The emulator skips it: it passes no mouse on, so touch is tried on the PC only |
+| `# only on a PC` | The emulator skips it: it passes no mouse on and has no browser |
+| `# only in the emulator` | A PC skips it |
+| `# in the hand` | The emulator holds the console in the hand. Otherwise it stands in its dock, where the reader can't be turned |
 | `# release 99.1.0` | An invented release of the app (`tools/make-release.py`), and an invented file that the app takes for its own |
 | `# crashed`, `# crashed often` | The last run crashed, or the last two ended early |
 
@@ -155,8 +157,8 @@ contacted. `EMULATOR_RUN` chooses something else:
 | `update` | The app replaces itself by an invented release, once to the end, and is killed while it fetches, before it closes and at each step of the swap. Each time it must start again | 6 min |
 | `live` | The four extensions on their real sites. By hand only: they are other people's servers | 1 min |
 
-- On GitHub: put `[emulator]` in a commit message, `[kills]` or `[live]` for those. It takes the newest `asobiyomi.nro` of the branch, so build that first
-  (`[nro]`). Once the workflow is on `main`, it also runs after every Switch build and from the Actions page.
+- On GitHub: put `[emulator]` in a commit message, `[kills]` or `[live]` for those. It takes the newest `asobiyomi.nro` of the branch. With
+  `[nro] [emulator]` the app is built first. It also runs after each build of `main`, which there is every night that `main` changed, and from the Actions page.
 - On a Linux PC: `tools/run-emulator.sh build/switch/asobiyomi.nro build/switch/asobiyomi.elf`. The second file is optional and
   turns crash addresses into function names.
 - By hand on any PC: open the `.nro` in Ryubing. Its SD card is the `sdcard` folder in the emulator's own folder.

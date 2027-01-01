@@ -57,7 +57,7 @@ sleep 800
 picture dates-chosen
 press left
 repeat 3 press up
-wait screen history: 2
+wait screen history: 1
 sleep 500
 picture black-history
 quit

@@ -1,21 +1,46 @@
 name: Switch app
 
 # Builds asobiyomi.nro. It takes a while, so it only runs by
-# hand (Actions > Switch app > Run workflow) or for a commit with [nro] in its message.
+# hand (Actions > Switch app > Run workflow), for a commit with [nro] in its message, and each night for main if that changed.
+# The emulator runs after each build of main (emulator.yml).
 on:
   push:
   workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * *"
 
 permissions:
+  actions: read
   contents: read
 
-concurrency:
-  group: switch-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
+  changed:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.look.outputs.build }}
+    steps:
+      - name: Was this commit of main built before?
+        id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          built=$(gh api "repos/$GH_REPO/actions/artifacts?name=asobiyomi&per_page=100" \
+            --jq "[.artifacts[] | select(.workflow_run.head_branch == \"main\" and .workflow_run.head_sha == \"$GITHUB_SHA\")] | length")
+          if [ "$built" = 0 ]; then echo build=true; else echo build=false; fi | tee -a "$GITHUB_OUTPUT"
+
   nro:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[nro]')
+    needs: changed
+    # "changed" is skipped for everything but the nightly run.
+    if: >-
+      !cancelled() && (github.event_name == 'workflow_dispatch' || needs.changed.outputs.build == 'true' ||
+      contains(github.event.head_commit.message, '[nro]'))
+    # Here and not for the whole workflow: there, a push without [nro] would end a build that is going, also the nightly one.
+    concurrency:
+      group: switch-${{ github.ref }}
+      cancel-in-progress: true
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     # devkitPro's own image: its package server refuses GitHub's machines. It includes libnx, deko3d, curl and cmake.

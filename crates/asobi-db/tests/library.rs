@@ -415,6 +415,8 @@ fn a_manga_moves_to_another_source_and_back() {
     l.categorize(&[old], &[category], &[]).unwrap();
     for (url, page, finished) in [("/1", 9, true), ("/2", 9, true), ("/3", 7, false)] {
         l.save_progress(id(&l, old, url), page, finished, 1000).unwrap();
+        // Nobody reads two chapters in the same millisecond, but a fast machine does, and then neither is the last one.
+        std::thread::sleep(std::time::Duration::from_millis(2));
     }
     l.set_bookmark(&[id(&l, old, "/1")], true).unwrap();
 
