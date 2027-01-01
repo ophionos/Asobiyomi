@@ -1,8 +1,8 @@
 //! What someone types to search the library. Each word must be found somewhere, in any order. `"two words"` belong together, `-word`
-//! must not be found, and `genre:word` looks only there. The names are Mihon's. Nothing that can be typed is an error: what is only
+//! must not be found, and `genre:word` looks only there. The names are Mihon's, but for `notes`, which it finds only without one. Nothing that can be typed is an error: what is only
 //! half there, such as `-` or `genre:`, counts as not typed yet.
 
-use asobi_db::MangaInfo;
+use asobi_db::Manga;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Place {
@@ -12,6 +12,7 @@ enum Place {
     Artist,
     Genre,
     Description,
+    Notes,
     Source,
     Language,
 }
@@ -23,6 +24,7 @@ const PLACES: &[(&str, Place)] = &[
     ("genre", Place::Genre),
     ("desc", Place::Description),
     ("description", Place::Description),
+    ("notes", Place::Notes),
     ("src", Place::Source),
     ("source", Place::Source),
     ("lang", Place::Language),
@@ -95,21 +97,23 @@ impl Search {
     }
 
     /// `source` and `language`: empty if nobody knows them.
-    pub fn fits(&self, m: &MangaInfo, description: &str, source: &str, language: &str) -> bool {
-        let [title, author, artist, genre, source, language] =
-            [&m.title, &m.author, &m.artist, &m.genre, source, language].map(|t| small(t));
+    pub fn fits(&self, m: &Manga, description: &str, source: &str, language: &str) -> bool {
+        let (i, notes) = (&m.info, one_line(&m.notes));
+        let [title, author, artist, genre, notes, source, language] =
+            [&i.title, &i.author, &i.artist, &i.genre, &notes, source, language].map(|t| small(t));
         // Made only when the short texts don't decide.
         let mut long = None;
         let mut described = |wanted: &str| long.get_or_insert_with(|| small(&one_line(description))).contains(wanted);
         self.0.iter().all(|t| {
             let wanted = t.wanted.as_str();
             let found = match t.place {
-                Place::Any => [&title, &author, &artist, &genre, &source].iter().any(|text| text.contains(wanted)) || described(wanted),
+                Place::Any => [&title, &author, &artist, &genre, &notes, &source].iter().any(|text| text.contains(wanted)) || described(wanted),
                 Place::Title => title.contains(wanted),
                 Place::Author => author.contains(wanted),
                 Place::Artist => artist.contains(wanted),
                 Place::Genre => genre.contains(wanted),
                 Place::Description => described(wanted),
+                Place::Notes => notes.contains(wanted),
                 Place::Source => source.contains(wanted),
                 // "pt" is also "pt-BR", but "s" is not "es".
                 Place::Language => language.starts_with(wanted),

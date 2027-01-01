@@ -9,7 +9,8 @@
 class Picture : public brls::Box
 {
   public:
-    Picture(float width, float height);
+    // `whole`: all of it, as large as fits. Otherwise it fills the box.
+    Picture(float width, float height, bool whole = false);
     ~Picture() override;
     // A name from images.hpp. Empty: nothing.
     void show(const std::string& name);
@@ -22,6 +23,7 @@ class Picture : public brls::Box
     void put(const snx::image::ImagePtr& decoded);
 
     float width, height;
+    bool whole;
     std::string name;
     brls::Image* image;
     snx::net::CancelToken cancel;

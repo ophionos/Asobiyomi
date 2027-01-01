@@ -26,15 +26,15 @@ pub struct Chapters {
     pub unreadable: Vec<String>,
 }
 
-struct Entry {
-    name: String,
-    folder: bool,
+pub(crate) struct Entry {
+    pub name: String,
+    pub folder: bool,
     /// Milliseconds since 1970.
     modified: i64,
 }
 
 /// What is in a folder, without hidden files, in the order people expect.
-fn entries(folder: &Path) -> std::io::Result<Vec<Entry>> {
+pub(crate) fn entries(folder: &Path) -> std::io::Result<Vec<Entry>> {
     let mut found = Vec::new();
     for file in std::fs::read_dir(folder)?.flatten() {
         let (Ok(name), Ok(about)) = (file.file_name().into_string(), file.metadata()) else { continue };
@@ -81,12 +81,12 @@ fn ending(name: &str) -> String {
     name.rsplit_once('.').map(|n| n.1.to_ascii_lowercase()).unwrap_or_default()
 }
 
-fn is_picture(name: &str) -> bool {
+pub(crate) fn is_picture(name: &str) -> bool {
     PICTURES.contains(&ending(name).as_str())
 }
 
 /// An address comes from the library, and that may come from someone else's backup: it must not lead out of the folder.
-fn inside(base: &Path, address: &str, parts: usize) -> Result<PathBuf, Fail> {
+pub(crate) fn inside(base: &Path, address: &str, parts: usize) -> Result<PathBuf, Fail> {
     let names: Vec<&str> = address.split('/').collect();
     let fine = |n: &&str| !n.is_empty() && !n.starts_with('.') && !n.contains(['\\', ':', '\0']);
     if names.len() != parts || !names.iter().all(fine) {

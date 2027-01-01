@@ -59,6 +59,7 @@ class MangaScreen : public Screen
     // A request that changes which chapters are shown, and answers with them.
     void showWith(Json request);
     void chooseGroups();
+    void writeNotes();
     // The oldest chapter on top, or the newest again.
     void turnOrder();
 
@@ -88,6 +89,7 @@ class MangaScreen : public Screen
     brls::Label* facts     = nullptr;
     brls::Label* expected  = nullptr;
     brls::Label* genres    = nullptr;
+    brls::Label* notes     = nullptr;
     brls::Label* about     = nullptr;
     brls::Box* above       = nullptr; // the line over the chapters: how many, and their order
     brls::Label* count     = nullptr;

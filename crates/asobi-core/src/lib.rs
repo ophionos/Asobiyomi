@@ -13,13 +13,13 @@
 //! | `space`; `clear_cache` | `space` with bytes of `covers` and `pages`; `done` |
 //!
 //! extensions.rs, login.rs, reading.rs, moving.rs, matching.rs, categories.rs, backups.rs, automatic_backups.rs, downloads.rs, updates.rs,
-//! tracking/mod.rs and own_file.rs list the rest. local_source.rs answers some of them for the reader's own files.
+//! tracking/mod.rs, pictures.rs and own_file.rs list the rest. local_source.rs answers some of them for the reader's own files.
 //!
 //! Any request can end in `error` with a code in `error`, and sometimes `detail`: words from an extension or a site. Codes:
 //! `bad_request`, `unknown_request`, `busy`, `cancelled`, `no_thread`, `storage`, `no_library`, `not_found`, `not_a_backup`, `old_backup`, `not_logged_in`, `login_ended`, `no_wifi`, `no_door`; from the network
 //! `offline`, `no_such_site`, `certificate`, `clock`, `timeout`, `connection`, `too_large`, `bad_address`, `http` (`detail` is
 //! the status) and `browser`; from extensions `source`, `memory`, `not_installed`, `extension_broken`; from
-//! files on the card `file_gone`, `unreadable_file`, `no_pages`; and those in extensions.rs,
+//! files on the card `file_gone`, `unreadable_file`, `no_pages`, `not_shown`; and those in extensions.rs,
 //! categories.rs and own_file.rs.
 //!
 //! An event with `bytes` comes with that many bytes of data, which [`Core::take_bytes`] hands over. Events with id 0 come from the
@@ -57,6 +57,7 @@ mod moving;
 mod network;
 mod own_file;
 mod page_loads;
+mod pictures;
 mod pool;
 mod reading;
 mod reading_mode;
@@ -216,9 +217,19 @@ struct Reply {
     open: Open,
     events: Sender<String>,
     blobs: Blobs,
+    /// Who gets the picture instead of the interface.
+    taker: Mutex<Option<Taker>>,
 }
 
+/// Goes on with a request once its picture is there.
+type Taker = Box<dyn FnOnce(Reply, Vec<u8>) + Send>;
+
 impl Reply {
+    /// The same request, but the bytes it would end with go to `then`. Whatever else it would end with, such as an error, stays its answer.
+    fn with_bytes(self, then: impl FnOnce(Reply, Vec<u8>) + Send + 'static) -> Reply {
+        *lock(&self.taker) = Some(Box::new(then));
+        self
+    }
     fn fail(&self, fail: &Fail) {
         self.send("error", json!({ "error": fail.code, "detail": fail.detail }));
     }
@@ -230,6 +241,12 @@ impl Reply {
         }
     }
     fn data(&self, event: &str, bytes: Vec<u8>) {
+        if let Some(take) = lock(&self.taker).take() {
+            asobi_engine::hand_over(bytes.capacity());
+            // The first one goes soon, and the request is not over.
+            let (id, stop, open, events, blobs) = (self.id, self.stop.clone(), self.open.clone(), self.events.clone(), self.blobs.clone());
+            return take(Reply { id, stop, open, events, blobs, taker: Mutex::default() }, bytes);
+        }
         let length = bytes.len();
         // Under the same lock as in `cancel`, so that nothing stays here that nobody will take.
         let mut blobs = lock(&self.blobs);
@@ -306,7 +323,7 @@ impl Core {
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         let stop = network::Stop::default();
         lock(&self.open).insert(id, stop.clone());
-        let reply = Reply { id, stop, open: self.open.clone(), events: self.event_sender.clone(), blobs: self.blobs.clone() };
+        let reply = Reply { id, stop, open: self.open.clone(), events: self.event_sender.clone(), blobs: self.blobs.clone(), taker: Mutex::default() };
         let _ = self.messages.send(Message::Request(reply, json.to_string()));
         id
     }

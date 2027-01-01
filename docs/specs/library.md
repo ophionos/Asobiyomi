@@ -17,7 +17,7 @@ SQLite, one file: `sdmc:/switch/asobiyomi/library.db`. The columns follow Mihon'
 
 | Table | Columns |
 |---|---|
-| `manga` | `id`, `source_id`, `remote_url`, `remote_title`, `remote_author`, `remote_artist`, `remote_description`, `remote_genre`, `remote_status`, `remote_cover`, `remote_update_strategy`, `remote_memo`, `user_favorite_at`, `user_reader_flags`, `user_chapter_flags`, `state_initialized`, `state_chapters`, `state_unread`, `state_asked_at` (since 0.2), `state_hidden` (since 1.0: how many chapters are by hidden groups; `state_chapters` and `state_unread` count the others) |
+| `manga` | `id`, `source_id`, `remote_url`, `remote_title`, `remote_author`, `remote_artist`, `remote_description`, `remote_genre`, `remote_status`, `remote_cover`, `remote_update_strategy`, `remote_memo`, `user_favorite_at`, `user_reader_flags`, `user_chapter_flags`, `state_initialized`, `state_chapters`, `state_unread`, `state_asked_at` (since 0.2), `state_hidden` (since 1.0: how many chapters are by hidden groups; `state_chapters` and `state_unread` count the others), `user_notes` and `user_cover` (since 1.0: a file in `own-covers`, or empty) |
 | `chapter` | `id`, `manga_id`, `remote_url`, `remote_name`, `remote_scanlators`, `remote_number`, `remote_date_upload`, `remote_order`, `remote_memo`, `user_read`, `user_bookmark`, `user_last_page_read`, `state_date_fetch`, `state_new_at` (since 0.2: when it was found as a new one, until the list of new chapters is emptied), `state_hidden` (since 1.0) |
 | `hidden_group` | since 1.0: `manga_id`, `name`: groups whose chapters the user doesn't want to see ([why so](../decisions/2027-01-01-hidden-groups.md)). Triggers keep `state_hidden` |
 | `download` | since 0.2: `chapter_id`, `state` (0 waits, 1 failed, 2 on the card), `place` (order), `file`, `bytes`, `pages`, `error` (JSON) |
@@ -47,6 +47,8 @@ than a manga that lost every chapter.
 by number, and by name if neither has one. All versions of a chapter become read, but only one gets the page and the history: in a
 language the user reads, and from the same group if it is there. Hidden groups are hidden there too, and get the page only if nobody else made the chapter. A number that the old source didn't have is read if the ones around it are
 ([why](../decisions/2026-12-31-what-is-read-after-a-move.md)).
+
+Notes and own cover go along. If the new one was in the library already, its own notes stay below them, and so does its cover.
 
 ## Safety
 

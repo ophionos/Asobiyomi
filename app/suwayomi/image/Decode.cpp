@@ -60,6 +60,9 @@ ImageResultOf<RgbaImage> decodeChecked(std::string_view bytes, core::ImageSize b
                                                         std::to_string(h.size.height) + " pixels; the most is " +
                                                         std::to_string(limits.maxSide) + " per side");
     }
+    if (limits.fills && box.width > 0 && box.height > 0) {
+        box = core::fitAround(h.size, box);
+    }
     if (limits.maxOutputBytes > 0 && core::rgbaBytes(core::fitInside(h.size, box)) > limits.maxOutputBytes) {
         box = core::fitDecoded(h.size, box, limits.maxOutputBytes);
     }

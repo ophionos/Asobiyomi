@@ -27,7 +27,8 @@
 //! moment of the day on which the next one is likely to come (expected.rs), or null. `old`: a visit should ask the source. `others`: sources from which the library has a manga of the same title.
 //!
 //! `groups`: who made its chapters, each with `name`, `chapters` and `hidden`: the user doesn't want to see them. Their chapters are in no
-//! list and no count but `hidden`. `begun`: some chapter was read, hidden or not.
+//! list and no count but `hidden`. `begun`: some chapter was read, hidden or not. `notes`: the user's, and `notes_shown` without the marks
+//! that Mihon puts into them. `own_cover`: the user chose its cover (pictures.rs).
 //!
 //! With `parts`, long lists of manga (`browse`) and chapters (`manga`, `flags`) come as several events `part`, and what is left in
 //! the last one, so that the interface can draw in between.
@@ -540,7 +541,8 @@ impl App {
             "artist": m.info.artist, "description": plain_text(&m.info.description), "genres": genres(&m), "status": m.info.status,
             "favorite": m.favorite_at.is_some(), "complete": m.initialized, "old": is_old(&m, now_ms()), "total": m.chapters, "unread": m.unread,
             "missing": if says_missing { missing::in_all(&chapters) } else { 0 }, "downloads": downloads, "chapter_flags": flags, "reader_flags": m.reader_flags, "chapters": list, "next": next,
-            "expected": self.expected(&m, &chapters), "others": others, "groups": groups, "hidden": m.hidden, "begun": begun }))
+            "expected": self.expected(&m, &chapters), "others": others, "groups": groups, "hidden": m.hidden, "begun": begun,
+            "notes": m.notes, "notes_shown": plain_text(&m.notes), "own_cover": !m.own_cover.is_empty() }))
     }
 
     /// A source's name and language. Files on the card have none: what they are called is up to the interface.
@@ -620,7 +622,7 @@ impl App {
                     None => ("", ""),
                 };
                 let description = descriptions.get(&e.manga.id).map(String::as_str).unwrap_or_default();
-                search.fits(&e.manga.info, description, source, language)
+                search.fits(&e.manga, description, source, language)
             });
         }
         for (filter, fits) in FILTERS {
@@ -742,12 +744,12 @@ impl App {
         });
     }
 
-    fn image(&mut self, reply: Reply, r: &Value) {
+    pub(crate) fn image(&mut self, reply: Reply, r: &Value) {
         let fresh = r["fresh"] == true;
         match r["kind"].as_str() {
             Some("cover") => match self.stored_manga(r["manga"].as_i64().unwrap_or_default()) {
-                Ok(manga) if manga.source == SOURCE => self.local_cover(reply, manga.info.url),
-                Ok(manga) => self.cover(reply, manga, fresh),
+                Ok(manga) if !manga.own_cover.is_empty() => self.own_cover(reply, manga, fresh),
+                Ok(manga) => self.cover_of_source(reply, manga, fresh),
                 Err(fail) => reply.fail(&fail),
             },
             Some("page") => {
@@ -787,7 +789,10 @@ impl App {
         }
     }
 
-    fn cover(&mut self, reply: Reply, m: Manga, fresh: bool) {
+    pub(crate) fn cover_of_source(&mut self, reply: Reply, m: Manga, fresh: bool) {
+        if m.source == SOURCE {
+            return self.local_cover(reply, m.info.url);
+        }
         let (source, address) = (m.source, m.info.cover);
         if address.is_empty() {
             return reply.error("empty");
@@ -842,7 +847,7 @@ pub(crate) fn picture(bytes: Vec<u8>) -> Result<Vec<u8>, Fail> {
 }
 
 /// The first bytes of something that is none of the formats the app shows, for the log.
-fn strange_start(bytes: &[u8]) -> Option<String> {
+pub(crate) fn strange_start(bytes: &[u8]) -> Option<String> {
     let at = |i: usize, name: &[u8]| bytes.get(i..).is_some_and(|b| b.starts_with(name));
     let known = at(0, b"\xFF\xD8\xFF") || at(0, b"\x89PNG") || at(0, b"GIF8") || at(8, b"WEBP") || (at(4, b"ftyp") && at(8, b"avi"))
         || at(0, b"\xFF\x0A") || at(4, b"JXL ");
@@ -914,7 +919,7 @@ mod tests {
         let (cache, pool, blobs) = (Cache::new(&folder, 1 << 30), crate::pool::Pool::new(&host, 4), crate::Blobs::default());
         let before = asobi_engine::thread_memory();
         for id in 0..50 {
-            let reply = Reply { id, stop: Stop::default(), open: Default::default(), events: events.clone(), blobs: blobs.clone() };
+            let reply = Reply { id, stop: Stop::default(), open: Default::default(), events: events.clone(), blobs: blobs.clone(), taker: Default::default() };
             let mut page = vec![0; 1 << 20];
             page[..4].copy_from_slice(b"\x89PNG");
             Keep { cache: cache.clone(), key: id.to_string(), pool: pool.clone() }.end(&reply, Ok(page));
@@ -936,7 +941,7 @@ mod tests {
         const HOUR: i64 = 3600 * 1000;
         let now = 1_000_000 * HOUR;
         let manga = |initialized, chapters, asked_at| Manga { id: 1, source: 1, info: stored(Default::default()), favorite_at: None,
-            reader_flags: 0, chapter_flags: 0, initialized, chapters, unread: 0, asked_at, hidden: 0 };
+            reader_flags: 0, chapter_flags: 0, initialized, chapters, unread: 0, asked_at, hidden: 0, notes: String::new(), own_cover: String::new() };
         assert!(!is_old(&manga(true, 5, now - 23 * HOUR), now));
         assert!(is_old(&manga(true, 5, now - 25 * HOUR), now));
         assert!(is_old(&manga(true, 0, now), now) && is_old(&manga(false, 5, now), now), "something is missing");

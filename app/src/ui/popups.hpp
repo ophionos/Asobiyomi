@@ -53,5 +53,8 @@ void inform(const std::string& text);
 void message(const std::string& text);
 // The keyboard. `done` doesn't run when it is cancelled.
 void keyboard(const std::string& title, const std::string& text, std::function<void(std::string)> done, const std::string& hint = "");
+// The same for a text of several lines. So many letters at most, as in Mihon, or as many as it has already.
+constexpr size_t NOTES = 250, LONGEST_NOTES = 500;
+void notes(const std::string& title, const std::string& text, std::function<void(std::string)> done);
 
 } // namespace popups

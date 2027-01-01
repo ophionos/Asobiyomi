@@ -89,5 +89,17 @@
     "5": "Cancelled",
     "6": "On hiatus"
   },
-  "list": "Sort and filter chapters"
+  "list": "Sort and filter chapters",
+  "notes": "Notes",
+  "notes_change": "Change notes",
+  "your_notes": "Your notes\n{}",
+  "notes_too_long": "These notes are too long for the keyboard.",
+  "cover": "Cover",
+  "cover_save": "Save picture",
+  "cover_other": "Use another picture",
+  "cover_of_source": "Use the source's cover",
+  "cover_choose": "Choose a cover",
+  "cover_none": "No pictures found. Save a page while reading, or put a picture in switch/asobiyomi/pictures on the SD card.",
+  "picture_saved": "Saved on the SD card:\nswitch/asobiyomi/{}",
+  "cover_changed": "This page is now the cover."
 }

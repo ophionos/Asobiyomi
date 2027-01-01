@@ -1,0 +1,20 @@
+# after 02-reading: the reader saves a page on the card and says where.
+# also for drafts
+wait screen library: 1
+sleep 500
+press right
+press A
+wait screen manga: 500 chapters
+press right
+press A
+wait reader: strip 39 /
+sleep 800
+press -
+wait menu: Reading settings
+sleep 500
+picture menu
+choose Save page
+wait message: Saved on the SD card
+sleep 400
+picture saved
+quit

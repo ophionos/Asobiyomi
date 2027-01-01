@@ -120,6 +120,17 @@ then one manga, or many at once: **X** for all of them, or **Y** to select some 
    title, there is no tick: look at it, then press **A** to add it. **Y** searches by hand.
 3. **X** moves them, after one question for all.
 
+## Pictures, covers and notes
+
+While reading, **−** begins with the page you see: **Save page** puts it on the SD card as the site sent it, in `switch/asobiyomi/pictures`, in a folder for the
+manga. **Use as cover** makes it the manga's cover, everywhere in the app.
+
+**A** on the cover, on a manga's page, shows it in full. **X** saves it, and **Y** chooses another picture: one you saved of this manga, or any that you copied into
+`switch/asobiyomi/pictures` yourself. The source's cover is at the top of that list. Your own covers stay when saved covers are deleted, but they aren't in backups.
+
+**− > Notes** on a manga's page is for whatever you want to remember about it. The library's search finds it, or only there with `notes:word`.
+Notes are in backups, and Mihon shows them too. When you move a manga to another source, its notes and your cover go along.
+
 ## Tracking
 
 If you keep a list at AniList or MyAnimeList, the app can mark in it what you read. **Settings > Tracking** shows an address: open it on your phone, in the
@@ -188,7 +199,7 @@ You can also copy a new `asobiyomi.nro` over the old one yourself.
 ## Your data
 
 Everything is in `switch/asobiyomi` on the SD card. The library is `library.db`: copy it while the app is closed to keep a backup.
-Deleting the folder removes everything, also your own files in `local`.
+Deleting the folder removes everything, also your own files in `local` and the pictures you saved.
 
 The app also backs up the library by itself while it is open, every 12 hours unless you choose otherwise in **Settings > Backups**. The last 4 are
 in `switch/asobiyomi/backups`, as `asobiyomi_auto_` and the date. They are in the format of Mihon. Older ones are deleted, but never a file that you put there.
