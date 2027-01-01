@@ -82,6 +82,7 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Filter the updates, counts on the tabs | Yes | No | Done (#49) |
 | When the next chapter is expected, and a calendar of them | Yes | No | Done (#57), as a list by day. Ours says nothing for a manga that stopped |
 | Tracking | 12 services | No | Done (#18, #113): AniList, MyAnimeList, MangaUpdates. Most others need a secret key, which a public app can't keep |
+| Filter and sort the library by tracking, edit dates, private entries | Yes | No | Done (#112). MyAnimeList's dates can be changed, not removed, as in Mihon |
 
 ## Sources and the rest
 

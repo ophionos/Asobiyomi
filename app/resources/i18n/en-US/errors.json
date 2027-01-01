@@ -1,4 +1,5 @@
 {
+  "bad_days": "The start date can't be after the finish date.",
   "unknown": "Something went wrong ({}).",
   "bad_request": "Something went wrong inside the app.",
   "unknown_request": "Something went wrong inside the app.",

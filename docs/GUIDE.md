@@ -75,6 +75,7 @@ the pinned ones, or hides those without results. On a manga's page, choose the a
   new one, or at random. Choosing "Random" again gives another order.
   With **Settings > Library > Sort each category in its own way**, this changes only the category that is open. A Mihon backup brings such orders along.
 - **− > Filter**: A goes from "Any" to "Include" and "Exclude", and **X** applies it. "Completed: Exclude" shows what is still running.
+- While you are logged in at a tracking service, **− > Filter** also has "Tracked at…", and **Y** sorts by your score: the mean if several services have one.
 - **X** searches titles, authors, artists, genres, descriptions and the names of sources. Each word must be found, in any order.
   The table below says what else you can type. If nothing fits, it offers to search all sources.
 - **− > View > Marks on covers** can show how many chapters are downloaded, and the language of the source ("Multi": several).
@@ -138,6 +139,7 @@ there stays in it while you read.
 
 Then, on a manga's page: **− > Tracking**, and choose the manga there. From then on each chapter you finish goes into your list. The app never
 takes chapters away by reading an older one. Choose the manga there again to change the status, the number of chapters or the score, or to unlink it.
+At AniList and MyAnimeList you can also set the days on which you started and finished. AniList can keep an entry private: then only you see it in your list.
 Without a connection it is sent later. In incognito mode nothing is sent.
 
 ## New chapters

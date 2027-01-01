@@ -10,6 +10,9 @@ the rules, a file for each service says how to talk to it, and `crates/asobi-db/
 - A list never loses chapters by reading. Before something is sent, the service is asked what it has; if that is more, it is taken over.
   Only someone who sets the number by hand can go back.
 - The first chapter turns "planned" into "reading", the last one (if the service knows how many there are) into "completed".
+- A day is the user's own (`minutes_from_utc`), but stored and sent as the services count: as the same date in UTC. MyAnimeList doesn't say how
+  a date is removed, so the app doesn't offer it there.
+- The library can be filtered by each service where someone is logged in, and sorted by the mean of the scores. Without one comes last, also turned around.
 - In incognito mode nothing is sent, also not later.
 - What couldn't be sent waits in the library (`state_pending`), and is tried again after a few minutes, after a minute if the service has
   a problem or was asked too often, and when the app starts. What a service refuses for good is dropped, with a line in the log.
