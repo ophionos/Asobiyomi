@@ -477,6 +477,43 @@ TEST_SUITE("image") {
         CHECK(is(dusty, 0, 0, 400, 600));
     }
 
+    TEST_CASE("findSides: what is empty at the left and the right of a strip") {
+        // White, with something grey from x0 to x1 in the rows from y0 to y1.
+        image::RgbaImage image;
+        const auto fill = [&](int x0, int x1, int y0, int y1, std::uint8_t color) {
+            for (int y = y0; y < y1; ++y) {
+                for (int x = x0; x < x1; ++x) std::memset(&image.pixels[(static_cast<std::size_t>(y) * 400 + x) * 4], color, 3);
+            }
+        };
+        image.size = {400, 3000};
+        image.pixels.assign(400U * 3000 * 4, 255);
+        CHECK_FALSE(image::findSides(image));
+        // Two balloons far apart. 4 pixels are kept.
+        fill(84, 200, 100, 150, 128);
+        fill(150, 356, 2000, 2050, 128);
+        auto sides = image::findSides(image);
+        REQUIRE(sides);
+        CHECK(sides->left == doctest::Approx(0.2));
+        CHECK(sides->right == doctest::Approx(0.1));
+        // Dust doesn't count, small letters do.
+        fill(10, 12, 500, 503, 0);
+        CHECK(image::findSides(image)->left == doctest::Approx(0.2));
+        fill(44, 60, 500, 510, 0);
+        CHECK(image::findSides(image)->left == doctest::Approx(0.1));
+        // A narrow line in the middle.
+        fill(0, 400, 0, 3000, 0);
+        fill(200, 201, 1000, 1100, 255);
+        sides = image::findSides(image);
+        REQUIRE(sides);
+        CHECK(sides->left == doctest::Approx(0.49));
+        CHECK(sides->right == doctest::Approx((199 - 4) / 400.0));
+        // Black above and white below: no border of one color.
+        fill(0, 400, 1500, 3000, 255);
+        sides = image::findSides(image);
+        REQUIRE(sides);
+        CHECK(sides->left + sides->right == 0);
+    }
+
     TEST_CASE("DecodedImage: tiles, bytes, tile pixels") {
         auto strip = decode(fixtureImage("gamma-strip.webp"), {0, 0});
         REQUIRE(strip.ok());

@@ -34,7 +34,8 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Bookmarks | Yes | Stored, no button | Done (#11) |
 | Skip chapters that are read, hidden, or there twice | Three settings | Twice: always (D32) | Done: settings for the others (#11) |
 | Reading one version marks the others as read | A setting | No | Done: a setting (#11) |
-| Cut off empty borders | Yes | No | Done for pages, not for strips (#11, D45) |
+| Cut off empty borders | Yes | No | Done for pages (#11, D45) and for strips (#107): in a webtoon the same for the whole chapter, so that the picture doesn't break between two pages |
+| A strip with gaps between the pages | A reading mode | No | Done (#107) |
 | Darker than the console allows, colour filter, grey | Yes | No | Done: darker (#11). The rest when someone asks |
 | Two pages side by side | Not in 0.21.3; in its unreleased code | No | Done: a wide screen is where it helps most (#11, D46) |
 | Turning pages by touch zones | Five layouts | One | When someone asks |

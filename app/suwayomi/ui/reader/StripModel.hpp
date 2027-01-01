@@ -33,6 +33,8 @@ struct StripOptions {
     core::ReaderOrientation orientation = core::ReaderOrientation::Landscape;  // in effect (docked is landscape)
     core::StripWidth width = core::StripWidth::Half;                           // ReaderSettings::stripWidth
     bool between = true;       // ours: always a band between two chapters
+    bool gaps = false;         // ours: core::kStripGap between two pages
+    bool crop = false;         // ours: empty borders are cut off (see setCrop)
     double screensBehind = 1;  // RuntimeProfile::stripScreensBehind
     double screensAhead = 3;   // RuntimeProfile::stripScreensAhead
     int pagesAheadOnCard = 0;  // RuntimeProfile::pagesAheadOnCard
@@ -97,6 +99,14 @@ class StripModel {
     void setScreen(core::ImageSize units, core::ImageSize screen, core::ReaderOrientation orientation);
     void setStripWidth(core::StripWidth width);
     void setBetween(bool always);  // ours: without, the band stays only where chapters are missing
+    // Ours: with gaps, each page is a picture of its own. Without, they are parts of one.
+    void setGaps(bool on);
+    bool gaps() const { return options_.gaps; }
+    // Ours: cuts off empty borders. With gaps at all four sides of each page. Without only left and right, and the same for the
+    // whole chapter, as far as its pages are known: a page that was on the screen stays as it was, so nothing in sight changes.
+    void setCrop(bool on);
+    core::StripCut cutAt(int item) const;       // the part of a page that is shown
+    double pictureHeight(int item) const;       // an item's height without the gap below it. 0: a band that isn't shown
     core::StripWidth stripWidthSetting() const { return options_.width; }
     core::ImageSize units() const { return options_.units; }  // the reader's screen in view units
 
@@ -140,6 +150,7 @@ class StripModel {
     void sharpenOnScreen();
     // The box a page wants at the zoom on screen (its own box at zoom 1): what "sharp" is measured against (test events).
     core::ImageSize zoomBox() const;
+    core::ImageSize sharpBox(int item) const;  // ours: the same for a page with its borders cut off
     bool sharpLoading() const;  // a sharper decode is on its way (the idle check)
     int sharpHeld() const;      // pages with a sharper decode now
 
@@ -150,6 +161,11 @@ class StripModel {
         bool fresh = false;  // asked for again after a failure: not from the card
         net::CancelToken cancel;
         std::optional<core::ImageSize> source;  // known once decoded; kept when let go, so the height stays
+        // Ours, kept like it: the borders found, the part shown, and whether it was on the screen like that.
+        std::optional<core::StripSides> sides;
+        core::StripCut content;
+        core::StripCut cut;
+        bool seen = false;
         // WP-13d: the page decoded again for the zoom (only pages on screen), the box asked for, and that load.
         image::ImagePtr sharp;
         core::ImageSize sharpBox;
@@ -163,6 +179,7 @@ class StripModel {
         std::optional<Chapter> next;
         std::vector<Slot> slots;
         std::optional<core::ImageSize> shape;  // the last decoded page's source size: the estimate for pages not known yet
+        core::StripCut cut;  // ours: and the part of it that was shown
     };
     // A neighbouring chapter's page list, asked for when the window nears that end of the strip.
     struct Edge {
@@ -184,6 +201,9 @@ class StripModel {
     void cutFarthest();
     void arrived(Part& part, int index, image::ImagePtr image);
     void refreshHeight(Part& part, int index);
+    void fitCuts(Part& part);  // what the pages not seen yet show
+    void fitAllCuts();
+    void noteSeen();
     core::StripItem bandItem() const;
     double bandHeight(int k) const;  // of band k
     void fitBands(bool alsoOnScreen = false);

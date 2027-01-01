@@ -346,7 +346,7 @@ void SettingsPage::appearance()
 void SettingsPage::reader()
 {
     box->addView(heading("settings/pages"_i18n));
-    box->addView(choice("reader_direction", { "left_to_right", "right_to_left", "vertical" }, 1));
+    box->addView(choice("reader_direction", { "left_to_right", "right_to_left", "vertical", "vertical_gaps" }, 1));
     box->addView(choice("reader_fit", { "screen", "width", "height", "original" }, 0));
     box->addView(toggle("reader_two_pages", false));
     box->addView(toggle("reader_crop", false));
@@ -358,6 +358,7 @@ void SettingsPage::reader()
     box->addView(heading("settings/reader_direction/vertical"_i18n));
     box->addView(toggle("reader_auto_strip", true));
     box->addView(choice("reader_strip_width", { "half", "three_quarters", "full" }, 0));
+    box->addView(toggle("reader_strip_crop", false));
     box->addView(heading("settings/chapters"_i18n));
     box->addView(toggle("reader_between", true));
     box->addView(toggle("skip_read", false));
