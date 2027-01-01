@@ -42,6 +42,6 @@ void inform(const std::string& text);
 // A few seconds at the bottom of the screen.
 void message(const std::string& text);
 // The keyboard. `done` doesn't run when it is cancelled.
-void keyboard(const std::string& title, const std::string& text, std::function<void(std::string)> done);
+void keyboard(const std::string& title, const std::string& text, std::function<void(std::string)> done, const std::string& hint = "");
 
 } // namespace popups
