@@ -45,6 +45,31 @@ fn every_order() {
 }
 
 #[test]
+fn by_what_the_tracking_services_know() {
+    let accounts = |dir: &std::path::Path, who: Value| std::fs::write(dir.join("accounts.json"), who.to_string()).unwrap();
+    let app = filled("tracked").restart_after(|dir| {
+        accounts(dir, json!({ "anilist": { "token": "x", "user": "Reader" }, "myanimelist": { "token": "x", "user": "Reader", "ended": true } }));
+        let db = asobi_db::connect(&dir.join("library.db").to_string_lossy(), asobi_db::vfs::NAME).unwrap();
+        // A has 90 and 50, so 70. B has no score at the other service, which doesn't count. C has none at all, and D isn't linked.
+        db.execute_batch("INSERT INTO manga_track (manga_id, service, remote_id, user_score) VALUES (1, 1, 1, 90), (1, 2, 1, 50), (2, 2, 2, 80), (2, 1, 2, 0), (3, 1, 3, 0), (5, 1, 5, 100);").unwrap();
+    });
+    assert_eq!(app.ok("library", json!({}))["trackers"], json!([{ "service": "anilist", "name": "AniList" }, { "service": "myanimelist", "name": "MyAnimeList" }]));
+    let all = [("anilist", "AB", "CD"), ("myanimelist", "ABC", "D")];
+    for (service, only, not) in all {
+        let filter = format!("tracked_{service}");
+        assert_eq!((titles(&app, json!({ &filter: true })), titles(&app, json!({ &filter: false }))), (only.into(), not.into()), "{filter}");
+    }
+    assert_eq!(titles(&app, json!({ "tracked_anilist": false, "tracked_myanimelist": true })), "C");
+    assert_eq!(titles(&app, json!({ "sort": "score" }))[..2], *"BA");
+    let around = titles(&app, json!({ "sort": "score", "down": true }));
+    assert!(around.starts_with("AB") && around.len() == 4, "those without a score stay last: {around}");
+    // Logged out at one: its filter doesn't count.
+    let app = app.restart_after(|dir| accounts(dir, json!({ "anilist": { "token": "x", "user": "Reader" } })));
+    assert_eq!(titles(&app, json!({ "tracked_myanimelist": true, "tracked_anilist": true })), "AB");
+    assert_eq!(app.ok("library", json!({}))["trackers"].as_array().unwrap().len(), 1);
+}
+
+#[test]
 fn each_category_in_its_own_order() {
     let app = filled("own-orders");
     app.ok("set", json!({ "values": { "library_sort": "added" } }));

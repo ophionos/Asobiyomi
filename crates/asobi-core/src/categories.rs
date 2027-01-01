@@ -20,7 +20,8 @@
 //!
 //! The settings `update_only` and `update_not`, lists of ids, say which categories an update of the whole library asks for: those, or
 //! all if it names none; and never what is in one of the others. 0 again means the manga in none. A category that was removed
-//! doesn't count. `downloads_new_only` and `downloads_new_not` say the same for downloading what an update finds.
+//! doesn't count. `downloads_new_only` and `downloads_new_not` say the same for downloading what an update finds,
+//! and `downloads_remove_not` which ones keep their downloads when others are deleted by themselves.
 
 use crate::app::App;
 use crate::downloads::ids;

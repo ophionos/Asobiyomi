@@ -10,6 +10,9 @@ the rules, a file for each service says how to talk to it, and `crates/asobi-db/
 - A list never loses chapters by reading. Before something is sent, the service is asked what it has; if that is more, it is taken over.
   Only someone who sets the number by hand can go back.
 - The first chapter turns "planned" into "reading", the last one (if the service knows how many there are) into "completed".
+- A day is the user's own (`minutes_from_utc`), but stored and sent as the services count: as the same date in UTC. MyAnimeList doesn't say how
+  a date is removed, so the app doesn't offer it there.
+- The library can be filtered by each service where someone is logged in, and sorted by the mean of the scores. Without one comes last, also turned around.
 - In incognito mode nothing is sent, also not later.
 - What couldn't be sent waits in the library (`state_pending`), and is tried again after a few minutes, after a minute if the service has
   a problem or was asked too often, and when the app starts. What a service refuses for good is dropped, with a line in the log.
@@ -36,8 +39,10 @@ The number that a service gave this app is in the code. It is public, and says o
   status is chosen here.
 - It names the newest chapter, not how many there will be, so the last chapter doesn't turn "reading" into "completed". It keeps no dates.
 - Adding, changing and scoring are separate requests. Only what is different there is sent, so a second try finishes what a refusal cut short.
-- Its rules (read on 2027-01-01 in a copy of its API description, because its own address couldn't be reached from where this was built): name it where
-  its data is shown, leave room between requests, keep answers, and don't deceive, spam or damage. So the login screen names it, and after each change
-  five seconds pass before the next.
+- Its rules (read on 2027-01-01 in https://api.mangaupdates.com/openapi.yaml): name it where its data is shown, with a link where possible, about
+  two searches a second, keep answers, wait after 429 and 503, name the app and how to reach its makers, and don't look like a browser. So the
+  login screen names it, the user agent is the app's name with the address of its GitHub page (never the one from the settings), and after each change five seconds pass before the next.
+- Compared with the real service on the same day, without an account: search, one manga, an unknown manga, a wrong login and a refused token
+  answer as the code expects. Lists and scores were compared only with its description.
 
 The tests use an invented AniList, MyAnimeList and MangaUpdates (`crates/asobi-testsites/src/tracking.rs`), also in the desktop app with test sites.

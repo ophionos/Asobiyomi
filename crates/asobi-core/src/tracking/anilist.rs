@@ -83,11 +83,11 @@ pub(super) fn entry(http: &mut Ask, id: i64) -> Result<(Found, Option<Entry>), F
 
 /// Adds the manga to the list, or changes what the list says about it. The entry's number.
 pub(super) fn save(http: &mut Ask, id: i64, e: &Entry) -> Result<i64, Fail> {
-    let query = "mutation ($id: Int, $status: MediaListStatus, $progress: Int, $score: Int, $from: FuzzyDateInput, $to: FuzzyDateInput) { \
-        SaveMediaListEntry(mediaId: $id, status: $status, progress: $progress, scoreRaw: $score, startedAt: $from, completedAt: $to) { id } }";
+    let query = "mutation ($id: Int, $status: MediaListStatus, $progress: Int, $score: Int, $from: FuzzyDateInput, $to: FuzzyDateInput, $private: Boolean) { \
+        SaveMediaListEntry(mediaId: $id, status: $status, progress: $progress, scoreRaw: $score, startedAt: $from, completedAt: $to, private: $private) { id } }";
     let status = STATUSES[(e.status.clamp(1, 6) - 1) as usize];
     let data = ask(http, query, json!({ "id": id, "status": status, "progress": e.read.floor() as i64, "score": e.score,
-        "from": fuzzy(e.started_at), "to": fuzzy(e.finished_at) }))?;
+        "from": fuzzy(e.started_at), "to": fuzzy(e.finished_at), "private": e.private }))?;
     Ok(whole(&data["SaveMediaListEntry"]["id"]))
 }
 

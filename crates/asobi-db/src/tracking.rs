@@ -2,6 +2,7 @@
 
 use crate::{Library, Result};
 use rusqlite::{params, Connection, OptionalExtension, Row};
+use std::collections::HashMap;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Pending {
@@ -87,6 +88,19 @@ impl Library {
 
     pub fn track(&self, manga: i64, service: i64) -> Result<Option<Track>> {
         track_of(&self.db, manga, service)
+    }
+
+    /// Of each manga in the library: the services where it is linked, and its score there, of 100. 0: none.
+    pub fn scores(&self) -> Result<HashMap<i64, Vec<(i64, i64)>>> {
+        let mut all: HashMap<i64, Vec<(i64, i64)>> = HashMap::new();
+        let mut get = self.db.prepare_cached(
+            "SELECT t.manga_id, t.service, t.user_score FROM manga_track t JOIN manga m ON m.id = t.manga_id WHERE m.user_favorite_at IS NOT NULL",
+        )?;
+        for one in get.query_map([], |r| Ok((r.get::<_, i64>(0)?, (r.get(1)?, r.get(2)?))))? {
+            let (manga, link) = one?;
+            all.entry(manga).or_default().push(link);
+        }
+        Ok(all)
     }
 
     /// What a service wasn't told yet, the oldest link first.

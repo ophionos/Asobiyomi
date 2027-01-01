@@ -2,15 +2,47 @@
 
 use crate::Fail;
 use asobi_engine::{Host, HttpRequest, HttpResponse};
-use asobi_net::{Client, Request};
+use asobi_net::{Client, Names, Request};
 use std::cell::{Cell, RefCell};
 use std::io::Write;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, PoisonError, RwLock};
 use std::time::{Duration, Instant};
 
+/// What the app calls itself, unless the user chose something else.
 pub const USER_AGENT: &str =
     "Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36";
+
+static CHOSEN_AGENT: RwLock<Option<String>> = RwLock::new(None);
+
+pub fn user_agent() -> String {
+    CHOSEN_AGENT.read().unwrap_or_else(PoisonError::into_inner).clone().unwrap_or_else(|| USER_AGENT.into())
+}
+
+/// `None`: ours. Extensions that are open keep the one they know. Whether it is another one than before.
+pub fn call_it(agent: Option<String>) -> bool {
+    let mut chosen = CHOSEN_AGENT.write().unwrap_or_else(PoisonError::into_inner);
+    std::mem::replace(&mut *chosen, agent.clone()) != agent
+}
+
+/// What may stand in a header, and says something. Without the spaces around it.
+pub fn fit_agent(text: &str) -> Option<String> {
+    let text = text.trim();
+    let fits = text.len() <= 300 && text.bytes().all(|b| (b' '..=b'~').contains(&b)) && text.bytes().any(|b| b.is_ascii_alphanumeric());
+    fits.then(|| text.into())
+}
+
+/// Services for DNS over HTTPS, by the setting's number. Ours is HTTP/1.1, which others (Quad9, Mullvad) don't take. Their own addresses are
+/// those in Mihon's `DohProviders.kt`. None of these leaves sites out.
+pub fn name_service(number: i64) -> Option<(&'static str, Names)> {
+    let (name, service, at): (_, _, &[[u8; 4]]) = match number {
+        1 => ("Cloudflare", "https://cloudflare-dns.com/dns-query", &[[1, 1, 1, 1], [1, 0, 0, 1], [162, 159, 36, 1], [162, 159, 46, 1]]),
+        2 => ("Google", "https://dns.google/dns-query", &[[8, 8, 8, 8], [8, 8, 4, 4]]),
+        3 => ("Control D", "https://freedns.controld.com/p0", &[[76, 76, 2, 0], [76, 76, 10, 0]]),
+        _ => return None,
+    };
+    Some((name, Names { service: service.into(), at: at.iter().map(|ip| (*ip).into()).collect() }))
+}
 
 /// "Please stop", shared between a request and those who work on it.
 pub type Stop = Arc<AtomicBool>;
@@ -112,7 +144,7 @@ impl Host for Real {
 pub fn get(host: &mut dyn Host, address: &str, headers: Vec<(String, String)>) -> Result<Vec<u8>, Fail> {
     let mut headers = headers;
     if !headers.iter().any(|(name, _)| name.eq_ignore_ascii_case("user-agent")) {
-        headers.push(("User-Agent".into(), USER_AGENT.into()));
+        headers.push(("User-Agent".into(), user_agent()));
     }
     let request = HttpRequest { method: "GET".into(), url: address.into(), headers, body: None, follow: true };
     let answer = host.http(&request).map_err(|e| {
@@ -208,6 +240,10 @@ impl Host for TestSites {
         // Where a test wants to know what was asked for.
         if let Ok(mut asked) = std::fs::OpenOptions::new().append(true).open(self.store.join("asked")) {
             let _ = writeln!(asked, "{}", r.url);
+        }
+        if let Ok(mut agents) = std::fs::OpenOptions::new().append(true).open(self.store.join("agents")) {
+            let agent = r.headers.iter().find(|(name, _)| name.eq_ignore_ascii_case("user-agent")).map_or("", |(_, value)| value);
+            let _ = writeln!(agents, "{agent}");
         }
         // The file may say how many milliseconds.
         if let Ok(slow) = std::fs::read_to_string(self.store.join("slow")) {

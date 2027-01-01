@@ -12,7 +12,7 @@
 //! | `reset_reading`: no manga is read in a way of its own any more | `done` |
 //! | `read` with `chapters` (ids), or `manga` (one id or several) for all their chapters, `on` | `done` |
 //! | `bookmark` with `chapters` (ids), `on` | `done` |
-//! | `library` with `sort`: `title`, `added`, `read`, `checked` (when its source was asked last), `unread`, `chapters`, `latest` (its latest chapter), `found` (when one was found) or `random` with `seed`: the same number gives the same order; `down`, `query` (searching.rs), `local`: what the user calls the source of local files, and perhaps `source`, `category` or `tab` (categories.rs) with `each` (sorting.rs), `downloaded`, `unread`, `started`, `bookmarked`, `completed`: true for only those, false for only the others | `library`: a list of `id`, `title`, `unread`, `last_read` (a chapter's name, or null), `started`, `downloaded` (how many chapters), `language` (of its source, or null); `total`: how many there are without `query` and the filters; `sort` and `down` as it is sorted; `for_sources`: what of `query` a source can be asked for |
+//! | `library` with `sort`: `title`, `added`, `read`, `checked` (when its source was asked last), `unread`, `chapters`, `latest` (its latest chapter), `found` (when one was found), `score` (the mean of those at the services; without one last) or `random` with `seed`: the same number gives the same order; `down`, `query` (searching.rs), `local`: what the user calls the source of local files, and perhaps `source`, `category` or `tab` (categories.rs) with `each` (sorting.rs), `downloaded`, `unread`, `started`, `bookmarked`, `completed`, and `tracked_` with the name of a service where someone is logged in (tracking/mod.rs): true for only those, false for only the others | `library`: a list of `id`, `title`, `unread`, `last_read` (a chapter's name, or null), `started`, `downloaded` (how many chapters), `language` (of its source, or null); `total`: how many there are without `query` and the filters; `sort` and `down` as it is sorted; `trackers`: where someone is logged in, each `service` and `name`; `for_sources`: what of `query` a source can be asked for |
 //! | `history` with `before`, and perhaps `query`: words in the manga's title | `history`: a list, newest first; `more` |
 //! | `forget` with `chapter`, or `manga`, or none for all | `done` |
 //! | `pages` with `chapter` | `pages` with `count`, and `chapter`, `previous`, `next`, `manga`, `online`; `skipped` in `chapter` and `next`: how many are missing before it |
@@ -25,6 +25,9 @@
 //! how many chapters the source left out, and `skipped` in a chapter: how many of them before it (missing.rs). Both only where the order
 //! goes by number or source, and not with the setting `hide_missing`. `unreadable`: files that can't be opened, each with `name` and `why`, a code. `expected`: a
 //! moment of the day on which the next one is likely to come (expected.rs), or null. `old`: a visit should ask the source. `others`: sources from which the library has a manga of the same title.
+//!
+//! With the setting `downloaded_only`, `chapters`, `next` and `previous` have only what is on the card. Local files always are. `library`
+//! doesn't know of it: the interface asks for `downloaded` then, because moving manga must see all of them.
 //!
 //! `groups`: who made its chapters, each with `name`, `chapters` and `hidden`: the user doesn't want to see them. Their chapters are in no
 //! list and no count but `hidden`. `begun`: some chapter was read, hidden or not.
@@ -167,8 +170,19 @@ fn shown(c: &Chapter, flags: i64) -> bool {
 }
 
 /// Which of the user's filters for chapters mean something here: whether they are downloaded doesn't for files on the card.
-fn filters(m: &Manga) -> i64 {
-    if m.source == SOURCE { m.chapter_flags & !(ONLY_DOWNLOADED | NOT_DOWNLOADED) } else { m.chapter_flags }
+/// `downloaded`: the whole app shows only those.
+fn filters(m: &Manga, downloaded: bool) -> i64 {
+    let others = m.chapter_flags & !(ONLY_DOWNLOADED | NOT_DOWNLOADED);
+    match m.source {
+        SOURCE => others,
+        _ if downloaded => others | ONLY_DOWNLOADED,
+        _ => m.chapter_flags,
+    }
+}
+
+/// What isn't on the card counts as hidden: never the next one, but it still says how far the user is.
+fn only_downloaded(chapters: &[Chapter]) -> Vec<Chapter> {
+    chapters.iter().map(|c| Chapter { hidden: c.hidden || c.download != Some(DownloadState::There), ..c.clone() }).collect()
 }
 
 /// Who made these chapters, by name, and whether the user hid them. Also those who were hidden and have none now.
@@ -517,7 +531,9 @@ impl App {
         let mut chapters = in_reading_order(self.library(|l| l.chapters(id))?, flags);
         let groups = groups(&chapters, &self.library(|l| l.hidden_groups(id))?);
         let begun = chapters.iter().any(|c| c.read);
-        let next = next_chapter(&chapters, &self.languages()).map(|c| json!({ "id": c.id, "name": c.info.name, "page": c.last_page }));
+        let downloaded = m.source != SOURCE && self.is_on("downloaded_only");
+        let next = |chapters: &[Chapter], languages| next_chapter(chapters, languages).map(|c| json!({ "id": c.id, "name": c.info.name, "page": c.last_page }));
+        let next = if downloaded { next(&only_downloaded(&chapters), &self.languages()) } else { next(&chapters, &self.languages()) };
         chapters.retain(|c| !c.hidden);
         let says_missing = matches!(flags & SORT_BY, 0 | BY_NUMBER) && !self.is_on("hide_missing");
         let gaps = if says_missing { missing::before_each(&chapters) } else { vec![0; chapters.len()] };
@@ -526,7 +542,7 @@ impl App {
         for (c, gap) in chapters.iter().zip(gaps) {
             // A gap before a hidden chapter is told at the next one.
             skipped += gap;
-            if shown(c, filters(&m)) {
+            if shown(c, filters(&m, downloaded)) {
                 let mut c = chapter_json(c);
                 c["skipped"] = std::mem::take(&mut skipped).into();
                 list.push(c);
@@ -628,6 +644,14 @@ impl App {
                 all.retain(|e| fits(e) == wanted);
             }
         }
+        // Nobody could switch such a filter off again after logging out, so it doesn't count then.
+        let services = self.tracked_at();
+        let wanted = services.iter().filter_map(|(key, _, number)| Some((*number, r[format!("tracked_{key}")].as_bool()?))).collect::<Vec<_>>();
+        if !wanted.is_empty() {
+            let links = self.library(|l| l.scores())?;
+            let linked = |e: &LibraryEntry, service| links.get(&e.manga.id).is_some_and(|all| all.iter().any(|(s, _)| *s == service));
+            all.retain(|e| wanted.iter().all(|(service, wanted)| linked(e, *service) == *wanted));
+        }
         let tabs = self.only_tab(r, &mut all)?;
         let (sort, down) = self.sort_library(r, tabs["tab"].as_i64(), &mut all)?;
         let list: Value = all
@@ -638,7 +662,8 @@ impl App {
                     "started": started(e), "downloaded": e.downloaded, "language": language })
             })
             .collect();
-        let mut facts = json!({ "library": list, "total": total, "for_sources": search.for_sources(), "sort": sort, "down": down });
+        let mut facts = json!({ "library": list, "total": total, "for_sources": search.for_sources(), "sort": sort, "down": down,
+            "trackers": services.iter().map(|(key, name, _)| json!({ "service": key, "name": name })).collect::<Value>() });
         if let (Value::Object(facts), Value::Object(tabs)) = (&mut facts, tabs) {
             facts.extend(tabs);
         }
@@ -650,8 +675,15 @@ impl App {
             let whole = in_reading_order(self.library(|l| l.chapters(m.id))?, m.chapter_flags);
             let mut all = whole.clone();
             // As in Mihon: those the filter hides are left out unless the user wants them, and those by hidden groups always.
+            // With "downloaded only", what isn't on the card is left out too, whatever the setting for the filter says.
             let (read, hidden) = (self.is_on("skip_read"), self.settings["values"]["skip_hidden"] != false);
-            all.retain(|c| c.id == id || !(c.hidden || read && c.read || hidden && !shown(c, filters(&m))));
+            let downloaded = self.is_on("downloaded_only");
+            let filter = match filters(&m, downloaded) {
+                all if hidden => all,
+                all if downloaded => all & ONLY_DOWNLOADED,
+                _ => 0,
+            };
+            all.retain(|c| c.id == id || !(c.hidden || read && c.read || !shown(c, filter)));
             let at = all.iter().position(|c| c.id == id).unwrap_or_default();
             let languages = self.languages();
             let beside = |forward| step(&all, at, forward, &languages).map(|i| &all[i]);

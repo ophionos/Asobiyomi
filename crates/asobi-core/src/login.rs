@@ -12,7 +12,7 @@
 
 use crate::app::App;
 use crate::limits::{LOGIN_CONNECTIONS, LOGIN_REQUEST, LOGIN_THREADS, POOL_STACK};
-use crate::network::{stop_with, MakeHost, Stop, USER_AGENT};
+use crate::network::{stop_with, user_agent, MakeHost, Stop};
 use crate::{lock, log, Fail, Reply};
 use asobi_engine::{give_back, Host, HttpRequest, HttpResponse};
 use serde_json::{json, Value};
@@ -58,7 +58,7 @@ impl App {
             let found = e.map_err(Fail::from).and_then(|e| {
                 let home = e.sources()?.into_iter().find(|s| s.id == id).map(|s| s.home).unwrap_or_default();
                 let agent = e.headers(id)?.into_iter().find(|(name, _)| name.eq_ignore_ascii_case("user-agent"));
-                Ok((home, agent.map_or_else(|| USER_AGENT.to_string(), |(_, value)| value)))
+                Ok((home, agent.map_or_else(user_agent, |(_, value)| value)))
             });
             back.run(move |app| match found {
                 Ok((home, agent)) => app.start_login(reply, &home, agent, label),
