@@ -5,7 +5,7 @@
 //! | 0-1 | 1 left to right, 2 right to left, 3 a long strip | 0-2 | 1, 2 the same, 3 single pages downward, 4 a long strip, 5 one with gaps |
 //! | 2-4 | page size, 1 to 4 | 3-5 | how the screen is turned |
 //! | 8 | its pages were tall | | |
-//! | 9 | Mihon's other mode: downward if none is chosen here, gaps if it is a strip | | |
+//! | 9 | gaps, if it is a strip; without a mode, Mihon's "downward", which we only keep | | |
 //! | 10-12 | how Mihon turns the screen | | |
 //!
 //! Mihon looks at its own bits only and leaves the others alone. So ours travel with it: page size in 16-18, tall pages in 19.
@@ -63,7 +63,7 @@ mod tests {
 
     #[test]
     fn each_of_ours() {
-        for (ours, theirs) in [(0, 0), (1, 1), (2, 2), (STRIP, 4)] {
+        for (ours, theirs) in [(0, 0), (1, 1), (2, 2), (STRIP, 4), (STRIP | OTHER, 5)] {
             for size in 0..=4 {
                 for tall in [0, TALL] {
                     let number = ours | size << 2 | tall;

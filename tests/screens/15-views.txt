@@ -13,8 +13,7 @@ choose View
 wait menu: View
 sleep 500
 picture choice
-press up
-press A
+choose Compact grid
 wait library_view: compact
 sleep 1500
 picture compact
@@ -28,8 +27,7 @@ sleep 500
 choose View
 wait menu: View
 sleep 500
-repeat 2 press down
-press A
+choose List
 wait library_view: list
 sleep 1500
 picture list
@@ -45,8 +43,7 @@ sleep 500
 choose View
 wait menu: View
 sleep 500
-repeat 2 press up
-press A
+choose Compact grid
 wait library_view: compact
 sleep 1500
 picture compact-unread
@@ -55,8 +52,7 @@ sleep 500
 choose View
 wait menu: View
 sleep 500
-repeat 2 press down
-press A
+choose List
 wait library_view: list
 press left
 repeat 3 press down

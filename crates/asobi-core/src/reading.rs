@@ -12,7 +12,7 @@
 //! | `reset_reading`: no manga is read in a way of its own any more | `done` |
 //! | `read` with `chapters` (ids), or `manga` (one id or several) for all their chapters, `on` | `done` |
 //! | `bookmark` with `chapters` (ids), `on` | `done` |
-//! | `library` with `sort`: `title`, `added`, `read`, `unread`, `chapters`, `latest` (its latest chapter), `found` (when one was found) or `random` with `seed`: the same number gives the same order; `down`, `query` (searching.rs), `local`: what the user calls the source of local files, and perhaps `source`, `category` or `tab` (categories.rs), `downloaded`, `unread`, `started`, `bookmarked`, `completed`: true for only those, false for only the others | `library`: a list of `id`, `title`, `unread`, `last_read` (a chapter's name, or null), `started`, `downloaded` (how many chapters), `language` (of its source, or null); `total`: how many there are without `query` and the filters; `for_sources`: what of `query` a source can be asked for |
+//! | `library` with `sort`: `title`, `added`, `read`, `checked` (when its source was asked last), `unread`, `chapters`, `latest` (its latest chapter), `found` (when one was found) or `random` with `seed`: the same number gives the same order; `down`, `query` (searching.rs), `local`: what the user calls the source of local files, and perhaps `source`, `category` or `tab` (categories.rs) with `each` (sorting.rs), `downloaded`, `unread`, `started`, `bookmarked`, `completed`: true for only those, false for only the others | `library`: a list of `id`, `title`, `unread`, `last_read` (a chapter's name, or null), `started`, `downloaded` (how many chapters), `language` (of its source, or null); `total`: how many there are without `query` and the filters; `sort` and `down` as it is sorted; `for_sources`: what of `query` a source can be asked for |
 //! | `history` with `before`, and perhaps `query`: words in the manga's title | `history`: a list, newest first; `more` |
 //! | `forget` with `chapter`, or `manga`, or none for all | `done` |
 //! | `pages` with `chapter` | `pages` with `count`, and `chapter`, `previous`, `next`, `manga`, `online`; `skipped` in `chapter` and `next`: how many are missing before it |
@@ -83,7 +83,7 @@ pub(crate) fn started(e: &LibraryEntry) -> bool {
 }
 
 /// A place among others that looks like chance, and is the same each time for one seed (SplitMix64).
-fn shuffled(id: i64, seed: i64) -> u64 {
+pub(crate) fn shuffled(id: i64, seed: i64) -> u64 {
     let mut x = (id as u64).wrapping_add((seed as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15));
     x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
     x = (x ^ (x >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
@@ -629,27 +629,7 @@ impl App {
             }
         }
         let tabs = self.only_tab(r, &mut all)?;
-        match r["sort"].as_str() {
-            Some("added") => all.sort_by_key(|e| std::cmp::Reverse(e.manga.favorite_at)),
-            Some("read") => all.sort_by_key(|e| std::cmp::Reverse(e.last_read_at)),
-            Some("unread") => all.sort_by_key(|e| std::cmp::Reverse(e.manga.unread)),
-            Some("chapters") => all.sort_by_key(|e| std::cmp::Reverse(e.manga.chapters)),
-            Some(by @ ("latest" | "found")) => {
-                let times = self.library(|l| l.latest_chapters())?;
-                all.sort_by_key(|e| {
-                    let (latest, found) = times.get(&e.manga.id).copied().unwrap_or_default();
-                    std::cmp::Reverse(if by == "latest" { latest } else { found })
-                });
-            }
-            Some("random") => {
-                let seed = r["seed"].as_i64().unwrap_or_default();
-                all.sort_by_cached_key(|e| shuffled(e.manga.id, seed));
-            }
-            _ => all.sort_by_cached_key(|e| titles::sort_key(&e.manga.info.title)),
-        }
-        if r["down"] == true {
-            all.reverse();
-        }
+        let (sort, down) = self.sort_library(r, tabs["tab"].as_i64(), &mut all)?;
         let list: Value = all
             .iter()
             .map(|e| {
@@ -658,7 +638,7 @@ impl App {
                     "started": started(e), "downloaded": e.downloaded, "language": language })
             })
             .collect();
-        let mut facts = json!({ "library": list, "total": total, "for_sources": search.for_sources() });
+        let mut facts = json!({ "library": list, "total": total, "for_sources": search.for_sources(), "sort": sort, "down": down });
         if let (Value::Object(facts), Value::Object(tabs)) = (&mut facts, tabs) {
             facts.extend(tabs);
         }

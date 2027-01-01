@@ -8,7 +8,7 @@ use std::collections::HashSet;
 pub struct Category {
     pub id: i64,
     pub name: String,
-    /// How Mihon sorts and shows it. We only keep it, for backups.
+    /// Mihon's numbers for how it is sorted, and others that we only keep for backups. 0: no order of its own.
     pub flags: i64,
     /// How many manga of the library are in it.
     pub manga: i64,
@@ -53,6 +53,11 @@ impl Library {
     /// False if there is no such category.
     pub fn rename_category(&self, id: i64, name: &str) -> Result<bool> {
         Ok(self.db.execute("UPDATE category SET name = ?2 WHERE id = ?1", params![id, name])? == 1)
+    }
+
+    /// False if there is no such category.
+    pub fn set_category_flags(&self, id: i64, flags: i64) -> Result<bool> {
+        Ok(self.db.execute("UPDATE category SET flags = ?2 WHERE id = ?1", [id, flags])? == 1)
     }
 
     /// Its manga stay in the library. False if there is no such category.

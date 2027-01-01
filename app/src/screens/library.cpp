@@ -19,7 +19,7 @@
 
 using namespace brls::literals;
 
-static const std::vector<std::string> SORTS = { "title", "added", "read", "unread", "latest", "found", "chapters", "random" };
+static const std::vector<std::string> SORTS = { "title", "added", "read", "checked", "unread", "latest", "found", "chapters", "random" };
 // The core's names for what the library can be narrowed down to.
 static const std::vector<std::string> FILTERS = { "downloaded", "unread", "started", "bookmarked", "completed" };
 // What the user wants to see of them, in two lists: the first is older than the second.
@@ -35,6 +35,7 @@ static int64_t now()
 LibraryTab::LibraryTab()
 {
     list = new List(views::saved(views::LIBRARY));
+    list->setColumns(views::columns());
     list->onSelect = [this](size_t index) { choosing ? pick(index) : Screen::open(new MangaScreen(ids[index])); };
     place = new Switcher(list);
     addView(new UpdateLine());
@@ -69,8 +70,9 @@ void LibraryTab::refresh()
     const bool down      = settings::get("library_down", false);
     requests.cancelAll();
     list->reshape(views::saved(views::LIBRARY)); // the settings may have been reset
+    list->setColumns(views::columns());
     sayAbove();
-    Json request = { { "request", "library" }, { "sort", by }, { "down", down }, { "query", query }, { "local", words::source("") }, { "seed", settings::get("library_seed", 0) }, { "tab", settings::get("library_tab", 0) } };
+    Json request = { { "request", "library" }, { "sort", by }, { "down", down }, { "query", query }, { "local", words::source("") }, { "seed", settings::get("library_seed", 0) }, { "tab", settings::get("library_tab", 0) }, { "each", settings::get("category_sort", false) } };
     for (size_t i = 0; i < FILTERS.size(); i++)
         if (filters[i])
             request[FILTERS[i]] = filters[i] == 1;
@@ -91,6 +93,11 @@ void LibraryTab::sayAbove()
     shownOnly->setVisibility(words.empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
 }
 
+static std::string nameOf(const Json& tab)
+{
+    return tab["id"] == 0 ? "categories/default"_i18n : tab["name"].get<std::string>();
+}
+
 void LibraryTab::sayTabs()
 {
     // Numbers always if the user wants them, else only when they say where something was found.
@@ -98,7 +105,7 @@ void LibraryTab::sayTabs()
     std::vector<std::string> names;
     for (const Json& one : tabs)
     {
-        const std::string name = one["id"] == 0 ? "categories/default"_i18n : one["name"].get<std::string>();
+        const std::string name = nameOf(one);
         names.push_back(numbers ? brls::getStr("categories/tab_count", name, one["count"].get<int64_t>()) : name);
     }
     row->show(std::move(names), tab);
@@ -141,6 +148,8 @@ void LibraryTab::show(const Json& event)
     withDownloads.clear();
     tabs  = event["tabs"];
     total = event["total"];
+    sortedBy   = event["sort"];
+    sortedDown = event["down"];
     tab   = 0;
     forSources = event["for_sources"];
     for (size_t i = 0; i < tabs.size(); i++)
@@ -174,7 +183,7 @@ void LibraryTab::show(const Json& event)
     chosen = std::move(still);
     sayAbove();
     core::log("screen library: " + std::to_string(now.size()) + ", " + views::name(views::LIBRARY)
-        + (tabs.empty() ? "" : fmt::format(", category {} of {}", tab + 1, tabs.size())));
+        + (tabs.empty() ? "" : fmt::format(", category {} of {}", tab + 1, tabs.size())) + ", by " + sortedBy + (sortedDown ? " reversed" : ""));
     const bool same = now == ids;
     const bool stay = !std::exchange(turned, false);
     ids             = std::move(now);
@@ -232,30 +241,39 @@ void LibraryTab::empty()
     });
 }
 
+// The order of the whole library, or if each category has its own, of the one that is open.
 void LibraryTab::sort()
 {
     std::vector<popups::Choice> choices;
-    int selected           = 0;
-    const std::string by   = settings::get("library_sort", "title");
-    const bool down        = settings::get("library_down", false);
+    const bool own         = settings::get("category_sort", false) && !tabs.empty();
+    const int64_t category = own ? tabs[tab]["id"].get<int64_t>() : 0;
+    const auto use         = [this, category](const std::string& sort, bool down) {
+        if (category != 0)
+        {
+            changes.send({ { "request", "sort_category" }, { "category", category }, { "sort", sort }, { "down", down } }, [this](const Json& event) {
+                complain(event);
+                refresh();
+            });
+            return;
+        }
+        settings::set("library_sort", sort);
+        settings::set("library_down", down);
+        refresh();
+    };
+    int selected = 0;
     for (const std::string& sort : SORTS)
     {
-        if (sort == by)
+        if (sort == sortedBy)
             selected = static_cast<int>(choices.size());
-        choices.push_back({ brls::getStr("library/sort_" + sort), [this, sort] {
-                               settings::set("library_sort", sort);
-                               settings::set("library_down", false);
+        choices.push_back({ brls::getStr("library/sort_" + sort), [use, sort] {
                                // Another order each time it is chosen, and the same one until then.
                                if (sort == "random")
                                    settings::set("library_seed", now());
-                               refresh();
+                               use(sort, false);
                            } });
     }
-    choices.push_back({ "library/turn_around"_i18n, [this, down] {
-                           settings::set("library_down", !down);
-                           refresh();
-                       } });
-    popups::menu("library/sort"_i18n, choices, selected);
+    choices.push_back({ "library/turn_around"_i18n, [this, use] { use(sortedBy, !sortedDown); } });
+    popups::menu(own ? brls::getStr("library/sort_this", nameOf(tabs[tab])) : "library/sort"_i18n, choices, selected);
 }
 
 void LibraryTab::menu()
@@ -264,7 +282,7 @@ void LibraryTab::menu()
         DownloadsScreen::entry(),
         { "library/update"_i18n, [this] { update(); } },
         { "library/filter"_i18n, [this] { filter(); } },
-        { "views/title"_i18n, [this] { views::choose(views::LIBRARY, list, popups::Choice { "library/marks"_i18n, [this] { chooseMarks(); } }); } },
+        { "views/title"_i18n, [this] { view(); } },
     };
     choices.push_back({ "categories/title"_i18n, [] { Screen::open(new CategoriesScreen()); } });
     if (!ids.empty())
@@ -277,6 +295,15 @@ void LibraryTab::menu()
         choices.push_back({ "library/any"_i18n, [this] { openAny(); } });
     }
     popups::menu("library/more"_i18n, choices);
+}
+
+void LibraryTab::view()
+{
+    std::vector<popups::Choice> also;
+    if (views::saved(views::LIBRARY) != List::MangaRows)
+        also.push_back({ "views/columns"_i18n, [this] { views::chooseColumns(list); } });
+    also.push_back({ "library/marks"_i18n, [this] { chooseMarks(); } });
+    views::choose(views::LIBRARY, list, also);
 }
 
 // With categories: all manga, or those in the open one.

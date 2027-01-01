@@ -1,5 +1,6 @@
 #include "settings.hpp"
 
+#include <algorithm>
 #include <borealis.hpp>
 #include <ctime>
 #include <memory>
@@ -106,7 +107,9 @@ snx::core::ReaderSettings reader()
         return value >= 0 && value <= last ? value : otherwise;
     };
     ReaderSettings r;
-    r.direction      = static_cast<ReadingDirection>(one("reader_direction", 1, 2));
+    const int mode   = one("reader_direction", 1, 3);
+    r.direction      = static_cast<ReadingDirection>(std::min(mode, 2));
+    r.gaps           = mode == 3;
     r.fit            = static_cast<PageFit>(one("reader_fit", 0, 3));
     r.background     = static_cast<ReaderBackground>(one("reader_background", 0, 2));
     r.showPageNumber = get("reader_page_number", true).get<bool>();
@@ -119,6 +122,7 @@ snx::core::ReaderSettings reader()
     r.twoPages       = get("reader_two_pages", false).get<bool>();
     r.between        = get("reader_between", true).get<bool>();
     r.crop           = get("reader_crop", false).get<bool>();
+    r.stripCrop      = get("reader_strip_crop", false).get<bool>();
     r.dim            = one("reader_dim", 0, 90);
     return r;
 }
