@@ -96,7 +96,7 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Incognito mode | For the app, or for single extensions | No | Done for the app (#51) |
 | Light or dark, black, colours, how dates look | Settings | Light or dark as the console | Done, without other colours (#58, D50) |
 | Delete the cookies of an extension | Yes | No | Done (#59) |
-| Log in and pass checks in a browser | Yes | No | Left out (README.md) |
+| Log in and pass checks in a browser | Yes | No | A trial: logins and looking at pages, not strict checks (#29) |
 | DNS over HTTPS, own user agent | Yes | No | When someone asks |
 | App lock, widgets, notifications, updates in the background | Yes | - | Never: not on a Switch, or the console does it |
 | Languages | Dozens | English | #20 |

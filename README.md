@@ -21,8 +21,8 @@ A reader that runs entirely on the Switch, uses Mihon's extensions unchanged, an
 
 Left out on purpose:
 
-- Getting past Cloudflare checks, logging in "via WebView", and anything else that needs a full browser. About 3 to 4 % of extensions
-  open one.
+- Getting past Cloudflare checks. About 3 to 4 % of extensions open a browser, for that or for a login. A trial in **Settings > Developer**
+  opens such pages in the console's browser, or on a phone.
 - Updates while the app is closed. The Switch doesn't allow it.
 - Any built-in source or store address.
 

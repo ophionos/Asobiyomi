@@ -21,7 +21,7 @@ if [ -n "${ASOBI_XVFB:-}" ]; then
     [ -z "${DARK:-}" ] || export BOREALIS_THEME=DARK
     [ -z "${LONG:-}" ] || export BOREALIS_LANG=qps
     source tools/script-wishes.sh
-    # The browser of 18b-login.
+    # The browser of 18b-login and those after it.
     export PATH="$PWD/tests/screens/browser:$PATH"
     LOG="$ASOBIYOMI_DIR/log.txt"
     tools/prepare-script.sh "$script" "$ASOBIYOMI_DIR"

@@ -73,13 +73,6 @@ jobs:
           name: asobiyomi
           path: build/switch/asobiyomi.nro
           if-no-files-found: error
-      # The small test app of issue #29, for whoever has no devkitPro.
-      - run: switch/browser-test/build.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          name: asobiyomi-browser-test
-          path: build/browser-test/asobiyomi-browser-test.nro
-          if-no-files-found: error
       # Needed to read a crash report's addresses.
       - uses: actions/upload-artifact@v4
         with:

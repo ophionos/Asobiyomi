@@ -22,7 +22,8 @@ class SettingsPage : public Screen
         Tracking, // AccountsScreen
         Backups,
         Privacy,
-        About
+        About,
+        Developer
     };
 
     explicit SettingsPage(Section section);
@@ -39,6 +40,7 @@ class SettingsPage : public Screen
     void backups();
     void privacy();
     void about();
+    void developer();
 
     void space();
     // The rows about categories. All but the first are there only if there are any.

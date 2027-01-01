@@ -436,6 +436,15 @@ impl Extension {
         Ok((details, chapters.iter().map(Chapter::from_json).collect()))
     }
 
+    /// Where a browser finds a manga or a chapter, as the extension says.
+    pub fn manga_address(&self, source: i64, manga: &Manga) -> Result<String> {
+        Ok(text(&self.call("mangaUrl", Some(source), json!({ "manga": manga.to_json() }))?, "url"))
+    }
+
+    pub fn chapter_address(&self, source: i64, chapter: &Chapter) -> Result<String> {
+        Ok(text(&self.call("chapterUrl", Some(source), json!({ "chapter": chapter.to_json() }))?, "url"))
+    }
+
     pub fn pages(&self, source: i64, chapter: &Chapter) -> Result<Vec<Page>> {
         let v = self.call("pages", Some(source), json!({ "chapter": chapter.to_json() }))?;
         let pages = v.as_array().ok_or_else(|| malformed("pages"))?;

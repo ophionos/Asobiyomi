@@ -1,4 +1,5 @@
 // The console's own browser, hidden in the system (#29): shows one address, and comes back when the user or the app closes it.
+// `state` says with 2 that the app wants it closed; without one, only the user closes it.
 #include <string.h>
 #include <switch.h>
 
@@ -31,7 +32,7 @@ unsigned asobi_browser(const char* url, int (*state)(void)) {
     if (R_SUCCEEDED(rc)) rc = webConfigSetWhitelist(&b.config, ".*");
     if (R_FAILED(rc)) return rc;
     Thread closer;
-    bool watched = R_SUCCEEDED(threadCreate(&closer, close_at_the_end, &b, NULL, 0x4000, 0x2C, -2));
+    bool watched = state && R_SUCCEEDED(threadCreate(&closer, close_at_the_end, &b, NULL, 0x4000, 0x2C, -2));
     if (watched && R_FAILED(threadStart(&closer))) {
         threadClose(&closer);
         watched = false;
