@@ -86,5 +86,6 @@ app only through `ui/reader/Backend.hpp`, which `app/src/screens/reader.cpp` fil
 `List` (rows or manga, only as many views as fit), `views` (which way manga are shown), `popups` and `picture`. Screens are built in C++, not in XML. Each writes `screen
 name: ...` to the log, which the test scripts wait for. An exception on one screen is logged and the app goes on.
 A name of a manga, chapter or source goes to the log only through `incognito::named` (`log::named` in the core), which leaves it out in incognito mode.
+In the core, words about a source go through `App::named_of`: its extension may be incognito by itself.
 
 At most one picture is handed to the graphics chip in a frame, covers and strip tiles alike: borealis waits for the chip each time.

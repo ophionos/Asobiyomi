@@ -165,7 +165,7 @@ impl Workers {
                 .and_then(|apk| Extension::open_with(&apk, USER_AGENT, &installed.preferences));
             match &extension {
                 Ok(_) => log::line(&format!("opened {}", log::named(&name))),
-                Err(e) => log::line(&format!("could not open {}: {}", log::named(&name), log::named(&e.to_string()))),
+                Err(e) => log::line(&format!("could not open {}: {}", log::named(&name), if log::named(&name) == log::HIDDEN { log::HIDDEN.into() } else { e.to_string() })),
             }
             for job in inbox {
                 if !job.stop.load(Ordering::Relaxed) {

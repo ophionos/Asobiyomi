@@ -180,6 +180,9 @@ impl App {
                 let package = text("package");
                 let result = self.library(|l| l.remove_extension(&package));
                 if result.is_ok() {
+                    if self.keep_incognito_sources(&package) {
+                        let _ = self.save_settings();
+                    }
                     self.workers.remove(&package);
                     self.sources.retain(|_, s| s.package != package);
                     self.forget_answers();

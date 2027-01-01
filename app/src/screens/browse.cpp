@@ -21,7 +21,7 @@ BrowseTab::BrowseTab()
 {
     list = new List(List::RowsWithIcons);
     list->onSelect = [this](size_t index) {
-        if (!incognito::on())
+        if (!incognito::on() && !incognito::of(sources[index].value("package", "")))
             settings::set("last_source", sources[index]["id"]);
         Screen::open(new SourceScreen(sources[index]));
     };

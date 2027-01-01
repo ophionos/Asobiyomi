@@ -69,6 +69,11 @@ fn what_is_read_goes_into_the_list() {
     read(&app, 9);
     app.ok("read", json!({ "chapters": [chapters[8]], "on": true }));
     app.ok("incognito", json!({ "on": false }));
+    // Nor when only the extension is incognito.
+    app.ok("incognito", json!({ "package": DEX, "on": true }));
+    read(&app, 9);
+    app.ok("read", json!({ "chapters": [chapters[8]], "on": true }));
+    app.ok("incognito", json!({ "package": DEX, "on": false }));
     assert_eq!(waiting(&app), 0);
 
     // Read further on the site, and given a score there: neither is lost.

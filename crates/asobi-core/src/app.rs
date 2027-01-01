@@ -59,7 +59,7 @@ pub(crate) struct App {
     pub(crate) covers: Cache,
     pub(crate) pages_on_card: Cache,
     pub(crate) settings: Value,
-    /// Nothing that is read is remembered. Never stored: it ends with the app.
+    /// Nothing that is read is remembered. Never stored: it ends with the app. For single extensions: incognito.rs.
     pub(crate) incognito: bool,
     /// Installed sources, by id.
     pub(crate) sources: HashMap<i64, crate::extensions::Source>,
@@ -239,6 +239,7 @@ impl App {
         if library_state == "put_aside" {
             app.never_delete_older_backups();
         }
+        app.start_incognito();
         app.load_extensions();
         app.start_downloads();
         app.send_tracks();
@@ -324,13 +325,7 @@ impl App {
                 self.set(reply, &json!({}));
             }
             Some("set") => self.set(reply, &request["values"]),
-            Some("incognito") => {
-                if let Some(on) = request["on"].as_bool() {
-                    self.incognito = on;
-                    log::leave_names_out(on);
-                }
-                reply.send("incognito", json!({ "on": self.incognito }));
-            }
+            Some("incognito") => self.incognito_request(reply, &request),
             Some("space") => {
                 let (covers, pages) = (self.covers.clone(), self.pages_on_card.clone());
                 let room = covers_and_pages(room_on_card(&self.settings));
