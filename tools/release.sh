@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Packs a release from build/switch: a zip for the SD card, the .elf to read crash reports with, and their checksums, into build/release.
 # Usage: tools/release.sh VERSION    (after switch/build.sh. VERSION as in crates/asobi-core/Cargo.toml)
+# GitHub does it for a build that was tested there: .github/workflows/release.yml.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version="${1:?which version, such as 0.1.0?}"

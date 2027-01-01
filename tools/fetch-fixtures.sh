@@ -7,7 +7,7 @@ BASE=https://raw.githubusercontent.com/Yswag/dexvm-wasm/c355b3d36ff4d518e102aa28
 mkdir -p fixtures
 while read -r sum name; do
     if ! echo "$sum  fixtures/$name" | sha256sum --check --status 2>/dev/null; then
-        curl -fsSL --retry 3 -o "fixtures/$name" "$BASE/$name"
+        curl -fsSL --retry 3 --retry-all-errors -o "fixtures/$name" "$BASE/$name"
         echo "$sum  fixtures/$name" | sha256sum --check
     fi
 done <<'LIST'
