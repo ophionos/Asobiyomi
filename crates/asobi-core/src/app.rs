@@ -1,6 +1,7 @@
 //! The core's thread. It owns the library, and hands slow work to other threads, so that it can always answer.
 
 use crate::automatic_backups::Automatic;
+use crate::automatic_updates::Checks;
 use crate::cache::Cache;
 use crate::downloads::Downloads;
 use crate::kept_lists::KeptList;
@@ -69,6 +70,7 @@ pub(crate) struct App {
     pub(crate) loads: Loads,
     pub(crate) downloads: Downloads,
     pub(crate) update: Update,
+    pub(crate) checks: Checks,
     pub(crate) tracking: Tracking,
     pub(crate) own: Option<OwnFile>,
     pub(crate) local: Local,
@@ -101,7 +103,7 @@ pub(crate) fn run(inbox: Receiver<Message>, to_self: Sender<Message>, news: Send
     // Once: after a while without a crash.
     let mut healthy = Some(Instant::now() + HEALTHY);
     loop {
-        let at = [healthy, app.wake].into_iter().flatten().fold(app.automatic.look, Instant::min);
+        let at = [healthy, app.wake].into_iter().flatten().fold(app.automatic.look.min(app.checks.look), Instant::min);
         let message = match inbox.recv_timeout(at.saturating_duration_since(Instant::now())) {
             Ok(message) => message,
             Err(RecvTimeoutError::Timeout) => {
@@ -121,6 +123,9 @@ pub(crate) fn run(inbox: Receiver<Message>, to_self: Sender<Message>, news: Send
                 if app.automatic.look <= now {
                     app.look_for_automatic_backup();
                 }
+                if app.checks.look <= now {
+                    app.look_for_automatic_update();
+                }
                 continue;
             }
             Err(RecvTimeoutError::Disconnected) => break,
@@ -134,6 +139,7 @@ pub(crate) fn run(inbox: Receiver<Message>, to_self: Sender<Message>, news: Send
     }
     app.end_login();
     app.loads.stop();
+    app.downloads.unknown.stop.store(true, std::sync::atomic::Ordering::Relaxed);
     app.update.stop();
     app.tracking.stop.store(true, std::sync::atomic::Ordering::Relaxed);
     app.close_door();
@@ -220,6 +226,7 @@ impl App {
             kept_lists: Vec::new(),
             downloads: Downloads::new(dir),
             update: Update::default(),
+            checks: Checks::new(dir),
             tracking: Tracking::new(dir),
             own: OwnFile::of((platform.own_file)(), dir),
             local: Local::new(dir),

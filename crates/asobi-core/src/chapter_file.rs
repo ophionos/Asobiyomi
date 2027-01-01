@@ -1,6 +1,8 @@
 //! A downloaded chapter: one `.cbz`, a zip of its pages as the site sent them, which other readers open too. Its name says what it is;
 //! the library knows where it is.
 
+use crate::limits::LOCAL_ABOUT;
+use crate::local::{About, ABOUT};
 use asobi_db::{Chapter, Manga};
 use std::fs::File;
 use std::io::{BufReader, BufWriter, Error, ErrorKind, Read, Result, Write};
@@ -92,6 +94,31 @@ fn write(pages: &[PathBuf], about: &str, new: &Path) -> Result<u64> {
     Ok(file.metadata()?.len())
 }
 
+/// What a file says about where it comes from.
+#[derive(Debug, PartialEq)]
+pub struct Origin {
+    /// As in `about`.
+    pub source: String,
+    /// The chapter's.
+    pub address: String,
+}
+
+/// Also its size, and how many pages it has. None for a file that isn't ours, or is damaged.
+pub fn origin(file: &Path) -> Option<(Origin, u64, usize)> {
+    let bytes = file.metadata().ok()?.len();
+    let mut zip = ZipArchive::new(BufReader::new(File::open(file).ok()?)).ok()?;
+    // `write` puts it last. Pages are read by their place, so a file that someone packed anew in another order can't be used.
+    let pages = zip.len().checked_sub(1).filter(|n| *n > 0)?;
+    let in_order = (0..pages).all(|i| zip.name_for_index(i).is_some_and(|n| n.starts_with(&format!("{:03}.", i + 1))));
+    if !in_order || zip.name_for_index(pages) != Some(ABOUT) {
+        return None;
+    }
+    let mut about = Vec::new();
+    zip.by_index(pages).ok()?.take(LOCAL_ABOUT).read_to_end(&mut about).ok()?;
+    let about = About::read(&about);
+    Some((Origin { source: about.text("Notes")?, address: about.text("Web")? }, bytes, pages))
+}
+
 /// One page of such a file.
 pub fn page(file: &Path, index: usize) -> Result<Vec<u8>> {
     let mut zip = ZipArchive::new(BufReader::new(File::open(file)?)).map_err(broken)?;
@@ -140,6 +167,17 @@ mod tests {
             assert_eq!(page(&file, i).unwrap(), *bytes);
         }
         assert!(page(&file, 13).is_err());
+        // Ours says where it is from. One without that, or cut off, says nothing.
+        assert_eq!(origin(&file), None);
+        let ours = folder.join("Source/Manga/Ours.cbz");
+        let address = "/read?a=1&b=<2>";
+        let about = format!("<ComicInfo>\n  <Web>{}</Web>\n  <Notes>{}</Notes>\n</ComicInfo>\n", xml(address), xml("A & B (EN)"));
+        let size = pack(&paths, &about, &ours).unwrap();
+        assert_eq!(origin(&ours), Some((Origin { source: "A & B (EN)".into(), address: address.into() }, size, 12)));
+        let whole = std::fs::read(&ours).unwrap();
+        std::fs::write(&ours, &whole[..whole.len() - 40]).unwrap();
+        assert_eq!(origin(&ours), None);
+        std::fs::remove_file(&ours).unwrap();
         // One page is missing: no file, and no half of one.
         std::fs::remove_file(&paths[5]).unwrap();
         let other = folder.join("Source/Manga/Other.cbz");
