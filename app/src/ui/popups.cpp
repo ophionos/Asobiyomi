@@ -252,7 +252,7 @@ void message(const std::string& text)
     brls::Application::notify(text);
 }
 
-void keyboard(const std::string& title, const std::string& text, std::function<void(std::string)> done)
+void keyboard(const std::string& title, const std::string& text, std::function<void(std::string)> done, const std::string& hint)
 {
     // Its own keyboard writes at most 255 bytes.
     constexpr int LENGTH = 250;
@@ -260,7 +260,7 @@ void keyboard(const std::string& title, const std::string& text, std::function<v
     const auto answer = [done](std::string typed) { brls::sync([done, typed] { done(typed); }); };
     if (const auto typed = script::typed())
         return answer(*typed);
-    brls::Application::getImeManager()->openForText(answer, title, "", LENGTH, text);
+    brls::Application::getImeManager()->openForText(answer, title, hint, LENGTH, text);
 }
 
 } // namespace popups

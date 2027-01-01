@@ -1,5 +1,6 @@
 {
   "search": "Search",
+  "search_hint": "-word excludes, \"two words\" stay together, genre: or src: looks only there",
   "sort": "Sort",
   "more": "More",
   "update": "Check for new chapters",

@@ -69,7 +69,7 @@ void LibraryTab::refresh()
     requests.cancelAll();
     list->reshape(views::saved(views::LIBRARY)); // the settings may have been reset
     sayAbove();
-    Json request = { { "request", "library" }, { "sort", by }, { "down", down }, { "query", query }, { "seed", settings::get("library_seed", 0) }, { "tab", settings::get("library_tab", 0) } };
+    Json request = { { "request", "library" }, { "sort", by }, { "down", down }, { "query", query }, { "local", words::source("") }, { "seed", settings::get("library_seed", 0) }, { "tab", settings::get("library_tab", 0) } };
     for (size_t i = 0; i < FILTERS.size(); i++)
         if (filters[i])
             request[FILTERS[i]] = filters[i] == 1;
@@ -141,6 +141,7 @@ void LibraryTab::show(const Json& event)
     tabs  = event["tabs"];
     total = event["total"];
     tab   = 0;
+    forSources = event["for_sources"];
     for (size_t i = 0; i < tabs.size(); i++)
         if (tabs[i]["id"] == event["tab"])
             tab = i;
@@ -201,12 +202,16 @@ void LibraryTab::empty()
         });
     if (!query.empty())
     {
-        place->status()->message(brls::getStr(tabs.empty() ? "library/nothing_found" : "categories/not_found", query), "", "browse/search_all"_i18n,
-            [this] { searchEverywhere(requests, query); });
-        place->status()->also("library/show_all"_i18n, [this] {
+        const std::string words = brls::getStr(tabs.empty() ? "library/nothing_found" : "categories/not_found", query);
+        const auto showAll      = [this] {
             query.clear();
             refresh();
-        });
+        };
+        // "-word" alone is nothing that a source could look for.
+        if (forSources.empty())
+            return place->status()->message(words, "", "library/show_all"_i18n, showAll);
+        place->status()->message(words, "", "browse/search_all"_i18n, [this] { searchEverywhere(requests, forSources); });
+        place->status()->also("library/show_all"_i18n, showAll);
         return;
     }
     if (total > 0)
@@ -326,7 +331,7 @@ void LibraryTab::search()
     popups::keyboard("library/search"_i18n, query, [this](const std::string& text) {
         query = text;
         refresh();
-    });
+    }, "library/search_hint"_i18n);
 }
 
 void LibraryTab::choose(bool on)

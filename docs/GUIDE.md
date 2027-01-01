@@ -69,9 +69,18 @@ the pinned ones, or hides those without results. On a manga's page, choose the a
 - **Y** sorts: by title, by what was added or read last, by unread chapters or all of them, by the latest chapter, by when the app last found a
   new one, or at random. Choosing "Random" again gives another order.
 - **− > Filter**: A goes from "Any" to "Include" and "Exclude", and **X** applies it. "Completed: Exclude" shows what is still running.
-- **X** searches titles, authors and genres. If nothing fits, it offers to search all sources.
+- **X** searches titles, authors, artists, genres, descriptions and the names of sources. Each word must be found, in any order.
+  The table below says what else you can type. If nothing fits, it offers to search all sources.
 - **− > View > Marks on covers** can show how many chapters are downloaded, and the language of the source ("Multi": several).
 - **− > Open a random manga** picks one of those on the screen.
+
+| Type in the library's search | Finds |
+|---|---|
+| `school ghost` | Manga with both words, wherever they are |
+| `"school ghost"` | Only with the two words side by side |
+| `ghost -school` | With "ghost" and without "school" |
+| `genre:action` | Looks only in the genres. Also `title:`, `author:`, `artist:`, `desc:` (description), `src:` (source) and `lang:` (language, such as `en`) |
+| `-genre:"slice of life"` | Leaves out a genre of several words |
 
 ## Reading without a trace
 
