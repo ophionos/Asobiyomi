@@ -37,6 +37,27 @@ class LoginScreen : public Screen
     brls::Label* progress = nullptr;
 };
 
+// For a service that wants a name and a password. They are typed here, because others in the Wi-Fi could read what a phone sends.
+class PasswordScreen : public Screen
+{
+  public:
+    explicit PasswordScreen(const Json& tracker);
+    brls::View* content() override;
+    void onContentAvailable() override;
+
+  private:
+    void show();
+    void choose(size_t index);
+    void logIn();
+
+    Json service;
+    std::string name;
+    std::string user;
+    std::string password;
+    List* list      = nullptr;
+    Switcher* place = nullptr;
+};
+
 // One manga at each service: link it, change what the list says, unlink it.
 class TrackingScreen : public Screen
 {

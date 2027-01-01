@@ -21,11 +21,23 @@ accepts one, the account is marked as ended, and what was read waits for the nex
 
 The number that a service gave this app is in the code. It is public, and says only which app asks.
 
-| | AniList | MyAnimeList |
-|---|---|---|
-| Asked at | `https://graphql.anilist.co`, documentation: https://docs.anilist.co | `https://api.myanimelist.net/v2`, documentation: https://myanimelist.net/apiconfig/references/api/v2 |
-| Login | the site shows a token after the login; it lasts a year and can't be renewed | the browser is sent to `http://localhost/oauth?code=…`, where nobody answers: its address has a code, which the app turns into a token. It is renewed after half of its time, or when it is refused. Not used for a month, it has ended |
-| Limit | 90 requests in a minute, at times 30 | not said |
-| Score | of 100 | of 10, so 85 comes back as 90 |
+| | AniList | MyAnimeList | MangaUpdates |
+|---|---|---|---|
+| Asked at | `https://graphql.anilist.co`, documentation: https://docs.anilist.co | `https://api.myanimelist.net/v2`, documentation: https://myanimelist.net/apiconfig/references/api/v2 | `https://api.mangaupdates.com/v1`, where its documentation is too |
+| Login | the site shows a token after the login; it lasts a year and can't be renewed | the browser is sent to `http://localhost/oauth?code=…`, where nobody answers: its address has a code, which the app turns into a token. It is renewed after half of its time, or when it is refused. Not used for a month, it has ended | name and password, typed on the console, become a token. How long it lasts isn't said; logging out anywhere ends it. The password isn't kept |
+| Limit | 90 requests in a minute, at times 30 | not said | one change in five seconds; more are refused with 412 or 429 |
+| Score | of 100 | of 10, so 85 comes back as 90 | of 10 with one decimal |
 
-The tests use an invented AniList and MyAnimeList (`crates/asobi-testsites/src/tracking.rs`), also in the desktop app with test sites.
+## MangaUpdates
+
+- The password must not go over the page for a phone: that way isn't encrypted. So `track_door` refuses this service, and the login screen asks for it.
+- Each user has five lists (reading, wish, complete, unfinished, on hold), and can make more. The list is the status: wish is "planned", and
+  unfinished is "dropped". There is no "reading again". A list that the user made counts as "reading", and a manga stays in it until another
+  status is chosen here.
+- It names the newest chapter, not how many there will be, so the last chapter doesn't turn "reading" into "completed". It keeps no dates.
+- Adding, changing and scoring are separate requests. Only what is different there is sent, so a second try finishes what a refusal cut short.
+- Its rules (read on 2027-01-01 in a copy of its API description, because its own address couldn't be reached from where this was built): name it where
+  its data is shown, leave room between requests, keep answers, and don't deceive, spam or damage. So the login screen names it, and after each change
+  five seconds pass before the next.
+
+The tests use an invented AniList, MyAnimeList and MangaUpdates (`crates/asobi-testsites/src/tracking.rs`), also in the desktop app with test sites.

@@ -47,9 +47,10 @@ As Mihon does it (`RestoreRepositoryImpl.kt`). It adds to what is there and neve
 - History: the later time and the longer duration. For a chapter that isn't there: skipped.
 - Hidden groups (field 108) of both are hidden. Those of a restore before version 7 of the database waited in `manga_leftovers`: the step to 7 takes
   them from there.
-- Links at AniList and MyAnimeList (field 18: 1 service, 2 entry, 3 or 100 the manga there, 4 url, 5 title, 6 read, 7 chapters, 8 score, 9 status,
+- Links at AniList, MyAnimeList and MangaUpdates (field 18: 1 service, 2 entry, 3 or 100 the manga there, 4 url, 5 title, 6 read, 7 chapters, 8 score, 9 status,
   10 started, 11 finished, 12 private): one of ours stays, and what was read further counts if both are the same manga there. At MyAnimeList,
-  Mihon's 6 is "planned" and 7 "reading again", and its score is of 10. Links at other services are kept as they were (`rest`).
+  Mihon's 6 is "planned" and 7 "reading again", and its score is of 10. At MangaUpdates (7) the status is the list: 0 reading, 1 planned, 2 completed, 3 dropped, 4 on hold, and a list of
+  the user's own counts as reading. Who restored a backup before we knew a service gets those links by restoring it once more. Links at other services are kept as they were (`rest`).
   Nobody is told anything: the next chapter that is read does that.
 - Memos are joined, ours wins.
 - Names of sources go to `source`, if we have none: without them, a missing extension has only a number.
