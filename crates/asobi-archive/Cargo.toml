@@ -1,0 +1,14 @@
+[package]
+name = "asobi-archive"
+version = "0.0.1"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "Reads RAR, 7z and tar files with libarchive (vendor/libarchive)"
+
+[dependencies]
+# For 7z. Its own copy of xz on a PC too, so that the tests run what the console runs.
+liblzma-sys = { version = "0.4", default-features = false, features = ["static"] }
+
+[build-dependencies]
+cc = "1"

@@ -20,7 +20,7 @@
 //! `bad_request`, `unknown_request`, `busy`, `cancelled`, `no_thread`, `storage`, `no_library`, `not_found`, `not_a_backup`, `old_backup`, `not_logged_in`, `login_ended`, `no_wifi`, `no_door`; from the network
 //! `offline`, `no_such_site`, `name_service`, `certificate`, `clock`, `timeout`, `connection`, `too_large`, `bad_address`, `http` (`detail` is
 //! the status) and `browser`; from extensions `source`, `memory`, `not_installed`, `extension_broken`; from
-//! files on the card `file_gone`, `unreadable_file`, `novel_file`, `locked_file`, `no_pages`, `not_shown`; and those in extensions.rs,
+//! files on the card `file_gone`, `unreadable_file`, `novel_file`, `locked_file`, `file_memory`, `no_pages`, `not_shown`; and those in extensions.rs,
 //! categories.rs and own_file.rs.
 //!
 //! An event with `bytes` comes with that many bytes of data, which [`Core::take_bytes`] hands over. Events with id 0 come from the
@@ -59,6 +59,7 @@ mod missing;
 mod moving;
 mod network;
 mod own_file;
+mod packed;
 mod page_loads;
 mod pictures;
 mod pool;

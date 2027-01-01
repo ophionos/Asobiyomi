@@ -390,7 +390,7 @@ impl App {
             }
             "bookmark" => done(self.library(|l| l.set_bookmark(&ids(&r["chapters"]), r["on"] == true)), &reply),
             "reading_ended" => {
-                self.local.close(&self.pool);
+                self.local.close();
                 done(self.reading_ended(), &reply);
             }
             "ahead" => match self.stored_chapter(id("chapter")) {

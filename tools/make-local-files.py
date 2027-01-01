@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Invented manga as files on the card, for the scripts in tests/screens that say "# local files": one of two zips, a folder, an EPUB and three
-files that can't be opened, and one without anything about itself. Usage: tools/make-local-files.py folder [borders]. Needs Pillow.
+files that can't be opened, and one without anything about itself: a zip, a RAR (tests/screens/packed.cbr) and an EPUB. Usage: tools/make-local-files.py folder [borders]. Needs Pillow.
 With "borders" only one, a strip whose pages have empty borders (the scripts that say "# wide borders")."""
 import io, pathlib, sys, zipfile
 from PIL import Image, ImageDraw
@@ -78,3 +78,5 @@ book(manga / 'Chapter 7.epub', 0, None)
     '<ComicInfo><Series>The Paper Boat</Series><Writer>An Author</Writer><Genre>Adventure, Comedy</Genre>'
     '<Summary>An invented manga for tests. A boat made of paper goes further than anyone thought.</Summary></ComicInfo>')
 chapter(out / '紙の船' / '第1話.zip', 'One', 2, '#d7b8e8')
+(out / '紙の船' / '第2話.cbr').write_bytes((pathlib.Path(__file__).parent.parent / 'tests/screens/packed.cbr').read_bytes())
+book(out / '紙の船' / '第3話.epub', 2, '#a8d8b9')

@@ -7,16 +7,20 @@ use crate::pool::Pool;
 use crate::reading::{chapter_for_source, for_source, picture, send_manga};
 use crate::kept_lists::send_list;
 use crate::limits::LOCAL_OPEN;
-use crate::network::Stop;
+use crate::network::{MakeHost, Stop};
 use crate::{lock, log, Fail, Reply};
 use asobi_db::{Manga, MangaInfo};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 /// A manga's details and chapters, as an extension would give them.
 pub(crate) type Found = (asobi_engine::Manga, Vec<asobi_engine::Chapter>);
+
+/// Gives each chapter that is opened a number.
+static OPENED: AtomicUsize = AtomicUsize::new(0);
 
 #[derive(Clone)]
 pub(crate) struct Local {
@@ -25,6 +29,10 @@ pub(crate) struct Local {
     open: Arc<Mutex<Vec<(String, Opened)>>>,
     /// Files that couldn't be opened and why, by manga, since the app started.
     unreadable: Arc<Mutex<HashMap<i64, Vec<(String, String)>>>>,
+    /// Pages that had to be unpacked (packed.rs), a folder for each chapter that is open.
+    unpacked: PathBuf,
+    /// One thread for the pages. On the way to one in the middle of a packed file it can be busy for long, and covers shouldn't wait for it.
+    reader: Pool,
 }
 
 /// In words that fit a file.
@@ -33,13 +41,17 @@ fn gone(fail: Fail) -> Fail {
 }
 
 impl Local {
-    pub fn new(dir: &Path) -> Local {
+    pub fn new(dir: &Path, host: &MakeHost) -> Local {
         let folder = dir.join("local");
         // So that the reader finds it.
         if let Err(e) = std::fs::create_dir_all(&folder) {
             log::line(&format!("no folder for local files: {e}"));
         }
-        Local { folder, open: Arc::default(), unreadable: Arc::default() }
+        let (unpacked, reader) = (dir.join("cache/unpacked"), Pool::new(host, 1));
+        // Left when the app ended in the reader.
+        let old = unpacked.clone();
+        reader.run(Stop::default(), move |_| drop(std::fs::remove_dir_all(old)));
+        Local { folder, open: Arc::default(), unreadable: Arc::default(), unpacked, reader }
     }
 
     /// For the list of sources.
@@ -64,21 +76,31 @@ impl Local {
     fn with<T>(&self, chapter: &str, fresh: bool, what: impl FnOnce(&mut Opened) -> Result<T, Fail>) -> Result<T, Fail> {
         let mut open = lock(&self.open);
         let at = open.iter().position(|(address, _)| address == chapter);
+        let own_folder = || self.unpacked.join(OPENED.fetch_add(1, Ordering::Relaxed).to_string());
         let known = at.map(|at| open.remove(at).1).filter(|_| !fresh);
-        let mut opened = known.map_or_else(|| Opened::new(&self.folder, chapter), Ok).map_err(gone)?;
-        // After an error it isn't kept: the file may have been replaced.
-        let result = what(&mut opened).map_err(gone)?;
+        let mut opened = known.map_or_else(|| Opened::new(&self.folder, chapter, Some(own_folder())), Ok).map_err(gone)?;
+        // After an error it isn't kept: the file may have been replaced. Who only stopped waiting may want another page of it.
+        let result = what(&mut opened).map_err(gone);
+        if result.as_ref().is_err_and(|e| e.code != "cancelled") {
+            return result;
+        }
         if open.len() >= LOCAL_OPEN {
             open.remove(0);
         }
         open.push((chapter.into(), opened));
-        Ok(result)
+        result
     }
 
     /// Nobody reads any more. An open file can't be replaced on the console.
-    pub fn close(&self, pool: &Pool) {
+    pub fn close(&self) {
         let open = self.open.clone();
-        pool.run(Stop::default(), move |_| lock(&open).clear());
+        self.reader.run(Stop::default(), move |_| lock(&open).clear());
+    }
+
+    /// The app ends.
+    pub fn end(&self) {
+        self.close();
+        self.reader.close();
     }
 }
 
@@ -136,7 +158,7 @@ impl App {
     /// `facts`: the answer, except how many pages there are.
     pub(crate) fn local_pages(&mut self, reply: Reply, chapter: String, mut facts: Value) {
         let local = self.local.clone();
-        self.pool.run(reply.stop.clone(), move |_| match local.with(&chapter, true, |c| Ok(c.names().len())) {
+        self.local.reader.run(reply.stop.clone(), move |_| match local.with(&chapter, true, |c| Ok(c.names().len())) {
             Ok(0) => reply.error("no_pages"),
             Ok(count) => {
                 facts["count"] = count.into();
@@ -148,7 +170,7 @@ impl App {
 
     pub(crate) fn local_page(&mut self, reply: Reply, chapter: String, index: usize, fresh: bool) {
         let local = self.local.clone();
-        self.pool.run(reply.stop.clone(), move |_| match local.with(&chapter, fresh, |c| c.page(index)).and_then(picture) {
+        self.local.reader.run(reply.stop.clone(), move |_| match local.with(&chapter, fresh, |c| c.page(index)).and_then(picture) {
             Ok(bytes) => reply.data("image", bytes),
             Err(fail) => {
                 log::line(&format!("page {} of a file on the card: {}", index + 1, fail.code));
