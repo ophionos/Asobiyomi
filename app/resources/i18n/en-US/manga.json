@@ -43,10 +43,11 @@
     "other": "{} files can't be opened"
   },
   "show_unreadable": "Files that can't be opened",
-  "unreadable_files": "These files can't be opened. If no reason is given, they are damaged, or not .cbz, .zip or .epub files.\n\n{}",
+  "unreadable_files": "These files can't be opened. If no reason is given, they are damaged, or not .cbz, .cbr, .cb7, .cbt or .epub files.\n\n{}",
   "why": {
     "novel_file": "{} (a book of text)",
-    "locked_file": "{} (locked)"
+    "locked_file": "{} (locked)",
+    "file_memory": "{} (needs too much memory)"
   },
   "only_downloaded": "downloaded only",
   "none_downloaded": "No chapters of this manga are downloaded.",

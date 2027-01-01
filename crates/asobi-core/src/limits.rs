@@ -89,6 +89,15 @@ pub const LOCAL_ABOUT: u64 = MB as u64;
 pub const BOOK_TEXT: usize = 10 << 10;
 /// Its documents. A page of manga has one.
 pub const BOOK_DOCUMENTS: usize = 5000;
+/// Files in a RAR, 7z or tar, and how much is unpacked to get to one page. More is no manga.
+pub const PACKED_FILES: usize = 10_000;
+pub const UNPACKED: u64 = 4096 * MB as u64;
+/// Unpacked pages kept on the card for each open chapter.
+pub const UNPACKED_KEPT: u64 = 1000 * MB as u64;
+/// The most memory for unpacking one: what was packed with more can't be read. Most take 1 to 64 MB, and two can be open.
+pub fn unpack_memory(all: usize) -> usize {
+    if (1..LITTLE_MEMORY).contains(&all) { all / 6 } else { 256 * MB }
+}
 /// Chapters on the card whose file stays open: the one being read, and the next.
 pub const LOCAL_OPEN: usize = 2;
 /// The app's own file, unpacked. It has about 30 MB.

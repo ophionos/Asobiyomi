@@ -363,7 +363,7 @@ std::string MangaScreen::unreadable() const
     for (size_t i = 0; i < files.size() && i < MOST; i++)
     {
         const std::string name = files[i]["name"], why = files[i]["why"];
-        const bool known       = why == "novel_file" || why == "locked_file";
+        const bool known       = why == "novel_file" || why == "locked_file" || why == "file_memory";
         all += (i ? "\n" : "") + (known ? brls::getStr("manga/why/" + why, name) : name);
     }
     return files.size() > MOST ? all + "\n…" : all;

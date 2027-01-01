@@ -193,11 +193,15 @@ Manga that you have as files can be read too, without an extension or a connecti
 
 1. On the SD card, open the folder `switch/asobiyomi/local`. The app makes it when it starts.
 2. Make a folder for each manga. Its name is the title.
-3. Put the chapters into it: a `.cbz`, `.zip` or `.epub` file, or a folder with pictures, for each one. A picture named `cover.jpg` becomes the cover.
+3. Put the chapters into it: a `.cbz`, `.cbr`, `.cb7`, `.cbt` or `.epub` file, or a folder with pictures, for each one. A picture named `cover.jpg` becomes the cover.
 
 They are in **Browse > Local files**. The app looks for new chapters each time you open the manga, and when it updates the library. It reads
-title, author and more from a `ComicInfo.xml`, if there is one. RAR and 7z files don't open, nor do novels and files that
-are locked with a password or by a shop: **− > Files that can't be opened** names them.
+title, author and more from a `ComicInfo.xml`, if there is one. Novels don't open, nor do files that are locked with a
+password or by a shop: **− > Files that can't be opened** names them.
+
+`.zip`, `.rar`, `.7z` and `.tar` files are the same under another name. `.cbz` is the best choice: every page in it is there at once. In a `.cb7`, and in some `.cbr` files, all pages before
+the one you want must be unpacked first. So a jump far ahead, or going on in the middle of a thick volume, can take a while. In these three kinds the app doesn't
+look for a `ComicInfo.xml`: put one into the manga's folder.
 
 The app never changes these files. But they are in the app's folder: **if you delete `switch/asobiyomi`, they are gone too.**
 
