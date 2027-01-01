@@ -2,6 +2,8 @@
   "today": "Today",
   "yesterday": "Yesterday",
   "tomorrow": "Tomorrow",
+  "other": "Another day",
+  "none": "No date",
   "date": "%Y-%m-%d",
   "time": "%H:%M",
   "decimal": ".",

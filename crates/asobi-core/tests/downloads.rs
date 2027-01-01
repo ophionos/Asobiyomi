@@ -227,6 +227,109 @@ fn chapters_come_and_go_while_reading() {
     assert!(app.ok("pages", json!({ "chapter": next }))["chapter"]["download"].is_null());
 }
 
+/// The first chapters of a manga in the library, all on the card.
+fn with_downloads(name: &str, count: usize) -> (App, Value, Vec<Value>) {
+    let (app, chapter) = opened(name, PILL);
+    let manga = manga_of(&app, &chapter);
+    app.ok("favorite", json!({ "manga": manga, "on": true }));
+    app.ok("download", json!({ "manga": manga, "next": count }));
+    until(&app, "done", idle);
+    let mut all = vec![chapter];
+    while all.len() < count {
+        all.push(app.ok("pages", json!({ "chapter": all[all.len() - 1] }))["next"]["id"].clone());
+    }
+    (app, manga, all)
+}
+
+/// Which of these are on the card, by their place.
+fn there(app: &App, manga: &Value, chapters: &[Value]) -> Vec<usize> {
+    let states = app.ok("download_states", json!({ "manga": manga }))["states"].clone();
+    (0..chapters.len()).filter(|i| states[chapters[*i].to_string()] == "there").collect()
+}
+
+#[test]
+fn the_last_few_that_were_read_stay() {
+    let (app, manga, all) = with_downloads("keep-read", 7);
+    app.ok("set", json!({ "values": { "downloads_remove_read": true, "downloads_keep_read": 3 } }));
+    app.ok("bookmark", json!({ "chapters": [all[1]], "on": true }));
+    let read = |which: &[usize]| {
+        for &i in which {
+            app.ok("progress", json!({ "chapter": all[i], "page": 1, "finished": false, "seconds": 1 }));
+            app.ok("progress", json!({ "chapter": all[i], "page": 39, "finished": true, "seconds": 1 }));
+        }
+        app.ok("reading_ended", json!({}));
+        there(&app, &manga, &all)
+    };
+    assert_eq!(read(&[0, 1, 2]), [0, 1, 2, 3, 4, 5, 6], "only three were read");
+    assert_eq!(read(&[3]), [1, 2, 3, 4, 5, 6]);
+    assert_eq!(read(&[4]), [1, 2, 3, 4, 5, 6], "the one with a bookmark stays");
+    assert_eq!(read(&[3, 2]), [1, 2, 3, 4, 5, 6], "reading back takes nothing that lies ahead");
+    // Whoever leafs back to the one that was to go still needs it.
+    assert_eq!(read(&[5, 2]), [1, 2, 3, 4, 5, 6]);
+    assert_eq!(read(&[5]), [1, 3, 4, 5, 6]);
+    // One that wasn't read never goes.
+    app.ok("read", json!({ "chapters": [all[3]], "on": false }));
+    assert_eq!(read(&[6]), [1, 3, 4, 5, 6]);
+}
+
+#[test]
+fn downloads_in_protected_categories_stay() {
+    let (app, manga, all) = with_downloads("protected", 4);
+    let add = |name: &str| app.ok("add_category", json!({ "name": name }))["category"].clone();
+    let (protected, other) = (add("Protected"), add("Other"));
+    app.ok("set", json!({ "values": { "downloads_remove_read": true, "downloads_remove_marked": true, "downloads_remove_not": [protected] } }));
+    let finish = |chapter: &Value| {
+        app.ok("progress", json!({ "chapter": chapter, "page": 39, "finished": true, "seconds": 1 }));
+        app.ok("reading_ended", json!({}));
+    };
+    app.ok("categorize", json!({ "manga": [manga], "add": [protected, other] }));
+    finish(&all[0]);
+    app.ok("read", json!({ "chapters": [all[1]], "on": true }));
+    assert_eq!(there(&app, &manga, &all), [0, 1, 2, 3], "one protected category is enough");
+    app.ok("categorize", json!({ "manga": [manga], "remove": [protected] }));
+    finish(&all[0]);
+    app.ok("read", json!({ "chapters": [all[1]], "on": true }));
+    assert_eq!(there(&app, &manga, &all), [2, 3]);
+    // "Default": those in none.
+    app.ok("set", json!({ "values": { "downloads_remove_not": [0] } }));
+    app.ok("categorize", json!({ "manga": [manga], "remove": [other] }));
+    app.ok("read", json!({ "chapters": [all[2]], "on": true }));
+    assert_eq!(there(&app, &manga, &all), [2, 3]);
+    // By hand they still go.
+    assert_eq!(app.ok("remove_downloads", json!({ "manga": manga, "read": true }))["count"], 1);
+}
+
+#[test]
+fn only_what_is_downloaded() {
+    let (app, manga, all) = with_downloads("downloaded-only", 4);
+    app.ok("remove_downloads", json!({ "chapters": [all[1]] }));
+    let shown = |flags: i64| {
+        let m = app.ok("flags", json!({ "manga": manga, "chapters": flags }));
+        (m["chapters"].as_array().unwrap().len(), m["next"]["id"].clone(), m["total"].as_i64().unwrap() > 4)
+    };
+    let beside = |i: usize| {
+        let p = app.ok("pages", json!({ "chapter": all[i] }));
+        (p["previous"]["id"].clone(), p["next"]["id"].clone())
+    };
+    assert_eq!(beside(0).1, all[1]);
+    app.ok("set", json!({ "values": { "downloaded_only": true } }));
+    assert_eq!(shown(0), (3, all[0].clone(), true));
+    assert_eq!(shown(0x10), (3, all[0].clone(), true), "also where only the others were shown");
+    shown(0);
+    // The reader passes over what isn't there, also if it doesn't keep to the filters.
+    for skip in [true, false] {
+        app.ok("set", json!({ "values": { "skip_hidden": skip } }));
+        assert_eq!((beside(0).1, beside(2).0, beside(3).1), (all[2].clone(), all[0].clone(), Value::Null));
+    }
+    // One that isn't there can still be opened, and the next one comes after it.
+    assert_eq!(beside(1), (all[0].clone(), all[2].clone()));
+    app.ok("read", json!({ "chapters": [all[0]], "on": true }));
+    assert_eq!(shown(0).1, all[2]);
+    app.ok("set", json!({ "values": { "downloaded_only": false } }));
+    let (count, next, _) = shown(0);
+    assert!(count > 4 && next == all[1]);
+}
+
 /// Updates the library, as if the newest had not been there the last time.
 fn updated(app: App) -> (App, Value) {
     let app = app.restart_after(|dir| {

@@ -48,7 +48,7 @@ pub fn answer(method: &str, url: &str, token: &str, body: &[u8], list: &Path) ->
         json!({ "Page": { "media": (101..=105).map(|id| media(id, &known)).collect::<Vec<_>>() } })
     } else if query.contains("SaveMediaListEntry") {
         known[id.to_string()] = json!({ "id": id + 1000, "status": v["status"], "progress": v["progress"], "score": v["score"],
-            "startedAt": v["from"], "completedAt": v["to"] });
+            "startedAt": v["from"], "completedAt": v["to"], "private": v["private"] });
         put(list, &known);
         json!({ "SaveMediaListEntry": { "id": id + 1000 } })
     } else if query.contains("DeleteMediaListEntry") {
@@ -167,7 +167,8 @@ fn mangaupdates(method: &str, path: &str, token: &str, body: &[u8], list: &Path)
     let said = match (method, parts.as_slice()) {
         ("GET", ["account", "profile"]) => json!({ "user_id": 1, "username": NAME }),
         ("GET", ["lists", "series", _]) => match &known["list"][&key] {
-            Value::Null => return wrong(404),
+            // Seen at the real one, without a login. Its description says 404.
+            Value::Null => json!({}),
             one => json!({ "series": { "id": id }, "list_id": one["list"], "status": { "volume": one["volume"], "chapter": one["chapter"] } }),
         },
         ("GET", ["series", _, "rating"]) => match &known["ratings"][&key] {

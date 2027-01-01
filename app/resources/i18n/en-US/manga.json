@@ -48,6 +48,8 @@
     "novel_file": "{} (a book of text)",
     "locked_file": "{} (locked)"
   },
+  "only_downloaded": "downloaded only",
+  "none_downloaded": "No chapters of this manga are downloaded.",
   "all_hidden": "No chapters match your filter.",
   "all_by_hidden": "All chapters are from groups that you hide.",
   "no_chapters": "No chapters",
