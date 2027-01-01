@@ -8,8 +8,7 @@
 
 #ifdef __SWITCH__
 extern "C" int asobi_full_memory(void);
-extern "C" unsigned asobi_browser(const char* url, int (*state)(void), int* reason);
-extern "C" unsigned asobi_small_browser(const char* url);
+extern "C" unsigned asobi_browser(const char* url, int (*state)(void));
 #endif
 
 using namespace brls::literals;
@@ -32,21 +31,12 @@ bool launch(const std::string& url, bool ours)
 {
     core::log(ours ? "login: the browser opens" : "web page: the browser opens");
 #ifdef __SWITCH__
-    constexpr int ONLY_A_MESSAGE = 7;
-    int reason                   = -1;
-    auto start                   = std::chrono::steady_clock::now();
-    // Nobody closes a page this fast.
-    const auto stayed = [&start] { return std::chrono::steady_clock::now() - start > std::chrono::seconds(2); };
+    const auto start = std::chrono::steady_clock::now();
     // Its result says little: an error may come although all went well.
-    const unsigned result = asobi_browser(url.c_str(), ours ? asobi_login_state : nullptr, &reason);
-    core::log(fmt::format("the console's browser has closed: {:#x}, reason {}", result, reason));
-    if (ours ? asobi_login_state() != 0 : reason != ONLY_A_MESSAGE && stayed())
-        return true;
-    // Newer systems refuse that one on some consoles: "This feature is not available." (#29)
-    start                = std::chrono::steady_clock::now();
-    const unsigned other = asobi_small_browser(url.c_str());
-    core::log(fmt::format("the console's browser for Wi-Fi has closed: {:#x}", other));
-    return ours ? asobi_login_state() != 0 : stayed();
+    const unsigned result = asobi_browser(url.c_str(), ours ? asobi_login_state : nullptr);
+    core::log("the console's browser has closed: " + fmt::format("{:#x}", result));
+    // Nobody closes a page this fast.
+    return ours ? asobi_login_state() != 0 : std::chrono::steady_clock::now() - start > std::chrono::seconds(2);
 #else
     brls::Application::getPlatform()->openBrowser(url);
     return true;

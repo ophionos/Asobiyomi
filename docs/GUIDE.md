@@ -316,7 +316,7 @@ pages in the console's browser**. Then such an error has the button "Open the we
 - **On your phone:** point its camera at the code. What you do there stays on the phone: a login there doesn't count for Asobiyomi.
 - **Here:** press A. The console's browser needs the memory of a game: hold R while starting one, and open Asobiyomi from there. Opened from
   a source or from a message about a login, the page goes through Asobiyomi: log in, then press "Done" on the page, and the source knows you.
-- Some consoles say "This feature is not available." instead. Then close that message: the app tries another browser of the console. If that fails too, use your phone.
+- Some consoles say "This feature is not available." instead. The app can't change that. Use your phone.
 - Checks like Cloudflare's can't be passed for the app. You can only look at the page.
 
 ### When a site can't be reached
