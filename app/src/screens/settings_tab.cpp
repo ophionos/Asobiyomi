@@ -163,6 +163,65 @@ brls::View* SettingsTab::lookCell()
     });
 }
 
+// At each start, or when the last check is so old. Two settings, because the first one is older.
+brls::View* SettingsTab::whenToCheck()
+{
+    static const std::vector<int> hours = { 0, 0, 6, 12, 24, 48, 168 };
+    std::vector<std::string> labels     = { "settings/update_when/never"_i18n, "settings/update_when/start"_i18n };
+    for (size_t i = 2; i < hours.size(); i++)
+        labels.push_back(brls::getStr("settings/update_when/" + std::to_string(hours[i])));
+    const auto every = std::find(hours.begin() + 2, hours.end(), settings::get("update_hours", 0).get<int>());
+    const int now    = every != hours.end() ? int(every - hours.begin()) : settings::get("update_at_start", false).get<bool>() ? 1 : 0;
+    auto* cell       = new brls::SelectorCell();
+    cell->init("settings/update_when/title"_i18n, labels, now, [](int which) {
+        settings::set("update_at_start", which == 1);
+        settings::set("update_hours", hours[which]);
+    });
+    cell->setMinHeight(72);
+    return cell;
+}
+
+// Which manga a check leaves out (crates/asobi-core/src/updates.rs). The first one is stored the other way round: whether they are
+// checked as well.
+static const std::vector<std::string> SKIPPED = { "finished", "unread", "unstarted", "early" };
+
+static std::vector<bool> skippedNow()
+{
+    std::vector<bool> on = { !settings::get("update_finished", false).get<bool>() };
+    for (size_t i = 1; i < SKIPPED.size(); i++)
+        on.push_back(settings::get("update_skip_" + SKIPPED[i], false).get<bool>());
+    return on;
+}
+
+// As much as fits beside a row's title.
+static std::string fitted(const std::string& text)
+{
+    return snx::ui::fitLines(text, 400, brls::Application::getDefaultFont(), 20, 1, 1).text;
+}
+
+void SettingsTab::saySkipped()
+{
+    const std::vector<bool> on = skippedNow();
+    std::string names;
+    for (size_t i = 0; i < SKIPPED.size(); i++)
+        if (on[i])
+            names += (names.empty() ? "" : ", ") + brls::getStr("settings/update_skip/" + SKIPPED[i]);
+    skipped->setDetailText(names.empty() ? "settings/update_skip/nothing"_i18n : fitted(names));
+}
+
+void SettingsTab::chooseSkipped()
+{
+    std::vector<std::string> names;
+    for (const std::string& name : SKIPPED)
+        names.push_back(brls::getStr("settings/update_skip/" + name));
+    popups::chooseMany("settings/update_skip/title"_i18n, names, skippedNow(), [this](const std::vector<bool>& on) {
+        settings::set("update_finished", !on[0]);
+        for (size_t i = 1; i < SKIPPED.size(); i++)
+            settings::set("update_skip_" + SKIPPED[i], bool(on[i]));
+        saySkipped();
+    });
+}
+
 SettingsTab::~SettingsTab()
 {
     if (open == this)
@@ -249,8 +308,9 @@ SettingsTab::SettingsTab()
     box->addView(toggle("read_copies", false));
 
     box->addView(heading("settings/library"_i18n));
-    box->addView(toggle("update_at_start", false));
-    box->addView(toggle("update_finished", false));
+    box->addView(whenToCheck());
+    box->addView(skipped = cell("settings/update_skip/title"_i18n, "", [this] { chooseSkipped(); }));
+    saySkipped();
     box->addView(toggle("hide_missing", false));
     box->addView(categories = cell("categories/title"_i18n, "", [] { Screen::open(new CategoriesScreen()); }));
     box->addView(forNew = cell("categories/for_new"_i18n, "", [this] { chooseForNew(); }));
@@ -383,8 +443,6 @@ void SettingsTab::sortCategories()
         const std::vector<int64_t> ids       = numbersOf(all);
         const std::vector<std::string> names = namesOf(all);
         const auto at                        = std::find(ids.begin(), ids.end(), settings::get(categories::FOR_NEW, categories::ASK).get<int64_t>());
-        // As much as fits beside the title.
-        const auto fitted = [](const std::string& text) { return snx::ui::fitLines(text, 400, brls::Application::getDefaultFont(), 20, 1, 1).text; };
         forNew->setDetailText(at == ids.end() ? "categories/always_ask"_i18n : fitted(names[at - ids.begin()]));
         for (const auto& [row, key] : { std::pair { checked, UPDATE }, std::pair { fetched, NEW } })
         {

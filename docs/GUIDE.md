@@ -121,8 +121,13 @@ Without a connection it is sent later. In incognito mode nothing is sent.
 
 ## New chapters
 
-**Updates > X** asks the sources of all manga in your library. What they found is in the same list, newest first. A setting does this at each
-start of the app. Manga that are completed are left out, unless you choose otherwise. If some could not be asked, **−** says which, and why.
+**Updates > X** asks the sources of all manga in your library. What they found is in the same list, newest first. **Settings > Check for new chapters
+automatically** does this at each start of the app, or when the last check is a few hours or days old. The second way also works if you only
+put the console to sleep: the check comes a minute or so after you wake it. Nothing is checked while the console sleeps or the app is closed.
+
+**Settings > Manga to skip when checking** makes a check shorter. Completed manga are skipped unless you choose otherwise. You can also skip
+those with unread chapters, those you haven't started, and those whose next chapter isn't expected yet. That last one is a guess from earlier
+chapters, so a chapter that comes early is found a few days late. Refresh on a manga's page always asks. If some could not be asked, **−** says which, and why.
 There is a filter under **−** too, for chapters that are unread, started, downloaded or bookmarked.
 
 The number beside **Updates** says how many chapters were found since you last looked at the list, and the one beside **Extensions** how many
@@ -139,6 +144,8 @@ of them have an update. In the history, **X** searches and **−** removes one c
   You can also have every new chapter that **Updates** finds downloaded, and downloads deleted when you mark a chapter as read.
 - When you take a manga with downloads out of your library, the app asks whether to keep or delete them.
 - Each chapter is a `.cbz` file in `switch/asobiyomi/downloads`, which other readers open too.
+- If you start anew or restore a backup, keep that folder: the chapters show as downloaded again once their manga is back. Until then they are under "Not recognized yet" on the
+  Downloads screen, where **A** deletes them.
 
 Without a connection the library, the history and downloaded chapters work as always. **Library > − > Filter** finds the manga with downloads.
 

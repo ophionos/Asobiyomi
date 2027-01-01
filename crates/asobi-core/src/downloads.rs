@@ -3,13 +3,13 @@
 //! | Request | Events |
 //! |---|---|
 //! | `download` with `chapters` (ids), or `manga` (one id or several) and `next`: how many of each after the last one read, 0 for all unread | `done` with `count` |
-//! | `downloads` | `downloads`: `queue`, `manga` with what is there of each, `bytes`, `limit`, `now` (below) |
+//! | `downloads` | `downloads`: `queue`, `there` with what is there of each manga, `unknown`: how many `chapters` and `bytes` are files whose chapter isn't known (found_downloads.rs), `bytes` of all, `limit`, `now` (below) |
 //! | `download_states` with `manga` | `done` with `states`: a word for each chapter that has one |
 //! | `cancel_downloads` with `chapters`, or none for all that wait | `done` |
 //! | `retry_downloads`: all that failed, and goes on at once | `done` |
 //! | `move_downloads` with `chapters`, or `manga` for all of its chapters, `to`: `first` or `last` | `done` |
 //! | `sort_downloads` with `by`: `number` or `uploaded`, `down` | `done` |
-//! | `remove_downloads` with `chapters`, or `manga` and perhaps `read`: only those, without bookmarked ones; or none for all | `done` with `count` |
+//! | `remove_downloads` with `chapters`, or `manga` and perhaps `read`: only those, without bookmarked ones; or none for all; or `unknown`: only files whose chapter isn't known | `done` with `count` |
 //!
 //! The setting `downloads_paused` pauses them. With `downloads_new`, chapters that an update of the library finds are added (`downloads_new_unread`:
 //! not if one with that number was read; categories.rs: only of some categories), and `downloads_remove_marked` removes those that are marked as read by hand.
@@ -24,6 +24,7 @@
 use crate::app::App;
 use crate::cache::Cache;
 use crate::chapter_file::{about, pack, place, remove};
+use crate::found_downloads::{same, Unknown};
 use crate::following::{next_chapter, step, worth_downloading};
 use crate::limits::{DOWNLOADS, DOWNLOADS_WAIT, DOWNLOAD_AGAIN};
 use crate::local::SOURCE;
@@ -47,6 +48,7 @@ pub(crate) struct Downloads {
     changes: u64,
     /// Read, and to be removed once nobody looks at them any more.
     read: Vec<i64>,
+    pub unknown: Unknown,
 }
 
 /// The chapter being fetched.
@@ -89,6 +91,10 @@ impl Run {
 
     fn pauses(&self) -> bool {
         self.until.is_some_and(|t| t > Instant::now())
+    }
+
+    pub fn is_packing(&self) -> bool {
+        self.packing
     }
 
     fn is_whole(&self) -> bool {
@@ -136,7 +142,7 @@ pub(crate) fn ids(list: &Value) -> Vec<i64> {
 
 impl Downloads {
     pub fn new(dir: &Path) -> Downloads {
-        Downloads { folder: dir.join("downloads"), stuck: None, changes: 0, read: Vec::new() }
+        Downloads { folder: dir.join("downloads"), stuck: None, changes: 0, read: Vec::new(), unknown: Unknown::default() }
     }
 
     fn parts(&self) -> PathBuf {
@@ -158,6 +164,7 @@ impl App {
                 }
             }
         });
+        self.look_for_downloads();
         self.download_on();
     }
 
@@ -188,6 +195,7 @@ impl App {
                 let by = if r["by"] == "uploaded" { DownloadOrder::Uploaded } else { DownloadOrder::Number };
                 self.library(|l| l.sort_downloads(by, r["down"] == true)).map(|()| self.downloads_in_new_order())
             }
+            "remove_downloads" if r["unknown"] == true => Ok(json!({ "count": self.remove_unknown_downloads() })),
             "remove_downloads" => self.remove_asked(r).map(|count| json!({ "count": count })),
             _ => return Some(reply),
         };
@@ -232,7 +240,8 @@ impl App {
             let queue: Value = queue.iter().map(one).collect();
             let there: Value =
                 there.iter().map(|m| json!({ "manga": m.manga, "title": m.title, "chapters": m.chapters, "bytes": m.bytes })).collect();
-            json!({ "queue": queue, "there": there, "bytes": bytes, "limit": self.room_for_downloads(), "now": self.download_now() })
+            let unknown = &self.downloads.unknown;
+            json!({ "queue": queue, "there": there, "unknown": unknown.facts(), "bytes": bytes.max(0) as u64 + unknown.bytes(), "limit": self.room_for_downloads(), "now": self.download_now() })
         });
         reply.end("downloads", facts);
         None
@@ -304,7 +313,7 @@ impl App {
     }
 
     /// Its pages stay for the next time.
-    fn stop_download(&mut self) {
+    pub(crate) fn stop_download(&mut self) {
         self.loads.download = None;
     }
 
@@ -314,7 +323,7 @@ impl App {
         }
         while self.loads.download.is_none() && self.downloads.stuck.is_none() {
             let Ok(Some(next)) = self.library(|l| l.next_download()) else { return };
-            let found = self.library(|l| l.download_bytes()).and_then(|others| Ok((others.max(0) as u64, self.stored_chapter(next.chapter)?)));
+            let found = self.library(|l| l.download_bytes()).and_then(|others| Ok((others.max(0) as u64 + self.downloads.unknown.bytes(), self.stored_chapter(next.chapter)?)));
             let (others, (chapter, manga)) = match found {
                 Ok(found) => found,
                 Err(fail) => return self.stick(fail),
@@ -322,8 +331,7 @@ impl App {
             if others >= self.room_for_downloads() {
                 return self.stick(Fail::new("downloads_full"));
             }
-            let known = self.library(|l| l.source_name(manga.source)).ok().flatten().unwrap_or_default();
-            let source = if known.1.is_empty() { known.0 } else { format!("{} ({})", known.0, known.1.to_uppercase()) };
+            let source = self.name_in_files(manga.source);
             let mut place_of = self.place(&chapter, &manga);
             place_of.file = None;
             if let Err(fail) = &place_of.package {
@@ -365,6 +373,12 @@ impl App {
                 });
             });
         }
+    }
+
+    /// A source as its downloads name it.
+    pub(crate) fn name_in_files(&mut self, source: i64) -> String {
+        let (name, language) = self.library(|l| l.source_name(source)).ok().flatten().unwrap_or_default();
+        if language.is_empty() { name } else { format!("{name} ({})", language.to_uppercase()) }
     }
 
     fn download_fails(&mut self, chapter: i64, fail: &Fail) {
@@ -480,7 +494,10 @@ impl App {
         }
         match packed {
             Ok(bytes) => match self.library(|l| l.download_done(chapter, &file, bytes as i64, pages as i64)) {
-                Ok(true) => log::line(&format!("a chapter is downloaded: {pages} pages, {} KB", bytes / 1024)),
+                Ok(true) => {
+                    self.downloads.unknown.forget(&HashSet::from([same(&file)]));
+                    log::line(&format!("a chapter is downloaded: {pages} pages, {} KB", bytes / 1024));
+                }
                 // Cancelled while it was written.
                 Ok(false) => self.delete_files(vec![file]),
                 Err(fail) => return self.stick(fail),
@@ -549,7 +566,7 @@ impl App {
         Ok(gone.len())
     }
 
-    fn delete_files(&self, files: Vec<String>) {
+    pub(crate) fn delete_files(&self, files: Vec<String>) {
         let folder = self.downloads.folder.clone();
         self.pool.run(Stop::default(), move |_| files.iter().filter(|f| !f.is_empty()).for_each(|f| remove(&folder, f)));
     }

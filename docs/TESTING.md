@@ -53,6 +53,7 @@ emulator, and `EMULATOR_SCRIPTS` chooses some. `app/src/script.hpp` lists the st
 | `# local files` | Manga in the folder for the reader's own files (`tools/make-local-files.py`) |
 | `# gone: path` | That file or folder in the app's folder was deleted |
 | `# backup-look 300` | The app looks after 300 ms, and again and again, whether an automatic backup is due, not after a minute |
+| `# update-look 300` | The same for an automatic check for new chapters |
 | `# two groups` | Two groups made the chapters, each every other one |
 | `# mihon backup` | The invented backup that Mihon made is on the card |
 | `# library 1000` | So many invented manga in the library |

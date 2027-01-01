@@ -13,6 +13,8 @@ pub struct Restored {
     /// 0: in the library, but nobody knows since when.
     pub favorite_at: Option<i64>,
     pub reader_flags: i64,
+    /// What earlier versions made of the same backup: they copied the number without translating it.
+    pub reader_flags_as_copied: Option<i64>,
     pub chapter_flags: i64,
     pub initialized: bool,
     /// Ids of ours. None of them: it stays in those it is in.
@@ -104,12 +106,14 @@ fn restore_manga(db: &Connection, r: &Restored) -> Result<(i64, bool)> {
     }
     // One that was only seen in a list has no choices of the user yet, except those that were made.
     let flags = |ours: i64, theirs: i64| if favorite_at.is_none() && ours == 0 { theirs } else { ours };
+    // Up to 3 it can as well be the user's choice. Above, it would be a page size that says by chance the same as Mihon's number.
+    let wrong = reader_flags > 3 && r.reader_flags_as_copied == Some(reader_flags);
     db.prepare_cached("UPDATE manga SET user_favorite_at = ?2, remote_memo = ?3, user_reader_flags = ?4, user_chapter_flags = ?5 WHERE id = ?1")?
         .execute(params![
             id,
             earlier(favorite_at, r.favorite_at),
             memos(memo, &m.memo),
-            flags(reader_flags, r.reader_flags),
+            if wrong { r.reader_flags } else { flags(reader_flags, r.reader_flags) },
             flags(chapter_flags, r.chapter_flags)
         ])?;
     Ok((id, false))

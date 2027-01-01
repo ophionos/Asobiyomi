@@ -474,6 +474,8 @@ impl App {
         self.know(&row);
         // It works without them too.
         let _ = self.use_kept_settings();
+        // A source from Mihon's backup had no language until now.
+        self.link_all_downloads();
         log::line(&format!("installed {} {}", row.package, row.version_name));
         Ok(())
     }

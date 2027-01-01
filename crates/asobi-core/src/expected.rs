@@ -272,6 +272,12 @@ impl Schedule {
         })
     }
 
+    /// Whether the earliest day for a chapter after the last one is later than tomorrow. Not [`Schedule::next`]: once a day has passed without
+    /// one, that is the day after it.
+    fn is_early(&self, today: Day) -> bool {
+        self.pattern.after(self.last) > today + 1
+    }
+
     /// The day of the next chapter, today or later. None when they stopped coming.
     fn next(&self, today: Day) -> Option<Day> {
         let since = today - self.last;
@@ -304,15 +310,21 @@ fn goes_on(m: &Manga) -> bool {
     m.source != asobi_db::LOCAL && !matches!(m.info.status, 2 | 5 | 6)
 }
 
-/// A moment of the expected day, and one of the day of the last chapter.
-fn moments(m: &Manga, chapters: &[Chapter], now: i64, shift: i64) -> Option<(i64, i64)> {
+/// And what day it is today. Chapters by hidden groups say nothing: nobody waits for the next one.
+fn schedule(m: &Manga, chapters: &[Chapter], now: i64, shift: i64) -> Option<(Schedule, Day)> {
     if !goes_on(m) {
         return None;
     }
     let today = (now + shift).div_euclid(DAY_MS);
-    let uploaded: Vec<i64> = chapters.iter().map(|c| c.info.date_upload).collect();
-    let found: Vec<i64> = chapters.iter().map(|c| c.date_fetch).collect();
-    let schedule = Schedule::new(&uploaded, &found, today, shift)?;
+    let shown = || chapters.iter().filter(|c| !c.hidden);
+    let uploaded: Vec<i64> = shown().map(|c| c.info.date_upload).collect();
+    let found: Vec<i64> = shown().map(|c| c.date_fetch).collect();
+    Some((Schedule::new(&uploaded, &found, today, shift)?, today))
+}
+
+/// A moment of the expected day, and one of the day of the last chapter.
+fn moments(m: &Manga, chapters: &[Chapter], now: i64, shift: i64) -> Option<(i64, i64)> {
+    let (schedule, today) = schedule(m, chapters, now, shift)?;
     let noon = |day: Day| day * DAY_MS + DAY_MS / 2 - shift;
     Some((noon(schedule.next(today)?), noon(schedule.last)))
 }
@@ -330,6 +342,11 @@ impl App {
 
     pub(crate) fn expected(&self, m: &Manga, chapters: &[Chapter]) -> Option<i64> {
         moments(m, chapters, now_ms(), self.shift()).map(|m| m.0)
+    }
+
+    /// Whether it is too early for another chapter. Not if nobody can tell.
+    pub(crate) fn is_early(&self, m: &Manga, chapters: &[Chapter]) -> bool {
+        schedule(m, chapters, now_ms(), self.shift()).is_some_and(|(schedule, today)| schedule.is_early(today))
     }
 
     /// Gives the request back when it isn't one of these.
@@ -358,8 +375,7 @@ impl App {
             let Some(m) = g.left.pop_front() else { break };
             let chapters: Result<Vec<Chapter>, Fail> = self.library(|l| l.chapters(m.id));
             match chapters {
-                Ok(mut chapters) => {
-                    chapters.retain(|c| !c.hidden);
+                Ok(chapters) => {
                     if let Some((expected, last)) = moments(&m, &chapters, g.now, shift) {
                         let facts = json!({ "manga": m.id, "title": m.info.title, "expected": expected, "last": last });
                         g.found.push((expected, crate::titles::sort_key(&m.info.title), facts));
@@ -412,6 +428,23 @@ mod tests {
         assert_eq!((weekday(0), weekday(day("2020-01-06"))), (3, 0));
         assert_eq!((month_start(2020, 13), month_start(2020, 0)), (day("2021-01-01"), day("2019-12-01")));
         assert_eq!((last_of_month(day("2020-02-03")), last_of_month(day("2021-02-03"))), (29, 28));
+    }
+
+    #[test]
+    fn too_early_for_another() {
+        let early = |today: &str, days: &[Day]| {
+            let moments: Vec<i64> = days.iter().flat_map(|d| [d * DAY_MS + DAY_MS / 2; 2]).collect();
+            Schedule::new(&moments, &[], day(today), 0).is_some_and(|s| s.is_early(day(today)))
+        };
+        // The next one is likely on 2020-01-01.
+        let weekly = every(7, "2019-10-02", "2019-12-25");
+        for (today, expected) in [("2019-12-25", true), ("2019-12-30", true), ("2019-12-31", false), ("2020-01-01", false)] {
+            assert_eq!(early(today, &weekly), expected, "{today}");
+        }
+        for late in ["2020-01-02", "2020-01-05", "2020-06-01"] {
+            assert!(!early(late, &weekly), "{late}: that day has passed, and the chapter may be there");
+        }
+        assert!(!early("2019-12-25", &weekly[11..]), "too few to tell");
     }
 
     // Mostly Mihon's own examples (FetchIntervalTest.kt).

@@ -18,6 +18,8 @@ const BROKEN: &str = "not_a_backup";
 const TOO_OLD: &str = "old_backup";
 /// The field of a manga with its links.
 const LINK: u64 = 18;
+/// Ours, not Mihon's: the file is from a version of this app that translates `reader_flags`. Mihon skips what it doesn't know.
+const TRANSLATED: u64 = 9103;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Manga {
@@ -32,6 +34,7 @@ pub struct Manga {
     pub cover: String,
     /// When it came into the library, 0 if nobody knows. `None`: it isn't in the library, only read.
     pub favorite_at: Option<i64>,
+    /// In Mihon's numbers (reading_mode.rs).
     pub reader_flags: i64,
     pub chapter_flags: i64,
     pub fetch_once: bool,
@@ -99,6 +102,8 @@ pub struct Others {
     pub source_settings: Vec<SourceSettings>,
     /// Mihon's own settings, unread. They can hold passwords, if the user chose that in Mihon.
     pub app_settings: Vec<u8>,
+    /// Made here, with reading modes in Mihon's numbers. Older backups of ours have them in our own.
+    pub translated: bool,
     pub rest: Vec<u8>,
 }
 
@@ -386,7 +391,8 @@ fn others(bytes: &[u8]) -> Option<Others> {
             })
             .collect(),
         app_settings,
-        rest: all.without(&[2, 101, 104, 105, 106]),
+        translated: all.number(TRANSLATED) != 0,
+        rest: all.without(&[2, 101, 104, 105, 106, TRANSLATED]),
     })
 }
 
@@ -560,6 +566,7 @@ fn others_bytes(all: &Others) -> Vec<u8> {
         put_some_text(&mut one, 9, &s.icon_url);
         out.put_bytes(106, &one);
     }
+    put_some_number(&mut out, TRANSLATED, all.translated.into());
     out.extend_from_slice(&all.rest);
     out
 }

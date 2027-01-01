@@ -2,7 +2,7 @@
 //!
 //! | Request | Events |
 //! |---|---|
-//! | `update_library`, perhaps with `category` (categories.rs): starts, unless one runs already | `done` with `total`: how many manga it will ask for; `already`: whether one ran |
+//! | `update_library`, perhaps with `category` (categories.rs): starts, unless one runs already | `done` with `total`: how many manga it will ask for; `skipped`: how many the settings leave out; `already`: whether one ran |
 //! | `stop_update` | `done` |
 //! | `update` | `update`: how it stands, and `failures`: a list of `manga`, `title`, `error`, `detail` |
 //! | `new_chapters` with `before`: `at` and `chapter` of the last one, and perhaps `only`: names of [`FILTERS`] that must all fit | `new_chapters`: a list, newest first; `more`; `newest`: when the newest one was found, whatever fits |
@@ -10,18 +10,24 @@
 //! | `forget_new`: empties that list | `done` |
 //!
 //! The core tells by itself how it stands, with the event `update`: `running`, `done` of `total` manga, how many chapters are `new`,
-//! how many manga `failed`, and `stuck` with a code when it could not go on.
+//! how many manga `failed`, how many were `skipped`, `by_itself` if nobody asked for it (automatic_updates.rs), and `stuck` with a code when
+//! it could not go on.
+//!
+//! Settings say which manga aren't asked for, also in an update of one category: completed ones unless `update_finished` is on, and with
+//! `update_skip_unread` those with unread chapters, with `update_skip_unstarted` those nobody began to read, with `update_skip_early` those
+//! whose next chapter isn't expected before the day after tomorrow (expected.rs). A manga without chapters is always asked for.
 //!
 //! Each extension gets one question at a time, so that whoever reads waits for one at most. A few extensions work at once; one of
 //! those that may be open stays free (D44).
 
 use crate::app::App;
-use crate::limits::{NEW_CHAPTERS, OPEN_EXTENSIONS, SITE_IS_GONE};
+use crate::limits::{GUESSES_AT_ONCE, NEW_CHAPTERS, OPEN_EXTENSIONS, SITE_IS_GONE};
 use crate::local::SOURCE;
 use crate::local_source::Found;
+use crate::reading::started;
 use crate::network::Stop;
 use crate::{log, Fail, Reply};
-use asobi_db::{DownloadState, Manga, NewChapter};
+use asobi_db::{DownloadState, LibraryEntry, Manga, NewChapter};
 use serde_json::{json, Value};
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::Ordering;
@@ -48,8 +54,22 @@ struct Lane {
     in_a_row: usize,
 }
 
+/// The manga of an update, before it is clear which of them are asked for.
+struct Choosing {
+    left: VecDeque<Manga>,
+    chosen: Vec<Manga>,
+    /// None when nobody asked for the update.
+    reply: Option<Reply>,
+}
+
 #[derive(Default)]
 pub(crate) struct Update {
+    /// [`Choosing`] goes on.
+    choosing: bool,
+    /// Of the whole library, not of one category.
+    whole: bool,
+    by_itself: bool,
+    skipped: usize,
     lanes: VecDeque<Lane>,
     working: usize,
     stop: Stop,
@@ -62,18 +82,20 @@ pub(crate) struct Update {
 }
 
 impl Update {
-    fn runs(&self) -> bool {
-        self.working > 0
+    pub fn runs(&self) -> bool {
+        self.choosing || self.working > 0
     }
 
     pub fn stop(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
         self.lanes.clear();
         self.working = 0;
+        self.choosing = false;
     }
 
     fn facts(&self) -> Value {
-        let mut facts = json!({ "running": self.runs(), "done": self.done, "total": self.total, "new": self.new, "failed": self.failures.len() });
+        let mut facts = json!({ "running": self.runs(), "done": self.done, "total": self.total, "new": self.new, "failed": self.failures.len(),
+            "skipped": self.skipped, "by_itself": self.by_itself });
         if let Some(fail) = &self.stuck {
             facts["stuck"] = json!({ "error": fail.code, "detail": fail.detail });
         }
@@ -91,14 +113,17 @@ impl App {
     pub(crate) fn update_request(&mut self, name: &str, reply: Reply, r: &Value) -> Option<Reply> {
         match name {
             "update_library" => {
-                let already = self.update.runs();
-                let total = if already { Ok(self.update.total) } else { self.start_update(r) };
-                reply.end("done", total.map(|total| json!({ "total": total, "already": already })));
+                if self.update.runs() {
+                    reply.send("done", json!({ "total": self.update.total, "skipped": self.update.skipped, "already": true }));
+                } else {
+                    self.start_update(r, Some(reply));
+                }
             }
             "stop_update" => {
                 if self.update.runs() {
                     log::line("the update of the library was stopped");
                     self.update.stop();
+                    self.checks.later();
                     self.tell("update", self.update.facts());
                 }
                 reply.send("done", json!({}));
@@ -136,22 +161,87 @@ impl App {
         None
     }
 
-    fn start_update(&mut self, r: &Value) -> Result<usize, Fail> {
-        let also_finished = self.is_on("update_finished");
-        let wanted = |m: &Manga| !m.has_chapters() || (also_finished || m.info.status != COMPLETED) && m.info.update_strategy != ONLY_ONCE;
+    /// Without a `reply`, the app does it by itself.
+    pub(crate) fn start_update(&mut self, r: &Value, reply: Option<Reply>) {
+        let all = match self.to_update(r) {
+            Ok(all) => all,
+            Err(fail) => {
+                // The next look may fare better.
+                if let Some(reply) = reply {
+                    reply.fail(&fail);
+                }
+                return;
+            }
+        };
+        let (finished, unread, unstarted) =
+            (!self.is_on("update_finished"), self.is_on("update_skip_unread"), self.is_on("update_skip_unstarted"));
+        let skip = |e: &LibraryEntry| {
+            let m = &e.manga;
+            m.has_chapters() && (finished && m.info.status == COMPLETED || unread && m.unread > 0 || unstarted && !started(e))
+        };
+        // Those that never change aren't the user's choice, so nobody counts them.
+        let all: Vec<_> = all.into_iter().filter(|e| !e.manga.has_chapters() || e.manga.info.update_strategy != ONLY_ONCE).collect();
+        let count = all.len();
+        let left: VecDeque<Manga> = all.into_iter().filter(|e| !skip(e)).map(|e| e.manga).collect();
+        self.update = Update {
+            choosing: true,
+            whole: !r["category"].is_i64(),
+            by_itself: reply.is_none(),
+            skipped: count - left.len(),
+            total: left.len(),
+            started: Some(Instant::now()),
+            ..Default::default()
+        };
+        if self.is_on("update_skip_early") {
+            self.choose(Choosing { left, chosen: Vec::new(), reply });
+        } else {
+            self.ask_all(left.into(), reply);
+        }
+    }
+
+    /// Leaves out those whose next chapter isn't expected yet. Some manga at a time, as in expected.rs.
+    fn choose(&mut self, mut c: Choosing) {
+        for _ in 0..GUESSES_AT_ONCE {
+            let Some(m) = c.left.pop_front() else { return self.ask_all(c.chosen, c.reply) };
+            // One that can't be read is asked for.
+            let early = m.has_chapters() && self.library(|l| l.chapters(m.id)).is_ok_and(|chapters| self.is_early(&m, &chapters));
+            if early {
+                self.update.skipped += 1;
+                self.update.total -= 1;
+            } else {
+                c.chosen.push(m);
+            }
+        }
+        let stop = self.update.stop.clone();
+        self.back.clone().run(move |app| {
+            if !stop.load(Ordering::Relaxed) {
+                app.choose(c);
+            } else if let Some(reply) = c.reply {
+                reply.send("done", json!({ "total": c.left.len() + c.chosen.len(), "skipped": 0, "already": false }));
+            }
+        });
+    }
+
+    fn ask_all(&mut self, chosen: Vec<Manga>, reply: Option<Reply>) {
+        self.update.choosing = false;
+        let (total, skipped) = (chosen.len(), self.update.skipped);
         let mut lanes: HashMap<Result<String, i64>, Lane> = HashMap::new();
-        let mut total = 0;
-        for manga in self.to_update(r)?.into_iter().map(|e| e.manga).filter(wanted) {
+        for manga in chosen {
             let package = self.package_of(manga.source);
             let key = package.clone().map_err(|_| manga.source);
-            total += 1;
             lanes.entry(key).or_insert_with(|| Lane { package, left: VecDeque::new(), in_a_row: 0 }).left.push_back(manga);
         }
         // The longest first: it decides when all are done.
         let mut lanes: Vec<Lane> = lanes.into_values().collect();
         lanes.sort_by_key(|l| (std::cmp::Reverse(l.left.len()), l.left.front().map(|m| m.id)));
-        log::line(&format!("updating the library: {total} manga from {} extensions", lanes.len()));
-        self.update = Update { lanes: lanes.into(), total, started: Some(Instant::now()), ..Default::default() };
+        log::line(&format!("updating the library: {total} manga from {} extensions, {skipped} skipped", lanes.len()));
+        if let Some(reply) = reply {
+            reply.send("done", json!({ "total": total, "skipped": skipped, "already": false }));
+        }
+        if total == 0 {
+            return self.update_ended();
+        }
+        self.update.lanes = lanes.into();
         for _ in 0..OPEN_EXTENSIONS - 1 {
             if let Some(lane) = self.update.lanes.pop_front() {
                 self.update.working += 1;
@@ -159,7 +249,17 @@ impl App {
             }
         }
         self.tell("update", self.update.facts());
-        Ok(total)
+    }
+
+    /// Not when it was stopped, or had no network.
+    fn update_ended(&mut self) {
+        let u = &self.update;
+        if u.total > 0 && u.failures.len() == u.total {
+            // More likely the network than all the sites.
+            self.checks.later();
+        } else if u.whole {
+            self.library_was_checked();
+        }
     }
 
     fn update_next(&mut self, mut lane: Lane) {
@@ -246,6 +346,7 @@ impl App {
             let seconds = self.update.started.map_or(0.0, |s| s.elapsed().as_secs_f32());
             let u = &self.update;
             log::line(&format!("the library is updated: {} manga, {} new chapters, {} failed, {seconds:.1} s", u.total, u.new, u.failures.len()));
+            self.update_ended();
         }
     }
 }

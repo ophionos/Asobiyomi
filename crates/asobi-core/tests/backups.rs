@@ -193,6 +193,74 @@ fn into_a_library_that_has_some_of_it() {
         ("theirs", "theirs", true, true, 0, 0)]);
 }
 
+/// One manga for each number, and what the library has for them after `file` was restored.
+fn with_modes(numbers: &[i64]) -> Vec<Manga> {
+    numbers.iter().map(|n| Manga { url: format!("/{n:04}"), title: format!("{n:04}"), reader_flags: *n, ..one(Vec::new()) }).collect()
+}
+
+fn modes_after(app: &App, name: &str) -> Vec<i64> {
+    finished(app, "restore", json!({ "file": name }));
+    modes(app)
+}
+
+fn modes(app: &App) -> Vec<i64> {
+    let mut all: Vec<(String, i64)> = app.ok("library", json!({}))["library"].as_array().unwrap().iter()
+        .map(|m| app.ok("manga", json!({ "id": m["id"] })))
+        .map(|m| (m["title"].as_str().unwrap().to_string(), m["reader_flags"].as_i64().unwrap()))
+        .collect();
+    all.sort();
+    all.into_iter().map(|(_, flags)| flags).collect()
+}
+
+/// As settings, left to right, right to left, downward, strip, strip with gaps; then the last two with a turned screen.
+const MODES: [i64; 8] = [0, 1, 2, 3, 4, 5, 0x14, 0x2d];
+const OURS: [i64; 8] = [0, 1, 2, 0x200, 3, 0x203, 0x803, 0x1603];
+
+#[test]
+fn reading_modes_come_from_mihon_and_go_back() {
+    let app = App::new("backup-modes");
+    put(&app, "mihon.tachibk", &file(&with_modes(&MODES), &Others::default()));
+    assert_eq!(modes_after(&app, "mihon.tachibk"), OURS);
+    let mut back = made(&app).0;
+    back.sort_by(|a, b| a.url.cmp(&b.url));
+    assert_eq!(back.iter().map(|m| m.reader_flags).collect::<Vec<_>>(), MODES);
+}
+
+#[test]
+fn a_backup_of_ours_keeps_how_manga_are_read() {
+    let ours = [0, 1, 2, 3, 4, 7, 8, 0x0f, 0x100, 0x203];
+    // Made by an older version, with the numbers as they are in the library.
+    let app = App::new("backup-modes-old");
+    put(&app, "asobiyomi_old.tachibk", &file(&with_modes(&ours), &Others::default()));
+    assert_eq!(modes_after(&app, "asobiyomi_old.tachibk"), ours);
+    // Made by this one, under any name.
+    let name = finished(&app, "make_backup", json!({}))["file"].as_str().unwrap().to_string();
+    let bytes = std::fs::read(app.dir.join("backups").join(name)).unwrap();
+    for name in ["asobiyomi_new.tachibk", "renamed.tachibk"] {
+        let other = App::new("backup-modes-new");
+        put(&other, name, &bytes);
+        assert_eq!(modes_after(&other, name), ours, "{name}");
+    }
+}
+
+/// Older versions copied Mihon's number untranslated. The same backup once more puts that right, and leaves what the user chose.
+#[test]
+fn restoring_again_repairs_reading_modes() {
+    let app = App::new("backup-modes-repair");
+    put(&app, "asobiyomi_as_copied.tachibk", &file(&with_modes(&MODES), &Others::default()));
+    assert_eq!(modes_after(&app, "asobiyomi_as_copied.tachibk"), MODES);
+    put(&app, "mihon.tachibk", &file(&with_modes(&MODES), &Others::default()));
+    // 3 stays: it can as well be a strip that was chosen here.
+    let mut repaired = OURS;
+    repaired[3] = 3;
+    assert_eq!(modes_after(&app, "mihon.tachibk"), repaired);
+    let last = app.ok("library", json!({}))["library"].as_array().unwrap().iter()
+        .find(|m| app.ok("manga", json!({ "id": m["id"] }))["title"] == "0005").unwrap()["id"].clone();
+    app.ok("flags", json!({ "manga": last, "reader": 2 }));
+    repaired[5] = 2;
+    assert_eq!(modes_after(&app, "mihon.tachibk"), repaired, "a choice made here stays");
+}
+
 fn large(manga: usize, chapters: usize) -> Vec<u8> {
     let all: Vec<Manga> = (0..manga)
         .map(|n| Manga {

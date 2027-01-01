@@ -1,0 +1,28 @@
+# after 05b-downloads: the library was lost, but not the downloads. They have a line of their own, and go only if the user wants it.
+# gone: library.db
+wait screen library: 0
+press right
+sleep 800
+press -
+wait menu: More
+sleep 400
+repeat 2 press down
+press A
+wait screen downloads: 0 wait, 0 manga there, 3 unknown
+sleep 500
+picture line
+press A
+wait question: These chapters
+sleep 500
+picture question
+press B
+sleep 500
+press A
+wait question: These chapters
+sleep 500
+press right
+press A
+wait screen downloads: 0 wait, 0 manga there, 0 unknown
+sleep 500
+picture deleted
+quit
