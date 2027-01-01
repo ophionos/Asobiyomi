@@ -16,7 +16,7 @@ use crate::app::{App, Back};
 use crate::backup::{self, summary, Others, Reader, Setting, SourceSettings, Writer};
 use crate::limits::{RESTORE_CHAPTERS, RESTORE_MANGA};
 use crate::network::Stop;
-use crate::{log, tracking, Fail, Reply};
+use crate::{log, reading_mode, tracking, Fail, Reply};
 use asobi_db::{now_ms, LOCAL, ChapterInfo, MangaInfo, Restored, RestoredChapter, Whole};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
@@ -27,6 +27,8 @@ use std::sync::mpsc::{channel, RecvTimeoutError};
 use std::time::Duration;
 
 const ENDINGS: &[&str] = &[".tachibk", ".proto.gz"];
+/// How the names of those begin that are made here.
+const OURS: &str = "asobiyomi";
 /// The name of one that is not finished.
 const UNFINISHED: &str = ".new";
 const ONLY_ONCE: &str = "ONLY_FETCH_ONCE";
@@ -57,7 +59,8 @@ fn ask<T: Send + 'static>(back: &Back, stop: &Stop, what: impl FnOnce(&mut App) 
     }
 }
 
-fn restored(m: backup::Manga, categories: &HashMap<i64, i64>) -> Restored {
+/// `old`: the file is ours, from before reading modes were translated.
+fn restored(m: backup::Manga, old: bool, categories: &HashMap<i64, i64>) -> Restored {
     Restored {
         source: m.source,
         info: MangaInfo {
@@ -73,7 +76,8 @@ fn restored(m: backup::Manga, categories: &HashMap<i64, i64>) -> Restored {
             memo: m.memo,
         },
         favorite_at: m.favorite_at,
-        reader_flags: m.reader_flags,
+        reader_flags: if old { m.reader_flags } else { reading_mode::from_mihon(m.reader_flags) },
+        reader_flags_as_copied: (!old).then_some(m.reader_flags),
         chapter_flags: m.chapter_flags,
         initialized: m.initialized,
         categories: m.categories.iter().filter_map(|order| categories.get(order).copied()).collect(),
@@ -117,7 +121,7 @@ fn to_write(w: Whole, orders: &HashMap<i64, i64>) -> backup::Manga {
         status: m.info.status,
         cover: m.info.cover,
         favorite_at: m.favorite_at,
-        reader_flags: m.reader_flags,
+        reader_flags: reading_mode::to_mihon(m.reader_flags),
         chapter_flags: m.chapter_flags,
         fetch_once: m.info.update_strategy == ONLY_ONCE,
         initialized: m.initialized,
@@ -193,7 +197,7 @@ impl App {
                 let (busy, back) = (self.backup.clone(), self.back.clone());
                 self.pool.run(reply.stop.clone(), move |_| {
                     let progress = |done, total| reply.send("progress", json!({ "done": done, "total": total }));
-                    let result = make(&reply.stop, &progress, &back, &folder, "asobiyomi");
+                    let result = make(&reply.stop, &progress, &back, &folder, OURS);
                     drop(busy);
                     reply.end("done", result);
                 });
@@ -426,6 +430,8 @@ fn look(back: &Back, stop: &Stop, path: &Path) -> Result<(usize, Others, Vec<Str
 
 fn restore(reply: &Reply, back: &Back, path: &Path) -> Result<Value, Fail> {
     let (total, mut others, missing) = look(back, &reply.stop, path)?;
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    let old = name.starts_with(OURS) && !others.translated;
     let app_settings = !std::mem::take(&mut others.app_settings).is_empty();
     let ids = ask(back, &reply.stop, move |app| {
         let ids = app.restore_categories(&others.categories)?;
@@ -439,7 +445,7 @@ fn restore(reply: &Reply, back: &Back, path: &Path) -> Result<Value, Fail> {
         while part.len() < RESTORE_MANGA && chapters < RESTORE_CHAPTERS {
             let Some(manga) = reader.next_manga()? else { break };
             chapters += manga.chapters.len();
-            part.push(restored(manga, &ids));
+            part.push(restored(manga, old, &ids));
         }
         if part.is_empty() {
             break;
@@ -484,7 +490,7 @@ pub(crate) fn make(stop: &Stop, progress: Progress, back: &Back, folder: &Path, 
     let free = (1..).map(|n| if n == 1 { format!("{name}.tachibk") } else { format!("{name}-{n}.tachibk") });
     let file = free.into_iter().find(|f| !folder.join(f).exists()).unwrap_or_default();
     // Always the same one, so that nothing is left behind for long if the app dies.
-    let new = folder.join(format!("asobiyomi{UNFINISHED}"));
+    let new = folder.join(format!("{OURS}{UNFINISHED}"));
     let result = write(stop, progress, back, &new).and_then(|count| {
         std::fs::rename(&new, folder.join(&file)).map_err(storage)?;
         Ok(count)
@@ -522,6 +528,7 @@ fn write(stop: &Stop, progress: Progress, back: &Back, to: &PathBuf) -> Result<u
         all.sort_by_key(|s| s.id);
         Ok(all)
     })?;
+    others.translated = true;
     writer.finish(&others).and_then(|file| file.sync_all()).map_err(storage)?;
     // Read back from the card: better to hear of it now than on the day it is needed.
     match summary(File::open(to).map_err(storage)?) {

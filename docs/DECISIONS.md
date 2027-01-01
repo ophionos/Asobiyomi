@@ -92,7 +92,7 @@ can be tapped. − opens the rest. No icons to guess.
 
 **D26. One setting for how the console is held.** (2026-12-30) suwayomi-nx has one for pages and another for strips. Ours is the same
 for both: people hold the console the way they hold it. Direction and fit can be chosen for one manga (`reader_flags`: bits 0-1
-direction, 2-4 fit, 0 means "as in the settings").
+direction, 2-4 fit, 0 means "as in the settings"; `reading_mode.rs` has the others, which are for Mihon).
 
 **D27. libwebp from its authors.** (2026-12-30) devkitPro's version is from before the fix of CVE-2023-4863, and our images come from
 strangers.
