@@ -21,8 +21,7 @@ press -
 wait menu: More
 sleep 500
 picture manga-menu
-repeat 5 press down
-press A
+choose Files that can't be opened
 wait told: These files can't be opened
 sleep 500
 picture unreadable

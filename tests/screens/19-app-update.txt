@@ -5,13 +5,11 @@ wait screen library: 1
 repeat 5 press down
 wait screen settings
 press right
-# The last rows: version, new version, credits, notices.
-repeat 80 press down
-sleep 500
-repeat 2 press up
+choose About
+wait screen settings page
 sleep 500
 picture row
-press A
+choose Look for a new version
 wait screen app update: 99.1.0
 sleep 500
 picture offer

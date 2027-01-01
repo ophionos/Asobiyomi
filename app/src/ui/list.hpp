@@ -49,6 +49,8 @@ class List : public snx::ui::CoverGrid, private snx::ui::GridSource
     void change(std::vector<Item> items);
     // One item with other words.
     void change(size_t index, Item item);
+    // Several at once: one by one, each would fill the screen again.
+    void change(std::vector<std::pair<size_t, Item>> items);
     void focusOn(size_t index);
     // A screenful up or down.
     void leap(int by);

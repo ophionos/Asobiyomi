@@ -7,6 +7,7 @@
 #include "../ui/keeping.hpp"
 #include "../ui/login.hpp"
 #include "../ui/views.hpp"
+#include "downloads.hpp"
 #include "filters.hpp"
 #include "manga.hpp"
 #include "source_settings.hpp"
@@ -341,7 +342,7 @@ void SourceScreen::filter()
 
 void SourceScreen::menu()
 {
-    std::vector<popups::Choice> choices;
+    std::vector<popups::Choice> choices = { DownloadsScreen::entry() };
     if (const auto index = list->current(); index && plan)
         choices.push_back({ "moving/open"_i18n, [id = ids[*index]] { Screen::open(new MangaScreen(id)); } });
     if (const auto index = list->current())

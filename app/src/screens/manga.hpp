@@ -40,9 +40,13 @@ class MangaScreen : public Screen
     void forAll();
     // How the chapters on this screen stand with the downloads.
     void downloads(const Json& event);
-    // Choosing several chapters: A picks one, B ends it.
+    // Choosing several chapters, with the buttons of the library: A picks one, X all, - turns it around, Y does something with them, B ends it.
     void choose(bool on);
     void pick(size_t index);
+    // `around`: those that aren't, instead of those that are.
+    void pickAll(bool around);
+    void showFrom(size_t index); // this chapter and all below
+    void sayChosen();
     void chosenMenu();
     void sayButtons();
     // A request that changes chapters, and then what is stored of them.

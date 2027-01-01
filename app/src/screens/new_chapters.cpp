@@ -5,6 +5,7 @@
 #include "../images.hpp"
 #include "../settings.hpp"
 #include "../ui/update_line.hpp"
+#include "downloads.hpp"
 #include "main_screen.hpp"
 #include "manga.hpp"
 #include "upcoming.hpp"
@@ -124,7 +125,7 @@ void NewTab::show(const Json& event)
 
 void NewTab::menu()
 {
-    std::vector<popups::Choice> choices;
+    std::vector<popups::Choice> choices = { DownloadsScreen::entry() };
     const auto after = [this](const Json& event) {
         complain(event);
         refresh();

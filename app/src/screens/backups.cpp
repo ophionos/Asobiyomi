@@ -1,5 +1,7 @@
 #include "backups.hpp"
 
+#include "main_screen.hpp"
+
 using namespace brls::literals;
 
 static Item row(const std::string& title, const std::string& detail = "", const std::string& subtitle = "")
@@ -30,15 +32,17 @@ static std::string when(const Json& backup)
     return at > 0 ? brls::getStr("backups/when", words::day(at), words::time(at)) : backup["file"].get<std::string>();
 }
 
-// The sources whose extension is missing, by name.
-static void addMissing(std::vector<Item>& items, const Json& missing)
+// The sources whose extension is missing, by name. Gives the row of the first.
+static size_t addMissing(std::vector<Item>& items, const Json& missing)
 {
     if (missing.empty())
-        return;
+        return items.size();
     items.push_back(headingRow("backups/missing"_i18n));
     items.push_back(noteRow("backups/missing_note"_i18n));
+    const size_t first = items.size();
     for (const Json& name : missing)
         items.push_back(row(name));
+    return first;
 }
 
 BackupsScreen::BackupsScreen()
@@ -114,6 +118,8 @@ brls::View* BackupScreen::content()
     list->onSelect = [this](size_t index) {
         if (index == 0 && restorable)
             restore();
+        else if (index >= missing)
+            closeAll([] { MainScreen::go(MainScreen::Extensions); });
     };
     place = new Switcher(list);
     return place;
@@ -139,7 +145,7 @@ void BackupScreen::load()
             items.push_back(row("backups/categories"_i18n, "", categories));
         if (event["app_settings"].get<bool>())
             items.push_back(noteRow("backups/app_settings"_i18n));
-        addMissing(items, event["missing"]);
+        missing = addMissing(items, event["missing"]);
         core::log(fmt::format("screen backup: {} manga, {} extensions missing", event["manga"].get<int>(), event["missing"].size()));
         restorable = true;
         list->set(std::move(items));
@@ -171,7 +177,7 @@ void BackupScreen::showRestored(const Json& event)
         for (const Json& title : event["failed"])
             items.push_back(row(title));
     }
-    addMissing(items, event["missing"]);
+    missing = addMissing(items, event["missing"]);
     core::log(fmt::format("restored: {} manga, {} new, {} failed", event["manga"].get<int>(), event["added"].get<int>(), event["failed"].size()));
     list->set(std::move(items));
     place->showContent();

@@ -7,7 +7,7 @@ press -
 wait menu
 sleep 500
 picture browse-menu
-press A
+choose Hide MangaDex
 wait message: MangaDex is hidden
 wait screen browse: 
 sleep 800
@@ -27,7 +27,7 @@ press -
 wait menu
 sleep 500
 picture search-menu
-press A
+choose Add to library
 wait question: Your library already has
 sleep 500
 press right
@@ -38,8 +38,7 @@ picture search-added
 press -
 wait menu
 sleep 500
-press down
-press A
+choose Search pinned sources only
 wait search in 1 sources
 wait screen search
 sleep 1500
@@ -47,8 +46,7 @@ picture search-pinned
 press -
 wait menu
 sleep 500
-repeat 5 press down
-press A
+choose Hide sources without results
 wait search: only sources with results shown
 sleep 800
 press B
@@ -67,15 +65,14 @@ sleep 500
 press -
 wait menu
 sleep 500
-press down
-press A
+choose Shown sources
 wait choices: Shown sources
 sleep 500
 picture shown-sources
 repeat 9 press up
 press A
 sleep 300
-press B
+press X
 wait screen browse: 
 sleep 800
 picture all-back

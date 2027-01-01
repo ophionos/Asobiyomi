@@ -8,8 +8,7 @@ press -
 wait menu: More
 sleep 400
 picture menu
-press down
-press A
+choose Filter
 wait choices: Filter
 sleep 500
 repeat 4 press down
@@ -17,7 +16,20 @@ press A
 press A
 sleep 300
 picture not-completed
+# B leaves everything as it was, X takes the choice.
 press B
+sleep 800
+press -
+wait menu: More
+sleep 400
+choose Filter
+wait choices: Filter
+sleep 500
+picture as-before
+repeat 4 press down
+press A
+press A
+press X
 wait screen library: 16
 sleep 1000
 picture filtered
@@ -25,20 +37,18 @@ picture filtered
 press -
 wait menu: More
 sleep 400
-press down
-press A
+choose Filter
 wait choices: Filter
 sleep 500
 repeat 2 press down
 press A
-press B
+press X
 wait screen library: 1,
 # Both open again.
 press -
 wait menu: More
 sleep 400
-press down
-press A
+choose Filter
 wait choices: Filter
 sleep 500
 repeat 2 press down
@@ -46,20 +56,20 @@ press A
 press A
 repeat 2 press down
 press A
-press B
+press X
 wait screen library: 21
 sleep 500
 press -
 wait menu: More
 sleep 400
-repeat 4 press down
-press A
+choose View
+choose Marks on covers
 wait choices: Marks
 sleep 500
 press A
 press down
 press A
-press B
+press X
 wait screen library: 21
 sleep 1000
 picture marks
@@ -81,8 +91,7 @@ picture random
 press -
 wait menu: More
 sleep 400
-repeat 5 press down
-press A
+choose Open a random manga
 wait screen manga
 sleep 500
 press B

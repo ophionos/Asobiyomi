@@ -123,7 +123,7 @@ SD card layout:
 /switch/asobiyomi/autorun             optional: "tests" runs the offline tests and closes, "start" closes at once
 ```
 
-**Settings > Version** opens the diagnostics.
+**Settings > About > Version** opens the diagnostics.
 
 | Button | Does |
 |---|---|

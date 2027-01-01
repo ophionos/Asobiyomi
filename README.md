@@ -47,7 +47,7 @@ tools/test-core.sh
 
 1. On GitHub, open **Actions > Switch app**, run it, and download `asobiyomi`.
 2. Copy `asobiyomi.nro` to `/switch/` on the SD card.
-3. Hold **R** while starting a game to open the Homebrew Menu with full memory, then start the app. **Settings > Version** opens its
+3. Hold **R** while starting a game to open the Homebrew Menu with full memory, then start the app. **Settings > About > Version** opens its
    tests.
 4. Something fails? [Report it](https://github.com/ophionos/Asobiyomi/issues/new/choose) with `/switch/asobiyomi/log.txt`. It names the
    extensions and manga you opened, and everyone can read a report: take out what you don't want to show.

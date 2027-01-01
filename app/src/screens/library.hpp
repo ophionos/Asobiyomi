@@ -17,6 +17,7 @@ class LibraryTab : public Tab
     void sort();
     void search();
     void menu();
+    void update();
     void filter();
     void chooseMarks();
     void openAny();

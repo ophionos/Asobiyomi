@@ -6,6 +6,7 @@
 #include "../incognito.hpp"
 #include "../settings.hpp"
 #include "browse.hpp"
+#include "downloads.hpp"
 #include "main_screen.hpp"
 #include "manga.hpp"
 
@@ -222,7 +223,7 @@ void MatchesScreen::menu()
 {
     if (moving || rows.empty())
         return;
-    std::vector<popups::Choice> choices;
+    std::vector<popups::Choice> choices = { DownloadsScreen::entry() };
     if (const Row* row = current())
     {
         if (row->match.is_object())

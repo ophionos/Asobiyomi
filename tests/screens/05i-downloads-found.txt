@@ -6,8 +6,7 @@ sleep 800
 press -
 wait menu: More
 sleep 400
-repeat 2 press down
-press A
+choose Downloads
 wait screen downloads: 0 wait, 0 manga there, 3 unknown
 sleep 500
 picture line

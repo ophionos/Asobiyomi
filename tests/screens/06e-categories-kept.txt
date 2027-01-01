@@ -10,8 +10,7 @@ press -
 wait menu: More
 sleep 400
 picture menu
-repeat 8 press down
-press A
+choose Categories
 wait screen categories: 2
 sleep 500
 press down

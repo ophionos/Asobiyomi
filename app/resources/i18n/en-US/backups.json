@@ -17,7 +17,7 @@
   "categories": "Categories",
   "app_settings": "This backup also has Mihon's app settings. They are not used here.",
   "missing": "Extensions you don't have",
-  "missing_note": "Their manga are restored too. To read them, install the extension.",
+  "missing_note": "Their manga are restored too. To read them, install the extension: press A to go to Extensions.",
   "restoring": "Restoring…",
   "restoring_note": "If you go back now, the rest is not restored. You can restore this backup again later.",
   "restored": "Manga restored",

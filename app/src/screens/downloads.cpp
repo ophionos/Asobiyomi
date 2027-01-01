@@ -12,6 +12,11 @@ DownloadsScreen::DownloadsScreen()
 {
 }
 
+popups::Choice DownloadsScreen::entry()
+{
+    return { "downloads/title"_i18n, [] { Screen::open(new DownloadsScreen()); } };
+}
+
 brls::View* DownloadsScreen::content()
 {
     auto* box = new brls::Box(brls::Axis::COLUMN);

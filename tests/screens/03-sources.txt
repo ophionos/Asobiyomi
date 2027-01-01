@@ -19,13 +19,12 @@ press A
 wait is installed
 sleep 800
 press -
-press down
-press A
+choose Languages
 wait choices
 sleep 500
 repeat 19 press down
 press A
-press B
+press X
 wait screen extensions
 sleep 500
 repeat 4 press down
@@ -39,8 +38,7 @@ press right
 press -
 wait menu
 sleep 500
-repeat 2 press down
-press A
+choose Languages
 wait choices
 picture languages
 press B
@@ -60,8 +58,7 @@ picture filters
 press B
 press -
 picture source-menu
-press down
-press A
+choose Source settings
 wait screen source settings
 sleep 500
 press A

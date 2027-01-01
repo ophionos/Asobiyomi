@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "../images.hpp"
+#include "downloads.hpp"
 #include "manga.hpp"
 #include "reader.hpp"
 
@@ -117,7 +118,7 @@ void HistoryTab::forget(Json what)
 
 void HistoryTab::menu()
 {
-    std::vector<popups::Choice> choices;
+    std::vector<popups::Choice> choices = { DownloadsScreen::entry() };
     if (const auto index = list->current())
     {
         const Entry entry = entries[*index];

@@ -6,9 +6,8 @@ sleep 500
 press -
 wait menu: More
 sleep 400
-repeat 7 press down
 picture menu
-press A
+choose Categories
 wait screen categories: 0
 sleep 500
 picture none
@@ -42,8 +41,7 @@ wait screen library: 7, comfortable, category 1 of 3
 press -
 wait menu: More
 sleep 400
-repeat 7 press down
-press A
+choose Select several
 wait choosing manga
 sleep 300
 press right
@@ -73,8 +71,7 @@ picture reading
 press -
 wait menu: More
 sleep 400
-repeat 7 press down
-press A
+choose Select several
 wait choosing manga
 sleep 300
 press Y
@@ -92,8 +89,7 @@ sleep 500
 press -
 wait menu: More
 sleep 400
-repeat 7 press down
-press A
+choose Select several
 wait choosing manga
 sleep 300
 press right

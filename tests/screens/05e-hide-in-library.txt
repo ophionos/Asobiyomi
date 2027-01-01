@@ -3,10 +3,14 @@ wait screen library: 3
 repeat 5 press down
 wait screen settings
 press right
-repeat 4 press down
-press A
+choose Sources
+wait screen settings page
+sleep 500
+choose Hide manga already in your library when browsing
 sleep 500
 picture setting
+press B
+sleep 800
 press left
 repeat 2 press up
 wait screen browse
@@ -23,9 +27,13 @@ press left
 repeat 2 press down
 wait screen settings
 press right
-repeat 4 press down
-press A
+choose Sources
+wait screen settings page
 sleep 500
+choose Hide manga already in your library when browsing
+sleep 500
+press B
+sleep 800
 press left
 repeat 2 press up
 wait screen browse

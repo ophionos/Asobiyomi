@@ -278,7 +278,7 @@ class ReaderScreen : public brls::Activity
     std::string skippedText(const Chapter& chapter);
     brls::Button* button(const std::string& label, std::function<void()> run);
     // For this manga alone: -1 is "as in the settings".
-    void chooseOwn(const std::string& name, const std::vector<std::string>& values, int now, std::function<void(int)> chosen);
+    void chooseOwn(const std::string& name, const std::vector<std::string>& values, int now, int general, std::function<void(int)> chosen);
     template <typename T>
     void choose(const std::string& name, const std::vector<std::string>& values, T now, std::function<void(T)> chosen);
 
@@ -970,6 +970,11 @@ void ReaderScreen::keep()
     core::lasting().send({ { "request", "flags" }, { "manga", backend.manga["id"] }, { "reader", own.flags } }, complain);
 }
 
+static std::string valueOf(const std::string& name, const std::vector<std::string>& values, int which)
+{
+    return brls::getStr("settings/" + name + "/" + values[static_cast<size_t>(which)]);
+}
+
 template <typename T>
 void ReaderScreen::choose(const std::string& name, const std::vector<std::string>& values, T now, std::function<void(T)> chosen)
 {
@@ -982,9 +987,9 @@ void ReaderScreen::choose(const std::string& name, const std::vector<std::string
     });
 }
 
-void ReaderScreen::chooseOwn(const std::string& name, const std::vector<std::string>& values, int now, std::function<void(int)> chosen)
+void ReaderScreen::chooseOwn(const std::string& name, const std::vector<std::string>& values, int now, int general, std::function<void(int)> chosen)
 {
-    std::vector<std::string> labels { "reader/as_in_settings"_i18n };
+    std::vector<std::string> labels { brls::getStr("reader/as_in_settings", valueOf(name, values, general)) };
     for (const std::string& value : values)
         labels.push_back(brls::getStr("settings/" + name + "/" + value));
     popups::choose(brls::getStr("settings/" + name + "/title"), labels, now + 1, [this, chosen](int which) {
@@ -1068,88 +1073,98 @@ void ReaderScreen::settingsMenu()
     if (!model)
         return;
     brls::Application::giveFocus(view);
-    std::vector<popups::Choice> choices;
-    const auto labelOf = [](const std::string& name, const std::vector<std::string>& values, auto now) {
-        return brls::getStr("reader/setting", brls::getStr("settings/" + name + "/title"),
-            static_cast<int>(now) < 0 ? "reader/as_in_settings"_i18n : brls::getStr("settings/" + name + "/" + values[static_cast<size_t>(now)]));
+    static const std::vector<std::string> DIRECTIONS = { "left_to_right", "right_to_left", "vertical" }, FITS = { "screen", "width", "height", "original" },
+                                          SPLITS = { "portrait", "always", "never", "turn_left", "turn_right", "enlarge" }, ZOOMS = { "reset", "keep" },
+                                          BACKGROUNDS = { "black", "gray", "white" }, STARTS = { "direction", "left", "right", "middle" },
+                                          WIDTHS = { "half", "three_quarters", "full" };
+    std::vector<popups::Row> rows;
+    const auto heading = [&rows](const std::string& text) { rows.push_back({ text, "", nullptr }); };
+    // One of several values, for all manga.
+    const auto value = [&rows](const std::string& name, const std::vector<std::string>& values, auto now, std::function<void()> run) {
+        rows.push_back({ brls::getStr("settings/" + name + "/title"), valueOf(name, values, static_cast<int>(now)), std::move(run) });
     };
-    choices.push_back({ labelOf("reader_direction", { "left_to_right", "right_to_left", "vertical" }, own.direction()), [this] {
-        chooseOwn("reader_direction", { "left_to_right", "right_to_left", "vertical" }, own.direction(), [this](int chosen) { setDirection(chosen); });
-    } });
+    const auto toggle = [this, &rows](const std::string& name, bool& on, std::function<void()> changed) {
+        rows.push_back({ brls::getStr("settings/" + name), on ? "hints/on"_i18n : "hints/off"_i18n, [name, &on, changed] {
+                            settings::set(name, on = !on);
+                            changed();
+                        } });
+    };
+
+    heading("reader/this_manga"_i18n);
+    // A strip that nobody chose: the app saw that the pages are tall.
+    const bool byItself = own.direction() < 0 && strip && reader.direction != ReadingDirection::Vertical;
+    const auto general  = [](const std::string& value) { return brls::getStr("reader/from_settings", value); };
+    const std::string direction = byItself ? brls::getStr("reader/automatic", valueOf("reader_direction", DIRECTIONS, 2))
+        : own.direction() < 0              ? general(valueOf("reader_direction", DIRECTIONS, static_cast<int>(reader.direction)))
+                                           : valueOf("reader_direction", DIRECTIONS, own.direction());
+    rows.push_back({ "settings/reader_direction/title"_i18n, direction, [this] {
+                        chooseOwn("reader_direction", DIRECTIONS, own.direction(), static_cast<int>(reader.direction), [this](int chosen) { setDirection(chosen); });
+                    } });
+    if (!strip)
+        rows.push_back({ "settings/reader_fit/title"_i18n,
+            own.fit() < 0 ? general(valueOf("reader_fit", FITS, static_cast<int>(reader.fit))) : valueOf("reader_fit", FITS, own.fit()), [this] {
+                chooseOwn("reader_fit", FITS, own.fit(), static_cast<int>(reader.fit), [this](int chosen) {
+                    own.setFit(chosen);
+                    keep();
+                    model->setFit(fit());
+                });
+            } });
+
+    heading("reader/all_manga"_i18n);
+    rows.push_back({ "reader/darker"_i18n, reader.dim ? brls::getStr("reader/percent", reader.dim) : "hints/off"_i18n, [this] {
+                        static const std::vector<int> STEPS = { 0, 20, 40, 60, 80 };
+                        std::vector<std::string> labels { "hints/off"_i18n };
+                        for (size_t i = 1; i < STEPS.size(); i++)
+                            labels.push_back(brls::getStr("reader/percent", STEPS[i]));
+                        const auto now = std::find(STEPS.begin(), STEPS.end(), reader.dim);
+                        popups::choose("reader/darker"_i18n, labels, now == STEPS.end() ? 0 : static_cast<int>(now - STEPS.begin()), [this](int which) {
+                            settings::set("reader_dim", reader.dim = STEPS[which]);
+                            view->setDim(reader.dim / 100.0f);
+                        });
+                    } });
     if (strip)
-        choices.push_back({ labelOf("reader_strip_width", { "half", "three_quarters", "full" }, reader.stripWidth), [this] {
-            choose<math::StripWidth>("reader_strip_width", { "half", "three_quarters", "full" }, reader.stripWidth, [this](math::StripWidth chosen) {
+        value("reader_strip_width", WIDTHS, reader.stripWidth, [this] {
+            choose<math::StripWidth>("reader_strip_width", WIDTHS, reader.stripWidth, [this](math::StripWidth chosen) {
                 settings::set("reader_strip_width", static_cast<int>(reader.stripWidth = chosen));
                 strip->setStripWidth(chosen);
             });
-        } });
+        });
     else
     {
-        choices.push_back({ labelOf("reader_fit", { "screen", "width", "height", "original" }, own.fit()), [this] {
-            chooseOwn("reader_fit", { "screen", "width", "height", "original" }, own.fit(), [this](int chosen) {
-                own.setFit(chosen);
-                keep();
-                model->setFit(fit());
-            });
-        } });
-        choices.push_back({ labelOf("reader_split", { "portrait", "always", "never", "turn_left", "turn_right", "enlarge" }, reader.splitSpreads), [this] {
-            choose<math::SpreadSplit>("reader_split", { "portrait", "always", "never", "turn_left", "turn_right", "enlarge" }, reader.splitSpreads, [this](math::SpreadSplit chosen) {
+        toggle("reader_two_pages", reader.twoPages, [this] { model->setTwoPages(reader.twoPages); });
+        toggle("reader_crop", reader.crop, [this] { view->setCrop(reader.crop); });
+        value("reader_split", SPLITS, reader.splitSpreads, [this] {
+            choose<math::SpreadSplit>("reader_split", SPLITS, reader.splitSpreads, [this](math::SpreadSplit chosen) {
                 settings::set("reader_split", static_cast<int>(reader.splitSpreads = chosen));
                 model->setSpreadSplit(chosen);
             });
-        } });
-        choices.push_back({ labelOf("reader_zoom_on_turn", { "reset", "keep" }, reader.zoomOnTurn), [this] {
-            choose<math::ZoomOnTurn>("reader_zoom_on_turn", { "reset", "keep" }, reader.zoomOnTurn, [this](math::ZoomOnTurn chosen) {
-                settings::set("reader_zoom_on_turn", static_cast<int>(reader.zoomOnTurn = chosen));
-                view->setKeepZoomOnTurn(chosen == math::ZoomOnTurn::Keep);
-            });
-        } });
-    }
-    if (!strip)
-        choices.push_back({ reader.twoPages ? "reader/one_page"_i18n : "reader/two_pages"_i18n, [this] {
-            settings::set("reader_two_pages", reader.twoPages = !reader.twoPages);
-            model->setTwoPages(reader.twoPages);
-        } });
-    if (!strip)
-        choices.push_back({ reader.crop ? "reader/keep_borders"_i18n : "reader/cut_borders"_i18n, [this] {
-            settings::set("reader_crop", reader.crop = !reader.crop);
-            view->setCrop(reader.crop);
-        } });
-    choices.push_back({ "reader/darker"_i18n + (reader.dim ? " " + brls::getStr("reader/percent", reader.dim) : ""), [this] {
-        static const std::vector<int> STEPS = { 0, 20, 40, 60, 80 };
-        std::vector<std::string> labels { "hints/off"_i18n };
-        for (size_t i = 1; i < STEPS.size(); i++)
-            labels.push_back(brls::getStr("reader/percent", STEPS[i]));
-        const auto now = std::find(STEPS.begin(), STEPS.end(), reader.dim);
-        popups::choose("reader/darker"_i18n, labels, now == STEPS.end() ? 0 : static_cast<int>(now - STEPS.begin()), [this](int which) {
-            settings::set("reader_dim", reader.dim = STEPS[which]);
-            view->setDim(reader.dim / 100.0f);
         });
-    } });
-    choices.push_back({ labelOf("reader_background", { "black", "gray", "white" }, reader.background), [this] {
-        choose<math::ReaderBackground>("reader_background", { "black", "gray", "white" }, reader.background, [this](math::ReaderBackground chosen) {
-            settings::set("reader_background", static_cast<int>(reader.background = chosen));
-            look();
-        });
-    } });
-    choices.push_back({ reader.showPageNumber ? "reader/hide_number"_i18n : "reader/show_number"_i18n, [this] {
-        settings::set("reader_page_number", reader.showPageNumber = !reader.showPageNumber);
-        updateBars();
-    } });
-    choices.push_back({ reader.between ? "reader/seldom_between"_i18n : "reader/always_between"_i18n, [this] {
-        settings::set("reader_between", reader.between = !reader.between);
-        model->setBetween(reader.between);
-        if (strip)
-            strip->setBetween(reader.between);
-    } });
-    if (!strip)
-        choices.push_back({ labelOf("reader_start", { "direction", "left", "right", "middle" }, reader.start), [this] {
-            choose<math::PageStart>("reader_start", { "direction", "left", "right", "middle" }, reader.start, [this](math::PageStart chosen) {
+        value("reader_start", STARTS, reader.start, [this] {
+            choose<math::PageStart>("reader_start", STARTS, reader.start, [this](math::PageStart chosen) {
                 settings::set("reader_start", static_cast<int>(reader.start = chosen));
                 view->setStart(chosen);
             });
-        } });
-    popups::menu("reader/settings"_i18n, std::move(choices));
+        });
+        value("reader_zoom_on_turn", ZOOMS, reader.zoomOnTurn, [this] {
+            choose<math::ZoomOnTurn>("reader_zoom_on_turn", ZOOMS, reader.zoomOnTurn, [this](math::ZoomOnTurn chosen) {
+                settings::set("reader_zoom_on_turn", static_cast<int>(reader.zoomOnTurn = chosen));
+                view->setKeepZoomOnTurn(chosen == math::ZoomOnTurn::Keep);
+            });
+        });
+    }
+    value("reader_background", BACKGROUNDS, reader.background, [this] {
+        choose<math::ReaderBackground>("reader_background", BACKGROUNDS, reader.background, [this](math::ReaderBackground chosen) {
+            settings::set("reader_background", static_cast<int>(reader.background = chosen));
+            look();
+        });
+    });
+    toggle("reader_page_number", reader.showPageNumber, [this] { updateBars(); });
+    toggle("reader_between", reader.between, [this] {
+        model->setBetween(reader.between);
+        if (strip)
+            strip->setBetween(reader.between);
+    });
+    popups::menu("reader/settings"_i18n, std::move(rows));
 }
 
 // ---- Every frame ----

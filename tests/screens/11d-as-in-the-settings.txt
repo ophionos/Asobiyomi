@@ -11,10 +11,9 @@ wait reader: page 1 / 40
 sleep 1000
 press -
 wait menu: Reading settings
-press A
+choose Reading mode
 sleep 500
-repeat 3 press down
-press A
+choose Long strip
 wait reader: a long strip (chosen)
 sleep 1500
 press B
@@ -27,9 +26,9 @@ press -
 wait menu: Reading settings
 sleep 500
 picture a-strip
-press A
+choose Reading mode
 sleep 500
-repeat 3 press up
+go to As in Settings (Right to left)
 sleep 300
 picture reading-modes
 press A
@@ -58,8 +57,8 @@ wait screen manga
 sleep 500
 press -
 wait menu: More
-repeat 3 press down
-press A
+choose Sort and filter chapters
+choose Filter chapters
 wait choices: Filter chapters
 sleep 500
 press A
@@ -68,7 +67,7 @@ press A
 press A
 sleep 500
 picture filters
-press B
+press X
 wait screen manga: 498 chapters
 press L
 wait screen manga: 498 chapters, oldest first
@@ -77,8 +76,8 @@ press -
 wait menu: More
 sleep 500
 picture menu
-repeat 5 press down
-press A
+choose Sort and filter chapters
+choose Use this order and filter for all manga
 wait menu: Use this order and filter for
 sleep 500
 picture for-all
@@ -107,7 +106,11 @@ press left
 repeat 2 press down
 wait screen settings
 press right
-repeat 17 press down
+choose Reader
+wait screen settings page
+sleep 500
+picture reader
+go to Use these settings for all manga
 sleep 500
 picture reset
 press A

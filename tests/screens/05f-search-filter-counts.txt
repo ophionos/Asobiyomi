@@ -7,7 +7,7 @@ press right
 press -
 wait menu: More
 sleep 500
-press A
+choose Check for new chapters
 wait message: 8 new chapters
 wait on the tabs: 8 new chapters, 0 updates
 sleep 500
@@ -28,14 +28,13 @@ press right
 press -
 wait menu: More
 sleep 500
-repeat 2 press down
-press A
+choose Filter
 sleep 800
 repeat 2 press down
 press A
 sleep 300
 picture filters
-press B
+press X
 wait screen new chapters: 0
 sleep 800
 picture none-fit
@@ -46,19 +45,18 @@ sleep 500
 press -
 wait menu: More
 sleep 500
-press A
+choose Mark as read
 wait screen new chapters: 9
 sleep 500
 press -
 wait menu: More
 sleep 500
-repeat 2 press down
-press A
+choose Filter
 sleep 800
 press down
 press A
 sleep 300
-press B
+press X
 wait screen new chapters: 8
 sleep 800
 picture unread-only
@@ -76,7 +74,7 @@ press -
 wait menu: More
 sleep 500
 picture history-menu
-press A
+choose Remove this chapter from the history
 wait screen history: 1
 sleep 800
 picture one-chapter-less
@@ -84,8 +82,7 @@ picture one-chapter-less
 press -
 wait menu: More
 sleep 500
-press down
-press A
+choose Remove this manga from the history
 wait question
 sleep 500
 press right
@@ -103,7 +100,7 @@ wait screen extensions
 press right
 press -
 sleep 500
-press A
+choose Refresh
 wait on the tabs: 0 new chapters, 4 updates
 sleep 4500
 picture updates-on-the-tab

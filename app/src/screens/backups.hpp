@@ -34,6 +34,7 @@ class BackupScreen : public Screen
 
     std::string file;
     bool restorable = false;
+    size_t missing  = 0; // the first row of the missing extensions
     List* list      = nullptr;
     Switcher* place = nullptr;
 };
