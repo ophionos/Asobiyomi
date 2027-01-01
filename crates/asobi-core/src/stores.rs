@@ -1,7 +1,7 @@
 //! Extension stores: reading the lists they publish (docs/specs/extension-stores.md). Everything here is from the internet, so
 //! nothing is taken for granted.
 
-use crate::proto::Message;
+use asobi_db::proto::Message;
 use crate::Fail;
 use asobi_db::Store;
 use serde_json::{json, Value};

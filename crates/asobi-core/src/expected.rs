@@ -358,7 +358,8 @@ impl App {
             let Some(m) = g.left.pop_front() else { break };
             let chapters: Result<Vec<Chapter>, Fail> = self.library(|l| l.chapters(m.id));
             match chapters {
-                Ok(chapters) => {
+                Ok(mut chapters) => {
+                    chapters.retain(|c| !c.hidden);
                     if let Some((expected, last)) = moments(&m, &chapters, g.now, shift) {
                         let facts = json!({ "manga": m.id, "title": m.info.title, "expected": expected, "last": last });
                         g.found.push((expected, crate::titles::sort_key(&m.info.title), facts));

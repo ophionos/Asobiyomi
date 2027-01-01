@@ -322,7 +322,7 @@ void MangaScreen::show(const Json& event)
     const Json& chapter = manga["next"];
     if (chapter.is_object())
     {
-        const bool begun = chapter.value("page", 0) > 0 || manga["unread"] != manga["total"];
+        const bool begun = chapter.value("page", 0) > 0 || manga["begun"];
         next->setText(begun ? "manga/continue"_i18n : "manga/start"_i18n);
     }
     if (chapter.is_object())
@@ -360,6 +360,9 @@ void MangaScreen::showChapters()
     std::string words   = words::amount("manga/chapters", total);
     if (static_cast<size_t>(total) > shown)
         words = brls::getStr("manga/filtered", shown, total);
+    const int64_t hidden = manga["hidden"];
+    if (hidden > 0)
+        words = brls::getStr("manga/chapter_facts", words, words::amount("manga/hidden", hidden));
     const int64_t missing = manga["missing"];
     if (missing > 0)
         words = brls::getStr("manga/chapter_facts", words, words::amount("manga/missing", missing));
@@ -370,16 +373,19 @@ void MangaScreen::showChapters()
     const bool rising = manga["chapter_flags"].get<int64_t>() & ASCENDING;
     count->setText(words);
     order->setText("\uE0E4 \uE0E5  " + (rising ? "manga/oldest_first"_i18n : "manga/newest_first"_i18n)); // L and R
-    above->setVisibility(total > 0 ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
+    above->setVisibility(total + hidden > 0 ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
     core::log("screen manga: " + std::to_string(shown) + " chapters" + (asking ? ", asking the source" : "")
-        + (rising ? ", oldest first" : ", newest first") + (missing > 0 ? ", " + std::to_string(missing) + " missing" : ""));
+        + (rising ? ", oldest first" : ", newest first") + (missing > 0 ? ", " + std::to_string(missing) + " missing" : "")
+        + (hidden > 0 ? ", " + std::to_string(hidden) + " hidden" : ""));
     if (shown == 0)
     {
         list->set({});
-        if (asking || (!asked && total == 0))
+        if (asking || (!asked && total + hidden == 0))
             place->status()->loading();
         else if (total > 0)
             place->status()->message("manga/all_hidden"_i18n, "", "manga/show_all"_i18n, [this] { setFlags(FILTERS, 0); });
+        else if (hidden > 0)
+            place->status()->message("manga/all_by_hidden"_i18n, "", "manga/hide_groups"_i18n, [this] { chooseGroups(); });
         else
             place->status()->message("manga/no_chapters"_i18n, unreadable());
         return;
@@ -392,7 +398,7 @@ void MangaScreen::showChapters()
     {
         // The first time, the list opens where the user is, if they have begun.
         const Json& chapters = manga["chapters"];
-        for (size_t i = 0; manga["unread"] != manga["total"] && i < chapters.size(); i++)
+        for (size_t i = 0; manga["begun"] && i < chapters.size(); i++)
             if (chapters[i]["id"] == manga["next"]["id"])
                 list->focusOn(rows.rowOf[i]);
     }
@@ -577,7 +583,13 @@ void MangaScreen::markMenu()
 void MangaScreen::setFlags(int64_t clear, int64_t set)
 {
     const int64_t flags = (manga["chapter_flags"].get<int64_t>() & ~clear) | set;
-    requests.send({ { "request", "flags" }, { "manga", id }, { "chapters", flags }, { "parts", true } }, [this](const Json& event) {
+    showWith({ { "request", "flags" }, { "manga", id }, { "chapters", flags } });
+}
+
+void MangaScreen::showWith(Json request)
+{
+    request["parts"] = true;
+    requests.send(request, [this](const Json& event) {
         if (!failed(event) && !complete(event))
             return;
         turning = false;
@@ -585,6 +597,28 @@ void MangaScreen::setFlags(int64_t clear, int64_t set)
             return complain(event);
         list->set({});
         show(event);
+    });
+}
+
+// Those whose chapters the user doesn't want to see.
+void MangaScreen::chooseGroups()
+{
+    std::vector<std::string> names, labels;
+    std::vector<bool> hidden;
+    for (const Json& group : manga["groups"])
+    {
+        names.push_back(group["name"]);
+        labels.push_back(brls::getStr("manga/chapter_facts", names.back(), words::amount("manga/chapters", group["chapters"])));
+        hidden.push_back(group["hidden"]);
+    }
+    popups::chooseMany("manga/hide_groups_title"_i18n, labels, hidden, [this, names, before = hidden](const std::vector<bool>& hidden) {
+        if (hidden == before)
+            return;
+        Json groups = Json::array();
+        for (size_t i = 0; i < names.size(); i++)
+            if (hidden[i])
+                groups.push_back(names[i]);
+        showWith({ { "request", "hide_groups" }, { "manga", id }, { "groups", groups } });
     });
 }
 
@@ -646,6 +680,8 @@ void MangaScreen::menu()
                            } });
     }
     choices.push_back({ "tracking/title"_i18n, [this] { Screen::open(new TrackingScreen(id, manga["title"])); } });
+    if (!manga["groups"].empty())
+        choices.push_back({ "manga/hide_groups"_i18n, [this] { chooseGroups(); } });
     popups::menu("manga/more"_i18n, choices);
 }
 

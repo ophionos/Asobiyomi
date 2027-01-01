@@ -106,10 +106,10 @@ impl Library {
     /// How far these chapters go that were read, or for none of them, the whole manga: from the first number that was read, up to one
     /// that wasn't. Who read 1 to 5 and looked into 100 is at 5.
     pub fn read_up_to(&self, manga: i64, chapters: &[i64]) -> Result<f64> {
-        // A number counts as read if one of its versions was.
+        // A number counts as read if one of its versions was. What a hidden group made and nobody read is no gap.
         let mut all = self.db.prepare_cached(
             "SELECT id, remote_number, max(user_read) OVER (PARTITION BY remote_number), user_read FROM chapter
-             WHERE manga_id = ?1 AND remote_number >= 0 ORDER BY remote_number",
+             WHERE manga_id = ?1 AND remote_number >= 0 AND (user_read OR NOT state_hidden) ORDER BY remote_number",
         )?;
         let (mut up_to, mut begun) = (0.0, false);
         for c in all.query_map([manga], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?, r.get::<_, bool>(2)?, r.get::<_, bool>(3)?)))? {

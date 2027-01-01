@@ -138,7 +138,7 @@ impl App {
 
     fn start_update(&mut self, r: &Value) -> Result<usize, Fail> {
         let also_finished = self.is_on("update_finished");
-        let wanted = |m: &Manga| m.chapters == 0 || (also_finished || m.info.status != COMPLETED) && m.info.update_strategy != ONLY_ONCE;
+        let wanted = |m: &Manga| !m.has_chapters() || (also_finished || m.info.status != COMPLETED) && m.info.update_strategy != ONLY_ONCE;
         let mut lanes: HashMap<Result<String, i64>, Lane> = HashMap::new();
         let mut total = 0;
         for manga in self.to_update(r)?.into_iter().map(|e| e.manga).filter(wanted) {
@@ -191,7 +191,7 @@ impl App {
                     if stop.load(Ordering::Relaxed) {
                         return;
                     }
-                    let known = manga.chapters > 0;
+                    let known = manga.has_chapters();
                     let result = answer.and_then(|(details, chapters)| app.take_update(&manga, details, chapters));
                     app.update.done += 1;
                     match result {

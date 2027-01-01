@@ -72,6 +72,12 @@ the pinned ones, or hides those without results. On a manga's page, choose the a
 **Settings > Incognito mode**: while it is on, the app saves no history, no page and no read marks, and a line at the top of the first screen says so.
 It turns off when you close the app. Covers and pages are still saved on the SD card: **Settings > Storage** deletes them.
 
+## Hiding a group
+
+Several groups may translate the same manga. **− > Hide groups** on a manga's page lists them: choose those you don't want. Their chapters leave
+the list, the counts, the list of new chapters and the automatic downloads, and the reader passes over them. The line above the chapters says how many are hidden. It
+counts for this manga only, goes along to another source, and comes from and goes into Mihon backups. Nothing is deleted, and you can show a group again at any time.
+
 ## Several manga at once
 
 **− > Select several** in the library. **A** picks a manga, **X** all of them, and **−** turns the selection around. **Y** then marks them as read or

@@ -55,7 +55,6 @@ mod network;
 mod own_file;
 mod page_loads;
 mod pool;
-mod proto;
 mod reading;
 pub mod signature;
 pub mod stores;

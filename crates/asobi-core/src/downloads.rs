@@ -211,7 +211,7 @@ impl App {
         let chapters = in_reading_order(self.library(|l| l.chapters(manga))?, flags);
         let languages = self.languages();
         let from = if most == 0 { None } else { next_chapter(&chapters, &languages).map(|c| c.id) };
-        let first = from.or_else(|| chapters.iter().find(|c| languages.fits(c)).or(chapters.first()).map(|c| c.id));
+        let first = from.or_else(|| chapters.iter().find(|c| languages.fits(c)).or(chapters.iter().find(|c| !c.hidden)).map(|c| c.id));
         let mut at = chapters.iter().position(|c| Some(c.id) == first);
         let mut found = Vec::new();
         while let Some(i) = at.filter(|_| most == 0 || found.len() < most) {

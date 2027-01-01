@@ -224,7 +224,7 @@ impl Library {
         change.commit()
     }
 
-    /// New chapters of manga in the library that `fits` takes, newest first. `before` continues an earlier list: the time and the
+    /// New chapters of manga in the library, without those by hidden groups, that `fits` takes, newest first. `before` continues an earlier list: the time and the
     /// chapter of its last.
     pub fn new_chapters(&self, before: (i64, i64), count: usize, fits: impl Fn(&NewChapter) -> bool) -> Result<Vec<NewChapter>> {
         self.db
@@ -232,7 +232,7 @@ impl Library {
                 "SELECT c.id, m.id, m.remote_title, c.remote_name, c.remote_scanlators, c.user_read, c.state_new_at,
                     (SELECT d.state FROM download d WHERE d.chapter_id = c.id), c.user_bookmark, c.user_last_page_read
                  FROM chapter c JOIN manga m ON m.id = c.manga_id
-                 WHERE c.state_new_at > 0 AND m.user_favorite_at IS NOT NULL AND (c.state_new_at, -c.id) < (?1, -?2)
+                 WHERE c.state_new_at > 0 AND NOT c.state_hidden AND m.user_favorite_at IS NOT NULL AND (c.state_new_at, -c.id) < (?1, -?2)
                  ORDER BY c.state_new_at DESC, c.id",
             )?
             .query_map([before.0, before.1], |r| {
@@ -259,14 +259,14 @@ impl Library {
         self.db
             .prepare_cached(
                 "SELECT count(*) FROM chapter c JOIN manga m ON m.id = c.manga_id
-                 WHERE c.state_new_at > max(?1, 0) AND c.user_read = 0 AND m.user_favorite_at IS NOT NULL",
+                 WHERE c.state_new_at > max(?1, 0) AND NOT c.state_hidden AND c.user_read = 0 AND m.user_favorite_at IS NOT NULL",
             )?
             .query_row([seen], |r| r.get(0))
     }
 
     /// When the newest of them was found, or 0.
     pub fn newest_new(&self) -> Result<i64> {
-        self.db.prepare_cached("SELECT coalesce(max(state_new_at), 0) FROM chapter WHERE state_new_at > 0")?.query_row([], |r| r.get(0))
+        self.db.prepare_cached("SELECT coalesce(max(state_new_at), 0) FROM chapter WHERE state_new_at > 0 AND NOT state_hidden")?.query_row([], |r| r.get(0))
     }
 
     /// The list of new chapters starts anew. The chapters stay.

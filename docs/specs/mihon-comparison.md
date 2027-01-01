@@ -60,7 +60,7 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Backups | Yes | Yes, both ways, without Mihon's app settings | Done (#15) |
 | Automatic backups | Every 12 hours, keeps 4 | The same, while the app is open | Done (#31) |
 | Mark several chapters | Yes | One, or all before it | Done (#11) |
-| Leave out groups | Yes | No | 0.3 |
+| Leave out groups | Yes | No | Done (#100). Also in the list of new chapters, where Mihon has a switch that is off at first |
 | Warn when a manga is already there from another source | Yes | No | Done (#11) |
 | Move to another source | One, or many at once | No | Done (#19): one after the other, also when the extension is gone |
 | Notes, own cover, statistics | Yes | No | Later, when someone asks |

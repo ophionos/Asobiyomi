@@ -227,8 +227,8 @@ fn chapters_come_and_go_while_reading() {
     assert!(app.ok("pages", json!({ "chapter": next }))["chapter"]["download"].is_null());
 }
 
-/// An update that finds two chapters: as if the newest had not been there the last time.
-fn update(app: App) -> App {
+/// Updates the library, as if the newest had not been there the last time.
+fn updated(app: App) -> (App, Value) {
     let app = app.restart_after(|dir| {
         let db = asobi_db::connect(&dir.join("library.db").to_string_lossy(), asobi_db::vfs::NAME).unwrap();
         db.execute("DELETE FROM chapter WHERE remote_order < 2", []).unwrap();
@@ -239,7 +239,14 @@ fn update(app: App) -> App {
         assert!(started.elapsed() < Duration::from_secs(60));
         std::thread::sleep(Duration::from_millis(20));
     }
-    assert_eq!(app.ok("update", json!({}))["new"], 2);
+    let new = app.ok("update", json!({}))["new"].clone();
+    (app, new)
+}
+
+/// The same, and it finds two chapters.
+fn update(app: App) -> App {
+    let (app, new) = updated(app);
+    assert_eq!(new, 2);
     app
 }
 
@@ -264,6 +271,27 @@ fn what_an_update_finds_is_downloaded_only_of_some_categories() {
     app.ok("categorize", json!({ "manga": [manga], "remove": both }));
     let app = update(app);
     assert_eq!(app.ok("downloads", json!({}))["now"]["waiting"], 2);
+}
+
+#[test]
+fn what_a_hidden_group_made_is_neither_new_nor_downloaded() {
+    let (app, chapter) = opened("found-hidden", DEX);
+    let manga = manga_of(&app, &chapter);
+    app.ok("favorite", json!({ "manga": manga, "on": true }));
+    app.ok("set", json!({ "values": { "downloads_new": true, "downloads_paused": true } }));
+    let groups = app.ok("manga", json!({ "id": manga }))["groups"].clone();
+    let names: Vec<Value> = groups.as_array().unwrap().iter().map(|g| g["name"].clone()).collect();
+    let hidden = app.ok("hide_groups", json!({ "manga": manga, "groups": names }))["hidden"].as_i64().unwrap();
+    assert!(hidden > 2);
+    let (app, new) = updated(app);
+    assert_eq!((&new, &app.ok("downloads", json!({}))["now"]["waiting"]), (&json!(0), &json!(0)));
+    assert_eq!(app.ok("new_chapters", json!({}))["new_chapters"], json!([]));
+    assert_eq!(app.ok("manga", json!({ "id": manga }))["hidden"], hidden, "they came all the same");
+    // Shown again, the next ones count, though no chapter was shown before.
+    app.ok("hide_groups", json!({ "manga": manga, "groups": [] }));
+    assert_eq!(app.ok("new_chapters", json!({}))["new_chapters"].as_array().unwrap().len(), 2);
+    assert_eq!(app.ok("downloads", json!({}))["now"]["waiting"], 0);
+    update(app);
 }
 
 #[test]

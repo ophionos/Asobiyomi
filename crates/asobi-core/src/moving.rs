@@ -102,9 +102,12 @@ impl App {
             "read": all.iter().zip(&new).filter(|(c, n)| c.read && !n.read).count(),
             "lost": old.iter().filter(|c| c.read && !found.contains(&c.id)).count(),
         });
+        // The groups hidden here will be hidden there too.
+        let groups = self.library(|l| l.hidden_groups(from))?;
         for (side, id, chapters) in [("from", from, &old), ("to", to, &new)] {
             let manga = self.stored_manga(id)?;
             let (source, language) = self.name_of(manga.source)?;
+            let chapters: Vec<_> = chapters.iter().filter(|c| !c.hidden && !groups.contains(&c.info.scanlators)).collect();
             let last = chapters.iter().map(|c| c.info.number).filter(|n| *n >= 0.0).reduce(f64::max);
             facts[side] = json!({ "title": manga.info.title, "source_name": source, "language": language,
                 "chapters": chapters.len(), "last": last, "downloads": self.library(|l| l.download_states(id))?.len() });
@@ -114,7 +117,7 @@ impl App {
 
     fn move_manga(&mut self, from: i64, to: i64, both: bool, downloads: bool) -> Result<(), Fail> {
         self.stored_manga(from)?;
-        if self.stored_manga(to)?.chapters == 0 {
+        if !self.stored_manga(to)?.has_chapters() {
             return Err(Fail::new("empty"));
         }
         let languages = self.languages();

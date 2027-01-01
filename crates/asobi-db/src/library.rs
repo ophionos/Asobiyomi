@@ -32,10 +32,20 @@ pub struct Manga {
     pub chapter_flags: i64,
     /// The source has told us the details, not only what a list shows.
     pub initialized: bool,
+    /// Without those by hidden groups, and so is `unread`.
     pub chapters: i64,
     pub unread: i64,
+    /// How many are by groups that the user hid.
+    pub hidden: i64,
     /// When the source last told us about it. 0: never, or before version 0.2.
     pub asked_at: i64,
+}
+
+impl Manga {
+    /// The source has listed some, whether they are shown or not.
+    pub fn has_chapters(&self) -> bool {
+        self.chapters + self.hidden > 0
+    }
 }
 
 /// A manga as lists show it.
@@ -75,6 +85,8 @@ pub struct Chapter {
     pub last_page: i64,
     pub date_fetch: i64,
     pub download: Option<DownloadState>,
+    /// By a group that the user hid.
+    pub hidden: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -109,7 +121,7 @@ pub struct Merged {
     pub removed: usize,
     /// Of the added ones, how many took over from a removed one.
     pub moved: usize,
-    /// The added ones that took over from nobody.
+    /// The added ones that took over from nobody and aren't hidden.
     pub new: Vec<i64>,
 }
 
@@ -144,7 +156,7 @@ pub struct Extension {
 
 const MANGA: &str = "m.id, m.source_id, m.remote_url, m.remote_title, m.remote_author, m.remote_artist, m.remote_description, \
     m.remote_genre, m.remote_status, m.remote_cover, m.remote_update_strategy, m.remote_memo, m.user_favorite_at, \
-    m.user_reader_flags, m.user_chapter_flags, m.state_initialized, m.state_chapters, m.state_unread, m.state_asked_at";
+    m.user_reader_flags, m.user_chapter_flags, m.state_initialized, m.state_chapters, m.state_unread, m.state_asked_at, m.state_hidden";
 
 fn manga(r: &Row) -> Result<Manga> {
     Ok(Manga {
@@ -169,12 +181,13 @@ fn manga(r: &Row) -> Result<Manga> {
         chapters: r.get(16)?,
         unread: r.get(17)?,
         asked_at: r.get(18)?,
+        hidden: r.get(19)?,
     })
 }
 
 const CHAPTER: &str = "id, manga_id, remote_url, remote_name, remote_scanlators, remote_number, remote_date_upload, remote_memo, \
     remote_order, user_read, user_bookmark, user_last_page_read, state_date_fetch, \
-    (SELECT d.state FROM download d WHERE d.chapter_id = chapter.id)";
+    (SELECT d.state FROM download d WHERE d.chapter_id = chapter.id), state_hidden";
 
 fn chapter(r: &Row) -> Result<Chapter> {
     Ok(Chapter {
@@ -194,6 +207,7 @@ fn chapter(r: &Row) -> Result<Chapter> {
         last_page: r.get(11)?,
         date_fetch: r.get(12)?,
         download: r.get::<_, Option<i64>>(13)?.map(DownloadState::from),
+        hidden: r.get(14)?,
     })
 }
 
@@ -308,7 +322,7 @@ impl Library {
         self.db
             .prepare_cached(&format!(
                 "SELECT {columns}, (SELECT max(read_at) FROM history h WHERE h.manga_id = m.id),
-                    EXISTS (SELECT 1 FROM chapter c WHERE c.manga_id = m.id AND c.user_bookmark <> 0),
+                    EXISTS (SELECT 1 FROM chapter c WHERE c.manga_id = m.id AND c.user_bookmark <> 0 AND NOT c.state_hidden),
                     coalesce(there.count, 0),
                     (SELECT c.remote_name FROM history h JOIN chapter c ON c.id = h.chapter_id WHERE h.manga_id = m.id
                         ORDER BY h.read_at DESC, h.id DESC LIMIT 1)
@@ -319,10 +333,10 @@ impl Library {
             .query_map([], |r| {
                 Ok(LibraryEntry {
                     manga: manga(r)?,
-                    last_read_at: r.get(19)?,
-                    bookmarked: r.get(20)?,
-                    downloaded: r.get(21)?,
-                    last_read: r.get(22)?,
+                    last_read_at: r.get(20)?,
+                    bookmarked: r.get(21)?,
+                    downloaded: r.get(22)?,
+                    last_read: r.get(23)?,
                 })
             })?
             .collect()
@@ -334,7 +348,7 @@ impl Library {
         self.db
             .prepare_cached(
                 "SELECT c.manga_id, max(c.remote_date_upload), max(c.state_date_fetch) FROM manga m JOIN chapter c ON c.manga_id = m.id
-                 WHERE m.user_favorite_at IS NOT NULL GROUP BY c.manga_id",
+                 WHERE m.user_favorite_at IS NOT NULL AND NOT c.state_hidden GROUP BY c.manga_id",
             )?
             .query_map([], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?))))?
             .collect()
@@ -342,7 +356,7 @@ impl Library {
 
     // ---- Chapters ----
 
-    /// In the source's order.
+    /// In the source's order, also those by hidden groups.
     pub fn chapters(&self, manga: i64) -> Result<Vec<Chapter>> {
         self.db
             .prepare_cached(&format!("SELECT {CHAPTER} FROM chapter WHERE manga_id = ?1 ORDER BY remote_order, id"))?
@@ -362,6 +376,7 @@ impl Library {
             return Ok(merged);
         }
         let mut gone: HashMap<String, Chapter> = self.chapters(manga)?.into_iter().map(|c| (c.info.url.clone(), c)).collect();
+        let hidden = self.hidden_groups(manga)?;
         let now = now_ms();
         // The first time, all of them are new, so none is.
         let new_at = if gone.is_empty() { 0 } else { now };
@@ -397,7 +412,9 @@ impl Library {
                 // Several groups may have made the same chapter: any of them being read counts, as in Mihon.
                 let same: Vec<&Chapter> = gone.values().filter(|o| number >= 0.0 && o.info.number == number).collect();
                 if same.is_empty() {
-                    merged.new.push(id);
+                    if !hidden.contains(&c.scanlators) {
+                        merged.new.push(id);
+                    }
                     continue;
                 }
                 merged.moved += 1;
@@ -645,6 +662,42 @@ mod tests {
         assert!(library.chapters(1).unwrap()[0].read);
         assert!(library.download_queue().unwrap().is_empty() && library.new_chapters((i64::MAX, 0), 9, |_| true).unwrap().is_empty());
         assert_eq!(titles(&dir.join("library.db.bak")), 1);
+        drop(library);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A backup restored with version 6 left the hidden groups among what we didn't know.
+    #[test]
+    fn hidden_groups_of_an_earlier_restore_are_taken_over() {
+        use crate::proto::{Message, Write};
+        let dir = std::env::temp_dir().join(format!("asobi-db-groups-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("library.db");
+        let (old, _) = Library::open_with(&path, &MIGRATIONS[..6]).unwrap();
+        old.db.execute_batch(
+            "INSERT INTO manga (id, source_id, remote_url, remote_title) VALUES (1, 1, '/a', 'A'), (2, 1, '/b', 'B'), (3, 1, '/c', 'C');
+             INSERT INTO chapter (manga_id, remote_url, remote_name, remote_scanlators, user_read) VALUES
+                (1, '/1', '1', 'Bad', 0), (1, '/2', '2', 'Bad', 1), (1, '/3', '3', 'Good', 0), (2, '/1', '1', 'Bad', 0);",
+        ).unwrap();
+        let (mut both, mut only) = (Vec::new(), Vec::new());
+        both.put_bytes(GROUPS_IN_BACKUP, b"Bad");
+        both.put_bytes(110, b"A note");
+        both.put_bytes(GROUPS_IN_BACKUP, b"Worse");
+        only.put_bytes(GROUPS_IN_BACKUP, b"Worse");
+        for (manga, bytes) in [(1, both), (2, only), (3, b"\xff".to_vec())] {
+            old.db.execute("INSERT INTO manga_leftovers VALUES (?1, ?2)", rusqlite::params![manga, bytes]).unwrap();
+        }
+        drop(old);
+        let (library, _) = Library::open(&path).unwrap();
+        assert_eq!(library.hidden_groups(1).unwrap(), ["Bad", "Worse"]);
+        let m = library.manga(1).unwrap().unwrap();
+        assert_eq!((m.chapters, m.unread, m.hidden), (1, 1, 2));
+        let left = |manga| library.whole(manga).unwrap().unwrap().leftovers;
+        let kept = left(1);
+        let kept = Message::read(&kept).unwrap();
+        assert_eq!((kept.text(110).as_str(), kept.texts(GROUPS_IN_BACKUP).len()), ("A note", 0));
+        assert_eq!((left(2), left(3), library.manga(2).unwrap().unwrap().chapters), (vec![], b"\xff".to_vec(), 1));
         drop(library);
         std::fs::remove_dir_all(&dir).unwrap();
     }

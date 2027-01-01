@@ -22,6 +22,7 @@ pub struct Restored {
     pub history: Vec<(String, i64, i64)>,
     /// Its links at tracking services. `manga` in them doesn't count.
     pub tracks: Vec<Track>,
+    pub hidden_groups: Vec<String>,
     pub leftovers: Vec<u8>,
 }
 
@@ -45,6 +46,7 @@ pub struct Whole {
     pub history: Vec<(String, i64, i64)>,
     pub categories: Vec<i64>,
     pub tracks: Vec<Track>,
+    pub hidden_groups: Vec<String>,
     pub leftovers: Vec<u8>,
     /// By the chapter's id.
     pub chapter_leftovers: HashMap<i64, Vec<u8>>,
@@ -205,6 +207,7 @@ impl Library {
             restore_chapters(&change, id, &r.chapters)?;
             restore_history(&change, id, &r.history)?;
             restore_tracks(&change, id, &r.tracks)?;
+            crate::groups::hide(&change, id, &r.hidden_groups)?;
             if !r.leftovers.is_empty() {
                 change.prepare_cached("INSERT OR IGNORE INTO manga_leftovers VALUES (?1, ?2)")?.execute(params![id, r.leftovers])?;
             }
@@ -218,12 +221,12 @@ impl Library {
         self.db.prepare_cached("INSERT OR IGNORE INTO source VALUES (?1, ?2, ?3)")?.execute(params![id, name, language]).map(drop)
     }
 
-    /// The manga that belong into a backup: the library, and what was read without being in it.
+    /// The manga that belong into a backup: the library, and those outside it that were read or have hidden groups.
     pub fn to_back_up(&self) -> Result<Vec<i64>> {
         self.db
             .prepare_cached(
                 "SELECT id FROM manga WHERE user_favorite_at IS NOT NULL OR state_unread < state_chapters
-                    OR id IN (SELECT manga_id FROM history) ORDER BY id",
+                    OR id IN (SELECT manga_id FROM history) OR id IN (SELECT manga_id FROM hidden_group) ORDER BY id",
             )?
             .query_map([], |r| r.get(0))?
             .collect()
@@ -255,6 +258,7 @@ impl Library {
             chapters: self.chapters(id)?,
             categories: self.categories_of(id)?,
             tracks: self.tracks(id)?,
+            hidden_groups: self.hidden_groups(id)?,
             manga,
             history,
             leftovers,
