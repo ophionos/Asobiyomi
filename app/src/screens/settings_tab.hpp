@@ -22,6 +22,7 @@ class SettingsPage : public Screen
         Tracking, // AccountsScreen
         Backups,
         Privacy,
+        Network,
         About,
         Developer
     };
@@ -39,13 +40,17 @@ class SettingsPage : public Screen
     void sources();
     void backups();
     void privacy();
+    void network();
     void about();
     void developer();
 
     void space();
+    void sayAgent(const Json& event);
+    void chooseAgent();
     // The rows about categories. All but the first are there only if there are any.
     void sortCategories();
     void chooseForNew();
+    void chooseSpared();
     brls::View* whenToCheck();
     void saySkipped();
     void chooseSkipped();
@@ -57,8 +62,10 @@ class SettingsPage : public Screen
     brls::Box* box = nullptr;
     Json all       = Json::array(); // the categories
     // Each is only on its own page.
-    brls::DetailCell *used = nullptr, *fetchedSize = nullptr, *skipped = nullptr;
-    brls::DetailCell *categories = nullptr, *forNew = nullptr, *checked = nullptr, *fetched = nullptr;
+    brls::DetailCell *used = nullptr, *fetchedSize = nullptr, *skipped = nullptr, *agent = nullptr;
+    brls::DetailCell *categories = nullptr, *forNew = nullptr, *checked = nullptr, *fetched = nullptr, *spared = nullptr;
+    std::string agentText;
+    bool ownAgent = false;
     brls::View* numbers      = nullptr;
     brls::View* orders       = nullptr;
     brls::Label* lastBackup = nullptr;

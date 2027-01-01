@@ -59,7 +59,8 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Filters: unread, started, bookmarked, completed, downloaded | Yes | No | Done (#11, #9) |
 | New chapters | A list, and updates | No | Done (#10) |
 | Downloads, reading offline | Yes | No | Done (#8, #9) |
-| Download ahead while reading, remove after reading | Yes | No | Done, off unless chosen (#8) |
+| Download ahead while reading, remove after reading | Yes | No | Done, off unless chosen (#8). Keeps the last few, and some categories (#114) |
+| Show only what is downloaded, in the whole app | A switch | No | Done (#114) |
 | Categories | Yes | No | Done (#14), each with its own order if wanted (#110) |
 | Backups | Yes | Yes, both ways, without Mihon's app settings | Done (#15) |
 | Automatic backups | Every 12 hours, keeps 4 | The same, while the app is open | Done (#31) |
@@ -81,6 +82,7 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Filter the updates, counts on the tabs | Yes | No | Done (#49) |
 | When the next chapter is expected, and a calendar of them | Yes | No | Done (#57), as a list by day. Ours says nothing for a manga that stopped |
 | Tracking | 12 services | No | Done (#18, #113): AniList, MyAnimeList, MangaUpdates. Most others need a secret key, which a public app can't keep |
+| Filter and sort the library by tracking, edit dates, private entries | Yes | No | Done (#112). MyAnimeList's dates can be changed, not removed, as in Mihon |
 
 ## Sources and the rest
 
@@ -97,7 +99,7 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Light or dark, black, colours, how dates look | Settings | Light or dark as the console | Done, without other colours (#58, D50) |
 | Delete the cookies of an extension | Yes | No | Done (#59) |
 | Log in and pass checks in a browser | Yes | No | A trial: logins and looking at pages, not strict checks (#29) |
-| DNS over HTTPS, own user agent | Yes | No | When someone asks |
+| DNS over HTTPS, own user agent | 12 services | No | Done (#117), with the three services that are known to take HTTP/1.1 |
 | App lock, widgets, notifications, updates in the background | Yes | - | Never: not on a Switch, or the console does it |
 | Languages | Dozens | English | #20 |
 

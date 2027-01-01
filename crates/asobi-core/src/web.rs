@@ -8,7 +8,7 @@
 
 use crate::app::App;
 use crate::login::split;
-use crate::network::USER_AGENT;
+use crate::network::user_agent;
 use crate::reading::{chapter_for_source, for_source};
 use crate::{log, Fail, Reply};
 use qrcodegen::{QrCode, QrCodeEcc};
@@ -65,7 +65,7 @@ impl App {
                 });
                 let address = whole(&address, &home).ok_or_else(|| Fail::new("bad_address"))?;
                 let agent = e.headers(source)?.into_iter().find(|(name, _)| name.eq_ignore_ascii_case("user-agent"));
-                Ok(WebPage { address, agent: agent.map_or_else(|| USER_AGENT.to_string(), |(_, value)| value) })
+                Ok(WebPage { address, agent: agent.map_or_else(user_agent, |(_, value)| value) })
             });
             back.run(move |app| match found {
                 Ok(page) => then(app, reply, page),

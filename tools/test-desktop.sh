@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts the desktop app (tools/build-desktop.sh) on a virtual screen, looks at its first screen and at the hidden
+# Starts the desktop app (tools/build-desktop.sh) on a virtual screen, looks at its first screen and at the
 # diagnostics, closes it with + and Exit, and then starts and quits it 20 times. Needs dbus, xvfb, xdotool, imagemagick and
 # tesseract-ocr. The pictures stay in build/desktop/screen*.png.
 set -euo pipefail
@@ -29,13 +29,13 @@ shows() {
     case "$text" in *"$2"*) echo "ok    $3" ;; *) fail "'$2' is not on the screen" ;; esac
 }
 shows screen "Welcome" "the first screen says what to do first"
-# Hidden under Settings, About, Version. There are no extensions here, so the test it starts must say so.
+# Under Settings, Developer, Diagnostics. There are no extensions here, so the test it starts must say so.
 xdotool key --delay 200 Down Down Down Down Down Right; sleep 0.5
-# About is the last section, and Version its first row.
+# Developer is the last section, and Diagnostics its second row.
 xdotool key --delay 120 $(printf 'Down %.0s' $(seq 20)) Return; sleep 1.5
-xdotool key Return; sleep 1.5
+xdotool key --delay 200 Down Return; sleep 1.5
 xdotool key x; sleep 1.5
-shows screen-diagnostics "no extension to test" "the hidden diagnostics screen shows the core's lines"
+shows screen-diagnostics "no extension to test" "the diagnostics screen shows the core's lines"
 
 xdotool key equal; sleep 1.5
 shows screen-exit "Exit Asobiyomi?" "+ asks first"

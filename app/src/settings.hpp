@@ -22,6 +22,9 @@ void set(const std::string& key, const core::Json& value);
 std::vector<std::string> languages();
 bool showsLanguage(const std::string& code);
 
+// Whether the whole app shows only what is on the card. MainScreen::showOnlyDownloaded changes it.
+bool downloadedOnly();
+
 snx::core::ReaderSettings reader();
 
 } // namespace settings

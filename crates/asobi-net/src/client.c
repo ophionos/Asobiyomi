@@ -20,6 +20,7 @@ typedef struct {
     Buffer body;
     Buffer headers;  // "Name: value\r\n" lines of the last answer
     char *final_url;
+    char *next_url;  // where the answer leads, when redirects aren't followed
     char error[CURL_ERROR_SIZE];
 } Response;
 
@@ -97,9 +98,10 @@ Client *asobi_net_open(const char *certificates, size_t certificates_length, con
 
 // Performs one request and waits. Returns 0 for any answer, STOPPED, NO_CURL, or curl's error code with a text in out->error.
 // Call asobi_net_free afterwards either way. `fresh`: don't use a connection that is already open.
-// `stay`: don't follow redirects.
+// `stay`: don't follow redirects. `resolved`: what CURLOPT_RESOLVE wants to know about the site's name, or NULL.
 int asobi_net_fetch(Client *c, const char *method, const char *url, const char *const *headers, size_t header_count,
-                    const char *body, size_t body_length, size_t limit, int fresh, int stay, int (*stop)(void *, size_t), void *stop_data,
+                    const char *body, size_t body_length, size_t limit, int fresh, int stay, const char *resolved,
+                    int (*stop)(void *, size_t), void *stop_data,
                     Response *out) {
     memset(out, 0, sizeof *out);
     out->body.limit = limit;
@@ -114,6 +116,8 @@ int asobi_net_fetch(Client *c, const char *method, const char *url, const char *
         struct curl_slist *grown = curl_slist_append(list, headers[i]);
         if (grown) list = grown;
     }
+    struct curl_slist *names = resolved ? curl_slist_append(NULL, resolved) : NULL;
+    if (names) curl_easy_setopt(easy, CURLOPT_RESOLVE, names);
     struct curl_blob certificates = {(void *)c->certificates, c->certificates_length, CURL_BLOB_NOCOPY};
     curl_easy_setopt(easy, CURLOPT_URL, url);
     curl_easy_setopt(easy, CURLOPT_HTTPHEADER, list);
@@ -170,6 +174,9 @@ int asobi_net_fetch(Client *c, const char *method, const char *url, const char *
             curl_easy_getinfo(easy, CURLINFO_RESPONSE_CODE, &out->status);
             curl_easy_getinfo(easy, CURLINFO_EFFECTIVE_URL, &last);
             out->final_url = strdup(last ? last : url);
+            const char *next = NULL;
+            curl_easy_getinfo(easy, CURLINFO_REDIRECT_URL, &next);
+            out->next_url = next ? strdup(next) : NULL;
         }
         curl_multi_remove_handle(c->multi, easy);
     }
@@ -177,6 +184,7 @@ int asobi_net_fetch(Client *c, const char *method, const char *url, const char *
     // The list and the buffers are gone after this call.
     curl_easy_reset(easy);
     curl_slist_free_all(list);
+    curl_slist_free_all(names);
     return code;
 }
 
@@ -184,5 +192,6 @@ void asobi_net_free(Response *r) {
     free(r->body.data);
     free(r->headers.data);
     free(r->final_url);
+    free(r->next_url);
     memset(r, 0, sizeof *r);
 }

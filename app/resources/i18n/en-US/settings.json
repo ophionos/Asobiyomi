@@ -122,7 +122,16 @@
   "downloads_ahead": "Download ahead while reading",
   "downloads_new": "Download new chapters",
   "downloads_new_unread": "Skip new chapters whose number was already read",
-  "downloads_remove_read": "Delete downloads after reading",
+  "downloads_remove_read": {
+    "title": "Delete downloads after reading",
+    "never": "Never",
+    "at_once": "Right after reading",
+    "keep": {
+      "one": "Keep the last chapter read",
+      "other": "Keep the last {} chapters read"
+    }
+  },
+  "downloaded_only": "Show only what is downloaded",
   "downloads_remove_marked": "Delete downloads after marking as read",
   "appearance": "Appearance",
   "look": {
@@ -161,6 +170,22 @@
   "clear": "Delete",
   "delete_cookies": "Delete all cookies",
   "delete_cookies_question": "Delete the cookies of all sites? You will be logged out everywhere. Your library and settings are kept.",
+  "network": "Network",
+  "dns": {
+    "title": "DNS over HTTPS",
+    "off": "Off",
+    "cloudflare": "Cloudflare",
+    "google": "Google",
+    "controld": "Control D"
+  },
+  "dns_note": "Can help when your internet provider blocks sites. The service you choose then sees the names of the sites you use, instead of your provider's DNS service. Your provider can often still tell which sites you visit.",
+  "user_agent": {
+    "title": "User agent",
+    "note": "How the app introduces itself to sites. Change it only if a site refuses the default. Some extensions use one of their own.",
+    "default": "Default",
+    "change": "Change",
+    "reset": "Use the default"
+  },
   "about": "About",
   "version": "Version",
   "licences": "Credits and licenses",
@@ -179,6 +204,7 @@
   "about_tracking": "AniList, MyAnimeList, MangaUpdates",
   "about_backups": "Make, restore, automatic",
   "about_privacy_storage": "Incognito mode, saved pages, cookies",
+  "about_network": "DNS over HTTPS, user agent",
   "about_about": "Version, updates, licenses",
   "developer": "Developer",
   "about_developer": "Trials and tests",

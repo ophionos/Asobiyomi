@@ -98,6 +98,25 @@ fn what_is_read_goes_into_the_list() {
     until(&app, "completed", |a| there(a, "102") == Some(500));
     assert_eq!(app.error("track_set", one(json!({ "status": "lost" }))), "bad_request");
 
+    // The days, and who may see it.
+    let track = |app: &App| app.ok("tracks", json!({ "manga": manga, "refresh": true }))["tracks"][0].clone();
+    let t = app.ok("track_set", one(json!({ "started": "2026-02-28", "finished": "2026-03-01", "private": true })))["tracks"][0].clone();
+    assert_eq!((&t["started"], &t["finished"], &t["undated"], &t["private"]), (&json!("2026-02-28"), &json!("2026-03-01"), &json!(true), &json!(true)));
+    until(&app, "days", |a| waiting(a) == 0 && list(a)["102"]["private"] == true);
+    assert_eq!(list(&app)["102"]["startedAt"], json!({ "year": 2026, "month": 2, "day": 28 }));
+    assert_eq!(list(&app)["102"]["completedAt"], json!({ "year": 2026, "month": 3, "day": 1 }));
+    assert_eq!(app.error("track_set", one(json!({ "started": "2026-03-02" }))), "bad_days");
+    assert_eq!(app.error("track_set", one(json!({ "started": "2026-02-30" }))), "bad_request");
+    app.ok("track_set", one(json!({ "started": null, "finished": null, "private": false })));
+    until(&app, "no days", |a| waiting(a) == 0 && list(a)["102"]["private"] == false);
+    assert_eq!(list(&app)["102"]["startedAt"]["year"], Value::Null);
+    // Changed on the site.
+    let mut there_now = list(&app);
+    there_now["102"]["private"] = true.into();
+    there_now["102"]["startedAt"] = json!({ "year": 2025, "month": 12, "day": 31 });
+    put(&app.dir.join("test-sites/list.json"), &there_now);
+    assert_eq!((&track(&app)["started"], &track(&app)["finished"], &track(&app)["private"]), (&json!("2025-12-31"), &Value::Null, &json!(true)));
+
     // Another entry that is ahead: it stays as it is, and is asked again on request.
     put(&app.dir.join("test-sites/list.json"), &json!({ "103": { "id": 1103, "status": "CURRENT", "progress": 90, "score": 0 } }));
     let t = app.ok("track", one(json!({ "id": 103 })))["tracks"].clone();
@@ -230,6 +249,13 @@ fn a_login_is_renewed() {
     let t = app.ok("tracks", json!({ "manga": manga, "refresh": true }))["tracks"][0].clone();
     assert_eq!((&t["status"], &t["score"]), (&json!("rereading"), &json!(80)));
 
+    // It has days, but no way to remove one, and no private entries.
+    let t = app.ok("track_set", one(json!({ "started": "2026-02-28", "private": true })))["tracks"][0].clone();
+    assert_eq!((&t["started"], &t["undated"], t.get("private")), (&json!("2026-02-28"), &json!(false), None));
+    until(&app, "a day", |a| known(a)["list"]["202"]["start_date"] == "2026-02-28");
+    assert_eq!(app.ok("tracks", json!({ "manga": manga, "refresh": true }))["tracks"][0]["started"], "2026-02-28");
+    assert_eq!(app.error("track_set", one(json!({ "started": null }))), "bad_request");
+
     // The token has expired: it is renewed, and nobody notices.
     let mut now = known(&app);
     let before = now["login"].as_i64().unwrap();
@@ -303,7 +329,11 @@ fn a_name_and_a_password_log_in() {
         assert_eq!(app.error("track_login", login(user, password)), "login_ended");
     }
     assert_eq!(app.ok("track_login", login("Reader ", PASSWORD))["user"], NAME);
+    let agents = app.dir.join("test-sites/agents");
+    std::fs::write(&agents, "").unwrap();
     let found = app.ok("track_find", json!({ "service": "mangaupdates", "query": "a \"b\"" }))["found"].clone();
+    let sent = std::fs::read_to_string(&agents).unwrap();
+    assert!(sent.starts_with("Asobiyomi/") && sent.contains(" (+https://github.com/ophionos/Asobiyomi)"), "{sent}");
     assert_eq!(found[1], json!({ "id": id, "title": "Manga \"302\"", "cover": "https://cdn.example/cover.jpg", "kind": "manhwa", "year": 2003, "chapters": 0 }));
     assert_eq!(app.error("track", one(json!({ "id": 999 }))), "not_found");
 

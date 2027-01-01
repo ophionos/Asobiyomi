@@ -6,7 +6,9 @@ use crate::local::plain_text;
 use crate::Fail;
 use serde_json::{json, Value};
 
-const API: &str = "https://api.mangaupdates.com/v1";
+pub(super) const API: &str = "https://api.mangaupdates.com/v1";
+/// Its rules ask for a way to reach the app's makers.
+pub(super) const AGENT: &str = concat!("Asobiyomi/", env!("CARGO_PKG_VERSION"), " (+https://github.com/ophionos/Asobiyomi)");
 const JSON: &str = "application/json";
 /// Its own lists by their number there. Lists that the user made have higher ones.
 pub(super) const LISTS: [i64; 5] = [READING, PLANNED, COMPLETED, DROPPED, ON_HOLD];
@@ -62,10 +64,10 @@ fn perhaps(answer: Result<Value, Fail>) -> Result<Option<Value>, Fail> {
     }
 }
 
-/// The number of the list that the manga is in, and the chapter.
+/// The number of the list that the manga is in, and the chapter. Not listed is 404 in its description, but asked without a login it answered 200 and `{}`.
 fn listed(http: &mut Ask, id: i64) -> Result<Option<(i64, i64)>, Fail> {
     let item = perhaps(http.json("GET", &format!("{API}/lists/series/{id}"), JSON, None))?;
-    Ok(item.map(|item| (whole(&item["list_id"]), whole(&item["status"]["chapter"]))))
+    Ok(item.filter(|item| item["list_id"].is_number()).map(|item| (whole(&item["list_id"]), whole(&item["status"]["chapter"]))))
 }
 
 /// Of 100. 0: none.
