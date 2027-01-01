@@ -20,6 +20,7 @@
 #include "source.hpp"
 #include "stores.hpp"
 #include "tracking.hpp"
+#include "web_page.hpp"
 #include "ui/TextFit.hpp"
 #include "../ui/touch_zones.hpp"
 
@@ -275,14 +276,14 @@ static brls::View* languageCell()
 }
 
 static const char* const TITLES[] = { "settings/appearance", "settings/reader", "settings/library", "downloads/title", "settings/sources", "tracking/title",
-    "settings/backups", "settings/privacy_storage", "settings/network", "settings/about" };
-static const char* const ABOUT[] = { "appearance", "reader", "library", "downloads", "sources", "tracking", "backups", "privacy_storage", "network", "about" };
+    "settings/backups", "settings/privacy_storage", "settings/network", "settings/about", "settings/developer" };
+static const char* const ABOUT[] = { "appearance", "reader", "library", "downloads", "sources", "tracking", "backups", "privacy_storage", "network", "about", "developer" };
 
 SettingsTab::SettingsTab()
 {
     brls::Box* box;
     addView(column(box));
-    for (int i = SettingsPage::Appearance; i <= SettingsPage::About; i++)
+    for (int i = SettingsPage::Appearance; i <= SettingsPage::Developer; i++)
     {
         const auto section = static_cast<SettingsPage::Section>(i);
         auto* row          = cell(brls::getStr(TITLES[i]), brls::getStr("settings/about_" + std::string(ABOUT[i])), [section] {
@@ -326,6 +327,9 @@ brls::View* SettingsPage::content()
             break;
         case Privacy:
             privacy();
+            break;
+        case Developer:
+            developer();
             break;
         case Network:
             network();
@@ -532,16 +536,22 @@ void SettingsPage::chooseAgent()
 
 void SettingsPage::about()
 {
-    auto* version = cell("settings/version"_i18n, "", [] {
-        // Hidden: nothing says so (docs/TESTING.md).
-        brls::Application::pushActivity(new DiagnosticsScreen());
-    });
+    auto* version = cell("settings/version"_i18n, "", nullptr);
     box->addView(version);
     requests.send({ { "request", "ping" } }, [version](const Json& event) { version->setDetailText(event.value("version", "")); });
     box->addView(cell("app_update/title"_i18n, "", [] { Screen::open(new AppUpdateScreen()); }));
     box->addView(cell("settings/licences"_i18n, "", [] { Screen::open(new TextScreen("settings/licences"_i18n, readAll(BRLS_ASSET("licences.txt")))); }));
     box->addView(cell("settings/notices"_i18n, "", [] { Screen::open(new NoticesScreen()); }));
     box->addView(note("settings/note"_i18n));
+}
+
+// What isn't ready for everyone, and what helps to find faults.
+void SettingsPage::developer()
+{
+    box->addView(toggle(web::SETTING, false));
+    box->addView(note("settings/browser_note"_i18n));
+    box->addView(heading("settings/tests"_i18n));
+    box->addView(cell("diagnostics/title"_i18n, "", [] { brls::Application::pushActivity(new DiagnosticsScreen()); }));
 }
 
 // The sizes and the last backup, where the page shows them.

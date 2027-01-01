@@ -19,6 +19,7 @@
 #include "../ui/touch_zones.hpp"
 #include "cover.hpp"
 #include "screen.hpp"
+#include "web_page.hpp"
 #include "ui/TextFit.hpp"
 #include "ui/reader/ReaderModel.hpp"
 #include "ui/reader/ReaderView.hpp"
@@ -266,6 +267,7 @@ class ReaderScreen : public brls::Activity
     }
     void step(int by);
     void retry();
+    void openWeb();
     void close();
     void rotate();
     void settingsMenu();
@@ -318,6 +320,8 @@ class ReaderScreen : public brls::Activity
     brls::Label* title     = nullptr;
     brls::Label* detail    = nullptr;
     brls::Button* again    = nullptr;
+    brls::Button* onTheWeb = nullptr;
+    std::string failedWith; // the code of the error on the screen
     brls::Box* number      = nullptr;
     brls::Label* numberText = nullptr;
     brls::Box* top         = nullptr;
@@ -417,6 +421,10 @@ brls::View* ReaderScreen::createContentView()
     again->setWidth(220);
     again->setMarginTop(28);
     message->addView(again);
+    onTheWeb = button("web/in_reader"_i18n, [this] { openWeb(); });
+    onTheWeb->setWidth(380);
+    onTheWeb->setMarginTop(16);
+    message->addView(onTheWeb);
     overlay->addView(message);
 
     const auto place = [overlay](brls::Box* box, bool atTop) {
@@ -508,7 +516,7 @@ void ReaderScreen::onContentAvailable()
     };
     action(brls::BUTTON_A, toggle);
     action(brls::BUTTON_X, [this] { menu ? bookmark() : retry(); });
-    action(brls::BUTTON_Y, [this] { rotate(); });
+    action(brls::BUTTON_Y, [this] { web::helps(failedWith) ? openWeb() : rotate(); });
     action(brls::BUTTON_BACK, [this] { settingsMenu(); });
     action(brls::BUTTON_B, [this, toggle] { menu ? toggle() : close(); });
 
@@ -766,7 +774,9 @@ void ReaderScreen::updateMessage()
 {
     std::string head, body;
     bool canRetry = false, waits = false;
+    failedWith.clear();
     const auto say = [&](const ReaderError& error, const std::string& chapter) {
+        failedWith                = error.code;
         const words::Problem what = problem(error);
         head                      = brls::getStr("reader/chapter_failed", chapter);
         body                      = whole(what);
@@ -781,6 +791,7 @@ void ReaderScreen::updateMessage()
             head                      = what.title;
             body                      = what.detail;
             canRetry                  = true;
+            failedWith                = openError.code;
         }
     }
     else if (strip)
@@ -815,13 +826,15 @@ void ReaderScreen::updateMessage()
     else
         waits = !model->ready();
 
-    if (!canRetry && brls::Application::getCurrentFocus() == again)
+    const bool byWeb = web::helps(failedWith);
+    if ((!canRetry && brls::Application::getCurrentFocus() == again) || (!byWeb && brls::Application::getCurrentFocus() == onTheWeb))
         brls::Application::giveFocus(view);
     setShown(message, !head.empty());
     title->setText(head);
     detail->setText(body);
     setShown(detail, !body.empty());
     setShown(again, canRetry);
+    setShown(onTheWeb, byWeb);
     view->setSpinner(waits);
 }
 
@@ -1002,6 +1015,12 @@ void ReaderScreen::retry()
         model->retry();
         model->retryPage();
     }
+}
+
+// For a chapter that is no pictures, such as a video, or that its site shows only to a browser.
+void ReaderScreen::openWeb()
+{
+    web::open({ { "chapter", model ? chapter().id : first } }, failedWith == "login", [this] { retry(); });
 }
 
 void ReaderScreen::close()

@@ -1,0 +1,16 @@
+{
+  "title": "Web page",
+  "open": "Open the web page",
+  "in_reader": "  Open the web page",
+  "scan": "Point your phone's camera at the code, or open this address:",
+  "no_code": "Open this address on your phone. It is too long for a code:",
+  "here": "Open it here",
+  "log_in": "Open it here, and keep the login",
+  "keep": "A login on the phone stays on the phone. For Asobiyomi, log in here, then press \"Done\" on the page.",
+  "done": "Done",
+  "needs_login": "This source needs you to log in on its site.",
+  "needs_browser": "This source wants you to open its site in a browser.",
+  "check_failed": "The site checks the browser in a way that Asobiyomi can't pass. You can still look at the page, here or on your phone.",
+  "over_a_game": "To open it here, the console's browser needs more memory: close Asobiyomi, hold R while starting a game, and open it from there.",
+  "no_browser": "The console's browser did not open. Use your phone."
+}

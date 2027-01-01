@@ -5,12 +5,12 @@
 #include "../images.hpp"
 #include "../settings.hpp"
 #include "../ui/keeping.hpp"
-#include "../ui/login.hpp"
 #include "../ui/views.hpp"
 #include "downloads.hpp"
 #include "filters.hpp"
 #include "manga.hpp"
 #include "source_settings.hpp"
+#include "web_page.hpp"
 #include "ui/TextFit.hpp"
 
 using namespace brls::literals;
@@ -167,15 +167,6 @@ void SourceScreen::load(bool fresh)
     running = requests.send(request, [this](const Json& event) { show(event); });
 }
 
-void SourceScreen::offerLogin(const Json& event)
-{
-    place->status()->message("login/needed"_i18n, event.value("detail", ""), "login/open"_i18n, [this] {
-        place->status()->loading();
-        login::open(requests, source["id"], [this] { start(mode, true); });
-    });
-    place->status()->also("status/retry"_i18n, [this] { start(mode); });
-}
-
 Item SourceScreen::item(size_t index) const
 {
     Item item { titles[index] };
@@ -194,9 +185,7 @@ void SourceScreen::show(const Json& event)
         if (ids.empty())
         {
             place->status()->error("source", event, [this] { start(mode); });
-            if (event.value("error", "") == "login" && login::offered())
-                offerLogin(event);
-            return;
+            return web::offer(place->status(), event, { { "source", source["id"] } }, true, [this] { start(mode, true); });
         }
         // What is there stays. Scrolling asks again.
         return complain(event);
@@ -359,6 +348,8 @@ void SourceScreen::menu()
                                byGenre.clear();
                                start(mode);
                            } });
+    if (web::offered())
+        choices.push_back({ "web/open"_i18n, [this] { web::open({ { "source", source["id"] } }, true, [this] { start(mode, true); }); } });
     choices.push_back({ "source/reload"_i18n, [this] { start(mode, true); } });
     choices.push_back({ "views/title"_i18n, [this] { views::choose(views::SOURCES, list); } });
     popups::menu(title, choices);

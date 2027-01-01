@@ -178,3 +178,34 @@ fn a_site_that_cannot_be_reached_ends_it() {
     let end = app.wait(id);
     assert_eq!(end["error"], "offline", "{end}");
 }
+
+#[test]
+fn where_things_are_on_the_web() {
+    let (app, _) = opened("web", PILL);
+    let source = app.ok("sources", json!({}))["sources"][0]["id"].clone();
+    let home = app.ok("web_page", json!({ "source": source }));
+    assert_eq!(home["address"], "https://mangapill.com");
+    assert!(home["code"].as_array().unwrap().len() >= 21, "{home}");
+
+    let manga = app.ok("browse", json!({ "source": source, "list": "popular" }))["manga"][0]["id"].clone();
+    let chapter = app.ok("manga", json!({ "id": manga, "refresh": true }))["chapters"][0]["id"].clone();
+    for (what, id) in [("manga", manga), ("chapter", chapter.clone())] {
+        let page = app.ok("web_page", json!({ what: id }));
+        let address = page["address"].as_str().unwrap();
+        assert!(address.starts_with(if what == "manga" { "https://mangapill.com/manga/" } else { "https://mangapill.com/chapters/" }), "{page}");
+    }
+    assert_eq!(app.error("web_page", json!({ "manga": 999 })), "not_found");
+    assert_eq!(app.error("web_page", json!({ "source": 1 })), "not_installed");
+
+    // A browser can begin at a chapter too.
+    std::fs::write(app.dir.join("test-sites/login"), "").unwrap();
+    let id = app.core.request(&json!({ "request": "login", "chapter": chapter, "done": "Done" }).to_string());
+    let url = event(&app, id)["url"].as_str().unwrap().to_string();
+    let host = url.strip_prefix("http://").unwrap().split('/').next().unwrap().to_string();
+    let mut browser = Browser { host, cookies: Vec::new() };
+    let first = browser.once("GET", url.split_once(&browser.host.clone()).unwrap().1, "");
+    assert!(first.header("location").contains("/chapters/"), "{}", first.head);
+    app.core.cancel(id);
+    let log = std::fs::read_to_string(app.dir.join("log.txt")).unwrap_or_default();
+    assert!(!log.contains("mangapill.com"), "{log}");
+}
