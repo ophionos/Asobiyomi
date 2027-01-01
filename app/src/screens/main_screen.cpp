@@ -1,5 +1,7 @@
 #include "main_screen.hpp"
 
+#include <set>
+
 #include "../incognito.hpp"
 #include "../settings.hpp"
 #include "../ui/leaving.hpp"
@@ -120,11 +122,12 @@ void MainScreen::addTabs()
     status = nullptr;
 }
 
-// While something is fetched, the console must not fall asleep by itself. Its power button still works.
-static void stayAwake(bool on)
+void MainScreen::stayAwake(const std::string& who, bool on)
 {
-    static bool now = false;
-    if (on == std::exchange(now, on))
+    static std::set<std::string> all;
+    const bool before = !all.empty();
+    on ? void(all.insert(who)) : void(all.erase(who));
+    if (on == before || before == !all.empty())
         return;
     core::log(on ? "staying awake" : "may sleep again");
 #ifdef __SWITCH__
@@ -134,18 +137,16 @@ static void stayAwake(bool on)
 
 void MainScreen::hear()
 {
-    static bool fetching = false, updating = false;
     downloads = std::make_unique<core::News>("downloads", [this](const Json& event) {
-        fetching = event.contains("chapter");
-        stayAwake(fetching || updating);
+        stayAwake("downloads", event.contains("chapter"));
         // Once for each reason. Without a network there is nothing to do about it, and it goes on by itself.
         const std::string why = event.contains("stuck") ? event["stuck"].value("error", "") : "";
         if (why != std::exchange(stuck, why) && !why.empty() && why != "offline")
             popups::message(words::problem(event["stuck"]).title);
     });
     update = std::make_unique<core::News>("update", [](const Json& event) {
-        updating = event["running"];
-        stayAwake(fetching || updating);
+        const bool updating = event["running"];
+        stayAwake("update", updating);
         if (updating)
             return;
         count();

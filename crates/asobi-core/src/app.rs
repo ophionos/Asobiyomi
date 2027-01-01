@@ -348,6 +348,7 @@ impl App {
                     .and_then(|reply| self.login_request(name, reply, &request))
                     .and_then(|reply| self.reading_request(name, reply, &request))
                     .and_then(|reply| self.moving_request(name, reply, &request))
+                    .and_then(|reply| self.matching_request(name, reply, &request))
                     .and_then(|reply| self.category_request(name, reply, &request))
                     .and_then(|reply| self.backup_request(name, reply, &request))
                     .and_then(|reply| self.automatic_backup_request(name, reply))

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Puts a script of tests/screens into the app's folder, with what its comments ask for: "# offline" cuts the invented network, "# slow"
-# makes each answer take 5 seconds ("# slow 300": 300 ms), "# backup-look 300" makes an automatic backup so soon, "# library 1000" fills the library, "# behind 2" adds every manga that was
+# makes each answer take 5 seconds ("# slow 300": 300 ms), "# backup-look 300" makes an automatic backup so soon, "# library 1000" fills the library ("# library 3 Title": they are called "Title 0" and so on, as at the invented sites), "# behind 2" adds every manga that was
 # opened to the library and takes its two newest chapters away, "# weekly" adds them too and lets their chapters come once a week, "# nothing kept" removes the pages that other scripts
 # left, "# from 0.1" puts a library of version 0.1 there, "# crashed" and "# crashed often" pretend that the last run or runs did, "# awkward" puts awkward
 # content on the test site, "# local files" manga on the card, "# gone: path" deletes a file or folder, "# big" very much of it, "# newer" newer extensions in the store, "# login" lets one site ask for a login, "# release 99.1.0" an invented release of the app. "# mihon backup" puts the invented one from Mihon among the backups. Used by test-screens.sh and run-emulator.sh.
@@ -33,7 +33,7 @@ if grep -q '^# mihon backup$' "$1"; then mkdir -p "$2/backups" && cp crates/asob
 if grep -q '^# crashed$' "$1"; then echo "an invented report" > "$2/crash.txt"; fi
 if grep -q '^# crashed often' "$1"; then echo 2 > "$2/running"; fi
 count="$(sed -n 's/^# library //p' "$1")"
-[ -z "$count" ] || cargo run -q --release --locked -p asobi-core --example fill-library -- "$2/library.db" "$count" 2>/dev/null
+[ -z "$count" ] || cargo run -q --release --locked -p asobi-core --example fill-library -- "$2/library.db" $count 2>/dev/null
 count="$(sed -n 's/^# behind //p' "$1")"
 [ -z "$count" ] || cargo run -q --release --locked -p asobi-core --example fall-behind -- "$2/library.db" "$count" 2>/dev/null
 if grep -q '^# weekly' "$1"; then cargo run -q --release --locked -p asobi-core --example weekly -- "$2/library.db" 2>/dev/null; fi

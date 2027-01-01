@@ -82,7 +82,7 @@ impl Update {
 }
 
 /// Whether another question to the same site would fare as badly.
-fn site_is_gone(code: &str) -> bool {
+pub(crate) fn site_is_gone(code: &str) -> bool {
     matches!(code, "timeout" | "connection" | "no_such_site" | "certificate" | "browser" | "login" | "account" | "extension_broken" | "no_thread")
 }
 

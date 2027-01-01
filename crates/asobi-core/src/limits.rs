@@ -70,6 +70,10 @@ pub const LIST_PART: usize = 250;
 pub const MANGA_OLD: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
 /// After so many failures in a row of a site that doesn't answer, an update of the library gives up on it.
 pub const SITE_IS_GONE: usize = 3;
+/// Manga that are looked for at other sources at once. Someone who searches by hand meanwhile waits for so many questions at most.
+pub const MATCHES_AT_ONCE: usize = 3;
+/// A source may have several manga of one title. So many are looked at.
+pub const SAME_TITLE: usize = 3;
 /// New chapters sent at once.
 pub const NEW_CHAPTERS: usize = 100;
 /// History entries sent at once.
