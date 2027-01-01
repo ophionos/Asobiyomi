@@ -35,6 +35,8 @@ they come from what the last check found.
 
 The library and the lists of a source show manga as a compact grid, a comfortable grid or a list (− > View, D49).
 A filter of the library is open, wanted or unwanted, and a line above the covers says what is on. The marks for downloads and language are off at first.
+With "Show only what is downloaded" (Settings > Downloads) the library, the lists of chapters and the reader leave out the rest. A line over all tabs says so, and
+where nothing is left, a button switches it off.
 In the library, the list also names the chapter that was read last. Titles are sorted with their numbers by value: 2 comes before 10.
 
 Categories are a row above the library, which isn't there until the first one is made. "Default" has the manga in none, and is there only

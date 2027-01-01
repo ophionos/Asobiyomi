@@ -98,6 +98,11 @@ bool showsLanguage(const std::string& code)
     return false;
 }
 
+bool downloadedOnly()
+{
+    return get("downloaded_only", false);
+}
+
 snx::core::ReaderSettings reader()
 {
     using namespace snx::core;

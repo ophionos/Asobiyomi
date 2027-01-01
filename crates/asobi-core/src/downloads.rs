@@ -13,6 +13,8 @@
 //!
 //! The setting `downloads_paused` pauses them. With `downloads_new`, chapters that an update of the library finds are added (`downloads_new_unread`:
 //! not if one with that number was read; categories.rs: only of some categories), and `downloads_remove_marked` removes those that are marked as read by hand.
+//! `downloads_remove_read` removes what was read to its end, with `downloads_keep_read` only the chapter that many before it. Neither
+//! takes one with a bookmark, or of a manga in one of the categories `downloads_remove_not`.
 //!
 //! The core tells by itself how it stands, with the event `downloads`: `chapter` and `manga` being fetched, `done` of `count` pages,
 //! how many are `waiting`, whether it is `paused`, `stuck` with a code when it can't go on, and `changes`: another number when the
@@ -587,10 +589,16 @@ impl App {
 
     /// What the settings want when a chapter is being read: the next ones on the card, and this one removed once it is read.
     pub(crate) fn download_while_reading(&mut self, chapter: i64, finished: bool) -> Result<(), Fail> {
+        let keep = self.setting("downloads_keep_read", 0).max(0) as usize;
         let left: Vec<i64> = self.downloads.read.extract_if(.., |c| *c != chapter).collect();
         self.remove_read(left)?;
-        if finished && self.is_on("downloads_remove_read") && !self.downloads.read.contains(&chapter) {
-            self.downloads.read.push(chapter);
+        if keep > 0 {
+            // Back at one that was to go: now it is the last one read.
+            self.downloads.read.clear();
+        }
+        if finished && self.is_on("downloads_remove_read") {
+            let gone = self.chapter_before(chapter, keep)?;
+            self.downloads.read.extend(gone.filter(|c| !self.downloads.read.contains(c)));
         }
         let ahead = self.setting("downloads_ahead", 0).max(0) as usize;
         if ahead == 0 {
@@ -613,6 +621,28 @@ impl App {
             self.downloads_changed();
         }
         Ok(())
+    }
+
+    /// The chapter so many before this one, as someone reads them: each once, however many translations there are.
+    fn chapter_before(&mut self, chapter: i64, count: usize) -> Result<Option<i64>, Fail> {
+        if count == 0 {
+            return Ok(Some(chapter));
+        }
+        let (_, manga) = self.stored_chapter(chapter)?;
+        let chapters = in_reading_order(self.library(|l| l.chapters(manga.id))?, manga.chapter_flags);
+        let languages = self.languages();
+        let mut at = chapters.iter().position(|c| c.id == chapter);
+        for _ in 0..count {
+            at = at.and_then(|i| step(&chapters, i, false, &languages));
+        }
+        Ok(at.map(|i| chapters[i].id))
+    }
+
+    /// Without those of manga whose downloads are never to go by themselves.
+    fn unprotected(&mut self, mut which: Vec<Download>) -> Result<Vec<Download>, Fail> {
+        let manga = self.wanted("downloads_remove", which.iter().map(|d| d.manga).collect())?;
+        which.retain(|d| manga.contains(&d.manga));
+        Ok(which)
     }
 
     /// What the settings want for chapters that an update of the library found.
@@ -641,6 +671,7 @@ impl App {
         }
         let mut there = self.library(|l| l.downloads(None))?;
         there.retain(|d| d.read && !d.bookmark && (chapters.contains(&d.chapter) || manga.contains(&d.manga)));
+        let there = self.unprotected(there)?;
         if there.is_empty() { Ok(()) } else { self.remove_downloads(there).map(drop) }
     }
 
@@ -655,6 +686,7 @@ impl App {
         for chapter in chapters {
             gone.extend(self.library(|l| l.download(chapter))?.filter(|d| d.state == DownloadState::There && d.read && !d.bookmark));
         }
+        let gone = self.unprotected(gone)?;
         if gone.is_empty() { Ok(()) } else { self.remove_downloads(gone).map(drop) }
     }
 }
