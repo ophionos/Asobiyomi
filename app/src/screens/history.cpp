@@ -1,5 +1,7 @@
 #include "history.hpp"
 
+#include <algorithm>
+
 #include "../images.hpp"
 #include "manga.hpp"
 #include "reader.hpp"
@@ -91,7 +93,8 @@ void HistoryTab::show(const Json& event)
         list->set(std::move(items), true);
     else
         list->add(std::move(items));
-    core::log("screen history: " + std::to_string(entries.size()));
+    // Without the days: how many of those there are depends on the clock.
+    core::log("screen history: " + std::to_string(std::count_if(entries.begin(), entries.end(), [](const Entry& entry) { return entry.chapter != 0; })));
     place->showContent();
 }
 

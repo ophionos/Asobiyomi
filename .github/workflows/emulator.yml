@@ -1,7 +1,9 @@
 name: Emulator
 
-# Runs the app in the Ryubing emulator, on the last successful build of asobiyomi.nro from this branch. Runs
-# after each Switch build, by hand, or for a commit with [emulator] in its message.
+# Runs the app in the Ryubing emulator, on the last successful build of asobiyomi.nro from this branch. Runs after each Switch build of
+# main, which there is at least each night that main changed, by hand, or for a commit with [emulator] in its message. With [nro] in
+# the same message it waits for that build. GitHub says "main" for every run that came after a build, so the name of the run says which branch it was.
+run-name: "Emulator: ${{ github.event.workflow_run.head_branch || github.ref_name }}"
 on:
   push:
   workflow_dispatch:
@@ -14,13 +16,44 @@ permissions:
   actions: read
 
 jobs:
-  run:
+  which:
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
-      contains(github.event.head_commit.message, '[emulator]') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+        (github.event.workflow_run.head_branch == 'main' || contains(github.event.workflow_run.head_commit.message, '[emulator]'))) ||
+      (contains(github.event.head_commit.message, '[emulator]') && !contains(github.event.head_commit.message, '[nro]')) ||
       contains(github.event.head_commit.message, '[kills]') ||
       contains(github.event.head_commit.message, '[live]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.build.outputs.id }}
+    steps:
+      - name: Which build of the app
+        id: build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ github.event.workflow_run.head_branch || github.ref_name }}
+          AFTER: ${{ github.event.workflow_run.id }}
+        run: |
+          if [ -n "$AFTER" ]; then
+            # Without the app when main had not changed since the last night. Then there is nothing to run.
+            id=$(gh api "repos/$GH_REPO/actions/runs/$AFTER/artifacts?name=asobiyomi" --jq '.artifacts[0].workflow_run.id // empty')
+          else
+            id=$(gh api "repos/$GH_REPO/actions/artifacts?name=asobiyomi&per_page=100" \
+              --jq "[.artifacts[] | select(.workflow_run.head_branch == \"$BRANCH\" and .expired == false)][0].workflow_run.id // empty")
+            [ -n "$id" ] || { echo "There is no build of $BRANCH: run Switch app first"; exit 1; }
+          fi
+          echo "id=$id" | tee -a "$GITHUB_OUTPUT"
+
+  run:
+    needs: which
+    if: needs.which.outputs.build != ''
+    # Here and not for the whole workflow: there, a push without [emulator] would end a run that is going.
+    concurrency:
+      group: emulator-${{ github.event.workflow_run.head_branch || github.ref }}
+      cancel-in-progress: true
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
@@ -32,12 +65,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          BRANCH: ${{ github.event.workflow_run.head_branch || github.ref_name }}
+          BUILD: ${{ needs.which.outputs.build }}
         run: |
-          id=$(gh api "repos/$GH_REPO/actions/artifacts?name=asobiyomi&per_page=50" \
-            --jq "[.artifacts[] | select(.workflow_run.head_branch == \"$BRANCH\" and .expired == false)][0].workflow_run.id")
-          gh run download "$id" --name asobiyomi --dir built
-          gh run download "$id" --name asobiyomi-elf --dir built
+          gh run download "$BUILD" --name asobiyomi --dir built
+          gh run download "$BUILD" --name asobiyomi-elf --dir built
           sha256sum built/asobiyomi.nro
       - name: Tools
         run: |
