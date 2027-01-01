@@ -153,7 +153,7 @@ void DiagnosticsScreen::show(size_t which)
     for (size_t i = 0; i < LINES; i++)
         static_cast<brls::Label*>(lines->getChildren()[i])->setText(from + i < all.size() ? shorten(all[from + i], WIDTH) : "");
     if (!running && !file.empty())
-        status->setText(brls::getStr("diagnostics/kept", file, page + 1, (all.size() + LINES - 1) / LINES));
+        status->setText(brls::getStr("diagnostics/kept", page + 1, (all.size() + LINES - 1) / LINES, file));
 }
 
 void DiagnosticsScreen::add(const std::string& line)

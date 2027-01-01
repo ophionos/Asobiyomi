@@ -479,6 +479,9 @@ impl Library {
 
     /// The same for every chapter of these manga.
     pub fn set_manga_read(&mut self, manga: &[i64], read: bool) -> Result<()> {
+        // In the order in which they were added, as their chapters mostly lie in the file: the card is much faster in a row.
+        let mut manga = manga.to_vec();
+        manga.sort_unstable();
         let change = self.db.transaction()?;
         for id in manga {
             change

@@ -10,7 +10,7 @@ use crate::limits::{MB, RESTORE_MANGA};
 use crate::local::Opened;
 use crate::network::TestSites;
 use crate::searching::Search;
-use crate::{chapter_file, found_downloads, web, Fail, Reply, VERSION};
+use crate::{chapter_file, found_downloads, log, web, Fail, Reply, VERSION};
 use asobi_db::{ChapterInfo, Library, MangaInfo, Restored, RestoredChapter};
 use asobi_engine::{set_host, Extension};
 use serde_json::{json, Value};
@@ -370,16 +370,20 @@ impl Run {
             let mut file = Opened::new(folder, &chapter, Some(kept.clone())).map_err(code)?;
             let first = file.page(0).map_err(code)?;
             let opened = took(started);
-            let (started, mut bytes) = (Instant::now(), 0);
+            let (started, mut bytes, mut pages) = (Instant::now(), 0, Vec::new());
             for i in 1..file.names().len() {
                 let page = file.page(i).map_err(code)?;
                 bytes += page.len();
-                if name.ends_with("rar") {
-                    single.push(folder.join(format!("{i}.jpg")));
-                    fs::write(&single[i - 1], &page).map_err(text)?;
-                }
+                pages.push(page);
             }
             let others = speed(bytes, started);
+            // For the cbz. Not in the time above: to write these takes longer than to unpack them.
+            if name.ends_with("rar") {
+                for (i, page) in pages.iter().enumerate() {
+                    single.push(folder.join(format!("{}.jpg", i + 1)));
+                    fs::write(&single[i], page).map_err(text)?;
+                }
+            }
             drop(file);
             let started = Instant::now();
             let mut file = Opened::new(folder, &chapter, Some(kept.clone())).map_err(code)?;
@@ -453,16 +457,11 @@ impl Run {
     }
 
     fn earlier(&self) -> Done {
-        let mut file = match File::open(self.dir.join("log.txt")) {
-            Ok(file) => file,
+        let log = match log::last(&self.dir.join("log.txt"), MB as u64) {
+            Ok(log) => String::from_utf8_lossy(&log).into_owned(),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
             Err(e) => return Err(text(e)),
         };
-        let size = file.metadata().map_err(text)?.len();
-        file.seek(SeekFrom::Start(size.saturating_sub(MB as u64))).map_err(text)?;
-        let mut log = Vec::new();
-        file.read_to_end(&mut log).map_err(text)?;
-        let log = String::from_utf8_lossy(&log).into_owned();
         from_log(&log).into_iter().for_each(|l| self.line(&format!("earlier: {l}")));
         Ok(())
     }

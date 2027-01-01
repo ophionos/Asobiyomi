@@ -297,11 +297,11 @@ pub struct Opened {
 }
 
 impl Opened {
-    /// `unpacked`: a folder of its own for pages of a file that can't be read from the middle. It is made only if needed, and removed again.
+    /// `unpacked`: a file of its own for pages of a file that can't be read from the middle. It is made only if needed, and removed again.
     pub fn new(base: &Path, chapter: &str, unpacked: Option<PathBuf>) -> Result<Opened, Fail> {
         let mut pages = Pages::open(&inside(base, chapter, 2)?)?;
-        if let (Pages::Packed(packed), Some(folder)) = (&mut pages, unpacked) {
-            packed.keep(folder);
+        if let (Pages::Packed(packed), Some(path)) = (&mut pages, unpacked) {
+            packed.keep(path);
         }
         Ok(Opened { names: pages.names(usize::MAX)?, pages })
     }
