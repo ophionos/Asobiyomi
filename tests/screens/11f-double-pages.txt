@@ -23,11 +23,9 @@ press A
 sleep 1500
 # Enlarged: right to left it starts on the right, goes down (it is not as wide as the screen), and then turns.
 press -
-repeat 2 press down
-press A
+choose Double pages
 sleep 500
-repeat 5 press down
-press A
+choose Enlarged to fill the screen
 sleep 1500
 picture enlarged
 press left
@@ -48,27 +46,21 @@ picture upright-enlarged
 press down
 sleep 500
 press -
-repeat 10 press down
-press A
+choose Large pages start
 sleep 500
-repeat 3 press down
-press A
+choose In the middle
 sleep 1500
 picture upright-from-the-middle
 press -
-repeat 2 press down
-press A
+choose Double pages
 sleep 500
-press up
-press A
+choose Turned right when held upright
 sleep 1500
 picture turned-right
 press -
-repeat 2 press down
-press A
+choose Double pages
 sleep 500
-press up
-press A
+choose Turned left when held upright
 sleep 1500
 picture turned-left
 repeat 2 press ZR

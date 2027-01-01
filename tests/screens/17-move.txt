@@ -7,8 +7,7 @@ sleep 800
 press -
 wait menu: More
 sleep 400
-repeat 4 press down
-press A
+choose Download chapters…
 wait menu: Download
 sleep 400
 press A
@@ -17,9 +16,8 @@ sleep 800
 press -
 wait menu: More
 sleep 400
-repeat 6 press down
 picture menu
-press A
+choose Move to another source
 wait search in
 wait screen search
 sleep 3000

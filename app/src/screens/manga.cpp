@@ -146,9 +146,9 @@ brls::View* MangaScreen::content()
 
 void MangaScreen::onContentAvailable()
 {
-    button("manga/keep"_i18n, brls::BUTTON_X, [this] { favorite(); });
+    button("manga/keep"_i18n, brls::BUTTON_X, [this] { choosing ? pickAll(false) : favorite(); });
     button("manga/mark"_i18n, brls::BUTTON_Y, [this] { markMenu(); });
-    button("manga/more"_i18n, brls::BUTTON_BACK, [this] { menu(); });
+    button("manga/more"_i18n, brls::BUTTON_BACK, [this] { choosing ? pickAll(true) : menu(); });
     // Not in the bar: the line above the chapters shows both buttons.
     for (const auto which : { brls::BUTTON_LB, brls::BUTTON_RB })
         registerAction("", which, [this](brls::View*) {
@@ -317,7 +317,7 @@ void MangaScreen::show(const Json& event)
 
     const bool favorite = manga["favorite"];
     keep->setText(favorite ? "manga/drop"_i18n : "manga/keep"_i18n);
-    hint(brls::BUTTON_X, favorite ? "manga/drop"_i18n : "manga/keep"_i18n);
+    sayButtons();
     keep->setStyle(favorite ? &brls::BUTTONSTYLE_BORDERED : &brls::BUTTONSTYLE_DEFAULT);
     const Json& chapter = manga["next"];
     if (chapter.is_object())
@@ -490,12 +490,41 @@ void MangaScreen::pick(size_t index)
     if (!chosen.erase(chapter["id"]))
         chosen.insert(chapter["id"].get<int64_t>());
     showChapter(index);
+    sayChosen();
+}
+
+void MangaScreen::pickAll(bool around)
+{
+    const Json& chapters = manga["chapters"];
+    for (size_t i = 0; i < chapters.size(); i++)
+    {
+        const int64_t one = chapters[i]["id"];
+        if (!around || !chosen.erase(one))
+            chosen.insert(one);
+    }
+    showFrom(0);
+    sayChosen();
+}
+
+void MangaScreen::showFrom(size_t index)
+{
+    std::vector<std::pair<size_t, Item>> items;
+    for (size_t i = index; i < rows.rowOf.size(); i++)
+        items.emplace_back(rows.rowOf[i], itemOf(manga["chapters"][i]));
+    list->change(std::move(items));
+}
+
+void MangaScreen::sayChosen()
+{
     count->setText(words::amount("manga/chosen", static_cast<int64_t>(chosen.size())));
 }
 
 // What the buttons do now.
 void MangaScreen::sayButtons()
 {
+    const bool favorite = manga.is_object() && manga["favorite"].get<bool>();
+    hint(brls::BUTTON_X, choosing ? "manga/choose_all"_i18n : favorite ? "manga/drop"_i18n : "manga/keep"_i18n);
+    hint(brls::BUTTON_BACK, choosing ? "library/choose_others"_i18n : "manga/more"_i18n);
     hint(brls::BUTTON_Y, choosing ? "manga/with_these"_i18n : "manga/mark"_i18n);
     hint(brls::BUTTON_B, choosing ? "manga/choose_none"_i18n : "hints/back"_i18n);
 }
@@ -526,20 +555,16 @@ void MangaScreen::chosenMenu()
         choices.push_back({ "downloads/download"_i18n, with({ { "request", "download" } }) });
         choices.push_back({ "downloads/remove"_i18n, with({ { "request", "remove_downloads" } }) });
     }
-    const auto range = [this](size_t from, size_t to) {
-        return [this, from, to] {
-            const Json& chapters = manga["chapters"];
-            for (size_t i = from; i < to && i < chapters.size(); i++)
-            {
-                chosen.insert(chapters[i]["id"].get<int64_t>());
-                showChapter(i);
-            }
-            count->setText(words::amount("manga/chosen", static_cast<int64_t>(chosen.size())));
-        };
-    };
     if (index && *index + 1 < chapters.size())
-        choices.push_back({ "manga/choose_below"_i18n, range(*index, chapters.size()) });
-    choices.push_back({ "manga/choose_all"_i18n, range(0, chapters.size()) });
+        choices.push_back({ "manga/choose_below"_i18n, [this, from = *index] {
+                               const Json& chapters = manga["chapters"];
+                               for (size_t i = from; i < chapters.size(); i++)
+                                   chosen.insert(chapters[i]["id"].get<int64_t>());
+                               showFrom(from);
+                               sayChosen();
+                           } });
+    if (choices.empty())
+        return popups::message("manga/choose_chapter"_i18n);
     popups::menu(words::amount("manga/chosen", static_cast<int64_t>(chosen.size())), choices);
 }
 
@@ -636,7 +661,7 @@ void MangaScreen::menu()
     if (!manga.is_object())
         return;
     const int64_t flags = manga["chapter_flags"];
-    const auto show     = [this, flags] {
+    const auto show = [this, flags] {
         // Each: only these, or only the others.
         static const std::pair<int64_t, int64_t> WHICH[] = { { ONLY_UNREAD, ONLY_READ }, { ONLY_BOOKMARKED, NOT_BOOKMARKED }, { ONLY_DOWNLOADED, NOT_DOWNLOADED } };
         std::vector<int> states;
@@ -657,20 +682,24 @@ void MangaScreen::menu()
         popups::choose("manga/sort"_i18n, { "manga/by_source"_i18n, "manga/by_number"_i18n, "manga/by_date"_i18n }, selected,
             [this](int which) { setFlags(SORT_BY, which == 1 ? BY_NUMBER : which == 2 ? BY_DATE : 0); });
     };
-    std::vector<popups::Choice> choices = {
-        { "manga/refresh"_i18n, [this] { ask(); } },
-        { flags & ASCENDING ? "manga/newest_first"_i18n : "manga/oldest_first"_i18n, [this] { turnOrder(); } },
-        { "manga/sort"_i18n, sort },
-        { "manga/show"_i18n, show },
+    // The order has L and R too.
+    const auto list = [this, flags, sort, show] {
+        std::vector<popups::Choice> choices = { { "manga/show"_i18n, show } };
+        if (!manga["groups"].empty())
+            choices.push_back({ "manga/hide_groups"_i18n, [this] { chooseGroups(); } });
+        choices.push_back({ "manga/sort"_i18n, sort });
+        choices.push_back({ flags & ASCENDING ? "manga/newest_first"_i18n : "manga/oldest_first"_i18n, [this] { turnOrder(); } });
+        choices.push_back({ "manga/for_all"_i18n, [this] { forAll(); } });
+        popups::menu("manga/list"_i18n, choices);
     };
+    std::vector<popups::Choice> choices = { DownloadsScreen::entry() };
     if (!isLocal())
         choices.push_back({ "downloads/menu"_i18n, [this] { downloadMenu(); } });
-    choices.push_back({ "manga/for_all"_i18n, [this] { forAll(); } });
+    choices.push_back({ "manga/list"_i18n, list });
     if (!manga["unreadable"].empty())
         choices.push_back({ "manga/show_unreadable"_i18n, [this] { popups::inform(brls::getStr("manga/unreadable_files", unreadable())); } });
     if (manga["favorite"].get<bool>())
     {
-        choices.push_back({ "moving/title"_i18n, [this] { move(); } });
         choices.push_back({ "categories/choose"_i18n, [this] {
                                categories::choose(requests, { id }, "hints/save"_i18n,
                                    [this](const Json& add, const Json& remove) {
@@ -680,8 +709,9 @@ void MangaScreen::menu()
                            } });
     }
     choices.push_back({ "tracking/title"_i18n, [this] { Screen::open(new TrackingScreen(id, manga["title"])); } });
-    if (!manga["groups"].empty())
-        choices.push_back({ "manga/hide_groups"_i18n, [this] { chooseGroups(); } });
+    if (manga["favorite"].get<bool>())
+        choices.push_back({ "moving/title"_i18n, [this] { move(); } });
+    choices.push_back({ "manga/refresh"_i18n, [this] { ask(); } });
     popups::menu("manga/more"_i18n, choices);
 }
 
@@ -728,6 +758,5 @@ void MangaScreen::downloadMenu()
                            popups::ask("downloads/remove_question"_i18n, "hints/delete"_i18n,
                                [this] { change({ { "request", "remove_downloads" }, { "manga", id } }); });
                        } });
-    choices.push_back({ "downloads/title"_i18n, [] { Screen::open(new DownloadsScreen()); } });
     popups::menu("downloads/menu"_i18n, choices);
 }

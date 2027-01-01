@@ -8,8 +8,7 @@ sleep 500
 press -
 wait menu: More
 sleep 500
-repeat 5 press down
-press A
+choose Move manga to another source
 wait screen move: 1 sources
 sleep 500
 press A
@@ -39,8 +38,7 @@ press -
 wait menu: More
 sleep 400
 picture menu
-repeat 2 press down
-press A
+choose Select all
 sleep 400
 press X
 wait question: Move 2 manga
@@ -94,8 +92,7 @@ press right
 press -
 wait menu: More
 sleep 400
-repeat 6 press down
-press A
+choose Select several
 wait choosing manga
 sleep 500
 press Y

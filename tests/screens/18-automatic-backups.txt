@@ -8,14 +8,12 @@ press down
 press down
 press down
 wait screen settings
-wait automatic backups: made
 press right
-# The row above Storage, counted from the end.
-repeat 80 press down
-repeat 7 press up
+choose Backups
+wait automatic backups: made
 sleep 500
 picture row
-press A
+choose Back up the library automatically
 sleep 800
 picture how-often
 press down

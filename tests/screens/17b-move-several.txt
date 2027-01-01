@@ -19,9 +19,8 @@ sleep 500
 press -
 wait menu: More
 sleep 500
-repeat 5 press down
 picture menu
-press A
+choose Move manga to another source
 wait screen move: 1 sources
 sleep 500
 picture sources

@@ -41,7 +41,6 @@ sleep 500
 press B
 wait screen library: 1
 press -
-repeat 2 press down
-press A
+choose Downloads
 wait screen downloads: 0 wait, 0 manga there
 quit

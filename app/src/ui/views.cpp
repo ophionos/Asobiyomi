@@ -36,7 +36,7 @@ std::string name(const char* setting)
     return find(setting).name;
 }
 
-void choose(const char* setting, List* list)
+void choose(const char* setting, List* list, std::optional<popups::Choice> also)
 {
     std::vector<popups::Choice> choices;
     int selected          = 0;
@@ -51,6 +51,8 @@ void choose(const char* setting, List* list)
                                core::log(std::string(setting) + ": " + view.name);
                            } });
     }
+    if (also)
+        choices.push_back(*also);
     popups::menu("views/title"_i18n, choices, selected);
 }
 

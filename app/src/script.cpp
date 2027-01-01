@@ -7,6 +7,7 @@
 #include <set>
 
 #include "core.hpp"
+#include "ui/popups.hpp"
 
 namespace script
 {
@@ -144,6 +145,47 @@ static void stop(const std::string& why)
     brls::Application::quit();
 }
 
+static void findCells(brls::View* view, std::vector<std::pair<brls::View*, std::string>>& cells)
+{
+    if (view->getVisibility() != brls::Visibility::VISIBLE)
+        return;
+    if (auto* cell = dynamic_cast<brls::DetailCell*>(view))
+        cells.emplace_back(cell, cell->title->getFullText());
+    else if (auto* box = dynamic_cast<brls::Box*>(view))
+        for (brls::View* child : box->getChildren())
+            findCells(child, cells);
+}
+
+// How many steps down from the focus (up, if below zero) the entry with this name is.
+static std::optional<int> wayTo(const std::string& name)
+{
+    const auto is = [&name](const std::string& label) { return (brls::Application::getLocale() == "qps" ? plain(label) : label) == name; };
+    brls::View* focus  = brls::Application::getCurrentFocus();
+    const auto screens = brls::Application::getActivitiesStack();
+    if (!focus || screens.empty() || focus->getParentActivity() != screens.back())
+        return std::nullopt;
+    // A menu makes cells only for what it shows, and knows all its entries.
+    if (const auto* cell = dynamic_cast<brls::RadioCell*>(focus))
+    {
+        const auto& labels = popups::entries();
+        for (size_t i = 0; i < labels.size(); i++)
+            if (is(labels[i]))
+                return static_cast<int>(i) - static_cast<int>(cell->getIndexPath().row);
+        return std::nullopt;
+    }
+    std::vector<std::pair<brls::View*, std::string>> cells;
+    findCells(screens.back()->getContentView(), cells);
+    std::optional<int> from, to;
+    for (size_t i = 0; i < cells.size(); i++)
+    {
+        if (cells[i].first == focus)
+            from = static_cast<int>(i);
+        if (!to && is(cells[i].second))
+            to = static_cast<int>(i);
+    }
+    return from && to ? std::optional(*to - *from) : std::nullopt;
+}
+
 void poll()
 {
     const auto now = Clock::now();
@@ -204,6 +246,25 @@ void poll()
         if (count > 1)
             steps.push_front("repeat " + std::to_string(count - 1) + rest.substr(space));
         steps.push_front(rest.substr(space + 1));
+        return;
+    }
+    else if (verb == "choose" || verb == "go")
+    {
+        if (brls::Application::isInputBlocks())
+            return;
+        const auto way = wayTo(verb == "go" ? rest.substr(3) : rest); // "go to"
+        if (!way)
+        {
+            // It may still be opening.
+            if (now > deadline)
+                stop("FAILED script: nothing here is called \"" + rest + "\"");
+            return;
+        }
+        steps.pop_front();
+        if (verb == "choose")
+            steps.push_front("press A");
+        for (int i = 0; i < std::abs(*way); i++)
+            steps.push_front(*way > 0 ? "press down" : "press up");
         return;
     }
     else if (verb == "release")

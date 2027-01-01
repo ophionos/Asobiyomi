@@ -34,7 +34,7 @@ press right
 press -
 sleep 500
 picture library-menu
-press A
+choose Check for new chapters
 wait message: 0 new chapters
 # One of them leaves the library again. The scripts behind this one expect another manga to be the first.
 press A

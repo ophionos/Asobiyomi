@@ -448,6 +448,14 @@ void List::change(size_t index, Item item)
     rebind();
 }
 
+void List::change(std::vector<std::pair<size_t, Item>> changed)
+{
+    for (auto& [index, item] : changed)
+        if (index < items.size())
+            items[index] = std::move(item);
+    rebind();
+}
+
 void List::focusOn(size_t index)
 {
     if (index < items.size())

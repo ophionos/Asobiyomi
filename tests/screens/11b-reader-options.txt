@@ -24,16 +24,14 @@ sleep 2000
 picture borders
 press -
 wait menu: Reading settings
-repeat 5 press down
 sleep 500
 picture menu
-press A
+choose Crop empty borders
 sleep 1500
 picture cut-off
 press -
 wait menu: Reading settings
-repeat 4 press down
-press A
+choose Two pages side by side on a wide screen
 sleep 1000
 press right
 wait reader: page 3–4 / 8
@@ -55,11 +53,9 @@ press right
 wait reader: page 5–6 / 8
 press -
 wait menu: Reading settings
-repeat 6 press down
-press A
+choose Extra dimming
 sleep 500
-repeat 3 press down
-press A
+choose 60 %
 sleep 800
 picture darker
 press Y

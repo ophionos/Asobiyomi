@@ -10,15 +10,17 @@ sleep 500
 press -
 wait menu: More
 sleep 400
-repeat 12 press down
+choose Sort and filter chapters
+wait menu: Sort and filter
+sleep 400
 picture menu
-press A
+choose Hide groups
 wait choices: Hide chapters from these groups
 sleep 500
 press A
 sleep 300
 picture groups
-press B
+press X
 wait screen manga: 250 chapters
 wait 250 hidden
 sleep 800
@@ -35,13 +37,15 @@ sleep 500
 press -
 wait menu: More
 sleep 400
-repeat 12 press down
-press A
+choose Sort and filter chapters
+wait menu: Sort and filter
+sleep 400
+choose Hide groups
 wait choices: Hide chapters from these groups
 sleep 400
 press down
 press A
-press B
+press X
 wait screen manga: 0 chapters
 sleep 800
 picture all-hidden
@@ -52,7 +56,7 @@ sleep 400
 press A
 press down
 press A
-press B
+press X
 wait screen manga: 500 chapters
 sleep 800
 picture shown-again

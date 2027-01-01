@@ -37,9 +37,8 @@ sleep 500
 press -
 wait menu: More
 sleep 400
-repeat 7 press down
 picture menu
-press A
+choose Set categories
 wait choices: Categories
 sleep 500
 picture on-its-page
@@ -58,41 +57,46 @@ sleep 500
 repeat 5 press down
 wait screen settings
 press right
-repeat 25 press down
-sleep 500
+choose Library
+wait screen settings page
+sleep 1000
 picture settings
-press A
+choose Category for new manga
 wait menu: Category for new manga
 sleep 500
 picture for-new
 repeat 2 press down
 press A
 sleep 500
-press down
-press A
+choose Categories checked for new chapters
 wait choices: Categories checked
 sleep 500
 press A
 press down
 press A
 press A
-press B
+press X
 sleep 500
 picture chosen
-press down
-press A
-# The same choice for downloads: all but the first.
-repeat 6 press down
+choose Show the number of manga in each category
 sleep 500
-press A
+press B
+sleep 800
+# The same choice for downloads: all but the first.
+choose Downloads
+wait screen settings page
+sleep 1000
+choose Categories to download new chapters of
 wait choices: Categories to download
 sleep 500
 press down
 press A
 press A
-press B
+press X
 sleep 500
 picture downloads
+press B
+sleep 800
 press left
 repeat 2 press up
 wait screen browse
@@ -105,7 +109,7 @@ press -
 wait menu
 sleep 400
 picture source-menu
-press A
+choose Add to library
 wait message: Added
 sleep 500
 press B

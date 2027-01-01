@@ -36,10 +36,9 @@ repeat 20 press L
 sleep 1000
 picture after-20-turns
 press -
-press A
+choose Reading mode
 sleep 500
-repeat 3 press down
-press A
+choose Long strip
 wait reader: strip
 sleep 2500
 picture strip

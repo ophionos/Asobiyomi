@@ -8,6 +8,14 @@ bool isInFront(const brls::Activity* activity)
     return focus && focus->getParentActivity() == activity;
 }
 
+void closeAll(std::function<void()> then)
+{
+    if (brls::Application::getActivitiesStack().size() > 1)
+        brls::Application::popActivity(brls::TransitionAnimation::NONE, [then] { closeAll(then); });
+    else
+        then();
+}
+
 brls::ScrollingFrame* column(brls::Box*& inside)
 {
     inside = new brls::Box(brls::Axis::COLUMN);

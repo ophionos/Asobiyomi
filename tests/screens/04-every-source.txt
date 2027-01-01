@@ -9,8 +9,7 @@ picture sources
 press -
 wait menu
 sleep 500
-repeat 2 press down
-press A
+choose Languages
 wait choices
 sleep 500
 press B
@@ -21,8 +20,7 @@ sleep 1000
 press -
 wait menu
 sleep 500
-press down
-press A
+choose Source settings
 wait screen source settings
 picture source-settings
 press B

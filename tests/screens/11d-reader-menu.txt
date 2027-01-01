@@ -35,10 +35,9 @@ sleep 1000
 picture upright
 press Y
 press -
-press A
+choose Reading mode
 sleep 500
-repeat 3 press down
-press A
+choose Long strip
 wait reader: strip menu
 sleep 1000
 repeat 4 press right

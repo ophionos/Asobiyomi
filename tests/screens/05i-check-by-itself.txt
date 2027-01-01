@@ -5,10 +5,10 @@ wait screen library: 4
 repeat 5 press down
 wait screen settings
 press right
-# The first row below "Library".
-repeat 21 press down
+choose Library
+wait screen settings page
 sleep 500
-press A
+choose Check for new chapters automatically
 sleep 800
 picture how-often
 repeat 3 press down
@@ -17,8 +17,7 @@ press A
 wait message: 8 new chapters
 sleep 500
 picture found
-press down
-press A
+choose Manga to skip when checking
 wait choices: Manga to skip when checking
 press down
 press A
@@ -26,9 +25,11 @@ press down
 press A
 sleep 500
 picture skip
-press B
+press X
 sleep 800
 picture rows
+press B
+sleep 800
 # All of these have unread chapters.
 press left
 repeat 4 press up
