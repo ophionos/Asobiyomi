@@ -21,6 +21,7 @@
 #include "stores.hpp"
 #include "tracking.hpp"
 #include "ui/TextFit.hpp"
+#include "../ui/touch_zones.hpp"
 
 using namespace brls::literals;
 
@@ -380,6 +381,23 @@ void SettingsPage::reader()
     box->addView(toggle("reader_auto_strip", true));
     box->addView(choice("reader_strip_width", { "half", "three_quarters", "full" }, 0));
     box->addView(toggle("reader_strip_crop", false));
+    box->addView(heading("settings/colors"_i18n));
+    const auto percent = [](int p) { return p == 0 ? "hints/off"_i18n : brls::getStr("reader/percent", p); };
+    box->addView(number("reader_dim", { 0, 20, 40, 60, 80 }, 0, percent));
+    box->addView(choice("reader_tint", { "none", "warm", "red", "green", "blue" }, 0));
+    box->addView(number("reader_tint_strength", { 25, 50, 75, 100 }, 50, percent));
+    box->addView(toggle("reader_gray", false));
+    box->addView(toggle("reader_inverted", false));
+    box->addView(heading("settings/reader_touch/title"_i18n));
+    for (const bool strip : { false, true })
+    {
+        auto* row = cell(strip ? "settings/reader_strip_touch"_i18n : "settings/reader_touch/title"_i18n, touch_zones::name(touch_zones::chosen(strip)), nullptr);
+        row->registerClickAction([row, strip](brls::View*) {
+            touch_zones::choose(strip, [row, strip] { row->setDetailText(touch_zones::name(touch_zones::chosen(strip))); });
+            return true;
+        });
+        box->addView(row);
+    }
     box->addView(heading("settings/chapters"_i18n));
     box->addView(toggle("reader_between", true));
     box->addView(toggle("skip_read", false));

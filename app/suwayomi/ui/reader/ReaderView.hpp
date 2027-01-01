@@ -112,7 +112,7 @@ class ReaderView : public brls::Box {
 
     // Strip mode (WP-13b): the view draws `strip` instead of a page (nullptr: back to pages; the page shown before is gone).
     // Touch then drives the strip: a drag scrolls it (sideways too when zoomed), a quick lift flicks it on, a touch stops a
-    // flick (and is no tap), a tap reports its strip area (onStripTap). WP-13d: two fingers pinch the strip, a double tap in
+    // flick (and is no tap), a tap reports its zone (onTap). WP-13d: two fingers pinch the strip, a double tap in
     // its middle band zooms (so a single middle tap waits 250 ms, as for pages). No swipes in strip mode.
     void setStrip(StripCanvas* strip);
     bool stripMode() const { return strip_ != nullptr; }
@@ -135,6 +135,15 @@ class ReaderView : public brls::Box {
     float cropScale() const;
     // Ours: everything darker, for the night: 0 is as bright as the console, 0.8 leaves a fifth.
     void setDim(float dim) { dim_ = dim; }
+    // Ours: the whole screen as through colored glass (white: none), and the pages with their colors turned around.
+    void setTint(NVGcolor tint) { tint_ = tint; }
+    void setInverted(bool on);
+    // Ours: what taps do, on pages and on the strip.
+    void setTapRules(core::TapRules pages, core::TapRules strip) {
+        pageTaps_ = pages;
+        stripTaps_ = strip;
+        stripTaps_.strip = true;
+    }
     // How the console is held; `screen` = this view's real (landscape) size in units. The page starts again at its start,
     // at the fit.
     void setOrientation(core::ReaderOrientation orientation, core::SizeF screen);
@@ -150,10 +159,8 @@ class ReaderView : public brls::Box {
     void setSlider(brls::View* slider, std::function<void(float x)> moved);
     bool sliding() const { return slidingFinger_.has_value(); }
 
-    std::function<void(core::TapArea)> onTap;
-    // The webtoon strip (WP-13b): a tap in strip mode reports its area (top, middle, bottom of the reader's screen); the top
-    // and bottom at once, the middle after the double tap's wait (WP-13d).
-    std::function<void(core::StripTapArea)> onStripTap;
+    // A tap on a page or the strip: what its zone is for. Where it opens the menu, after the double tap's wait.
+    std::function<void(core::TapZone)> onTap;
     std::function<void(core::Side)> onSwipe;
     std::function<void()> onFrame;  // before every frame it draws (the activity reads the controller there)
     std::function<void()> onDrawn;  // after every frame it drew (the activity writes its test events there)
@@ -230,6 +237,11 @@ class ReaderView : public brls::Box {
     void drawSpinner(NVGcontext* vg, float cx, float cy);
     static std::int64_t nowMs();
 
+    const core::TapRules& taps() const { return strip_ ? stripTaps_ : pageTaps_; }
+
+    core::TapRules pageTaps_, stripTaps_{core::TapLayout::Standard, core::TapSwap::None, true};
+    NVGcolor tint_ = nvgRGB(255, 255, 255);
+    bool inverted_ = false;
     image::TextureBudget& budget_;
     std::string pageKey_;
     std::optional<core::Side> half_;  // WP-13c: the half of the image drawn; nothing = all of it
