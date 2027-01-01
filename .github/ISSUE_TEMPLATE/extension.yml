@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Everyone can read this. Name the extension only if you don't mind. Don't post the address of an extension store or an extension file.
-        Sources that need a browser to log in or to pass a check can't work: see the README.
+        Sources that need a browser to log in or to pass a check mostly don't work yet: see "Pages on the web" in the user guide.
   - type: input
     id: extension
     attributes:
@@ -23,7 +23,7 @@ body:
     id: version
     attributes:
       label: Version of Asobiyomi
-      description: It is under Settings > Version.
+      description: It is under Settings > About.
     validations:
       required: true
   - type: textarea

@@ -1,7 +1,7 @@
 # Screens
 
 Made for a 1280 x 720 screen held sideways, and for the TV. Everything works with a controller, and by touch in handheld mode.
-B always goes back, + asks whether to close the app, - opens the screen's menu, with Downloads as its first entry and about seven entries at most. The bottom bar shows what the buttons do.
+B always goes back, + asks whether to close the app, - opens the screen's menu, with Downloads as its first entry and few others: a manga's page has the most, nine. The bottom bar shows what the buttons do.
 
 Where several things are chosen from a list, X applies them and B leaves everything as it was. Selecting manga and selecting chapters have the same
 buttons: X all, − turned around, Y what to do, B ends it.
@@ -19,12 +19,17 @@ buttons: X all, − turned around, Y what to do, B ends it.
 | Downloads | What waits, and what is on the card | A what to do with it, X stop and go on, − sort, all of them |
 | Reader | One page, two pages, or a long strip | L and R turn, ZL and ZR zoom, Y rotate. A opens the menu: L and R another chapter, left and right the page slider, X bookmark. − has what to do with the page (save it, use it as the cover), and the settings, for this manga and for all, each with its value |
 | Extensions | Installed, updates, available | A install or update, X search, Y remove |
+| Stores | The extension stores, by name | A remove, X add |
+| Matches | For each manga that moves, what was found | A tick, X move those with a tick, Y search by hand, − open the old or the new one |
+| Expected chapters | A guess for each day, under **Updates > −** | A the manga |
+| New version | What is new in the newest release | A update, then restart |
+| Benchmarks and tests | Times and results, in Settings > Developer (docs/TESTING.md) | A measure everything |
 | Categories | Their names, in the user's order, and how many manga each has | A rename, move or delete, X add |
 | Source settings | What the extension offers | as the extension defines |
 | Login with a password | Username, password, log in: MangaUpdates only | A types or logs in |
 | Tracking | A manga at each service: status, chapters, score, dates, private | A change it, link or unlink it |
 | Backups | Those on the card, newest first; then what is in one, and which extensions are missing | A open, then restore, X make one, A on a missing extension goes to Extensions |
-| Settings | Sections: appearance, reader, library, downloads, sources, tracking, backups, privacy and storage, network, about | A opens the page of one, and there changes a setting |
+| Settings | Sections: appearance, reader, library, downloads, sources, tracking, backups, privacy and storage, network, developer, about | A opens the page of one, and there changes a setting |
 
 The library's manga of one source are under **Browse > −**, to move them to another source: one after the other, all, or several. For many, a screen shows the
 match found for each: A ticks it, X moves those with a tick, Y searches by hand, − opens the old or the new one. The library's selection leads there too.

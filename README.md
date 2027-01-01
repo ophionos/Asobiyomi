@@ -7,9 +7,10 @@ Android needed.
 
 *Asobiyomi* is "play-reading": *asobi* (play) + *yomi* (reading).
 
-**Status:** not released yet. All parts of version 0.1 are there: stores, extensions, browsing, library, history and a reader. They work in
-an emulator and on a Linux PC. On a real Switch the app starts, installs extensions and reads, but
-[most of it still has to be checked there](https://github.com/ophionos/Asobiyomi/issues/3).
+**Status:** not released yet; the first release will be 0.2. Everything planned for it is built: stores, extensions, browsing, library, categories,
+reader, downloads, checks for new chapters, tracking, moving between sources, backups that fit Mihon's, and your own files. It works in an emulator and on a
+Linux PC. On a real Switch the app starts, installs extensions and reads, but
+[most of it still has to be checked there](https://github.com/ophionos/Asobiyomi/issues/13).
 
 [User guide](docs/GUIDE.md) · [What comes when](https://github.com/ophionos/Asobiyomi/milestones) ·
 [Issues](https://github.com/ophionos/Asobiyomi/issues) · [Architecture](docs/ARCHITECTURE.md) · [Decisions](docs/DECISIONS.md) ·
@@ -31,7 +32,7 @@ Left out on purpose:
 | Part | What it is |
 |---|---|
 | Extensions | Mihon's own extension files, run by [dexvm](vendor/dexvm), a small interpreter written in Rust |
-| Core | Library, stores, network and settings, in Rust. Later: downloads, updates, tracking and backups |
+| Core | Library, stores, network, downloads, tracking, backups and settings, in Rust |
 | Interface | C++ with borealis |
 
 ## Run the tests on a PC
@@ -47,8 +48,8 @@ tools/test-core.sh
 
 1. On GitHub, open **Actions > Switch app**, run it, and download `asobiyomi`.
 2. Copy `asobiyomi.nro` to `/switch/` on the SD card.
-3. Hold **R** while starting a game to open the Homebrew Menu with full memory, then start the app. **Settings > About > Version** opens its
-   tests.
+3. Hold **R** while starting a game to open the Homebrew Menu with full memory, then start the app. **Settings > Developer > Benchmarks and tests**
+   measures how it runs there.
 4. Something fails? [Report it](https://github.com/ophionos/Asobiyomi/issues/new/choose) with `/switch/asobiyomi/log.txt`. It names the
    extensions and manga you opened, and everyone can read a report: take out what you don't want to show.
 

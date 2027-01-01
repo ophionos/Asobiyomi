@@ -18,7 +18,7 @@ body:
     id: version
     attributes:
       label: Version of Asobiyomi
-      description: It is under Settings > Version.
+      description: It is under Settings > About.
     validations:
       required: true
   - type: dropdown

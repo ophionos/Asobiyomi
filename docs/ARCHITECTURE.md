@@ -43,6 +43,8 @@ in `switch/` set up threads and system services.
 | Local files (1) | Pages of the reader's own files |
 | Pages (5, from the Album 2) | Fetch pages for the extensions (D47) |
 | Login (5, only while one is open) | Serve a source's site to a browser (`login.rs`; `web.rs` finds the page) |
+| Door (1, only while a login for tracking is open) | The page for a phone (`door.rs`) |
+| Check (1, for a moment) | Opens an extension that was just downloaded, before it is installed |
 | Image workers (2) | Decode and scale pages |
 
 Downloads (`crates/asobi-core/src/downloads.rs`) use the page threads when nobody waits for a page, and an update of the library
@@ -57,7 +59,7 @@ other threads share the second and third.
 
 ## Memory
 
-Over a game an app has about 3.2 GB; from the Album about 260 MB. First budgets, to be measured on a console (#3):
+Over a game an app has about 3.2 GB; from the Album about 260 MB. First budgets, to be measured on a console (#13):
 
 | Use | Budget |
 |---|---|

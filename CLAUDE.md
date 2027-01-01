@@ -39,7 +39,7 @@ backups (docs/decisions/2026-12-31-who-merges.md).
   `tools/tests-needed.sh`. When in doubt, let it run too much.
 - Only `crates/asobi-engine` may use dexvm (D3). Changes in `vendor/` go in CREDITS.md.
 - Never commit extension files, manga pages or a source repository's address.
-- This repository is, or will be, public. Don't write down which sites or manga the owner reads, not in files, commit messages, issues or
+- This repository is public. Don't write down which sites or manga the owner reads, not in files, commit messages, issues or
   pull requests: describe the kind of site and the fault. The four test extensions may be named.
 - No text for the user in code: labels live in JSON files (docs/specs/languages.md).
 - No code under the GPL. Copied code needs a line in CREDITS.md.

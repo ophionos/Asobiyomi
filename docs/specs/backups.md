@@ -1,4 +1,4 @@
-# Backups (0.3)
+# Backups
 
 Goal: a Mihon backup restores here, and one made here restores in Mihon. `crates/asobi-core/src/backup.rs` reads and writes the file,
 `backups.rs` beside it has the requests, and `crates/asobi-db/src/backups.rs` what happens in the library. The screens are in
