@@ -1,0 +1,73 @@
+# after 02-reading: other touch zones, chosen from pictures, and a finger that tries them. Right to left, where "next" stays next.
+# only on a PC: the emulator without its own window menu passes no mouse on.
+wait screen library: 1
+sleep 500
+press right
+press A
+wait screen manga: 500 chapters
+press right
+repeat 14 press down
+press A
+wait reader:
+sleep 1500
+# 02-reading left this manga as a strip.
+press -
+wait menu: Reading settings
+choose Touch zones in long strips
+wait menu: touch zones of a strip
+sleep 500
+picture of-a-strip
+press B
+sleep 500
+press -
+wait menu: Reading settings
+choose Reading mode
+sleep 500
+choose Right to left
+wait reader: page
+sleep 1000
+press -
+wait menu: Reading settings
+choose Touch zones
+wait menu: touch zones
+sleep 500
+picture pictures
+choose L shape
+sleep 1000
+tap 100 650
+wait reader: page 2
+tap 1200 360
+wait reader: page 3
+tap 1200 60
+wait reader: page 2
+tap 640 360
+wait reader: page menu
+tap 640 360
+wait reader: page 2
+press -
+wait menu: Reading settings
+choose Touch zones
+wait menu: touch zones
+sleep 500
+choose Swap touch zones
+sleep 500
+repeat 3 press down
+press A
+sleep 500
+picture swapped
+press B
+sleep 1000
+tap 100 360
+wait reader: page 3
+tap 640 680
+wait reader: page 2
+press -
+wait menu: Reading settings
+choose Touch zones
+wait menu: touch zones
+sleep 500
+choose Off
+sleep 1000
+tap 100 360
+wait reader: page menu
+quit

@@ -1,5 +1,6 @@
 #include "ui/reader/ReaderView.hpp"
 
+#include "ui/reader/Colors.hpp"
 #include "ui/reader/StripCanvas.hpp"
 
 #include <algorithm>
@@ -137,8 +138,16 @@ bool ReaderView::shown(brls::View* view) {
     return true;
 }
 
+void ReaderView::setInverted(bool on) {
+    inverted_ = on;
+    if (strip_) {
+        strip_->setInverted(on);
+    }
+}
+
 void ReaderView::setStrip(StripCanvas* strip) {
     strip_ = strip;
+    setInverted(inverted_);
     freeTextures();
     for (Sheet& sheet : sheets_) {
         sheet = Sheet{};
@@ -180,32 +189,16 @@ void ReaderView::onTapped(brls::Point position) {
             return;
         }
     }
-    if (strip_) {
-        // The strip's zones go across (top, middle, bottom). A middle tap waits for a possible second one (WP-13d: a double
-        // tap zooms); the top and bottom glide at once.
-        const core::StripTapArea area = core::stripTapArea(at.y, readerScreen().height);
-        if (area == core::StripTapArea::Middle && doubleTapWait_) {
-            onMiddleTap(at);
-            return;
-        }
-        if (pendingTap_) {
-            firePendingTap();
-        }
-        if (onStripTap) {
-            onStripTap(area);
-        }
-        return;
-    }
-    const core::TapArea area = core::tapArea(at.x, readerScreen().width);
-    if (area == core::TapArea::Middle && doubleTapWait_) {
-        onMiddleTap(at);
+    const core::TapZone zone = core::tapZone(taps(), at, readerScreen());
+    if (zone == core::TapZone::Menu && doubleTapWait_) {
+        onMiddleTap(at);  // it may become a double tap, which zooms
         return;
     }
     if (pendingTap_) {
         firePendingTap();
     }
     if (onTap) {
-        onTap(area);  // the edges turn at once
+        onTap(zone);  // the others turn or glide at once
     }
 }
 
@@ -239,12 +232,8 @@ void ReaderView::onMiddleTap(core::PointF at) {
 
 void ReaderView::firePendingTap() {
     pendingTap_.reset();
-    if (strip_) {
-        if (onStripTap) {
-            onStripTap(core::StripTapArea::Middle);
-        }
-    } else if (onTap) {
-        onTap(core::TapArea::Middle);
+    if (onTap) {
+        onTap(core::TapZone::Menu);
     }
 }
 
@@ -635,11 +624,8 @@ void ReaderView::onPan(const brls::PanGestureStatus& status) {
         if (pendingTap_) {
             // A middle tap waits: close by and in time this may be the second tap of a double tap; else it was a single tap.
             const core::PointF second = toReader(status.position);
-            const bool twice =
-                strip_ ? core::isStripDoubleTap(pendingTap_->at, pendingTap_->upMs, second, nowMs(),
-                                                readerScreen().height, kTapMaxSlide, kDoubleTapGapMs)
-                       : core::isDoubleTap(pendingTap_->at, pendingTap_->upMs, second, nowMs(), readerScreen().width,
-                                           kTapMaxSlide, kDoubleTapGapMs);
+            const bool twice = core::isDoubleTap(pendingTap_->at, pendingTap_->upMs, second, nowMs(), taps(), readerScreen(),
+                                                 kTapMaxSlide, kDoubleTapGapMs);
             if (twice) {
                 pendingTap_->secondDown = true;
             } else {
@@ -786,6 +772,12 @@ void ReaderView::draw(NVGcontext* vg, float x, float y, float width, float heigh
         drawSpinner(vg, x + screen.width / 2, y + screen.height / 2);
     }
     brls::Box::draw(vg, x, y, width, height, style, ctx);
+    if (tint_.r < 1 || tint_.g < 1 || tint_.b < 1) {
+        // Fading, it comes and goes with the screen. A little over its edges: they are softened.
+        const float clear = 1 - getAlpha();
+        tintColors(vg, x - 2, y - 2, screen.width + 4, screen.height + 4,
+                   nvgRGBf(tint_.r + (1 - tint_.r) * clear, tint_.g + (1 - tint_.g) * clear, tint_.b + (1 - tint_.b) * clear));
+    }
     if (dim_ > 0) {
         nvgBeginPath(vg);
         nvgRect(vg, x, y, screen.width, screen.height);
@@ -884,6 +876,9 @@ void ReaderView::drawSheet(NVGcontext* vg, const Sheet& sheet, float x, float y,
             nvgRect(vg, x0, y0, x1 - x0, y1 - y0);
             nvgFillPaint(vg, nvgImagePattern(vg, tx, ty, tw, th, 0, sheet.textures[i], alpha));
             nvgFill(vg);
+            if (inverted_) {
+                invertColors(vg, x0, y0, x1 - x0, y1 - y0, alpha);
+            }
         }
         if (turned_ != 0) {
             nvgRestore(vg);

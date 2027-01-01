@@ -8,7 +8,7 @@ use crate::kept_lists::KeptList;
 use crate::last_run::{LastRun, HEALTHY};
 use crate::local_source::Local;
 use crate::limits::{covers_and_pages, LITTLE_MEMORY, ON_CARD, POOL_THREADS};
-use crate::network::{MakeHost, Real, Stop, TestSites};
+use crate::network::{call_it, fit_agent, name_service, user_agent, MakeHost, Real, Stop, TestSites, USER_AGENT};
 use crate::own_file::OwnFile;
 use crate::page_loads::{List, Loads};
 use crate::pool::Pool;
@@ -240,6 +240,7 @@ impl App {
             app.never_delete_older_backups();
         }
         app.start_incognito();
+        app.use_network_settings();
         app.load_extensions();
         app.start_downloads();
         app.send_tracks();
@@ -324,6 +325,7 @@ impl App {
                 self.settings["values"] = Value::Null;
                 self.set(reply, &json!({}));
             }
+            Some("user_agent") => self.user_agent(reply, &request),
             Some("set") => self.set(reply, &request["values"]),
             Some("incognito") => self.incognito_request(reply, &request),
             Some("space") => {
@@ -372,10 +374,7 @@ impl App {
     pub(crate) fn set(&mut self, reply: Reply, values: &Value) {
         let Some(values) = values.as_object() else { return reply.error("bad_request") };
         let room = room_on_card(&self.settings);
-        if !self.settings["values"].is_object() {
-            self.settings["version"] = 1.into();
-            self.settings["values"] = json!({});
-        }
+        self.start_settings();
         for (key, value) in values {
             self.settings["values"][key] = value.clone();
         }
@@ -389,8 +388,47 @@ impl App {
                 pages.set_limit(room.1);
             });
         }
+        self.use_network_settings();
         self.download_on();
         reply.end("done", self.save_settings().map(|()| json!({})));
+    }
+
+    fn start_settings(&mut self) {
+        if !self.settings["values"].is_object() {
+            self.settings["version"] = 1.into();
+            self.settings["values"] = json!({});
+        }
+    }
+
+    /// `dns`: the number of a service (network.rs), 0 for none. `user_agent`: a text, if it isn't ours.
+    fn use_network_settings(&self) {
+        let service = name_service(self.setting("dns", 0));
+        let now = service.as_ref().map(|(_, names)| names.clone());
+        if asobi_net::names().as_deref() != now.as_ref() {
+            log::line(&format!("names of sites: {}", service.map_or("the system", |(name, _)| name)));
+            asobi_net::look_up_names(now);
+        }
+        if call_it(self.settings["values"]["user_agent"].as_str().and_then(fit_agent)) {
+            self.workers.open_anew();
+        }
+    }
+
+    /// Tells what the app calls itself, after changing it if asked to.
+    fn user_agent(&mut self, reply: Reply, r: &Value) {
+        let mut saved = Ok(());
+        if r["reset"] == true || !r["text"].is_null() {
+            let chosen = match r["text"].as_str().and_then(fit_agent) {
+                _ if r["reset"] == true => Value::Null,
+                Some(text) if text == USER_AGENT => Value::Null,
+                Some(text) => text.into(),
+                None => return reply.error("bad_user_agent"),
+            };
+            self.start_settings();
+            self.settings["values"]["user_agent"] = chosen;
+            self.use_network_settings();
+            saved = self.save_settings();
+        }
+        reply.end("user_agent", saved.map(|()| json!({ "text": user_agent(), "own": user_agent() != USER_AGENT })));
     }
 
     pub(crate) fn save_settings(&self) -> Result<(), Fail> {

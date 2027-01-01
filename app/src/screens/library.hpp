@@ -1,5 +1,6 @@
 #pragma once
 
+#include <map>
 #include <set>
 
 #include "../ui/tab_row.hpp"
@@ -20,6 +21,13 @@ class LibraryTab : public Tab
     void view();
     void update();
     void filter();
+    struct Filter
+    {
+        std::string only, without;
+    };
+    std::vector<std::pair<std::string, Filter>> offered() const;
+    int stateOf(const std::string& filter) const;
+    bool filtered() const;
     void chooseMarks();
     void openAny();
     // Several manga: A picks them, and the other buttons do something else meanwhile.
@@ -49,8 +57,9 @@ class LibraryTab : public Tab
     bool sortedDown      = false;
     bool turned   = false; // to another category, whose manga aren't here yet
     TabRow* row;
-    // For each of FILTERS: 0 both, 1 only these, 2 not these.
-    std::vector<int> filters;
+    // By name: 1 only these, 2 not these. Without an entry both.
+    std::map<std::string, int> filters;
+    Json trackers = Json::array(); // where someone is logged in
     brls::Label* shownOnly;
     std::vector<int64_t> ids;
     std::vector<Item> items; // as the list has them

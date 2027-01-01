@@ -12,7 +12,7 @@
 //! | `reset_reading`: no manga is read in a way of its own any more | `done` |
 //! | `read` with `chapters` (ids), or `manga` (one id or several) for all their chapters, `on` | `done` |
 //! | `bookmark` with `chapters` (ids), `on` | `done` |
-//! | `library` with `sort`: `title`, `added`, `read`, `checked` (when its source was asked last), `unread`, `chapters`, `latest` (its latest chapter), `found` (when one was found) or `random` with `seed`: the same number gives the same order; `down`, `query` (searching.rs), `local`: what the user calls the source of local files, and perhaps `source`, `category` or `tab` (categories.rs) with `each` (sorting.rs), `downloaded`, `unread`, `started`, `bookmarked`, `completed`: true for only those, false for only the others | `library`: a list of `id`, `title`, `unread`, `last_read` (a chapter's name, or null), `started`, `downloaded` (how many chapters), `language` (of its source, or null); `total`: how many there are without `query` and the filters; `sort` and `down` as it is sorted; `for_sources`: what of `query` a source can be asked for |
+//! | `library` with `sort`: `title`, `added`, `read`, `checked` (when its source was asked last), `unread`, `chapters`, `latest` (its latest chapter), `found` (when one was found), `score` (the mean of those at the services; without one last) or `random` with `seed`: the same number gives the same order; `down`, `query` (searching.rs), `local`: what the user calls the source of local files, and perhaps `source`, `category` or `tab` (categories.rs) with `each` (sorting.rs), `downloaded`, `unread`, `started`, `bookmarked`, `completed`, and `tracked_` with the name of a service where someone is logged in (tracking/mod.rs): true for only those, false for only the others | `library`: a list of `id`, `title`, `unread`, `last_read` (a chapter's name, or null), `started`, `downloaded` (how many chapters), `language` (of its source, or null); `total`: how many there are without `query` and the filters; `sort` and `down` as it is sorted; `trackers`: where someone is logged in, each `service` and `name`; `for_sources`: what of `query` a source can be asked for |
 //! | `history` with `before`, and perhaps `query`: words in the manga's title | `history`: a list, newest first; `more` |
 //! | `forget` with `chapter`, or `manga`, or none for all | `done` |
 //! | `pages` with `chapter` | `pages` with `count`, and `chapter`, `previous`, `next`, `manga`, `online`; `skipped` in `chapter` and `next`: how many are missing before it |
@@ -654,6 +654,14 @@ impl App {
                 all.retain(|e| fits(e) == wanted);
             }
         }
+        // Nobody could switch such a filter off again after logging out, so it doesn't count then.
+        let services = self.tracked_at();
+        let wanted = services.iter().filter_map(|(key, _, number)| Some((*number, r[format!("tracked_{key}")].as_bool()?))).collect::<Vec<_>>();
+        if !wanted.is_empty() {
+            let links = self.library(|l| l.scores())?;
+            let linked = |e: &LibraryEntry, service| links.get(&e.manga.id).is_some_and(|all| all.iter().any(|(s, _)| *s == service));
+            all.retain(|e| wanted.iter().all(|(service, wanted)| linked(e, *service) == *wanted));
+        }
         let tabs = self.only_tab(r, &mut all)?;
         let (sort, down) = self.sort_library(r, tabs["tab"].as_i64(), &mut all)?;
         let list: Value = all
@@ -664,7 +672,8 @@ impl App {
                     "started": started(e), "downloaded": e.downloaded, "language": language })
             })
             .collect();
-        let mut facts = json!({ "library": list, "total": total, "for_sources": search.for_sources(), "sort": sort, "down": down });
+        let mut facts = json!({ "library": list, "total": total, "for_sources": search.for_sources(), "sort": sort, "down": down,
+            "trackers": services.iter().map(|(key, name, _)| json!({ "service": key, "name": name })).collect::<Value>() });
         if let (Value::Object(facts), Value::Object(tabs)) = (&mut facts, tabs) {
             facts.extend(tabs);
         }

@@ -45,6 +45,10 @@ struct ReaderSettings {
     bool stripCrop = false;  // and of a long strip's
     bool gaps = false;  // the long strip that `direction` says has gaps between its pages
     int dim = 0;        // percent darker than the console
+    int tint = 0;       // one of the app's (reader.cpp), 0: none
+    int tintStrength = 50;  // percent
+    bool gray = false;
+    bool inverted = false;
 };
 
 // How the strip is held: its own orientation, else the portrait way used last.

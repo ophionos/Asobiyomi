@@ -1,0 +1,73 @@
+# A page with a tint, without color and with its colors turned around, and the same as a strip.
+# offline
+# local files
+wait screen library: 0
+sleep 600
+repeat 3 press down
+wait screen browse: 2
+press right
+press A
+wait screen source: 2 after page 1
+sleep 500
+press A
+wait screen manga: 4 chapters
+sleep 500
+press A
+wait reader: page 1 / 
+sleep 1500
+picture as-it-is
+press -
+wait menu: Reading settings
+choose Tint
+sleep 500
+choose Warm
+sleep 500
+picture warm
+press -
+wait menu: Reading settings
+choose Tint strength
+sleep 500
+choose 100 %
+sleep 500
+press A
+sleep 500
+picture warm-menu
+press A
+press -
+wait menu: Reading settings
+choose Grayscale
+sleep 1000
+picture warm-and-gray
+press -
+wait menu: Reading settings
+sleep 500
+picture settings
+choose Tint
+sleep 500
+choose Off
+sleep 500
+press -
+wait menu: Reading settings
+choose Inverted colors
+sleep 1000
+picture gray-and-inverted
+press left
+wait reader: page 2 /
+sleep 1000
+picture next-page
+press -
+wait menu: Reading settings
+choose Reading mode
+sleep 500
+choose Long strip with gaps
+sleep 1500
+picture strip
+press -
+wait menu: Reading settings
+choose Grayscale
+sleep 1000
+picture strip-with-color
+press Y
+sleep 1000
+picture upright
+quit
