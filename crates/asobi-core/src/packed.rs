@@ -6,8 +6,9 @@ use crate::epub::LOCKED;
 use crate::local::{is_page, missing, UNREADABLE};
 use crate::{log, network, Fail};
 use asobi_archive::{kind, Archive, Fault, Kind};
-use std::collections::{HashMap, HashSet};
-use std::fs::File;
+use std::collections::HashMap;
+use std::fs::{File, OpenOptions};
+use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
 pub(crate) struct Packed {
@@ -21,9 +22,13 @@ pub(crate) struct Packed {
     now: Option<(Archive, usize)>,
 }
 
+/// All in one file, one after the other: to make a file takes the console as long as to unpack a page.
 struct Kept {
-    folder: PathBuf,
-    pages: HashSet<usize>,
+    path: PathBuf,
+    /// Made with the first page. It stays open: the console can't read a file through a second handle while the first writes.
+    file: Option<File>,
+    /// Where each page is, and how long.
+    pages: HashMap<usize, (u64, usize)>,
     bytes: u64,
     /// No more: the limit is reached, or the card is full.
     full: bool,
@@ -52,9 +57,9 @@ impl Packed {
         Ok(Ok(Packed { path: path.into(), kind, pages: HashMap::new(), kept: None, now: None }))
     }
 
-    /// Keeps pages in a folder, which goes when this does.
-    pub fn keep(&mut self, folder: PathBuf) {
-        self.kept = (self.kind != Kind::Loose).then(|| Kept { folder, pages: HashSet::new(), bytes: 0, full: false });
+    /// Keeps pages in a file, which goes when this does.
+    pub fn keep(&mut self, path: PathBuf) {
+        self.kept = (self.kind != Kind::Loose).then(|| Kept { path, file: None, pages: HashMap::new(), bytes: 0, full: false });
     }
 
     /// The names of the pictures in it, as they come.
@@ -86,7 +91,7 @@ impl Packed {
     /// One of the pages. Those on the way to it are kept, if passing them means to unpack them.
     pub fn read(&mut self, name: &str, most: u64) -> Result<Vec<u8>, Fail> {
         let wanted = *self.pages.get(name).ok_or("not_found")?;
-        if let Some(bytes) = self.kept.as_ref().and_then(|k| k.read(wanted)) {
+        if let Some(bytes) = self.kept.as_mut().and_then(|k| k.read(wanted)) {
             return Ok(bytes);
         }
         let (mut archive, mut next) = match self.now.take().filter(|(_, next)| *next <= wanted) {
@@ -114,7 +119,7 @@ impl Packed {
                 continue;
             }
             // Passed by hand: libarchive would do it without a limit, and without listening to anyone.
-            let keeps = self.kept.as_ref().is_some_and(|k| !k.full && !k.pages.contains(&here)) && self.pages.values().any(|p| *p == here);
+            let keeps = self.kept.as_ref().is_some_and(|k| !k.full && !k.pages.contains_key(&here)) && self.pages.values().any(|p| *p == here);
             let mut bytes = Vec::new();
             let passed = if keeps {
                 archive.unpack(most.min(left), &|| true, |piece| bytes.extend_from_slice(piece))
@@ -141,39 +146,47 @@ impl Packed {
 }
 
 impl Kept {
-    fn file(&self, number: usize) -> PathBuf {
-        self.folder.join(number.to_string())
-    }
-
-    fn read(&self, number: usize) -> Option<Vec<u8>> {
-        self.pages.contains(&number).then(|| std::fs::read(self.file(number)).ok())?
+    fn read(&mut self, number: usize) -> Option<Vec<u8>> {
+        let (at, size) = *self.pages.get(&number)?;
+        let file = self.file.as_mut()?;
+        let mut bytes = vec![0; size];
+        file.seek(SeekFrom::Start(at)).and_then(|_| file.read_exact(&mut bytes)).ok()?;
+        Some(bytes)
     }
 
     /// If that fails, it goes on without.
     fn add(&mut self, number: usize, bytes: &[u8]) {
-        let written = std::fs::create_dir_all(&self.folder).and_then(|()| std::fs::write(self.file(number), bytes));
-        match written {
+        match self.write(bytes) {
             Ok(()) => {
-                self.pages.insert(number);
+                self.pages.insert(number, (self.bytes, bytes.len()));
                 self.bytes += bytes.len() as u64;
                 self.full = self.bytes >= UNPACKED_KEPT;
             }
             Err(e) => {
                 log::line(&format!("an unpacked page wasn't kept: {e}"));
-                let _ = std::fs::remove_file(self.file(number));
                 self.full = true;
             }
         }
+    }
+
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<()> {
+        if self.file.is_none() {
+            if let Some(folder) = self.path.parent() {
+                std::fs::create_dir_all(folder)?;
+            }
+            self.file = Some(OpenOptions::new().read(true).write(true).create(true).truncate(true).open(&self.path)?);
+        }
+        let Some(file) = &mut self.file else { return Ok(()) };
+        file.seek(SeekFrom::Start(self.bytes))?;
+        file.write_all(bytes)
     }
 }
 
 impl Drop for Kept {
     fn drop(&mut self) {
-        for page in &self.pages {
-            let _ = std::fs::remove_file(self.file(*page));
-        }
-        if !self.pages.is_empty() {
-            let _ = std::fs::remove_dir(&self.folder);
+        // Closed first: the console doesn't remove an open file.
+        if self.file.take().is_some() {
+            let _ = std::fs::remove_file(&self.path);
         }
     }
 }

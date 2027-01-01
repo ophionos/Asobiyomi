@@ -10,7 +10,7 @@
   "next_code": "Next code",
   "code_note": "Code {} of {}\n\nScan it with a phone's camera, copy the text, and send it.",
   "page": "Next page",
-  "kept": "Kept as {} in the folder switch/asobiyomi. Page {} of {}.",
+  "kept": "Page {} of {}: \"Next page\" shows the rest. Kept as {}.",
   "running": "Running…",
   "passed": "Passed",
   "failed": "Failed"

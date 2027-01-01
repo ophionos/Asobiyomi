@@ -38,7 +38,7 @@ folder works in both, and a backup fits.
 `crates/asobi-archive` reads them with parts of libarchive, and `crates/asobi-core/src/packed.rs` makes chapters of them.
 
 - None can be read from the middle. In a tar and in most RARs, the files before a page are skipped without unpacking them. In a 7z and a "solid" RAR they
-  must be unpacked. Pages on that way are kept in `cache/unpacked` while the chapter is open, at most 1 GB. Whatever is left there goes at the next start.
+  must be unpacked. Pages on that way are kept in `cache/unpacked`, in one file for each chapter, while the chapter is open, at most 1 GB. Whatever is left there goes at the next start.
 - In a list of chapters only the first file of each is looked at, as a RAR has no list of its files. So a `ComicInfo.xml` in them isn't read, and
   that one has no pictures is only said when it is opened.
 - At most 10,000 files, 4 GB unpacked for one page, and for the dictionary 256 MB of memory, or a sixth of what the app has when it was started from the Album.

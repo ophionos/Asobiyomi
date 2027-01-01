@@ -29,7 +29,7 @@ pub(crate) struct Local {
     open: Arc<Mutex<Vec<(String, Opened)>>>,
     /// Files that couldn't be opened and why, by manga, since the app started.
     unreadable: Arc<Mutex<HashMap<i64, Vec<(String, String)>>>>,
-    /// Pages that had to be unpacked (packed.rs), a folder for each chapter that is open.
+    /// Pages that had to be unpacked (packed.rs), a file for each chapter that is open.
     unpacked: PathBuf,
     /// One thread for the pages. On the way to one in the middle of a packed file it can be busy for long, and covers shouldn't wait for it.
     reader: Pool,
@@ -76,9 +76,9 @@ impl Local {
     fn with<T>(&self, chapter: &str, fresh: bool, what: impl FnOnce(&mut Opened) -> Result<T, Fail>) -> Result<T, Fail> {
         let mut open = lock(&self.open);
         let at = open.iter().position(|(address, _)| address == chapter);
-        let own_folder = || self.unpacked.join(OPENED.fetch_add(1, Ordering::Relaxed).to_string());
+        let own_file = || self.unpacked.join(OPENED.fetch_add(1, Ordering::Relaxed).to_string());
         let known = at.map(|at| open.remove(at).1).filter(|_| !fresh);
-        let mut opened = known.map_or_else(|| Opened::new(&self.folder, chapter, Some(own_folder())), Ok).map_err(gone)?;
+        let mut opened = known.map_or_else(|| Opened::new(&self.folder, chapter, Some(own_file())), Ok).map_err(gone)?;
         // After an error it isn't kept: the file may have been replaced. Who only stopped waiting may want another page of it.
         let result = what(&mut opened).map_err(gone);
         if result.as_ref().is_err_and(|e| e.code != "cancelled") {

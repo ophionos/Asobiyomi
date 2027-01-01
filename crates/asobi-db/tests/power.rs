@@ -113,7 +113,9 @@ impl vfs::Handle for TestFile {
         Ok(n)
     }
     fn write(&mut self, at: u64, data: &[u8]) -> io::Result<()> {
-        self.change(Change::Write(at, data.to_vec()))
+        // The card takes a long write in parts: the power can go between two, and each can be lost by itself.
+        let parts = data.chunks(4096).enumerate();
+        parts.into_iter().try_for_each(|(i, part)| self.change(Change::Write(at + i as u64 * 4096, part.to_vec())))
     }
     fn set_len(&mut self, len: u64) -> io::Result<()> {
         self.change(Change::Length(len))
