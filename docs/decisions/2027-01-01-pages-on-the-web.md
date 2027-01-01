@@ -11,3 +11,6 @@ leaves to a browser.
 - The extension says where a manga or a chapter is. If it can't, the site's first page opens.
 - The code is made by the library `qrcodegen` (MIT), in the core.
 - The diagnostics moved from the hidden place behind the version to the same page.
+- A console may refuse its browser: "This feature is not available." One with firmware 23.6.0 did, and refused its second browser, the one
+  for the login page of a Wi-Fi, as well. Others report this since firmware 21, where Nintendo's servers are blocked or the console is banned.
+  The app can't change that, so there the code for the phone is what remains.

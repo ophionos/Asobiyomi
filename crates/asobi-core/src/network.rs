@@ -1,12 +1,13 @@
 //! The network as the extensions see it.
 
-use crate::Fail;
+use crate::{lock, log, Fail};
 use asobi_engine::{Host, HttpRequest, HttpResponse};
 use asobi_net::{Client, Names, Request};
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::io::Write;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, PoisonError, RwLock};
+use std::sync::{Arc, LazyLock, Mutex, PoisonError, RwLock};
 use std::time::{Duration, Instant};
 
 /// What the app calls itself, unless the user chose something else.
@@ -118,8 +119,8 @@ impl Host for Counted {
 #[derive(Default)]
 pub struct Real(Client);
 
-impl Host for Real {
-    fn http(&mut self, r: &HttpRequest) -> Result<HttpResponse, String> {
+impl Real {
+    fn send(&mut self, r: &HttpRequest) -> Result<HttpResponse, String> {
         let request = Request {
             method: r.method.clone(),
             url: r.url.clone(),
@@ -138,6 +139,65 @@ impl Host for Real {
         }
         Ok(HttpResponse { status: answer.status, headers: answer.headers, body: answer.body, final_url: answer.final_url })
     }
+}
+
+impl Host for Real {
+    fn http(&mut self, r: &HttpRequest) -> Result<HttpResponse, String> {
+        under_a_name_that_fits(r, |r| self.send(r))
+    }
+}
+
+/// The app's own name. Some sites refuse a program that calls itself a browser but isn't one, and take it under this name (#29).
+const OWN_NAME: &str = concat!("Asobiyomi/", env!("CARGO_PKG_VERSION"));
+/// A site that refused both names isn't asked twice each time for so long.
+const BOTH_REFUSED: Duration = Duration::from_secs(600);
+
+enum Takes {
+    OwnName,
+    Neither(Instant),
+}
+
+/// By the site's host. Until the app closes.
+static TAKES: LazyLock<Mutex<HashMap<String, Takes>>> = LazyLock::new(Mutex::default);
+
+/// Sends a request again under the other name if the site asks for a browser. Only where the app's default name was used: what the user or
+/// an extension chose stays.
+fn under_a_name_that_fits(
+    r: &HttpRequest,
+    mut send: impl FnMut(&HttpRequest) -> Result<HttpResponse, String>,
+) -> Result<HttpResponse, String> {
+    let refused = |answer: &Result<HttpResponse, String>| answer.as_ref().is_err_and(|e| e.starts_with("browser:"));
+    let is_name = |(name, value): &(String, String)| name.eq_ignore_ascii_case("user-agent") && value == USER_AGENT;
+    let host = r.url.split("://").nth(1).and_then(|rest| rest.split(['/', '?', '#']).next()).unwrap_or_default().to_ascii_lowercase();
+    if !r.headers.iter().any(is_name) {
+        return send(r);
+    }
+    let mut own = r.clone();
+    own.headers.iter_mut().filter(|h| is_name(h)).for_each(|h| h.1 = OWN_NAME.into());
+    let (own_first, once) = match lock(&TAKES).get(&host) {
+        Some(Takes::OwnName) => (true, false),
+        Some(Takes::Neither(since)) => (false, since.elapsed() < BOTH_REFUSED),
+        None => (false, false),
+    };
+    let (first, second) = if own_first { (&own, r) } else { (r, &own) };
+    let answer = send(first);
+    if once || !refused(&answer) {
+        return answer;
+    }
+    let other = send(second);
+    if other.is_ok() {
+        if own_first {
+            lock(&TAKES).remove(&host);
+        } else {
+            log::line("network: a site takes the app under its own name only");
+            lock(&TAKES).insert(host, Takes::OwnName);
+        }
+        return other;
+    }
+    if refused(&other) {
+        lock(&TAKES).insert(host, Takes::Neither(Instant::now()));
+    }
+    answer
 }
 
 /// Fetches a file. Any answer but success is a failure.
@@ -299,5 +359,63 @@ impl Host for TestSites {
             },
             None => HttpResponse { status: 404, final_url: r.url.clone(), ..Default::default() },
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{BufRead, BufReader};
+    use std::net::TcpListener;
+
+    fn request(url: &str, name: &str) -> HttpRequest {
+        HttpRequest { method: "GET".into(), url: url.into(), headers: vec![("user-agent".into(), name.into())], body: None, follow: true }
+    }
+
+    /// Asks a site that takes only names with `likes` in them, and says which were tried.
+    fn ask(url: &str, name: &str, likes: &str) -> (bool, Vec<String>) {
+        let mut tried = Vec::new();
+        let answer = under_a_name_that_fits(&request(url, name), |r| {
+            tried.push(r.headers[0].1.clone());
+            if r.headers[0].1.contains(likes) { Ok(HttpResponse::default()) } else { Err("browser: status 403".into()) }
+        });
+        (answer.is_ok(), tried)
+    }
+
+    #[test]
+    fn the_own_name_only_where_a_site_wants_it() {
+        let both = vec![USER_AGENT.to_string(), OWN_NAME.to_string()];
+        let (ours, own) = (&both[..1], &both[1..]);
+        assert_eq!(ask("https://usual.example/a", USER_AGENT, "Mozilla"), (true, ours.into()));
+        assert_eq!(ask("https://honest.example/a", USER_AGENT, "Asobiyomi"), (true, both.clone()));
+        // Remembered, for this site only.
+        assert_eq!(ask("https://HONEST.example?b", USER_AGENT, "Asobiyomi"), (true, own.into()));
+        assert_eq!(ask("https://usual.example/b", USER_AGENT, "Mozilla"), (true, ours.into()));
+        // It changed its mind.
+        assert_eq!(ask("https://honest.example/c", USER_AGENT, "Mozilla"), (true, vec![OWN_NAME.into(), USER_AGENT.into()]));
+        assert_eq!(ask("https://honest.example/d", USER_AGENT, "Mozilla"), (true, ours.into()));
+        // Refuses everything: not asked twice each time.
+        assert_eq!(ask("https://strict.example/a", USER_AGENT, "nobody"), (false, both.clone()));
+        assert_eq!(ask("https://strict.example/b", USER_AGENT, "nobody"), (false, ours.into()));
+        // A name that somebody chose stays.
+        assert_eq!(ask("https://chosen.example/", "Chosen/1", "Asobiyomi"), (false, vec!["Chosen/1".into()]));
+    }
+
+    #[test]
+    fn a_site_that_refuses_a_browsers_name_opens() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let mut stream = stream.unwrap();
+                let head: Vec<String> = BufReader::new(&stream).lines().map_while(Result::ok).take_while(|l| !l.is_empty()).collect();
+                let honest = head.iter().any(|l| l.contains("Asobiyomi/"));
+                let (status, more) = if honest { ("200 OK", "") } else { ("403 Forbidden", "cf-mitigated: challenge\r\n") };
+                let _ = write!(stream, "HTTP/1.1 {status}\r\n{more}Content-Length: 2\r\nConnection: close\r\n\r\nok");
+            }
+        });
+        let mut real = Real::default();
+        assert!(real.send(&request(&url, USER_AGENT)).unwrap_err().starts_with("browser:"));
+        assert_eq!(real.http(&request(&url, USER_AGENT)).unwrap().body, b"ok");
     }
 }
