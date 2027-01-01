@@ -5,7 +5,7 @@
 | PC tests | Wrong results, memory growth | every pull request that touches them |
 | Desktop app | A screen that doesn't open, wrong labels | every pull request that touches it |
 | Emulator | Start-up, crashes, files, closing | after each build of `main`, and when a branch asks for it |
-| A real Switch | Real speed, memory, network, sleep | before each release (#13) |
+| A real Switch | Real speed, memory, network, sleep | reports from several consoles, before 1.0 (#13) |
 
 An emulator's speed and memory say nothing about the console's.
 

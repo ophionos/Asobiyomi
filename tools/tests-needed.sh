@@ -13,7 +13,7 @@ while IFS= read -r file || [ -n "$file" ]; do
         # The app shows these two texts, so its build reads them.
         CREDITS.md|LICENSE) screens=true ;;
         # Checked by the quick job, which always runs, or by nobody.
-        *.md|.gitignore|.github/ISSUE_TEMPLATE/*|.github/workflows/switch.yml|.github/workflows/emulator.yml) ;;
+        *.md|.gitignore|.github/ISSUE_TEMPLATE/*|.github/workflows/switch.yml|.github/workflows/emulator.yml|.github/workflows/release.yml) ;;
         tools/check.sh|tools/check-docs.py|tools/check-labels.py|tools/notices.py|tools/notices/*) ;;
         # Only for the Switch, the emulator, or used by hand.
         switch/*|tools/run-emulator.sh|tools/check-emulator-run.py|tools/test-proxy.py|tools/release.sh) ;;

@@ -7,10 +7,10 @@ Android needed.
 
 *Asobiyomi* is "play-reading": *asobi* (play) + *yomi* (reading).
 
-**Status:** not released yet; the first release will be 0.2. Everything planned for it is built: stores, extensions, browsing, library, categories,
-reader, downloads, checks for new chapters, tracking, moving between sources, backups that fit Mihon's, and your own files. It works in an emulator and on a
-Linux PC. On a real Switch the app starts, installs extensions and reads, but
-[most of it still has to be checked there](https://github.com/ophionos/Asobiyomi/issues/13).
+**Status:** 0.2 is the first release, and an early one. It has stores, extensions, browsing, library, categories, reader, downloads, checks for new
+chapters, tracking, moving between sources, backups that fit Mihon's, and your own files. It is tested in an emulator and on a Linux PC. One person has
+used it on a real Switch so far, in the hand and not on a TV. [A list of checks](https://github.com/ophionos/Asobiyomi/issues/13) says what nobody has
+tried on a console yet: reports from other consoles help most on the way to 1.0.
 
 [User guide](docs/GUIDE.md) · [What comes when](https://github.com/ophionos/Asobiyomi/milestones) ·
 [Issues](https://github.com/ophionos/Asobiyomi/issues) · [Architecture](docs/ARCHITECTURE.md) · [Decisions](docs/DECISIONS.md) ·
@@ -46,8 +46,8 @@ tools/test-core.sh
 
 ## Try the app on a Switch
 
-1. On GitHub, open **Actions > Switch app**, run it, and download `asobiyomi`.
-2. Copy `asobiyomi.nro` to `/switch/` on the SD card.
+1. Download the zip from the [releases](https://github.com/ophionos/Asobiyomi/releases), and unpack it onto the SD card. The app is `/switch/asobiyomi.nro`.
+2. Was there an older one? Copy the folder `/switch/asobiyomi` to a PC first: your library is in it.
 3. Hold **R** while starting a game to open the Homebrew Menu with full memory, then start the app. **Settings > Developer > Benchmarks and tests**
    measures how it runs there.
 4. Something fails? [Report it](https://github.com/ophionos/Asobiyomi/issues/new/choose) with `/switch/asobiyomi/log.txt`. It names the

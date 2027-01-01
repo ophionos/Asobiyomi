@@ -1,0 +1,52 @@
+name: Release
+
+# Packs a build of main that was already made and tested into a draft of a release, so that people get exactly the file that ran in the
+# emulator. Only by hand: Actions > Release > Run workflow, with the number of the "Switch app" run (the end of its address).
+# Nobody else sees the draft. Write its notes, look at its files, and publish it.
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Number of the "Switch app" run
+        required: true
+
+permissions: {}
+
+jobs:
+  draft:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ inputs.run }}
+    steps:
+      - name: Which commit was built
+        id: built
+        run: |
+          [[ "$RUN" =~ ^[0-9]+$ ]] || { echo "not a number: $RUN"; exit 1; }
+          commit=$(gh api "repos/$GH_REPO/actions/runs/$RUN" --jq 'select(.path == ".github/workflows/switch.yml" and .head_branch == "main" and
+            .head_repository.full_name == .repository.full_name and .conclusion == "success") | .head_sha')
+          [ -n "$commit" ] || { echo "$RUN is not a successful Switch app run of main"; exit 1; }
+          echo "commit=$commit" | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.built.outputs.commit }}
+          persist-credentials: false
+      - name: Pack
+        run: |
+          mkdir -p build/switch
+          gh run download "$RUN" --name asobiyomi --dir build/switch
+          gh run download "$RUN" --name asobiyomi-elf --dir build/switch
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' crates/asobi-core/Cargo.toml | head -1)
+          tools/release.sh "$version"
+          echo "version=$version" >> "$GITHUB_ENV"
+      - name: Draft
+        env:
+          COMMIT: ${{ steps.built.outputs.commit }}
+        run: |
+          gh release create "v$version" build/release/"$version"/* --draft --target "$COMMIT" --title "Asobiyomi $version" \
+            --notes "Built from $COMMIT. The notes are still missing."
