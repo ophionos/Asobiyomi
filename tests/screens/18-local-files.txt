@@ -1,4 +1,4 @@
-# The reader's own files: no extension and no network. A manga of two zips and a folder is found, put into the library and read.
+# The reader's own files: no extension and no network. A manga of two zips, a folder and an EPUB is found, put into the library and read.
 # also for drafts
 # offline
 # local files
@@ -14,7 +14,7 @@ wait screen source: 2 after page 1
 sleep 1500
 picture files
 press A
-wait screen manga: 3 chapters
+wait screen manga: 4 chapters
 sleep 1500
 picture manga
 press -
@@ -43,7 +43,7 @@ wait reader: page 1 / 3
 sleep 2500
 picture next-chapter
 press B
-wait screen manga: 3 chapters
+wait screen manga: 4 chapters
 sleep 1000
 picture read
 press B

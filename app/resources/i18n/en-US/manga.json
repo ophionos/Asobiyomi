@@ -43,7 +43,11 @@
     "other": "{} files can't be opened"
   },
   "show_unreadable": "Files that can't be opened",
-  "unreadable_files": "These files can't be opened. They are damaged, or not .cbz or .zip files.\n\n{}",
+  "unreadable_files": "These files can't be opened. If no reason is given, they are damaged, or not .cbz, .zip or .epub files.\n\n{}",
+  "why": {
+    "novel_file": "{} (a book of text)",
+    "locked_file": "{} (locked)"
+  },
   "all_hidden": "No chapters match your filter.",
   "all_by_hidden": "All chapters are from groups that you hide.",
   "no_chapters": "No chapters",

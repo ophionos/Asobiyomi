@@ -23,7 +23,7 @@
 //!
 //! `manga` holds what is stored about it, its `chapters` in the order to show them, and `next`: the chapter to continue with. `missing`:
 //! how many chapters the source left out, and `skipped` in a chapter: how many of them before it (missing.rs). Both only where the order
-//! goes by number or source, and not with the setting `hide_missing`. `unreadable`: names of files that can't be opened. `expected`: a
+//! goes by number or source, and not with the setting `hide_missing`. `unreadable`: files that can't be opened, each with `name` and `why`, a code. `expected`: a
 //! moment of the day on which the next one is likely to come (expected.rs), or null. `old`: a visit should ask the source. `others`: sources from which the library has a manga of the same title.
 //!
 //! `groups`: who made its chapters, each with `name`, `chapters` and `hidden`: the user doesn't want to see them. Their chapters are in no
