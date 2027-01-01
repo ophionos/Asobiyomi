@@ -7,6 +7,7 @@ the extensions use. The relay lets in only who has a random key, runs only while
 - The browser gets the cookies that a page's scripts may read, and not those that are only for the site (`HttpOnly`).
 - Each page gets a "Done" button: the app can't know when a login has worked.
 - What counts is what the relay saw. The browser's own result can be an error although all went well.
-- Off until it has worked on a console: an empty file `login` in the app's folder turns it on.
+- Off until it has worked on a console: a switch in Settings > Developer turns it on
+  ([2027-01-01-pages-on-the-web.md](2027-01-01-pages-on-the-web.md)).
 - The owner chose both ways, with a phone as the second. That one comes later: a password must not cross the Wi-Fi readable.
 - It can't pass checks like Cloudflare's, or "log in with" another site.

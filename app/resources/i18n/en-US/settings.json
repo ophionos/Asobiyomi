@@ -179,5 +179,10 @@
   "about_tracking": "AniList, MyAnimeList, MangaUpdates",
   "about_backups": "Make, restore, automatic",
   "about_privacy_storage": "Incognito mode, saved pages, cookies",
-  "about_about": "Version, updates, licenses"
+  "about_about": "Version, updates, licenses",
+  "developer": "Developer",
+  "about_developer": "Trials and tests",
+  "browser": "Open web pages in the console's browser",
+  "browser_note": "A trial. Where a source wants a browser, and in the menus of sources, manga and chapters, \"Open the web page\" shows a code for your phone, and opens the page here if the console's browser can. That only works if Asobiyomi was started from a game, not from the Album.",
+  "tests": "Tests"
 }

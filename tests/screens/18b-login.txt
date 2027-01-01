@@ -3,9 +3,19 @@
 # only on a PC: the emulator has no browser. 18b-login-no-browser is for that.
 # not in the log: 127.0.0.1
 wait screen library
-press down
-press down
-press down
+repeat 5 press down
+wait screen settings
+press right
+choose Developer
+wait screen settings page: developer
+sleep 500
+choose Open web pages in the console's browser
+sleep 500
+picture setting
+press B
+sleep 800
+press left
+repeat 2 press up
 wait screen browse
 press right
 sleep 500
@@ -14,6 +24,10 @@ press A
 wait source: error login
 sleep 500
 picture login
+press A
+wait screen web page
+sleep 500
+picture web-page
 press A
 wait login: the browser opens
 wait login: over

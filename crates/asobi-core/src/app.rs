@@ -356,6 +356,7 @@ impl App {
             Some(name) => {
                 let left = (self.extension_request(name, reply, &request))
                     .and_then(|reply| self.login_request(name, reply, &request))
+                    .and_then(|reply| self.web_request(name, reply, &request))
                     .and_then(|reply| self.reading_request(name, reply, &request))
                     .and_then(|reply| self.moving_request(name, reply, &request))
                     .and_then(|reply| self.matching_request(name, reply, &request))

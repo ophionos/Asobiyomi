@@ -29,7 +29,6 @@ class SourceScreen : public Screen
     void step(int by);
     void load(bool fresh = false);
     void show(const Json& event);
-    void offerLogin(const Json& event);
     void search();
     void filter();
     void startGenre();

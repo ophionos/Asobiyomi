@@ -192,6 +192,16 @@ look for a `ComicInfo.xml`: put one into the manga's folder.
 
 The app never changes these files. But they are in the app's folder: **if you delete `switch/asobiyomi`, they are gone too.**
 
+## Pages on the web
+
+Some sources need a browser: for a login, for a check, or for a chapter that is a video. This is a trial: turn on **Settings > Developer > Open web
+pages in the console's browser**. Then such an error has the button "Open the web page", and so have the menus (−) of sources, manga and chapters.
+
+- **On your phone:** point its camera at the code. What you do there stays on the phone: a login there doesn't count for Asobiyomi.
+- **Here:** press A. The console's browser needs the memory of a game: hold R while starting one, and open Asobiyomi from there. Opened from
+  a source or from a message about a login, the page goes through Asobiyomi: log in, then press "Done" on the page, and the source knows you.
+- Checks like Cloudflare's can't be passed for the app. You can only look at the page.
+
 ## A new version of the app
 
 **Settings > About > Look for a new version** asks GitHub whether there is one, and shows what is new in it. **Update** fetches and checks it, and
@@ -228,8 +238,8 @@ read, and has the settings of your sources, also passwords that you entered ther
 |---|---|
 | The source needs your username and password | Open the source, press − (More), then "Source settings". Enter them there |
 | A site no longer lets you in, or a login went wrong | **Extensions**: open the extension's menu with A, then "Delete cookies". **Settings > Privacy and storage > Delete all cookies** does it for all sites |
-| The site wants you to log in with a browser | The app can't do this yet. Use another source, or a manga there that needs no account |
-| The site wants to check your browser | The app can't do this yet. Use another source |
+| The site wants you to log in with a browser | See "Pages on the web" above. Or use another source, or a manga there that needs no account |
+| The site wants you to open it in a browser | See "Pages on the web" above. If the site checks browsers strictly, only another source helps |
 | A new chapter or manga is missing | The app asks a site again only after a while: a day for a manga, up to an hour for a list. In a manga or a source press − (More), then "Refresh" |
 | Site errors | Wait, or look for an update of the extension |
 | Secure connections don't work | Set the console's date and time |

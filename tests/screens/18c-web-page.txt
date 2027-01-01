@@ -1,0 +1,48 @@
+# after 02-reading: a manga's page on the web, and a chapter that its site shows only to a browser. The browser is tests/screens/browser/xdg-open.
+# only on the web
+# nothing kept
+# only on a PC: the emulator has no browser.
+# not in the log: mangadex.org
+wait screen library
+repeat 5 press down
+wait screen settings
+press right
+choose Developer
+wait screen settings page: developer
+sleep 500
+choose Open web pages in the console's browser
+sleep 500
+picture setting
+press B
+sleep 800
+press left
+repeat 5 press up
+wait screen library
+press right
+press A
+wait screen manga
+sleep 800
+press -
+sleep 500
+choose Open the web page
+wait screen web page
+sleep 500
+picture manga
+press B
+sleep 800
+press right
+repeat 3 press down
+press A
+sleep 3000
+picture chapter
+press Y
+wait screen web page
+sleep 500
+picture chapter-page
+press A
+wait web page: the browser opens
+press B
+sleep 800
+press B
+wait screen manga
+quit

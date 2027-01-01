@@ -3,7 +3,7 @@
 # makes each answer take 5 seconds ("# slow 300": 300 ms), "# backup-look 300" makes an automatic backup so soon, "# update-look 300" looks so soon for new chapters, "# library 1000" fills the library ("# library 3 Title": they are called "Title 0" and so on, as at the invented sites), "# behind 2" adds every manga that was
 # opened to the library and takes its two newest chapters away, "# weekly" adds them too and lets their chapters come once a week, "# nothing kept" removes the pages that other scripts
 # left, "# from 0.1" puts a library of version 0.1 there, "# crashed" and "# crashed often" pretend that the last run or runs did, "# awkward" puts awkward
-# content on the test site, "# local files" manga on the card ("# wide borders": one with empty borders), "# gone: path" deletes a file or folder, "# big" very much of it, "# newer" newer extensions in the store, "# login" lets one site ask for a login, "# release 99.1.0" an invented release of the app. "# two groups" says that two groups made the chapters, each every other one. "# mihon backup" puts the invented one from Mihon there as the only backup. Used by test-screens.sh and run-emulator.sh.
+# content on the test site, "# local files" manga on the card ("# wide borders": one with empty borders), "# gone: path" deletes a file or folder, "# big" very much of it, "# newer" newer extensions in the store, "# login" lets one site ask for a login, "# check" lets every site ask for a check that only a real browser passes, "# only on the web" lets its chapters be for a browser only, "# release 99.1.0" an invented release of the app. "# two groups" says that two groups made the chapters, each every other one. "# mihon backup" puts the invented one from Mihon there as the only backup. Used by test-screens.sh and run-emulator.sh.
 # Usage: tools/prepare-script.sh script folder
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -16,7 +16,9 @@ done
 if grep -qE '^# (slow|offline|awkward|big)' "$1" && [ -d "$2/cache/pages" ]; then
     { grep -rlZ '^{"at":' "$2/cache/pages" || true; } | xargs -0r rm -f
 fi
-if grep -q '^# login' "$1"; then touch "$2/login" "$2/test-sites/login"; else rm -f "$2/login" "$2/test-sites/login"; fi
+if grep -q '^# login' "$1"; then touch "$2/test-sites/login"; else rm -f "$2/test-sites/login"; fi
+if grep -q '^# check' "$1"; then touch "$2/test-sites/check"; else rm -f "$2/test-sites/check"; fi
+if grep -q '^# only on the web' "$1"; then touch "$2/test-sites/only-web"; else rm -f "$2/test-sites/only-web"; fi
 if grep -q '^# from 0.1' "$1"; then tools/make-old-library.py "$2"; fi
 if grep -q '^# two groups' "$1"; then
     python3 -c 'import sqlite3, sys; db = sqlite3.connect(sys.argv[1], isolation_level=None)

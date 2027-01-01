@@ -3,7 +3,7 @@
 //!
 //! | Request | Events |
 //! |---|---|
-//! | `login` with `source`, and `done`: the words of the button that ends it | `part` with `url`, where the browser must go, then `done` with `cookies`: how many came |
+//! | `login` with `source`, `manga` or `chapter`: where it begins (web.rs), and `done`: the words of the button that ends it | `part` with `url`, where the browser must go, then `done` with `cookies`: how many came |
 //!
 //! The relay runs until that button is pressed or the request is cancelled. Then the cookies are kept too: the user may just close the
 //! browser. Nothing here writes an address, a cookie or what was typed to the log.
@@ -12,7 +12,7 @@
 
 use crate::app::App;
 use crate::limits::{LOGIN_CONNECTIONS, LOGIN_REQUEST, LOGIN_THREADS, POOL_STACK};
-use crate::network::{stop_with, MakeHost, Stop, USER_AGENT};
+use crate::network::{stop_with, MakeHost, Stop};
 use crate::{lock, log, Fail, Reply};
 use asobi_engine::{give_back, Host, HttpRequest, HttpResponse};
 use serde_json::{json, Value};
@@ -46,25 +46,8 @@ impl App {
         if name != "login" {
             return Some(reply);
         }
-        let id = r["source"].as_i64().unwrap_or_default();
-        let Some(source) = self.sources.get(&id) else {
-            reply.error("not_installed");
-            return None;
-        };
         let label = r["done"].as_str().unwrap_or("OK").to_string();
-        let back = self.back.clone();
-        // The extension knows its address, which some let the user change, and what it calls itself. The site may tie a login to that.
-        self.workers.run(&source.package.clone(), reply.stop.clone(), move |e| {
-            let found = e.map_err(Fail::from).and_then(|e| {
-                let home = e.sources()?.into_iter().find(|s| s.id == id).map(|s| s.home).unwrap_or_default();
-                let agent = e.headers(id)?.into_iter().find(|(name, _)| name.eq_ignore_ascii_case("user-agent"));
-                Ok((home, agent.map_or_else(|| USER_AGENT.to_string(), |(_, value)| value)))
-            });
-            back.run(move |app| match found {
-                Ok((home, agent)) => app.start_login(reply, &home, agent, label),
-                Err(fail) => reply.fail(&fail),
-            });
-        });
+        self.find_page(reply, r, move |app, reply, page| app.start_login(reply, &page.address, page.agent, label));
         None
     }
 
@@ -115,7 +98,7 @@ impl App {
 }
 
 /// "https://site.example" and "/path", from an address.
-fn split(url: &str) -> Option<(String, String)> {
+pub(crate) fn split(url: &str) -> Option<(String, String)> {
     let (scheme, rest) = url.trim().split_once("://")?;
     let scheme = scheme.to_ascii_lowercase();
     let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());

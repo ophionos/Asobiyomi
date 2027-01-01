@@ -11,6 +11,11 @@ import urllib.request
 if os.fork():
     sys.exit()  # The app waits for the program that opens a browser, not for the browser.
 start = sys.argv[1]
+if not start.startswith("http://127.0.0.1:"):
+    # The site itself, without the app in between.
+    with open(os.path.join(os.environ["ASOBIYOMI_DIR"], "browser.txt"), "w") as said:
+        print(start, file=said)
+    sys.exit()
 browser = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()), urllib.request.ProxyHandler({}))
 browser.addheaders = [("Accept", "text/html")]
 with open(os.path.join(os.environ["ASOBIYOMI_DIR"], "browser.txt"), "w") as said:

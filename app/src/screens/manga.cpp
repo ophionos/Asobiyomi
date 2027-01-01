@@ -14,6 +14,7 @@
 #include "reader.hpp"
 #include "source.hpp"
 #include "tracking.hpp"
+#include "web_page.hpp"
 
 using namespace brls::literals;
 
@@ -197,6 +198,7 @@ void MangaScreen::ask()
         if (manga.is_object() && !manga["chapters"].empty())
             return complain(event);
         place->status()->error("manga", event, [this] { ask(); });
+        web::offer(place->status(), event, { { "manga", id } }, event.value("error", "") == "login", [this] { ask(); });
     });
 }
 
@@ -602,6 +604,8 @@ void MangaScreen::markMenu()
         choices.push_back({ there ? "downloads/remove"_i18n : waits ? "downloads/cancel"_i18n : "downloads/download"_i18n, [this, one, there, waits] {
                            change({ { "request", there ? "remove_downloads" : waits ? "cancel_downloads" : "download" }, { "chapters", { one } } });
                        } });
+    if (web::offered() && !isLocal())
+        choices.push_back({ "web/open"_i18n, [one] { web::open({ { "chapter", one } }); } });
     choices.push_back({ "manga/choose_several"_i18n, [this, at = *index] {
                            choose(true);
                            pick(at);
@@ -715,6 +719,8 @@ void MangaScreen::menu()
     choices.push_back({ "tracking/title"_i18n, [this] { Screen::open(new TrackingScreen(id, manga["title"])); } });
     if (manga["favorite"].get<bool>())
         choices.push_back({ "moving/title"_i18n, [this] { move(); } });
+    if (web::offered() && !isLocal())
+        choices.push_back({ "web/open"_i18n, [this] { web::open({ { "manga", id } }); } });
     choices.push_back({ "manga/refresh"_i18n, [this] { ask(); } });
     popups::menu("manga/more"_i18n, choices);
 }
