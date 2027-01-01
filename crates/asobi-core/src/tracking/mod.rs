@@ -2,8 +2,8 @@
 //!
 //! | Request | Events |
 //! |---|---|
-//! | `trackers` | `trackers`: a list of `service`, `name`, `user` (null: not logged in), `ended`: the service no longer accepts the login, `waiting`: how many manga it wasn't told about yet |
-//! | `track_login` with `service`, `token`: for a service that shows one | `done` with `user` |
+//! | `trackers` | `trackers`: a list of `service`, `name`, `user` (null: not logged in), `ended`: the service no longer accepts the login, `waiting`: how many manga it wasn't told about yet, `password`: it wants a name and a password, `rereads`: it knows that status |
+//! | `track_login` with `service`, and `token`: for a service that shows one; or `user` and `password` | `done` with `user` |
 //! | `track_door` with `service` and `words` (`title`, `open`, `paste`, `button`, `sent`): a page for a phone in the same Wi-Fi, until someone has logged in there or this is cancelled | `part` with `address`, to be typed on the phone; `part` with `error` for each login that is no good; `done` with `user` |
 //! | `track_logout` with `service`: the links stay | `done` |
 //! | `track_find` with `service`, `query` | `found`: a list of `id`, `title`, `cover`, `kind`, `year`, `chapters` (0: nobody knows) |
@@ -19,6 +19,7 @@
 
 mod accounts;
 mod anilist;
+mod mangaupdates;
 mod myanimelist;
 
 pub(crate) use accounts::ACCOUNTS;
@@ -27,7 +28,7 @@ use accounts::Accounts;
 use crate::app::App;
 use crate::backup::Link;
 use crate::door::Door;
-use crate::limits::{TRACKING_BUSY, TRACKING_WAIT};
+use crate::limits::{TRACKING_BUSY, TRACKING_SPACE, TRACKING_WAIT};
 use crate::network::Stop;
 use crate::{log, Fail, Reply};
 use asobi_db::{now_ms, Pending, Track};
@@ -42,12 +43,15 @@ use std::time::{Duration, Instant};
 enum Service {
     AniList,
     MyAnimeList,
+    MangaUpdates,
 }
 
-const SERVICES: [Service; 2] = [Service::AniList, Service::MyAnimeList];
+const SERVICES: [Service; 3] = [Service::AniList, Service::MyAnimeList, Service::MangaUpdates];
 const STATUSES: [&str; 6] = ["reading", "completed", "on_hold", "dropped", "planned", "rereading"];
 const READING: i64 = 1;
 const COMPLETED: i64 = 2;
+const ON_HOLD: i64 = 3;
+const DROPPED: i64 = 4;
 const PLANNED: i64 = 5;
 const REREADING: i64 = 6;
 
@@ -84,33 +88,38 @@ impl Service {
         match self {
             Service::AniList => "anilist",
             Service::MyAnimeList => "myanimelist",
+            Service::MangaUpdates => "mangaupdates",
         }
     }
     fn name(self) -> &'static str {
         match self {
             Service::AniList => "AniList",
             Service::MyAnimeList => "MyAnimeList",
+            Service::MangaUpdates => "MangaUpdates",
         }
     }
     /// The page where someone allows this app to change their list. The number in it says which app asks; it is no secret.
-    fn login(self, secret: &str) -> String {
+    /// `None`: it wants a name and a password. They are typed here, because the way from a phone to the console can be read by others.
+    fn login(self, secret: &str) -> Option<String> {
         match self {
             // Afterwards AniList shows the token, to be copied.
-            Service::AniList => "https://anilist.co/api/v2/oauth/authorize?client_id=62523&response_type=token".into(),
-            Service::MyAnimeList => myanimelist::login(secret),
+            Service::AniList => Some("https://anilist.co/api/v2/oauth/authorize?client_id=62523&response_type=token".into()),
+            Service::MyAnimeList => Some(myanimelist::login(secret)),
+            Service::MangaUpdates => None,
         }
     }
-    /// What the file with the accounts needs, from what someone pasted.
+    /// What the file with the accounts needs, from what someone pasted, or from their name and password (`secret`).
     fn enter(self, http: &mut Ask, pasted: &str, secret: &str) -> Result<Value, Fail> {
         match self {
             Service::AniList => Ok(json!({ "token": value_in(pasted, "access_token") })),
             Service::MyAnimeList => myanimelist::enter(http, &value_in(pasted, "code"), secret),
+            Service::MangaUpdates => mangaupdates::enter(http, pasted, secret),
         }
     }
     fn renew(self, http: &mut Ask, refresh: &str) -> Result<Value, Fail> {
         match self {
             // It can't be renewed.
-            Service::AniList => Err(Fail::new("login_ended")),
+            Service::AniList | Service::MangaUpdates => Err(Fail::new("login_ended")),
             Service::MyAnimeList => myanimelist::renew(http, refresh),
         }
     }
@@ -119,30 +128,48 @@ impl Service {
         match self {
             Service::AniList => 2,
             Service::MyAnimeList => 1,
+            Service::MangaUpdates => 7,
+        }
+    }
+    /// Whether it knows "reading again".
+    fn rereads(self) -> bool {
+        self != Service::MangaUpdates
+    }
+    /// Mihon's numbers for our statuses, in the order of ours. They are AniList's.
+    fn in_backup(self) -> [i64; 6] {
+        match self {
+            Service::AniList => [1, 2, 3, 4, 5, 6],
+            Service::MyAnimeList => [1, 2, 3, 4, 6, 7],
+            // Its lists. It doesn't know "reading again".
+            Service::MangaUpdates => [0, 2, 4, 3, 1, 0],
         }
     }
     fn user(self, http: &mut Ask) -> Result<String, Fail> {
         match self {
             Service::AniList => anilist::user(http),
             Service::MyAnimeList => myanimelist::user(http),
+            Service::MangaUpdates => mangaupdates::user(http),
         }
     }
     fn find(self, http: &mut Ask, words: &str) -> Result<Vec<Found>, Fail> {
         match self {
             Service::AniList => anilist::find(http, words),
             Service::MyAnimeList => myanimelist::find(http, words),
+            Service::MangaUpdates => mangaupdates::find(http, words),
         }
     }
     fn entry(self, http: &mut Ask, id: i64) -> Result<(Found, Option<Entry>), Fail> {
         match self {
             Service::AniList => anilist::entry(http, id),
             Service::MyAnimeList => myanimelist::entry(http, id),
+            Service::MangaUpdates => mangaupdates::entry(http, id),
         }
     }
     fn save(self, http: &mut Ask, id: i64, e: &Entry) -> Result<i64, Fail> {
         match self {
             Service::AniList => anilist::save(http, id, e),
             Service::MyAnimeList => myanimelist::save(http, id, e),
+            Service::MangaUpdates => mangaupdates::save(http, id, e),
         }
     }
     /// Takes the entry with this number out of the list.
@@ -150,6 +177,7 @@ impl Service {
         match self {
             Service::AniList => anilist::remove(http, entry),
             Service::MyAnimeList => myanimelist::remove(http, entry),
+            Service::MangaUpdates => mangaupdates::remove(http, entry),
         }
     }
 }
@@ -243,23 +271,13 @@ fn day(ms: i64) -> (i64, i64, i64) {
     (year + era * 400 + i64::from(m <= 2), m, d)
 }
 
-/// Mihon's numbers for "planned" and "reading again" at MyAnimeList are others than at AniList. Ours are AniList's.
-const MAL_PLANNED: i64 = 6;
-const MAL_REREADING: i64 = 7;
-
-pub(crate) const KNOWN_SERVICES: [i64; 2] = [1, 2];
+pub(crate) const KNOWN_SERVICES: [i64; 3] = [1, 2, 7];
 
 pub(crate) fn from_backup(l: &Link) -> Option<Track> {
     let service = SERVICES.into_iter().find(|s| s.number() == l.service)?;
-    let mal = service == Service::MyAnimeList;
-    let status = match l.status {
-        MAL_PLANNED if mal => PLANNED,
-        MAL_REREADING if mal => REREADING,
-        status @ 1..=4 => status,
-        status @ (PLANNED | REREADING) if !mal => status,
-        _ => READING,
-    };
-    let score = if mal { l.score * 10.0 } else { l.score };
+    let status = service.in_backup().iter().position(|n| *n == l.status).map_or(READING, |i| i as i64 + 1);
+    // Mihon has AniList's of 100, and the others of 10.
+    let score = if service == Service::AniList { l.score } else { l.score * 10.0 };
     Some(Track {
         manga: 0,
         service: l.service,
@@ -280,7 +298,6 @@ pub(crate) fn from_backup(l: &Link) -> Option<Track> {
 
 pub(crate) fn to_backup(t: &Track) -> Option<Link> {
     let service = SERVICES.into_iter().find(|s| s.number() == t.service)?;
-    let mal = service == Service::MyAnimeList;
     Some(Link {
         service: t.service,
         entry: t.entry,
@@ -289,12 +306,12 @@ pub(crate) fn to_backup(t: &Track) -> Option<Link> {
         title: t.title.clone(),
         read: t.read,
         total: t.total,
-        score: if mal { ((t.score + 5) / 10) as f64 } else { t.score as f64 },
-        status: match t.status {
-            PLANNED if mal => MAL_PLANNED,
-            REREADING if mal => MAL_REREADING,
-            status => status,
+        score: match service {
+            Service::AniList => t.score as f64,
+            Service::MyAnimeList => ((t.score + 5) / 10) as f64,
+            Service::MangaUpdates => t.score as f64 / 10.0,
         },
+        status: service.in_backup()[(t.status.clamp(1, 6) - 1) as usize],
         started_at: t.started_at,
         finished_at: t.finished_at,
         private: t.private,
@@ -386,7 +403,12 @@ impl App {
             }
         };
         match name {
-            "track_login" => self.track_login(reply, service, r["token"].as_str().unwrap_or_default().trim().to_string()),
+            "track_login" => {
+                let text = |name: &str| r[name].as_str().unwrap_or_default().to_string();
+                // A password may begin or end with a space.
+                let (given, secret) = if service.login("").is_none() { (text("user"), text("password")) } else { (text("token"), String::new()) };
+                self.check_login(reply.stop.clone(), service, given.trim().into(), secret, move |_, done| reply.end("done", done));
+            }
             "track_door" => self.track_door(reply, service, &r["words"]),
             "track_logout" => {
                 let saved = self.tracking.accounts.set(service, Value::Null);
@@ -444,6 +466,7 @@ impl App {
         let one = |s: &Service| {
             let account = self.tracking.accounts.get(*s);
             json!({ "service": s.key(), "name": s.name(), "user": account["user"], "ended": account["ended"] == true,
+                "password": s.login("").is_none(), "rereads": s.rereads(),
                 "waiting": pending.iter().filter(|t| t.service == s.number()).count() })
         };
         Ok(json!({ "trackers": SERVICES.iter().map(one).collect::<Vec<_>>() }))
@@ -451,6 +474,9 @@ impl App {
 
     fn track_door(&mut self, reply: Reply, service: Service, words: &Value) {
         self.close_door();
+        if service.login("").is_none() {
+            return reply.error("bad_request");
+        }
         let Some(address) = (self.platform.address)() else { return reply.error("no_wifi") };
         let reply = Arc::new(reply);
         let (back, answer) = (self.back.clone(), reply.clone());
@@ -462,7 +488,7 @@ impl App {
             let secret = known.clone();
             back.run(move |app| app.track_pasted(answer, service, text, secret));
         };
-        let open = Door::open(address, &service.login(&secret), words, reply.clone(), pasted);
+        let open = Door::open(address, &service.login(&secret).unwrap_or_default(), words, reply.clone(), pasted);
         match open {
             Ok(door) => self.tracking.door = Some(door),
             Err(fail) => reply.fail(&fail),
@@ -487,10 +513,6 @@ impl App {
             }
             Err(fail) => reply.send("part", json!({ "error": fail.code, "detail": fail.detail })),
         });
-    }
-
-    fn track_login(&mut self, reply: Reply, service: Service, token: String) {
-        self.check_login(reply.stop.clone(), service, token, String::new(), move |_, done| reply.end("done", done));
     }
 
     fn check_login(
@@ -603,6 +625,9 @@ impl App {
         if let Some(status) = r["status"].as_str() {
             let status = STATUSES.iter().position(|s| *s == status).ok_or_else(|| Fail::new("bad_request"))?;
             t.status = status as i64 + 1;
+            if t.status == REREADING && !service.rereads() {
+                return Err(Fail::new("bad_request"));
+            }
             if t.status == COMPLETED {
                 t.finished_at = if t.finished_at == 0 { now_ms() } else { t.finished_at };
                 t.read = t.read.max(t.total as f64);
@@ -707,6 +732,10 @@ impl App {
         self.tell("tracked", json!({ "manga": sent.manga }));
         // A library that can't be written would be told of the same for ever.
         if saved.is_ok() {
+            if service == Service::MangaUpdates {
+                self.tracking.until = Some(Instant::now() + TRACKING_SPACE);
+                return self.wake_in(TRACKING_SPACE + Duration::from_millis(50));
+            }
             self.send_tracks();
         }
     }

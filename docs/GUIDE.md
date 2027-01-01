@@ -134,9 +134,13 @@ then one manga, or many at once: **X** for all of them, or **Y** to select some 
 
 ## Tracking
 
-If you keep a list at AniList or MyAnimeList, the app can mark in it what you read. **Settings > Tracking** shows an address: open it on your phone, in the
+If you keep a list at AniList, MyAnimeList or MangaUpdates, the app can mark in it what you read. For the first two, **Settings > Tracking** shows an address: open it on your phone, in the
 same Wi-Fi, and follow the two steps there. You enter your password only on the service's own site. The way from your phone to the console is not
 encrypted, so do this in a Wi-Fi you trust.
+
+MangaUpdates asks for your username and password on the console instead. They go only to MangaUpdates, encrypted. The password is not saved, so you type
+it again when the login ends. MangaUpdates doesn't say how many chapters a manga has, so you set it to "Completed" yourself. A manga in a list of your own
+there stays in it while you read.
 
 Then, on a manga's page: **− > Tracking**, and choose the manga there. From then on each chapter you finish goes into your list. The app never
 takes chapters away by reading an older one. Choose the manga there again to change the status, the number of chapters or the score, or to unlink it.
@@ -183,10 +187,11 @@ Manga that you have as files can be read too, without an extension or a connecti
 
 1. On the SD card, open the folder `switch/asobiyomi/local`. The app makes it when it starts.
 2. Make a folder for each manga. Its name is the title.
-3. Put the chapters into it: a `.cbz` or `.zip` file, or a folder with pictures, for each one. A picture named `cover.jpg` becomes the cover.
+3. Put the chapters into it: a `.cbz`, `.zip` or `.epub` file, or a folder with pictures, for each one. A picture named `cover.jpg` becomes the cover.
 
 They are in **Browse > Local files**. The app looks for new chapters each time you open the manga, and when it updates the library. It reads
-title, author and more from a `ComicInfo.xml`, if there is one. RAR, 7z and EPUB files don't open: **− > Files that can't be opened** names them.
+title, author and more from a `ComicInfo.xml`, if there is one. RAR and 7z files don't open, nor do novels and files that
+are locked with a password or by a shop: **− > Files that can't be opened** names them.
 
 The app never changes these files. But they are in the app's folder: **if you delete `switch/asobiyomi`, they are gone too.**
 
@@ -235,4 +240,4 @@ read, and has the settings of your sources, also passwords that you entered ther
 | An update was cut short, and Asobiyomi is missing in the Homebrew Menu | Open `asobiyomi-before-update.nro` there. It puts the new version in its place |
 | It crashes at every start | After two times it clears its stored pictures and offers to reset the settings. The library stays |
 
-Not there yet: tracking with other services.
+Not there: tracking with services other than these three.

@@ -1,4 +1,4 @@
-//! An invented AniList and MyAnimeList with one user, whose lists are files: `{"103": {"status": "CURRENT", "progress": 5, ...}}`.
+//! An invented AniList, MyAnimeList and MangaUpdates with one user, whose lists are files: `{"103": {"status": "CURRENT", "progress": 5, ...}}`.
 
 use serde_json::{json, Value};
 use std::path::Path;
@@ -24,6 +24,9 @@ pub fn put(list: &Path, known: &Value) {
 pub fn answer(method: &str, url: &str, token: &str, body: &[u8], list: &Path) -> Option<(u16, String)> {
     if url.contains("myanimelist.net/") {
         return Some(myanimelist(method, url, token, &String::from_utf8_lossy(body), &list.with_file_name("mal.json")));
+    }
+    if let Some(path) = url.strip_prefix("https://api.mangaupdates.com/v1/") {
+        return Some(mangaupdates(method, path, token, body, &list.with_file_name("mu.json")));
     }
     if !url.starts_with("https://graphql.anilist.co") {
         return None;
@@ -114,5 +117,91 @@ fn myanimelist(method: &str, url: &str, token: &str, body: &str, list: &Path) ->
         }
         _ => return wrong(404, "not_found"),
     };
+    (200, said.to_string())
+}
+
+/// The name and the password that MangaUpdates accepts.
+pub const NAME: &str = "Reader";
+pub const PASSWORD: &str = " invented password";
+
+/// `list` has the number of a list, a chapter and a volume for each manga, and `ratings` what it was given. `changes` says what was changed, in
+/// order. While `quick` is true, every change is refused as too quick (and `refused` is true), and while `expired` is, every token.
+fn mangaupdates(method: &str, path: &str, token: &str, body: &[u8], list: &Path) -> (u16, String) {
+    let mut known: Value = std::fs::read(list).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_else(|| json!({}));
+    let wrong = |status: u16| (status, json!({ "status": "exception", "reason": "", "context": {} }).to_string());
+    let asked: Value = serde_json::from_slice(body).unwrap_or_default();
+    if (method, path) == ("PUT", "account/login") {
+        if asked != json!({ "username": NAME, "password": PASSWORD }) {
+            return wrong(401);
+        }
+        known["expired"] = false.into();
+        put(list, &known);
+        return (200, json!({ "status": "success", "reason": "", "context": { "session_token": TOKEN, "uid": 1 } }).to_string());
+    }
+    let record = |id: i64| {
+        json!({ "series_id": id, "title": format!("Manga &quot;{}&quot;", id % 1000), "url": format!("https://www.mangaupdates.com/series/{id}"),
+            "image": { "url": { "original": "https://cdn.example/cover.jpg", "thumb": null } }, "type": "Manhwa", "year": "2003", "latest_chapter": 90 })
+    };
+    const IDS: std::ops::RangeInclusive<i64> = 70_000_000_301..=70_000_000_305;
+    let parts: Vec<&str> = path.split('/').collect();
+    let id = parts.iter().find_map(|part| part.parse::<i64>().ok());
+    // What everyone may see.
+    match (method, parts.as_slice(), id) {
+        ("POST", ["series", "search"], _) => {
+            return (200, json!({ "results": IDS.map(|id| json!({ "record": record(id) })).collect::<Vec<_>>() }).to_string());
+        }
+        ("GET", ["series", _], Some(id)) => return if IDS.contains(&id) { (200, record(id).to_string()) } else { wrong(404) },
+        _ => {}
+    }
+    if token != format!("Bearer {TOKEN}") || known["expired"] == true {
+        return wrong(401);
+    }
+    if method != "GET" && known["quick"] == true {
+        known["refused"] = true.into();
+        put(list, &known);
+        return wrong(412);
+    }
+    let first = &asked[0];
+    let (changed, key) = (first["series"]["id"].as_i64().or(first.as_i64()).or(id).unwrap_or_default().to_string(), id.unwrap_or_default().to_string());
+    let there = known["list"][&changed].is_object();
+    let said = match (method, parts.as_slice()) {
+        ("GET", ["account", "profile"]) => json!({ "user_id": 1, "username": NAME }),
+        ("GET", ["lists", "series", _]) => match &known["list"][&key] {
+            Value::Null => return wrong(404),
+            one => json!({ "series": { "id": id }, "list_id": one["list"], "status": { "volume": one["volume"], "chapter": one["chapter"] } }),
+        },
+        ("GET", ["series", _, "rating"]) => match &known["ratings"][&key] {
+            Value::Null => return wrong(404),
+            rating => json!({ "rating": rating }),
+        },
+        ("POST", ["lists", "series"]) if !there => {
+            known["list"][&changed] = json!({ "list": first["list_id"], "volume": 1, "chapter": first["status"]["chapter"] });
+            json!({ "status": "success" })
+        }
+        ("POST", ["lists", "series", "update"]) if there => {
+            known["list"][&changed]["list"] = first["list_id"].clone();
+            known["list"][&changed]["chapter"] = first["status"]["chapter"].clone();
+            json!({ "status": "success" })
+        }
+        ("POST", ["lists", "series", "delete"]) if there => {
+            known["list"][&changed] = Value::Null;
+            json!({ "status": "success" })
+        }
+        ("PUT", ["series", _, "rating"]) if asked["rating"].as_f64().is_some_and(|r| (0.1..=10.0).contains(&r)) => {
+            known["ratings"][&changed] = asked["rating"].clone();
+            json!({ "status": "success" })
+        }
+        ("DELETE", ["series", _, "rating"]) => {
+            known["ratings"][&changed] = Value::Null;
+            json!({ "status": "success" })
+        }
+        _ => return wrong(400),
+    };
+    if method != "GET" {
+        let mut all = known["changes"].as_array().cloned().unwrap_or_default();
+        all.push(format!("{method} {path}").into());
+        known["changes"] = all.into();
+        put(list, &known);
+    }
     (200, said.to_string())
 }

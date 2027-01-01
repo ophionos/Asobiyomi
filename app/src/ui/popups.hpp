@@ -53,5 +53,7 @@ void inform(const std::string& text);
 void message(const std::string& text);
 // The keyboard. `done` doesn't run when it is cancelled.
 void keyboard(const std::string& title, const std::string& text, std::function<void(std::string)> done, const std::string& hint = "");
+// The same for a password, which the console's keyboard hides.
+void password(const std::string& title, std::function<void(std::string)> done);
 
 } // namespace popups

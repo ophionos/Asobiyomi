@@ -20,6 +20,14 @@ static std::string joined(const std::string& before, const std::string& after)
     return before.empty() ? after : after.empty() ? before : brls::getStr("tracking/facts", before, after);
 }
 
+static void openLogin(const Json& tracker)
+{
+    if (tracker["password"].get<bool>())
+        Screen::open(new PasswordScreen(tracker));
+    else
+        Screen::open(new LoginScreen(tracker));
+}
+
 AccountsScreen::AccountsScreen()
     : Screen("tracking/title"_i18n)
 {
@@ -31,7 +39,7 @@ brls::View* AccountsScreen::content()
     list->onSelect = [this](size_t index) {
         const Json tracker = trackers[index];
         if (tracker["user"].is_null() || tracker["ended"].get<bool>())
-            return Screen::open(new LoginScreen(tracker));
+            return openLogin(tracker);
         popups::ask(brls::getStr("tracking/log_out_question", tracker["name"].get<std::string>()), "tracking/log_out"_i18n, [this, tracker] {
             requests.send({ { "request", "track_logout" }, { "service", tracker["service"] } }, [this](const Json& event) {
                 complain(event);
@@ -148,6 +156,79 @@ void LoginScreen::ask()
     });
 }
 
+PasswordScreen::PasswordScreen(const Json& tracker)
+    : Screen(brls::getStr("tracking/login/title", tracker["name"].get<std::string>()))
+    , service(tracker["service"])
+    , name(tracker["name"])
+{
+}
+
+brls::View* PasswordScreen::content()
+{
+    list           = new List(List::Rows);
+    list->onSelect = [this](size_t index) { choose(index); };
+    return place = new Switcher(list);
+}
+
+void PasswordScreen::onContentAvailable()
+{
+    show();
+    core::log("screen password");
+}
+
+void PasswordScreen::show()
+{
+    Item first { "tracking/password/name"_i18n }, second { "tracking/password/password"_i18n }, third { "tracking/password/log_in"_i18n };
+    first.detail = user;
+    // Always as many, so that they don't tell its length.
+    second.detail = password.empty() ? "" : "••••••••";
+    third.dim     = user.empty() || password.empty();
+    std::vector<Item> items { first, second, third };
+    // A remark has one line.
+    for (const std::string& words : { brls::getStr("tracking/password/safe", name), brls::getStr("tracking/password/account", name),
+             brls::getStr("tracking/password/credit", name) })
+    {
+        Item note { words };
+        note.note = true;
+        items.push_back(note);
+    }
+    list->set(std::move(items), true);
+    place->showContent();
+}
+
+void PasswordScreen::choose(size_t index)
+{
+    if (index == 0)
+        popups::keyboard("tracking/password/name"_i18n, user, [this](const std::string& typed) {
+            user = typed;
+            show();
+        });
+    else if (index == 1)
+        popups::password("tracking/password/password"_i18n, [this](const std::string& typed) {
+            password = typed;
+            show();
+        });
+    else if (!user.empty() && !password.empty())
+        logIn();
+}
+
+void PasswordScreen::logIn()
+{
+    place->status()->loading();
+    requests.send({ { "request", "track_login" }, { "service", service }, { "user", user }, { "password", password } }, [this](const Json& event) {
+        if (failed(event))
+        {
+            show();
+            core::log("login: refused, " + event.value("error", ""));
+            if (event["error"] == "login_ended")
+                return popups::inform(brls::getStr("tracking/password/refused", name));
+            return complain(event);
+        }
+        popups::message(brls::getStr("tracking/logged_in", name, event["user"].get<std::string>()));
+        brls::Application::popActivity();
+    });
+}
+
 TrackingScreen::TrackingScreen(int64_t manga, const std::string& title)
     : Screen("tracking/title"_i18n)
     , news("tracked",
@@ -251,13 +332,16 @@ void TrackingScreen::choose(size_t index)
     const Json* found  = trackAt(tracks, tracker);
     const bool in      = !tracker["user"].is_null() && !tracker["ended"].get<bool>();
     if (!found)
-        return in ? find(tracker) : Screen::open(new LoginScreen(tracker));
+        return in ? find(tracker) : openLogin(tracker);
     const Json track  = *found;
-    const auto status = [this, track, service] {
+    const auto status = [this, track, service, rereads = tracker["rereads"].get<bool>()] {
         std::vector<std::string> names;
         int now = 0;
         for (const char* one : STATUSES)
         {
+            // The last one.
+            if (!rereads && one == std::string("rereading"))
+                continue;
             if (track["status"] == one)
                 now = static_cast<int>(names.size());
             names.push_back(brls::getStr("tracking/status/" + std::string(one)));
@@ -294,7 +378,7 @@ void TrackingScreen::choose(size_t index)
     if (in)
         choices.push_back({ "tracking/link_other"_i18n, [this, tracker] { find(tracker); } });
     else
-        choices.push_back({ brls::getStr("tracking/login/title", tracker["name"].get<std::string>()), [tracker] { Screen::open(new LoginScreen(tracker)); } });
+        choices.push_back({ brls::getStr("tracking/login/title", tracker["name"].get<std::string>()), [tracker] { openLogin(tracker); } });
     choices.push_back({ "tracking/unlink"_i18n, unlink });
     popups::menu(track["title"], choices);
 }
