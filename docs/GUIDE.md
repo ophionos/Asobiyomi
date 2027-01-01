@@ -96,7 +96,13 @@ the pinned ones, or hides those without results. On a manga's page, choose the a
 ## Reading without a trace
 
 **Settings > Privacy and storage > Incognito mode**: while it is on, the app saves no history, no page and no read marks, and a line at the top of the first screen says so.
-It turns off when you close the app. Covers and pages are still saved on the SD card: "Saved covers and pages" on the same page deletes them.
+It turns off when you close the app.
+
+For one extension only: **Extensions**, press **A** on it, then **Turn on incognito mode**. This one stays on until you turn it off in the same place, also after a restart and if you remove the
+extension. The list of extensions, a manga's page and the reader say "Incognito" then. What was saved before stays. The file `settings.json` on the SD card names the extension, but
+not what you read.
+
+In both, covers and pages are still saved on the SD card: "Saved covers and pages" on the same page deletes them.
 
 ## Hiding a group
 

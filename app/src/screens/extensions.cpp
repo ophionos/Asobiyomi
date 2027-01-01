@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "../images.hpp"
+#include "../incognito.hpp"
 #include "../settings.hpp"
 #include "downloads.hpp"
 #include "main_screen.hpp"
@@ -105,6 +106,8 @@ void ExtensionsTab::rebuild(bool stay)
                 item.detail = brls::getStr("extensions/update_to", e.value("new_version", ""));
             else if (state == "too_old")
                 item.detail = "extensions/too_old"_i18n;
+            else if (state == "installed" && incognito::of(e.value("package", "")))
+                item.detail = "extensions/is_incognito"_i18n;
             item.dim = state == "too_old";
             items.push_back(item);
             shown.push_back(static_cast<int>(i));
@@ -179,6 +182,12 @@ void ExtensionsTab::select(size_t index)
             if (source.value("configurable", false))
                 choices.push_back({ brls::getStr("extensions/settings_of", name), [source] { Screen::open(new SourceSettingsScreen(source)); } });
         }
+        const bool on = incognito::of(e["package"]);
+        choices.push_back({ on ? "extensions/incognito_off"_i18n : "extensions/incognito_on"_i18n, [e, on] {
+                               incognito::set(e["package"], !on);
+                               popups::message(brls::getStr(on ? "extensions/incognito_ended" : "extensions/incognito_begun", e["name"].get<std::string>()));
+                               MainScreen::refreshTab();
+                           } });
         choices.push_back({ "extensions/delete_cookies"_i18n, [e] {
                                deleteCookies(brls::getStr("extensions/delete_cookies_question", e["name"].get<std::string>()), e["package"]);
                            } });

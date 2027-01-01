@@ -10,7 +10,7 @@
 //! | `pause`: the app goes to the background | `done` |
 //! | `settings`; `set` with `values` | `settings` with `settings`; `done` |
 //! | `user_agent`, perhaps with `text` or `reset` | `user_agent` with `text` and `own`: the user chose it. Error of its own: `bad_user_agent` |
-//! | `incognito`, perhaps with `on`: `progress` writes nothing, and the log has no names | `incognito` with `on` |
+//! | `incognito` | incognito.rs |
 //! | `space`; `clear_cache` | `space` with bytes of `covers` and `pages`; `done` |
 //!
 //! extensions.rs, login.rs, reading.rs, moving.rs, matching.rs, categories.rs, backups.rs, automatic_backups.rs, downloads.rs, updates.rs,
@@ -46,6 +46,7 @@ mod extensions;
 pub mod ffi;
 mod following;
 mod found_downloads;
+mod incognito;
 mod kept_lists;
 mod last_run;
 mod limits;

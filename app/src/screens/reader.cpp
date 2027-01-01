@@ -560,6 +560,12 @@ void ReaderScreen::ask()
                 settings::set("reader_told", true);
                 popups::message("reader/how"_i18n);
             }
+            // Or someone wonders later where their progress is.
+            if (backend.manga["incognito"])
+            {
+                core::log("reader: incognito");
+                popups::message("reader/incognito_note"_i18n);
+            }
         }
         updateMessage();
     });
@@ -827,7 +833,8 @@ void ReaderScreen::updateBars()
     if (model)
     {
         name->setText((marked() ? std::string(words::BOOKMARK) + " " : "") + chapter().name);
-        book->setText(backend.manga["title"]);
+        const std::string title = backend.manga["title"];
+        book->setText(backend.manga["incognito"] ? brls::getStr("manga/chapter_facts", "reader/incognito"_i18n, title) : title);
     }
     numberText->setText(count);
     if (menu && model)

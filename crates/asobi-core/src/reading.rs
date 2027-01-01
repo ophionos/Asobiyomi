@@ -32,6 +32,8 @@
 //! `groups`: who made its chapters, each with `name`, `chapters` and `hidden`: the user doesn't want to see them. Their chapters are in no
 //! list and no count but `hidden`. `begun`: some chapter was read, hidden or not.
 //!
+//! `incognito`: the manga's extension leaves no trace (incognito.rs). In `pages`, `manga` has it too, and there the mode for the whole app counts as well.
+//!
 //! With `parts`, long lists of manga (`browse`) and chapters (`manga`, `flags`) come as several events `part`, and what is left in
 //! the last one, so that the interface can draw in between.
 
@@ -431,6 +433,13 @@ impl App {
             "progress" => {
                 let (page, seconds) = (id("page"), id("seconds"));
                 let (chapter, finished) = (id("chapter"), r["finished"] == true);
+                match self.stored_chapter(chapter) {
+                    Ok((_, manga)) if self.is_incognito(manga.source) => {
+                        reply.send("done", json!({}));
+                        return None;
+                    }
+                    _ => {}
+                }
                 let saved = self.library(|l| l.save_progress(chapter, page, finished, seconds * 1000));
                 let saved = saved.and_then(|()| if finished { self.mark_copies(chapter).and_then(|()| self.track_read(&[chapter], &[])) } else { Ok(()) });
                 done(saved.and_then(|()| self.download_while_reading(chapter, finished)), &reply);
@@ -556,7 +565,8 @@ impl App {
             "artist": m.info.artist, "description": plain_text(&m.info.description), "genres": genres(&m), "status": m.info.status,
             "favorite": m.favorite_at.is_some(), "complete": m.initialized, "old": is_old(&m, now_ms()), "total": m.chapters, "unread": m.unread,
             "missing": if says_missing { missing::in_all(&chapters) } else { 0 }, "downloads": downloads, "chapter_flags": flags, "reader_flags": m.reader_flags, "chapters": list, "next": next,
-            "expected": self.expected(&m, &chapters), "others": others, "groups": groups, "hidden": m.hidden, "begun": begun }))
+            "expected": self.expected(&m, &chapters), "others": others, "groups": groups, "hidden": m.hidden, "begun": begun,
+            "incognito": self.is_incognito(m.source) }))
     }
 
     /// A source's name and language. Files on the card have none: what they are called is up to the interface.
@@ -697,7 +707,8 @@ impl App {
             };
             let (previous, next) = (beside(false), beside(true));
             let facts = json!({ "chapter": after(&c, previous), "previous": previous.map(chapter_json), "next": next.map(|n| after(n, Some(&c))),
-                "manga": { "id": m.id, "title": m.info.title, "genres": genres(&m), "reader_flags": m.reader_flags },
+                "manga": { "id": m.id, "title": m.info.title, "genres": genres(&m), "reader_flags": m.reader_flags,
+                    "incognito": self.leaves_no_trace(m.source) },
                 "online": m.source == SOURCE || self.online() });
             Ok((self.library(|l| l.download(id))?, c, m, facts))
         });
