@@ -94,10 +94,13 @@ static brls::View* choice(const std::string& key, const std::vector<std::string>
     return cell;
 }
 
-static brls::View* toggle(const std::string& key, bool otherwise)
+static brls::View* toggle(const std::string& key, bool otherwise, std::function<void(bool)> changed = [](bool) {})
 {
     auto* cell = new brls::BooleanCell();
-    cell->init(brls::getStr("settings/" + key), settings::get(key, otherwise), [key](bool on) { settings::set(key, on); });
+    cell->init(brls::getStr("settings/" + key), settings::get(key, otherwise), [key, changed](bool on) {
+        settings::set(key, on);
+        changed(on);
+    });
     cell->setMinHeight(72);
     return cell;
 }
@@ -380,7 +383,12 @@ void SettingsPage::library()
     box->addView(categories = cell("categories/title"_i18n, "", [] { Screen::open(new CategoriesScreen()); }));
     box->addView(forNew = cell("categories/for_new"_i18n, "", [this] { chooseForNew(); }));
     box->addView(numbers = toggle("category_numbers", false));
-    for (brls::View* row : { static_cast<brls::View*>(forNew), static_cast<brls::View*>(checked), numbers })
+    // Each starts with the order that all had until now.
+    box->addView(orders = toggle("category_sort", false, [this](bool on) {
+        if (on)
+            requests.send({ { "request", "sort_categories" } }, [](const Json& event) { complain(event); });
+    }));
+    for (brls::View* row : { static_cast<brls::View*>(forNew), static_cast<brls::View*>(checked), numbers, orders })
         row->setVisibility(brls::Visibility::GONE);
     box->addView(heading("settings/chapter_lists"_i18n));
     box->addView(toggle("hide_missing", false));
@@ -513,7 +521,7 @@ void SettingsPage::sortCategories()
         all = event["categories"];
         if (categories)
             categories->setDetailText(all.empty() ? "" : std::to_string(all.size()));
-        for (brls::View* row : { static_cast<brls::View*>(forNew), static_cast<brls::View*>(checked), static_cast<brls::View*>(fetched), numbers })
+        for (brls::View* row : { static_cast<brls::View*>(forNew), static_cast<brls::View*>(checked), static_cast<brls::View*>(fetched), numbers, orders })
             if (row)
                 row->setVisibility(all.empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
         const std::vector<int64_t> ids       = numbersOf(all);

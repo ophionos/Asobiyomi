@@ -84,6 +84,7 @@
   },
   "hide_missing": "Hide the notes about missing chapters in chapter lists",
   "category_numbers": "Show the number of manga in each category",
+  "category_sort": "Sort each category in its own way",
   "downloads_megabytes": "Space limit for downloads",
   "downloads_ahead": "Download ahead while reading",
   "downloads_new": "Download new chapters",

@@ -1,0 +1,101 @@
+# after 06d-categories: covers without titles, another number of columns, and two categories that are each sorted in their own way.
+wait screen library: 2, comfortable, category 3 of 3, by title
+press right
+sleep 500
+press -
+wait menu: More
+sleep 400
+choose View
+wait menu: View
+sleep 400
+picture ways
+choose Covers only
+wait library_view: covers
+sleep 1000
+picture covers
+press -
+wait menu: More
+sleep 400
+choose View
+wait menu: View
+sleep 400
+choose Number of columns
+wait menu: Number of columns
+sleep 400
+picture numbers
+choose 4
+wait library_columns: 4
+sleep 1500
+picture four
+press L
+wait screen library: 3, covers, category 2 of 3
+press L
+wait screen library: 4, covers, category 1 of 3
+press -
+wait menu: More
+sleep 400
+choose View
+wait menu: View
+sleep 400
+choose Comfortable grid
+wait library_view: comfortable
+press -
+wait menu: More
+sleep 400
+choose View
+wait menu: View
+sleep 400
+choose Number of columns
+wait menu: Number of columns
+sleep 400
+choose 8
+wait library_columns: 8
+sleep 1000
+picture eight
+press right
+press right
+sleep 300
+picture eight-moved
+# Each in its own way.
+press left
+press left
+press left
+repeat 5 press down
+wait screen settings
+press right
+choose Library
+wait screen settings page: library
+sleep 500
+choose Sort each category in its own way
+sleep 500
+picture setting
+press B
+sleep 500
+press left
+repeat 5 press up
+wait screen library: 4, comfortable, category 1 of 3, by title
+press right
+press R
+wait category 2 of 3, by title
+press Y
+wait menu: Sort “Reading”
+sleep 400
+picture orders
+choose Last check
+wait category 2 of 3, by checked
+sleep 800
+picture by-check
+press R
+wait category 3 of 3, by title
+press Y
+wait menu: Sort “Later”
+sleep 400
+choose Reverse order
+wait category 3 of 3, by title reversed
+sleep 800
+picture reversed
+press L
+wait category 2 of 3, by checked
+press L
+wait category 1 of 3, by title
+quit

@@ -53,7 +53,9 @@ borders, or make the screen darker than the console allows. Each row says what i
 ## How manga are shown
 
 **− > View** in the library, or in a source: a compact grid with the title on the cover, a comfortable grid with the title below it, or a
-list. The library has its own choice, and all sources share another. Both stay after a restart.
+list. The library can also show covers only, without titles. The library has its own choice, and all sources share another. Both stay after a restart.
+
+**− > View > Number of columns** in the library makes the covers larger or smaller: 3 to 8 side by side, or as many as fit.
 
 ## How the app looks
 
@@ -66,8 +68,9 @@ the pinned ones, or hides those without results. On a manga's page, choose the a
 
 ## Finding something in the library
 
-- **Y** sorts: by title, by what was added or read last, by unread chapters or all of them, by the latest chapter, by when the app last found a
+- **Y** sorts: by title, by what was added or read last, by when the app last checked for new chapters, by unread chapters or all of them, by the latest chapter, by when the app last found a
   new one, or at random. Choosing "Random" again gives another order.
+  With **Settings > Library > Sort each category in its own way**, this changes only the category that is open. A Mihon backup brings such orders along.
 - **− > Filter**: A goes from "Any" to "Include" and "Exclude", and **X** applies it. "Completed: Exclude" shows what is still running.
 - **X** searches titles, authors, artists, genres, descriptions and the names of sources. Each word must be found, in any order.
   The table below says what else you can type. If nothing fits, it offers to search all sources.

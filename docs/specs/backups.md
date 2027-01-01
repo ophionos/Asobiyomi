@@ -37,7 +37,8 @@ newest release, read on 2026-12-31. "Later" is in its unreleased code of the day
 As Mihon does it (`RestoreRepositoryImpl.kt`). It adds to what is there and never takes anything away.
 
 - Manga refer to categories by the category's **order**, not its id. A category is found here by its name, or added at the end. If the
-  backup names categories for a manga, they replace the ones it has here.
+  backup names categories for a manga, they replace the ones it has here. A new one brings its order (100) along; 0 is one too at Mihon: by title from
+  Z to A. Here 0 means none, so it gets a bit that Mihon leaves alone (0x100).
 - A manga in both: ours keeps its flags and notes, and its details unless only the backup has them (`initialized`). It is in the library if
   it is in either, since the earlier of the two times; 0 means that nobody knows.
 - Until 2027-01-01 a restore copied Mihon's reading mode untranslated. So if ours is above 3 and the same number as the backup's, it is replaced
@@ -63,7 +64,8 @@ As Mihon does it (`RestoreRepositoryImpl.kt`). It adds to what is there and neve
 
 ## Making one
 
-The library, and what was read, or has hidden groups, without being in it. A category's `order` is its place, counted from 0. The settings of a source are those its extension
+The library, and what was read, or has hidden groups, without being in it. A category's `order` is its place, counted from 0. One without an order of its own gets
+that of the library. The settings of a source are those its extension
 has now, or without it, those that wait. Only its own file, `source_` and the id, as in Mihon. They can hold a password for the site. The file is written as `asobiyomi.new`, read back, and then gets its name, with
 the time in UTC. Both kinds are in `switch/asobiyomi/backups`.
 
