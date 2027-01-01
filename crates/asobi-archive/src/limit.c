@@ -43,3 +43,11 @@ lzma_ret asobi_archive_lzma(lzma_stream *stream, const lzma_filter *filters)
     /* UINT64_MAX: the filters are wrong, and it says so itself. */
     return needed == UINT64_MAX || fits(needed) ? lzma_raw_decoder(stream, filters) : LZMA_MEMLIMIT_ERROR;
 }
+
+/* For the names of temporary files, which reading never makes. A linker that keeps unused code still asks for it. */
+int archive_random(void *to, size_t size)
+{
+    (void)to;
+    (void)size;
+    return -30; /* ARCHIVE_FATAL */
+}
