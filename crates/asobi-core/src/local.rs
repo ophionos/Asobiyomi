@@ -135,10 +135,10 @@ impl Pages {
             return Ok(Pages::Folder(path.to_path_buf()));
         }
         // Whatever else it is called: many a .cbr is a zip.
-        let file = File::open(path).map_err(missing)?;
-        if let Some(packed) = Packed::open(path, file.try_clone().map_err(|_| "storage")?)? {
-            return Ok(Pages::Packed(Box::new(packed)));
-        }
+        let file = match Packed::open(path, File::open(path).map_err(missing)?)? {
+            Ok(packed) => return Ok(Pages::Packed(Box::new(packed))),
+            Err(file) => file,
+        };
         let mut zip = ZipArchive::new(BufReader::new(file)).map_err(|_| UNREADABLE)?;
         // The names can be read without the password.
         let page = (0..zip.len()).find(|i| zip.name_for_index(*i).is_some_and(is_page));

@@ -8,3 +8,5 @@ limited, and its version is to be looked at before each release. 84,000 files th
 for passwords before the format is known. Zip files stay with our own reader.
 
 The files are in `vendor/libarchive` and not downloaded, so that the tests on a PC run the same code as the console.
+
+The Switch can't give a second handle of an open file (`File::try_clone`): only the emulator showed it, as all PC tests passed.
