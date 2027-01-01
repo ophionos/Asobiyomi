@@ -43,6 +43,9 @@ The app picks pages or a strip by the shape of the pages. The reading settings (
 the page size of this one, **All manga** is the same as in **Settings > Reader**. There you show two pages side by side, cut off empty
 borders, or make the screen darker than the console allows. Each row says what is chosen now.
 
+**Long strip with gaps** is for a manga that you like to scroll through although it isn't a webtoon: a narrow stripe divides its pages. A strip
+has its own setting for empty borders. In a webtoon only the left and the right are cut off, because empty space above and below is often meant.
+
 ## The same everywhere
 
 - **−** opens more of what a screen can do. **Downloads** is always at the top of it.

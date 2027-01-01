@@ -11,6 +11,9 @@ DecodedImage::DecodedImage(RgbaImage image, int maxTextureSide, ImageFormat form
     : image_(std::move(image)), tiles_(core::planTiles(image_.size, maxTextureSide)), format_(format),
       sourceSize_(sourceSize), animation_(std::move(animation)) {
     content_ = content ? findContent(image_) : core::TileRect{0, 0, image_.size.width, image_.size.height};
+    if (content) {
+        sides_ = findSides(image_);
+    }
 }
 
 namespace {
@@ -78,6 +81,45 @@ core::TileRect findContent(const RgbaImage& image) {
         return whole;
     }
     return {left, top, width - left - right, height - top - bottom};
+}
+
+std::optional<core::StripSides> findSides(const RgbaImage& image) {
+    const int width = image.size.width, height = image.size.height;
+    if (width < 32 || height < 1 || image.hasAlpha) {
+        return core::StripSides{};
+    }
+    // A strip is tall, and what is small in it isn't dust.
+    const int specks = std::min(height / 300, 6);
+    const std::uint8_t* pixels = image.pixels.data();
+    int left = 0, right = 0;
+    for (const int kind : {1, 2}) {
+        // Row by row, as the pixels lie in memory: a column ends the border when it has more than specks.
+        std::vector<int> others(static_cast<std::size_t>(width), 0);
+        int from = width, to = 0;  // the columns before and from here on are empty so far
+        for (int y = 0; y < height && (from > 0 || to < width); ++y) {
+            const std::uint8_t* row = pixels + static_cast<std::size_t>(y) * width * 4;
+            const auto full = [&](int x) { return plain(row + x * 4) != kind && ++others[static_cast<std::size_t>(x)] > specks; };
+            for (int x = 0; x < from; ++x) {
+                if (full(x)) {
+                    from = x;
+                    to = std::max(to, x + 1);
+                }
+            }
+            for (int x = width - 1; x >= std::max(to, from); --x) {
+                if (full(x)) {
+                    to = x + 1;
+                }
+            }
+        }
+        if (from == width) {
+            return std::nullopt;
+        }
+        left = std::max(left, from);
+        right = std::max(right, width - to);
+    }
+    const int keep = std::max(2, width / 100);
+    const auto share = [&](int side) { return static_cast<double>(std::max(0, side - keep)) / width; };
+    return core::StripSides{share(left), share(right)};
 }
 
 std::uint64_t DecodedImage::bytes() const {

@@ -46,7 +46,7 @@ Where a source left chapters out, the manga's list has a line that says how many
 list has none when it is sorted by date, or with the setting that hides them.
 
 Reading mode and page size are "as in the settings" until the user chooses for a manga (`reader_flags`, D26; 0x100: its pages were tall, so
-it opens as a strip). The order and filter of a manga's chapters can be used for all: new manga start with them.
+it opens as a strip; 0x200: a strip with gaps). The order and filter of a manga's chapters can be used for all: new manga start with them.
 
 Every screen has four states, and each needs a design: loading, empty (with what to do next), error (with Retry), and filled.
 
