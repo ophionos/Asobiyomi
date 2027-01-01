@@ -14,7 +14,7 @@
 //! | `space`; `clear_cache` | `space` with bytes of `covers` and `pages`; `done` |
 //!
 //! extensions.rs, login.rs, web.rs, reading.rs, moving.rs, matching.rs, categories.rs, backups.rs, automatic_backups.rs, downloads.rs, updates.rs,
-//! tracking/mod.rs, pictures.rs and own_file.rs list the rest. local_source.rs answers some of them for the reader's own files.
+//! tracking/mod.rs, pictures.rs, statistics.rs and own_file.rs list the rest. local_source.rs answers some of them for the reader's own files.
 //!
 //! Any request can end in `error` with a code in `error`, and sometimes `detail`: words from an extension or a site. Codes:
 //! `bad_request`, `unknown_request`, `busy`, `cancelled`, `no_thread`, `storage`, `no_library`, `not_found`, `not_a_backup`, `old_backup`, `not_logged_in`, `login_ended`, `no_wifi`, `no_door`; from the network
@@ -68,6 +68,7 @@ mod reading_mode;
 mod searching;
 pub mod signature;
 mod sorting;
+mod statistics;
 pub mod stores;
 mod titles;
 mod tracking;

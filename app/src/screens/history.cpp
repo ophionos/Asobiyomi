@@ -6,6 +6,7 @@
 #include "downloads.hpp"
 #include "manga.hpp"
 #include "reader.hpp"
+#include "statistics.hpp"
 
 using namespace brls::literals;
 
@@ -118,7 +119,8 @@ void HistoryTab::forget(Json what)
 
 void HistoryTab::menu()
 {
-    std::vector<popups::Choice> choices = { DownloadsScreen::entry() };
+    std::vector<popups::Choice> choices = { DownloadsScreen::entry(),
+        { "statistics/title"_i18n, [] { Screen::open(new StatisticsScreen()); } } };
     if (const auto index = list->current())
     {
         const Entry entry = entries[*index];

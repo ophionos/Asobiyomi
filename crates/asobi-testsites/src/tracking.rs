@@ -17,7 +17,11 @@ fn media(id: i64, list: &Value) -> Value {
 pub fn put(list: &Path, known: &Value) {
     let new = list.with_extension("new");
     std::fs::write(&new, known.to_string()).unwrap();
-    std::fs::rename(new, list).unwrap();
+    // The Switch can't put a file in the place of another. Nobody else looks at it there.
+    if std::fs::rename(&new, list).is_err() {
+        std::fs::remove_file(list).unwrap();
+        std::fs::rename(new, list).unwrap();
+    }
 }
 
 /// Status and body. A `list` that says `{"busy": true}` answers that it was asked too often.
