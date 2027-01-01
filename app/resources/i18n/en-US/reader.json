@@ -11,6 +11,8 @@
   "next_chapter_short": "Next",
   "previous_chapter": "Previous chapter",
   "previous_chapter_short": "Previous",
+  "incognito": "Incognito",
+  "incognito_note": "Incognito mode is on. What you read here is not remembered.",
   "bookmark": "  Bookmark",
   "no_bookmark": "  Unbookmark",
   "percent": "{} %",

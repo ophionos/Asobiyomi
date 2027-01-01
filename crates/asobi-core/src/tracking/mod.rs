@@ -740,6 +740,10 @@ impl App {
         }
         let today = self.today();
         for id in all {
+            let source = self.stored_manga(id)?.source;
+            if self.is_incognito(source) {
+                continue;
+            }
             for mut t in self.library(|l| l.tracks(id))? {
                 let read = self.library(|l| l.read_up_to(id, if manga.is_empty() { chapters } else { &[] }))?;
                 if read_up_to(&mut t, read, today) {

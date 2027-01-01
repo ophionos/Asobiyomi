@@ -390,6 +390,8 @@ void MangaScreen::showChapters()
         words = brls::getStr("manga/filtered", shown, total);
     if (onlyDownloaded())
         words = brls::getStr("manga/chapter_facts", words, "manga/only_downloaded"_i18n);
+    if (manga["incognito"])
+        words = brls::getStr("manga/chapter_facts", words, "reader/incognito"_i18n);
     const int64_t hidden = manga["hidden"];
     if (hidden > 0)
         words = brls::getStr("manga/chapter_facts", words, words::amount("manga/hidden", hidden));
