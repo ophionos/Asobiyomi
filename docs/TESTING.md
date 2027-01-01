@@ -51,6 +51,7 @@ emulator, and `EMULATOR_SCRIPTS` chooses some. `app/src/script.hpp` lists the st
 | `# offline`, `# slow` | No network, or 5 seconds for each answer |
 | `# not in the log: words` | The run fails if they are in `log.txt`. One line for each. Only checked on a PC |
 | `# local files` | Manga in the folder for the reader's own files (`tools/make-local-files.py`) |
+| `# wide borders` | One manga there, a strip whose pages have empty borders |
 | `# gone: path` | That file or folder in the app's folder was deleted |
 | `# backup-look 300` | The app looks after 300 ms, and again and again, whether an automatic backup is due, not after a minute. With a large number: not while the script runs |
 | `# update-look 300` | The same for an automatic check for new chapters |

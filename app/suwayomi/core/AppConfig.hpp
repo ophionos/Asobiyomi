@@ -42,6 +42,8 @@ struct ReaderSettings {
     bool twoPages = false;  // side by side, when the screen is wide
     bool between = true;  // the page between two chapters also when nothing asks for it
     bool crop = false;  // cut off empty borders of pages
+    bool stripCrop = false;  // and of a long strip's
+    bool gaps = false;  // the long strip that `direction` says has gaps between its pages
     int dim = 0;        // percent darker than the console
 };
 

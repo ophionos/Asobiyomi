@@ -1,8 +1,11 @@
 // The reader's two models on a made-up core: three chapters of 10, 10 and 4 pages.
 #include <chrono>
+#include <cstring>
 #include <map>
 #include <set>
 #include <thread>
+
+#include <png.h>
 
 #include "Fixtures.hpp"
 #include "image/ImageLoader.hpp"
@@ -15,12 +18,32 @@ using Shown = ui::ReaderPage::State;
 
 namespace {
 
+// A grey page of 800 pixels' width with white borders.
+std::string bordered(int height, int left, int right, int top = 0, int bottom = 0) {
+    std::vector<std::uint8_t> pixels(800 * static_cast<std::size_t>(height) * 3, 255);
+    for (int y = top; y < height - bottom; ++y) {
+        std::memset(&pixels[(static_cast<std::size_t>(y) * 800 + left) * 3], 128, static_cast<std::size_t>(800 - left - right) * 3);
+    }
+    png_image png{};
+    png.version = PNG_IMAGE_VERSION;
+    png.width = 800;
+    png.height = static_cast<png_uint_32>(height);
+    png.format = PNG_FORMAT_RGB;
+    png_alloc_size_t size = 0;
+    png_image_write_to_memory(&png, nullptr, &size, 0, pixels.data(), 0, nullptr);
+    std::string file(size, 0);
+    REQUIRE(png_image_write_to_memory(&png, file.data(), &size, 0, pixels.data(), 0, nullptr));
+    file.resize(size);
+    return file;
+}
+
 struct World : ui::Backend, image::Fetcher {
     std::map<std::int64_t, int> chapters{{1, 10}, {2, 10}, {3, 4}};
     std::map<std::int64_t, ui::Chapter> facts;
     std::vector<ui::Progress> saved;
     std::vector<std::string> fetched;
     std::set<std::string> wide, broken, fresh;
+    std::map<std::string, std::string> own;  // pages that aren't like the others
     std::string error;
     std::int64_t now = 1000;
     std::map<std::uint64_t, std::function<void()>> waiting;
@@ -57,7 +80,7 @@ struct World : ui::Backend, image::Fetcher {
         fetched.push_back(url);
         if (isFresh) fresh.insert(url);
         waiting[++last] = [=] {
-            done(broken.count(url) ? Answer{"", "timeout", ""} : Answer{wide.count(url) ? spread : page, "", ""});
+            done(broken.count(url) ? Answer{"", "timeout", ""} : Answer{own.count(url) ? own[url] : wide.count(url) ? spread : page, "", ""});
         };
         return last;
     }
@@ -530,5 +553,110 @@ TEST_SUITE("strip") {
         s.model.retryNearest();
         s.settle();
         CHECK(s.model.pageAt(1).state == Shown::Ready);
+    }
+
+    TEST_CASE("with gaps, there is one after each page but the last, also between chapters without a band") {
+        Strip s;
+        s.model.open(1, 8);
+        s.settle();
+        const auto& strip = s.model.layout();
+        const auto height = [&](int page) { return strip.item(strip.find(1, page)).height; };
+        const double before = height(8);
+        CHECK(s.model.pictureHeight(strip.find(1, 8)) == before);
+        s.model.setGaps(true);
+        s.settle();
+        CHECK(s.model.page() == 8);
+        CHECK(height(8) == before + core::kStripGap);
+        CHECK(s.model.pictureHeight(strip.find(1, 8)) == before);
+        CHECK(height(9) == before);  // the band follows
+        s.model.setBetween(false);
+        s.settle();
+        const int band = strip.find(2, 0) - 1;
+        CHECK(strip.item(band).height == core::kStripGap);
+        CHECK(s.model.pictureHeight(band) == 0);  // nothing to read there
+        s.model.setStripWidth(core::StripWidth::Full);
+        s.settle();
+        CHECK(strip.item(band).height == core::kStripGap);
+        s.model.setGaps(false);
+        s.settle();
+        CHECK(strip.item(band).height == 0);
+        CHECK(height(8) == doctest::Approx(before * 2));
+        CHECK(s.model.page() == 8);
+    }
+
+    TEST_CASE("empty sides are cut off alike for the chapter, and what was seen stays") {
+        Strip s;
+        for (int i = 0; i < 10; ++i) s.own["1/" + std::to_string(i)] = bordered(1000, 168, 88);
+        s.own["1/6"] = bordered(1000, 400, 400);     // nothing on it
+        s.own["1/7"] = bordered(1000, 88, 88, 300);  // wider, and its empty top stays
+        s.model.setCrop(true);
+        s.model.open(1, 0);
+        s.settle();
+        const auto& strip = s.model.layout();
+        const auto cut = [&](int page) { return s.model.cutAt(strip.find(1, page)); };
+        CHECK(cut(0) == core::StripCut{0.2, 0, 0.7, 1});
+        CHECK(strip.item(strip.find(1, 0)).height == doctest::Approx(640 * 1000 / 560.0));
+        CHECK(strip.item(strip.find(1, 9)).height == doctest::Approx(640 * 1000 / 560.0));  // most likely
+        // As sharp as its size asks for, once it stands still.
+        s.model.sharpenOnScreen();
+        s.settle();
+        CHECK(s.model.shownImage(strip.find(1, 0))->size().width == 800);
+        const int reads = static_cast<int>(s.fetched.size());
+        s.model.sharpenOnScreen();
+        s.settle();
+        CHECK(static_cast<int>(s.fetched.size()) == reads);  // not again and again
+        // Down to the wide page. Nothing on the screen moves but by the scrolling.
+        for (int i = 0; i < 400 && s.model.page() < 8; ++i) {
+            const auto [first, last] = strip.overlapping(strip.top(), strip.bottom());
+            std::map<int, std::pair<double, double>> was;
+            for (int item = first; item < last; ++item) {
+                if (s.model.pageAt(item).state == Shown::Ready) was[item] = {strip.itemTop(item) - strip.top(), strip.item(item).height};
+            }
+            const double moved = s.model.scrollBy(50);
+            s.settle();
+            for (const auto& [item, place] : was) {
+                CHECK(strip.itemTop(item) - strip.top() == doctest::Approx(place.first - moved));
+                CHECK(strip.item(item).height == place.second);
+            }
+        }
+        REQUIRE(s.model.page() == 8);
+        CHECK(cut(0) == core::StripCut{0.2, 0, 0.7, 1});
+        CHECK(cut(7) == core::StripCut{0.1, 0, 0.8, 1});
+        CHECK(cut(8) == cut(7));
+        CHECK(s.model.pageAt(strip.find(1, 8)).image->size().width == 800);  // asked for like that at once
+        s.model.setCrop(false);
+        s.settle();
+        CHECK(s.model.page() == 8);
+        CHECK(cut(8).whole());
+        CHECK(strip.item(strip.find(1, 8)).height == doctest::Approx(800));
+    }
+
+    TEST_CASE("a page above that loses its borders doesn't move what is read") {
+        Strip s;
+        for (int i = 0; i < 10; ++i) s.own["1/" + std::to_string(i)] = bordered(300, 168, 168);
+        s.model.setCrop(true);
+        s.model.open(1, 5);
+        for (int i = 0; i < 2000 && s.model.pageAt(s.model.layout().find(1, 5)).state != Shown::Ready; ++i) s.settle();
+        const auto& strip = s.model.layout();
+        CHECK(s.model.page() == 5);
+        CHECK(strip.top() == doctest::Approx(strip.itemTop(strip.find(1, 5))));
+        CHECK(s.model.cutAt(strip.find(1, 4)).width == doctest::Approx(0.6));
+    }
+
+    TEST_CASE("with gaps, each page loses its own borders, at all sides") {
+        Strip s;
+        s.own["1/0"] = bordered(1000, 168, 88, 210, 110);
+        s.own["1/1"] = bordered(1000, 0, 0);
+        s.model.setGaps(true);
+        s.model.setCrop(true);
+        s.model.open(1, 0);
+        s.settle();
+        const auto& strip = s.model.layout();
+        const core::StripCut cut = s.model.cutAt(strip.find(1, 0));
+        CHECK(cut.top == doctest::Approx(0.205).epsilon(0.02));
+        CHECK(cut.left == doctest::Approx(0.205).epsilon(0.02));
+        CHECK(cut.height == doctest::Approx(0.69).epsilon(0.02));
+        CHECK(s.model.pictureHeight(strip.find(1, 0)) == doctest::Approx(640 / 0.69 / 0.8 * 0.69).epsilon(0.02));
+        CHECK(s.model.cutAt(strip.find(1, 1)).whole());
     }
 }

@@ -62,6 +62,7 @@ mod reading;
 mod reading_mode;
 mod searching;
 pub mod signature;
+mod sorting;
 pub mod stores;
 mod titles;
 mod tracking;

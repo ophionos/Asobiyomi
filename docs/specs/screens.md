@@ -33,11 +33,14 @@ The tabs "Updates" and "Extensions" carry a number: chapters found since the lis
 update. Looking at the list means 1.5 seconds: walking past it with the controller opens it too. No site or store is asked for the numbers;
 they come from what the last check found.
 
-The library and the lists of a source show manga as a compact grid, a comfortable grid or a list (− > View, D49).
+The library and the lists of a source show manga as a compact grid, a comfortable grid or a list (− > View, D49), the library also as covers only. Its grids have 3 to 8 columns, or as many as fit:
+with fewer a cover is higher than the screen, with more no word of a title fits below one.
 A filter of the library is open, wanted or unwanted, and a line above the covers says what is on. The marks for downloads and language are off at first.
 With "Show only what is downloaded" (Settings > Downloads) the library, the lists of chapters and the reader leave out the rest. A line over all tabs says so, and
 where nothing is left, a button switches it off.
 In the library, the list also names the chapter that was read last. Titles are sorted with their numbers by value: 2 comes before 10.
+
+All categories are sorted the same way until a setting gives each its own order ([why so](../decisions/2027-01-01-an-order-for-each-category.md)).
 
 Categories are a row above the library, which isn't there until the first one is made. "Default" has the manga in none, and is there only
 while there are any. The category that was open last is open again after a restart. A search and the filters work on all of them, and then
@@ -48,7 +51,7 @@ Where a source left chapters out, the manga's list has a line that says how many
 list has none when it is sorted by date, or with the setting that hides them.
 
 Reading mode and page size are "as in the settings" until the user chooses for a manga (`reader_flags`, D26; 0x100: its pages were tall, so
-it opens as a strip). The order and filter of a manga's chapters can be used for all: new manga start with them.
+it opens as a strip; 0x200: a strip with gaps). The order and filter of a manga's chapters can be used for all: new manga start with them.
 
 Every screen has four states, and each needs a design: loading, empty (with what to do next), error (with Retry), and filled.
 

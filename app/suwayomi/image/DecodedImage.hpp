@@ -3,10 +3,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "core/ImageGeometry.hpp"
+#include "core/StripMath.hpp"
 #include "image/Decode.hpp"
 
 namespace snx::image {
@@ -27,6 +29,8 @@ class DecodedImage {
     bool hasAlpha() const { return image_.hasAlpha; }
     // The part inside of empty borders, in pixels of size(). All of it when there are none, or nobody looked.
     core::TileRect content() const { return content_; }
+    // The same for a strip, where only the sides count. Nothing: the picture is empty, or nobody looked.
+    const std::optional<core::StripSides>& sides() const { return sides_; }
 
     // The file this is the first picture of, for a Player. Nothing if it is the only one.
     const std::shared_ptr<const std::string>& animation() const { return animation_; }
@@ -48,6 +52,7 @@ class DecodedImage {
   private:
     RgbaImage image_;
     core::TileRect content_;
+    std::optional<core::StripSides> sides_;
     std::vector<core::TileRect> tiles_;
     ImageFormat format_;
     core::ImageSize sourceSize_;
@@ -57,6 +62,9 @@ class DecodedImage {
 // Ours: the part of a picture that is left when borders of plain white or black are cut off, with a little of them kept. The
 // whole picture when it is empty, or the borders are too narrow to matter.
 core::TileRect findContent(const RgbaImage& image);
+// Ours: how much of a picture is empty at the left and at the right, as shares of its width, with a little of it kept. Nothing when
+// all of it is empty.
+std::optional<core::StripSides> findSides(const RgbaImage& image);
 
 using ImagePtr = std::shared_ptr<const DecodedImage>;
 
