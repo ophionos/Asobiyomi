@@ -74,7 +74,7 @@ const FILTERS: &[(&str, Fits)] = &[
 ];
 const COMPLETED: i64 = 2;
 
-fn started(e: &LibraryEntry) -> bool {
+pub(crate) fn started(e: &LibraryEntry) -> bool {
     e.manga.unread < e.manga.chapters || e.last_read_at.is_some()
 }
 

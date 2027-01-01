@@ -168,7 +168,7 @@ the compiler's settings. GitHub's cache of cargo's `target` folder helped only w
 dates back, so that cargo and ninja skip them, was turned down: a wrong date would leave old code in the app without a word. The Switch
 build unpacks curl and mbedTLS in folders with fixed names, so the same source gives the same `asobiyomi.nro`, byte for byte.
 
-**D44. The library asks for new chapters only when told.** (2026-12-31) The Switch runs one program at a time, so nothing happens in the
+**D44. The library asks for new chapters only when told.** (2026-12-31, [added to since](decisions/2027-01-01-checks-without-being-asked.md)) The Switch runs one program at a time, so nothing happens in the
 background, and an update at each start would keep the user's sites and battery busy. A button starts it; a setting does at each
 start. Three extensions are asked at once, so that one thread stays for whoever is reading, and each gets one question at a time: a
 manga opened meanwhile waits for one answer at most. A site that failed three times in a row isn't asked again in that
