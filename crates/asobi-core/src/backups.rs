@@ -103,6 +103,7 @@ fn restored(m: backup::Manga, old: bool, categories: &HashMap<i64, i64>) -> Rest
             .collect(),
         history: m.history.into_iter().map(|h| (h.url, h.read_at, h.duration)).collect(),
         tracks: m.links.iter().filter_map(tracking::from_backup).collect(),
+        hidden_groups: m.hidden_groups,
         leftovers: m.rest,
     }
 }
@@ -145,6 +146,7 @@ fn to_write(w: Whole, orders: &HashMap<i64, i64>) -> backup::Manga {
                 rest: rest.remove(&c.id).unwrap_or_default(),
             })
             .collect(),
+        hidden_groups: w.hidden_groups,
         history: w.history.into_iter().map(|(url, read_at, duration)| backup::History { url, read_at, duration }).collect(),
         rest: backup::without_links(&w.leftovers, &w.tracks.iter().map(|t| t.service).collect::<Vec<_>>()),
         links: w.tracks.iter().filter_map(tracking::to_backup).collect(),

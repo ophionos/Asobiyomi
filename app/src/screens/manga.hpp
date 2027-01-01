@@ -56,6 +56,9 @@ class MangaScreen : public Screen
     void showChapter(size_t index);
     Item itemOf(const Json& chapter) const;
     void setFlags(int64_t clear, int64_t set);
+    // A request that changes which chapters are shown, and answers with them.
+    void showWith(Json request);
+    void chooseGroups();
     // The oldest chapter on top, or the newest again.
     void turnOrder();
 

@@ -310,14 +310,15 @@ fn goes_on(m: &Manga) -> bool {
     m.source != asobi_db::LOCAL && !matches!(m.info.status, 2 | 5 | 6)
 }
 
-/// And what day it is today.
+/// And what day it is today. Chapters by hidden groups say nothing: nobody waits for the next one.
 fn schedule(m: &Manga, chapters: &[Chapter], now: i64, shift: i64) -> Option<(Schedule, Day)> {
     if !goes_on(m) {
         return None;
     }
     let today = (now + shift).div_euclid(DAY_MS);
-    let uploaded: Vec<i64> = chapters.iter().map(|c| c.info.date_upload).collect();
-    let found: Vec<i64> = chapters.iter().map(|c| c.date_fetch).collect();
+    let shown = || chapters.iter().filter(|c| !c.hidden);
+    let uploaded: Vec<i64> = shown().map(|c| c.info.date_upload).collect();
+    let found: Vec<i64> = shown().map(|c| c.date_fetch).collect();
     Some((Schedule::new(&uploaded, &found, today, shift)?, today))
 }
 

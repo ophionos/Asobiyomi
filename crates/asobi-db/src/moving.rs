@@ -38,7 +38,7 @@ pub fn carried(old: &[Chapter], new: &[Chapter], prefers: impl Fn(&Chapter) -> b
         groups.entry(key(c)).or_default().push(c);
     }
     let nameless: Vec<&Chapter> = old.iter().filter(|c| c.info.number < 0.0).collect();
-    // The best version of each: one that the user would read, and by the same people if there is one.
+    // The best version of each: one that is shown, that the user would read, and by the same people if there is one.
     let mut best = BTreeMap::new();
     let mut all: Vec<Carried> = (new.iter().enumerate())
         .map(|(i, c)| {
@@ -50,7 +50,7 @@ pub fn carried(old: &[Chapter], new: &[Chapter], prefers: impl Fn(&Chapter) -> b
                 before && read.range(key(c)..).next().is_some_and(|(_, read)| *read)
             };
             if let Some(first) = from.first() {
-                let rank = (!prefers(c), from.iter().all(|o| o.info.scanlators != c.info.scanlators), i);
+                let rank = (c.hidden, !prefers(c), from.iter().all(|o| o.info.scanlators != c.info.scanlators), i);
                 best.entry(first.id).and_modify(|b| *b = rank.min(*b)).or_insert(rank);
             }
             Carried {
@@ -62,7 +62,7 @@ pub fn carried(old: &[Chapter], new: &[Chapter], prefers: impl Fn(&Chapter) -> b
             }
         })
         .collect();
-    for (_, _, i) in best.into_values() {
+    for (_, _, _, i) in best.into_values() {
         all[i].first = true;
     }
     all
@@ -72,7 +72,10 @@ impl Library {
     /// Gives a manga what the user did with another one, and puts it into the library. That one leaves it, unless `both` stay. It keeps
     /// its chapters and what was read of them, so moving it back loses nothing. All or nothing.
     pub fn move_manga(&mut self, from: i64, to: i64, both: bool, prefers: impl Fn(&Chapter) -> bool) -> Result<Vec<Carried>> {
-        let all = carried(&self.chapters(from)?, &self.chapters(to)?, prefers);
+        let groups = self.hidden_groups(from)?;
+        let mut new = self.chapters(to)?;
+        new.iter_mut().for_each(|c| c.hidden |= groups.contains(&c.info.scanlators));
+        let all = carried(&self.chapters(from)?, &new, prefers);
         let change = self.db.transaction()?;
         {
             // Bookmarks and what was read already stay as well. Such a chapter is no news.
@@ -124,6 +127,7 @@ impl Library {
                 params![from, to, both, now_ms()],
             )?;
             change.execute("INSERT OR IGNORE INTO manga_category SELECT ?2, category_id FROM manga_category WHERE manga_id = ?1", [from, to])?;
+            crate::groups::hide(&change, to, &groups)?;
             // Among them what a tracking service knows it as.
             change.execute("INSERT OR IGNORE INTO manga_leftovers SELECT ?2, bytes FROM manga_leftovers WHERE manga_id = ?1", [from, to])?;
             // The user's list goes on with the new one.
@@ -161,6 +165,7 @@ mod tests {
             last_page: 0,
             date_fetch: 0,
             download: None,
+            hidden: false,
         };
         all.iter().enumerate().map(one).collect()
     }

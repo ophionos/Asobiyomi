@@ -452,3 +452,86 @@ fn a_manga_moves_to_another_source_and_back() {
     assert_eq!(history(&l).len(), 2);
     assert_eq!((l.tracks(old).unwrap(), l.tracks(to).unwrap()), (vec![link.clone()], vec![Track { manga: to, ..link }]));
 }
+
+#[test]
+fn hidden_groups_and_the_counts() {
+    let mut l = new("groups");
+    let id = l.remember(1, &[info("/a", "A")]).unwrap()[0].id;
+    l.set_favorite(id, true).unwrap();
+    let by = |url: &str, number, group: &str| ChapterInfo { scanlators: group.into(), ..ch(url, number) };
+    let counts = |l: &Library| {
+        let m = l.manga(id).unwrap().unwrap();
+        // They must be what one finds by counting.
+        let shown: Vec<_> = l.chapters(id).unwrap().into_iter().filter(|c| !c.hidden).collect();
+        assert_eq!((m.chapters, m.unread), (shown.len() as i64, shown.iter().filter(|c| !c.read).count() as i64));
+        (m.chapters, m.unread, m.hidden)
+    };
+    let mut list = vec![by("/3", 3.0, "Bad"), by("/2b", 2.0, "Bad"), by("/2", 2.0, "Good, Bad"), by("/1", 1.0, "")];
+    l.merge_chapters(id, &list).unwrap();
+    let chapter = |l: &Library, url: &str| l.chapters(id).unwrap().into_iter().find(|c| c.info.url == url).unwrap();
+    l.set_read(&[chapter(&l, "/2b").id, chapter(&l, "/1").id], true).unwrap();
+    l.set_bookmark(&[chapter(&l, "/3").id], true).unwrap();
+    assert_eq!(counts(&l), (4, 2, 0));
+
+    // The whole text counts: "Good, Bad" is another one. A chapter without a group can't be hidden.
+    l.set_hidden_groups(id, &["Bad".into(), "".into(), "Nobody".into()]).unwrap();
+    assert_eq!((counts(&l), l.hidden_groups(id).unwrap()), ((2, 1, 2), vec!["Bad".to_string(), "Nobody".into()]));
+    assert!(!l.library().unwrap()[0].bookmarked);
+
+    // Read and unread while hidden.
+    l.set_read(&[chapter(&l, "/3").id], true).unwrap();
+    l.set_read(&[chapter(&l, "/2b").id], false).unwrap();
+    assert_eq!(counts(&l), (2, 1, 2));
+
+    // An update: one of each, one that changes its group, and one that goes.
+    list.remove(1);
+    list[1].scanlators = "Bad".into();
+    list.splice(0..0, [by("/5", 5.0, "Good"), by("/4", 4.0, "Bad")]);
+    let merged = l.merge_chapters(id, &list).unwrap();
+    assert_eq!((merged.added, merged.removed, &merged.new), (2, 1, &vec![chapter(&l, "/5").id]), "a hidden one is no news");
+    assert_eq!(counts(&l), (2, 1, 3));
+    let new = |l: &Library| l.new_chapters((i64::MAX, 0), 9, |_| true).unwrap().into_iter().map(|c| c.name).collect::<Vec<_>>();
+    assert_eq!((new(&l), l.count_new(0).unwrap()), (vec!["Chapter 5".to_string()], 1));
+
+    // Shown again.
+    l.set_hidden_groups(id, &["Nobody".into()]).unwrap();
+    assert_eq!((counts(&l), new(&l).len()), ((5, 3, 0), 2));
+    assert!(l.library().unwrap()[0].bookmarked);
+
+    // A group of a whole manga: it still has chapters, and it isn't forgotten in a backup when it was never read.
+    l.set_hidden_groups(id, &["Good".into(), "Bad".into()]).unwrap();
+    l.set_read(&[chapter(&l, "/1").id], false).unwrap();
+    l.set_favorite(id, false).unwrap();
+    assert!(l.manga(id).unwrap().unwrap().has_chapters());
+    assert_eq!(l.to_back_up().unwrap(), [id]);
+}
+
+#[test]
+fn hidden_groups_move_along() {
+    let mut l = new("groups-move");
+    let by = |url: &str, number, group: &str| ChapterInfo { scanlators: group.into(), ..ch(url, number) };
+    let old = l.remember(1, &[info("/old", "A")]).unwrap()[0].id;
+    let to = l.remember(2, &[info("/new", "A")]).unwrap()[0].id;
+    l.merge_chapters(old, &[by("/1b", 1.0, "Bad"), by("/1", 1.0, "Good")]).unwrap();
+    l.merge_chapters(to, &[by("/n1b", 1.0, "Bad"), by("/n1", 1.0, "Other")]).unwrap();
+    l.set_favorite(old, true).unwrap();
+    l.set_hidden_groups(old, &["Bad".into()]).unwrap();
+    l.save_progress(l.chapters(old).unwrap()[0].id, 7, false, 1000).unwrap();
+    l.move_manga(old, to, false, |_| true).unwrap();
+    let pages: Vec<_> = l.chapters(to).unwrap().into_iter().map(|c| (c.info.url, c.hidden, c.last_page)).collect();
+    assert_eq!(pages, [("/n1b".to_string(), true, 0), ("/n1".into(), false, 7)], "the page goes to the one that is shown");
+}
+
+/// Who reads 1 to 3 has read them, whatever a hidden group put in between.
+#[test]
+fn tracking_passes_hidden_groups() {
+    let mut l = new("groups-track");
+    let id = l.remember(1, &[info("/a", "A")]).unwrap()[0].id;
+    let extra = ChapterInfo { scanlators: "Bad".into(), ..ch("/2.5", 2.5) };
+    l.merge_chapters(id, &[ch("/3", 3.0), extra, ch("/2", 2.0), ch("/1", 1.0)]).unwrap();
+    let read: Vec<i64> = l.chapters(id).unwrap().iter().filter(|c| c.info.scanlators.is_empty()).map(|c| c.id).collect();
+    l.set_read(&read, true).unwrap();
+    assert_eq!(l.read_up_to(id, &[]).unwrap(), 2.0);
+    l.set_hidden_groups(id, &["Bad".into()]).unwrap();
+    assert_eq!(l.read_up_to(id, &[]).unwrap(), 3.0);
+}

@@ -12,9 +12,9 @@ impl Languages {
         self.0.iter().any(|l| l == language || l == base)
     }
 
-    /// In a language the user reads, or in no known one.
+    /// Shown, and in a language the user reads, or in no known one.
     pub(crate) fn fits(&self, c: &Chapter) -> bool {
-        language(c).is_none_or(|l| self.has(l))
+        !c.hidden && language(c).is_none_or(|l| self.has(l))
     }
 }
 
@@ -29,9 +29,9 @@ fn copies(a: &Chapter, b: &Chapter) -> bool {
     a.info.number >= 0.0 && a.info.number == b.info.number && a.info.scanlators != b.info.scanlators
 }
 
-/// Whether someone who reads `from` can read this one.
+/// Whether someone who reads `from` can read this one, and wants to.
 pub(crate) fn usable(c: &Chapter, from: &Chapter, languages: &Languages) -> bool {
-    language(c) == language(from) || languages.fits(c)
+    !c.hidden && (language(c) == language(from) || languages.fits(c))
 }
 
 /// The one after `at`, or before it. `chapters` are in reading order.
@@ -52,10 +52,10 @@ pub(crate) fn step(chapters: &[Chapter], at: usize, forward: bool, languages: &L
 }
 
 /// The chapter to continue with: the one last opened if it isn't finished, else the first unread one after what was read last, else
-/// an earlier one that was left out.
+/// an earlier one that was left out. What a hidden group made is never next, but what was read of it still says how far the user is.
 pub(crate) fn next_chapter<'a>(chapters: &'a [Chapter], languages: &Languages) -> Option<&'a Chapter> {
     let Some(last) = chapters.iter().rposition(|c| c.read || c.last_page > 0) else {
-        return chapters.iter().find(|c| languages.fits(c)).or(chapters.first());
+        return chapters.iter().find(|c| languages.fits(c)).or(chapters.iter().find(|c| !c.hidden));
     };
     let mut at = last;
     while chapters[at].read {
@@ -68,7 +68,13 @@ pub(crate) fn next_chapter<'a>(chapters: &'a [Chapter], languages: &Languages) -
             }
         }
     }
-    Some(&chapters[at])
+    let begun = &chapters[at];
+    if !begun.hidden {
+        return Some(begun);
+    }
+    // Begun, and then its group was hidden: the same chapter by others, or the one after it.
+    let same = chapters.iter().find(|c| copies(begun, c) && usable(c, begun, languages) && !c.read);
+    same.or_else(|| step(chapters, at, true, languages).map(|i| &chapters[i]))
 }
 
 /// Which of the `new` chapters to download, in reading order: each once, however many translations there are (D32), and none that is
@@ -76,7 +82,7 @@ pub(crate) fn next_chapter<'a>(chapters: &'a [Chapter], languages: &Languages) -
 pub(crate) fn worth_downloading(chapters: &[Chapter], new: &[i64], languages: &Languages, unread: bool) -> Vec<i64> {
     // Whoever reads a manga in another language goes on in that one.
     let last = chapters.iter().rfind(|c| c.read || c.last_page > 0);
-    let usable = |c: &Chapter| languages.fits(c) || last.is_some_and(|l| language(l) == language(c));
+    let usable = |c: &Chapter| !c.hidden && (languages.fits(c) || last.is_some_and(|l| language(l) == language(c)));
     let was_read = |c: &Chapter| c.info.number >= 0.0 && chapters.iter().any(|r| r.read && r.info.number == c.info.number);
     let mut found = Vec::new();
     let mut at = 0;
@@ -84,7 +90,8 @@ pub(crate) fn worth_downloading(chapters: &[Chapter], new: &[i64], languages: &L
         let same = chapters[at..].iter().enumerate().take_while(|(i, c)| *i == 0 || copies(&chapters[at], c)).count();
         let same = &chapters[at..at + same];
         at += same.len();
-        if same.iter().any(|c| c.download.is_some()) || unread && was_read(&same[0]) {
+        // What a hidden group made doesn't stand for the others.
+        if same.iter().any(|c| c.download.is_some() && !c.hidden) || unread && was_read(&same[0]) {
             continue;
         }
         let best = same.iter().filter(|c| new.contains(&c.id) && !c.read && usable(c)).min_by_key(|c| {
@@ -105,7 +112,7 @@ mod tests {
             let info = ChapterInfo {
                 url: i.to_string(), name: String::new(), scanlators: by.to_string(), number: *number, date_upload: 0, memo: None,
             };
-            Chapter { id: i as i64, manga: 1, info, order: i as i64, read: *read, bookmark: false, last_page: 0, date_fetch: 0, download: None }
+            Chapter { id: i as i64, manga: 1, info, order: i as i64, read: *read, bookmark: false, last_page: 0, date_fetch: 0, download: None, hidden: false }
         };
         chapters.iter().enumerate().map(one).collect()
     }
@@ -163,6 +170,30 @@ mod tests {
         all[5].download = None;
         assert_eq!(new(&all, &[4], false), [4], "read in Ukrainian, it goes on so");
         assert_eq!(new(&all, &[], false), Vec::<i64>::new());
+    }
+
+    #[test]
+    fn hidden_groups_are_passed_over() {
+        let hide = |chapters: &[(f64, &str, bool)], group: &str| {
+            let mut all = list(chapters);
+            all.iter_mut().for_each(|c| c.hidden = c.info.scanlators == group);
+            all
+        };
+        let id = |all: &[Chapter]| next_chapter(all, &english()).map(|c| c.id);
+        let mut all = hide(&[(1.0, "Bad", true), (1.0, "Good", false), (2.0, "Bad", false), (2.0, "Good", false), (3.0, "Bad", false), (4.0, "Good", false)], "Bad");
+        assert_eq!(id(&all), Some(3), "chapter 1 was read, whoever made it");
+        assert_eq!((step(&all, 3, true, &english()), step(&all, 3, false, &english())), (Some(5), Some(1)));
+        // Begun in the version that is hidden now.
+        all[2].last_page = 5;
+        assert_eq!(id(&all), Some(3));
+        all[4].last_page = 5;
+        assert_eq!(id(&all), Some(5), "nobody else made 3");
+        assert_eq!(id(&hide(&[(1.0, "Bad", false), (2.0, "[uk] P", false)], "Bad")), Some(1), "better in another language than hidden");
+        assert_eq!(id(&hide(&[(1.0, "Bad", false)], "Bad")), None);
+        // What is there of a hidden group is no reason against the other version.
+        all[2].download = Some(DownloadState::There);
+        assert_eq!(worth_downloading(&all, &[3], &english(), false), [3]);
+        assert_eq!(worth_downloading(&all, &[2, 4], &english(), false), Vec::<i64>::new());
     }
 
     #[test]

@@ -48,7 +48,7 @@ mod tests {
                 url: i.to_string(), name: String::new(), scanlators: by.to_string(), number: *number, date_upload: 0, memo: None,
             };
             let id = i as i64;
-            Chapter { id, manga: 1, info, order: id, read: false, bookmark: false, last_page: 0, date_fetch: 0, download: None }
+            Chapter { id, manga: 1, info, order: id, read: false, bookmark: false, last_page: 0, date_fetch: 0, download: None, hidden: false }
         };
         chapters.iter().enumerate().map(one).collect()
     }

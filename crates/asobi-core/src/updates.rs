@@ -177,10 +177,10 @@ impl App {
             (!self.is_on("update_finished"), self.is_on("update_skip_unread"), self.is_on("update_skip_unstarted"));
         let skip = |e: &LibraryEntry| {
             let m = &e.manga;
-            m.chapters > 0 && (finished && m.info.status == COMPLETED || unread && m.unread > 0 || unstarted && !started(e))
+            m.has_chapters() && (finished && m.info.status == COMPLETED || unread && m.unread > 0 || unstarted && !started(e))
         };
         // Those that never change aren't the user's choice, so nobody counts them.
-        let all: Vec<_> = all.into_iter().filter(|e| e.manga.chapters == 0 || e.manga.info.update_strategy != ONLY_ONCE).collect();
+        let all: Vec<_> = all.into_iter().filter(|e| !e.manga.has_chapters() || e.manga.info.update_strategy != ONLY_ONCE).collect();
         let count = all.len();
         let left: VecDeque<Manga> = all.into_iter().filter(|e| !skip(e)).map(|e| e.manga).collect();
         self.update = Update {
@@ -204,7 +204,7 @@ impl App {
         for _ in 0..GUESSES_AT_ONCE {
             let Some(m) = c.left.pop_front() else { return self.ask_all(c.chosen, c.reply) };
             // One that can't be read is asked for.
-            let early = m.chapters > 0 && self.library(|l| l.chapters(m.id)).is_ok_and(|chapters| self.is_early(&m, &chapters));
+            let early = m.has_chapters() && self.library(|l| l.chapters(m.id)).is_ok_and(|chapters| self.is_early(&m, &chapters));
             if early {
                 self.update.skipped += 1;
                 self.update.total -= 1;
@@ -291,7 +291,7 @@ impl App {
                     if stop.load(Ordering::Relaxed) {
                         return;
                     }
-                    let known = manga.chapters > 0;
+                    let known = manga.has_chapters();
                     let result = answer.and_then(|(details, chapters)| app.take_update(&manga, details, chapters));
                     app.update.done += 1;
                     match result {

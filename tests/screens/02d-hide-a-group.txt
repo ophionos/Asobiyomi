@@ -1,0 +1,63 @@
+# after 02-reading: half of a manga's chapters are by another group. It is hidden, then both are, and the app remembers it.
+# also for drafts
+# two groups
+wait screen library: 1
+sleep 500
+press right
+press A
+wait screen manga: 500 chapters
+sleep 500
+press -
+wait menu: More
+sleep 400
+choose Sort and filter chapters
+wait menu: Sort and filter
+sleep 400
+picture menu
+choose Hide groups
+wait choices: Hide chapters from these groups
+sleep 500
+press A
+sleep 300
+picture groups
+press X
+wait screen manga: 250 chapters
+wait 250 hidden
+sleep 800
+picture hidden
+# Still so at the next visit.
+press B
+wait screen library: 1
+sleep 800
+picture library
+press A
+wait screen manga: 250 chapters
+sleep 500
+# The second one too. Then the way back is on the screen.
+press -
+wait menu: More
+sleep 400
+choose Sort and filter chapters
+wait menu: Sort and filter
+sleep 400
+choose Hide groups
+wait choices: Hide chapters from these groups
+sleep 400
+press down
+press A
+press X
+wait screen manga: 0 chapters
+sleep 800
+picture all-hidden
+press right
+press A
+wait choices: Hide chapters from these groups
+sleep 400
+press A
+press down
+press A
+press X
+wait screen manga: 500 chapters
+sleep 800
+picture shown-again
+quit

@@ -3,13 +3,16 @@
 mod backups;
 mod categories;
 mod downloads;
+mod groups;
 mod library;
 mod moving;
+pub mod proto;
 mod tracking;
 pub mod vfs;
 pub use backups::*;
 pub use categories::*;
 pub use downloads::*;
+pub use groups::*;
 pub use library::*;
 pub use moving::*;
 pub use tracking::*;
@@ -33,7 +36,10 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     include_str!("v4.sql"),
     include_str!("v5.sql"),
     include_str!("v6.sql"),
+    include_str!("v7.sql"),
 ];
+/// The step that knows hidden groups.
+const HIDDEN_GROUPS: usize = 7;
 
 /// What happened while opening, if the user should hear of it.
 #[derive(Debug, PartialEq)]
@@ -139,6 +145,9 @@ pub(crate) fn migrate(db: &mut Connection, steps: &[&str]) -> Result<()> {
     let change = db.transaction()?;
     for step in &steps[found..] {
         change.execute_batch(step)?;
+    }
+    if found < HIDDEN_GROUPS && steps.len() >= HIDDEN_GROUPS {
+        take_from_leftovers(&change)?;
     }
     change.pragma_update(None, "user_version", steps.len() as i64)?;
     change.commit()

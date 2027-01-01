@@ -4,7 +4,8 @@
 //! read it once with [`summary`], then again for the manga.
 
 use crate::limits::BACKUP_PART;
-use crate::proto::{Message, Write as _};
+use asobi_db::proto::{Message, Write as _};
+use asobi_db::GROUPS_IN_BACKUP as GROUPS;
 use crate::tracking::KNOWN_SERVICES;
 use crate::Fail;
 use flate2::read::GzDecoder;
@@ -45,7 +46,9 @@ pub struct Manga {
     pub history: Vec<History>,
     /// Only those at services that we know.
     pub links: Vec<Link>,
-    /// What we don't know or don't keep, to be written back: links at other services, notes, left out groups, and what newer versions add.
+    /// Groups whose chapters the user doesn't want to see.
+    pub hidden_groups: Vec<String>,
+    /// What we don't know or don't keep, to be written back: links at other services, notes, and what newer versions add.
     pub rest: Vec<u8>,
 }
 
@@ -303,7 +306,7 @@ fn link_bytes(l: &Link) -> Vec<u8> {
 
 fn manga(bytes: &[u8]) -> Option<Manga> {
     let m = Message::read(bytes)?;
-    let mut rest = m.without(&[1, 2, 3, 4, 5, 6, 7, 8, 9, 13, 14, 16, 17, LINK, 100, 101, 103, 104, 105, 111, 112]);
+    let mut rest = m.without(&[1, 2, 3, 4, 5, 6, 7, 8, 9, 13, 14, 16, 17, LINK, 100, 101, 103, 104, 105, GROUPS, 111, 112]);
     m.bytes(LINK).filter(|b| link(b).is_none()).for_each(|b| rest.put_bytes(LINK, b));
     let int = |number| m.number(number) as i32 as i64;
     // Libraries from before "added" was kept have only this, in seconds.
@@ -330,6 +333,7 @@ fn manga(bytes: &[u8]) -> Option<Manga> {
         chapters: m.bytes(16).map(chapter).collect::<Option<_>>()?,
         history: m.bytes(104).map(history).collect::<Option<_>>()?,
         links: m.bytes(LINK).filter_map(link).collect(),
+        hidden_groups: m.texts(GROUPS),
         rest,
     })
 }
@@ -496,6 +500,7 @@ fn manga_bytes(m: &Manga) -> Vec<u8> {
         out.put_bytes(104, &one);
     }
     put_some_number(&mut out, 105, m.fetch_once.into());
+    m.hidden_groups.iter().for_each(|g| out.put_bytes(GROUPS, g.as_bytes()));
     put_some_number(&mut out, 111, m.initialized.into());
     put_memo(&mut out, 112, &m.memo);
     out.extend_from_slice(&m.rest);

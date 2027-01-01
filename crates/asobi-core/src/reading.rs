@@ -7,6 +7,7 @@
 //! | `manga` with `id`, `refresh`: ask the source | `manga` (below) |
 //! | `favorite` with `manga` (one id or several), `on`; when they leave, `downloads`: true deletes what is on the card and in the queue too | `done` |
 //! | `flags` with `manga`, and `chapters` or `reader`: Mihon's numbers | `manga` |
+//! | `hide_groups` with `manga`, `groups`: the names of all that are to be hidden, the others are shown | `manga` |
 //! | `chapter_defaults` with `manga`, `library`: new manga get this one's order and filter, and if wanted those in the library | `done` |
 //! | `reset_reading`: no manga is read in a way of its own any more | `done` |
 //! | `read` with `chapters` (ids), or `manga` (one id or several) for all their chapters, `on` | `done` |
@@ -24,6 +25,9 @@
 //! how many chapters the source left out, and `skipped` in a chapter: how many of them before it (missing.rs). Both only where the order
 //! goes by number or source, and not with the setting `hide_missing`. `unreadable`: names of files that can't be opened. `expected`: a
 //! moment of the day on which the next one is likely to come (expected.rs), or null. `old`: a visit should ask the source. `others`: sources from which the library has a manga of the same title.
+//!
+//! `groups`: who made its chapters, each with `name`, `chapters` and `hidden`: the user doesn't want to see them. Their chapters are in no
+//! list and no count but `hidden`. `begun`: some chapter was read, hidden or not.
 //!
 //! With `parts`, long lists of manga (`browse`) and chapters (`manga`, `flags`) come as several events `part`, and what is left in
 //! the last one, so that the interface can draw in between.
@@ -167,6 +171,17 @@ fn filters(m: &Manga) -> i64 {
     if m.source == SOURCE { m.chapter_flags & !(ONLY_DOWNLOADED | NOT_DOWNLOADED) } else { m.chapter_flags }
 }
 
+/// Who made these chapters, by name, and whether the user hid them. Also those who were hidden and have none now.
+fn groups(chapters: &[Chapter], hidden: &[String]) -> Value {
+    let mut count: HashMap<&str, usize> = hidden.iter().map(|g| (g.as_str(), 0)).collect();
+    for c in chapters.iter().filter(|c| !c.info.scanlators.trim().is_empty()) {
+        *count.entry(&c.info.scanlators).or_default() += 1;
+    }
+    let mut all: Vec<_> = count.into_iter().collect();
+    all.sort_by_cached_key(|(name, _)| (titles::sort_key(name), name.to_string()));
+    all.into_iter().map(|(name, n)| json!({ "name": name, "chapters": n, "hidden": hidden.iter().any(|h| h == name) })).collect()
+}
+
 fn genres(m: &Manga) -> Vec<&str> {
     m.info.genre.split(',').map(str::trim).filter(|g| !g.is_empty()).collect()
 }
@@ -180,7 +195,7 @@ pub(crate) fn ask_for_update(extension: Result<&Extension, &Error>, m: &Manga) -
 pub(crate) fn is_old(m: &Manga, now: i64) -> bool {
     let age = now - m.asked_at;
     // Files are looked at each time: there is no site to be spared.
-    m.source == SOURCE || !m.initialized || m.chapters == 0 || !(0..MANGA_OLD.as_millis() as i64).contains(&age)
+    m.source == SOURCE || !m.initialized || !m.has_chapters() || !(0..MANGA_OLD.as_millis() as i64).contains(&age)
 }
 
 /// In parts if the interface can take them: it draws between two of them.
@@ -334,6 +349,11 @@ impl App {
                     Ok(())
                 });
                 let facts = result.and_then(|()| self.manga_facts(manga));
+                send_manga(&reply, facts, r["parts"] == true);
+            }
+            "hide_groups" => {
+                let (manga, groups) = (id("manga"), r["groups"].as_array().into_iter().flatten().filter_map(|g| Some(g.as_str()?.to_string())).collect::<Vec<_>>());
+                let facts = self.stored_manga(manga).and_then(|_| self.library(|l| l.set_hidden_groups(manga, &groups))).and_then(|()| self.manga_facts(manga));
                 send_manga(&reply, facts, r["parts"] == true);
             }
             "chapter_defaults" => {
@@ -494,8 +514,11 @@ impl App {
         }
         let flags = m.chapter_flags;
         let downloads = self.library(|l| l.download_states(id))?.len();
-        let chapters = in_reading_order(self.library(|l| l.chapters(id))?, flags);
+        let mut chapters = in_reading_order(self.library(|l| l.chapters(id))?, flags);
+        let groups = groups(&chapters, &self.library(|l| l.hidden_groups(id))?);
+        let begun = chapters.iter().any(|c| c.read);
         let next = next_chapter(&chapters, &self.languages()).map(|c| json!({ "id": c.id, "name": c.info.name, "page": c.last_page }));
+        chapters.retain(|c| !c.hidden);
         let says_missing = matches!(flags & SORT_BY, 0 | BY_NUMBER) && !self.is_on("hide_missing");
         let gaps = if says_missing { missing::before_each(&chapters) } else { vec![0; chapters.len()] };
         let mut list = Vec::with_capacity(chapters.len());
@@ -517,7 +540,7 @@ impl App {
             "artist": m.info.artist, "description": plain_text(&m.info.description), "genres": genres(&m), "status": m.info.status,
             "favorite": m.favorite_at.is_some(), "complete": m.initialized, "old": is_old(&m, now_ms()), "total": m.chapters, "unread": m.unread,
             "missing": if says_missing { missing::in_all(&chapters) } else { 0 }, "downloads": downloads, "chapter_flags": flags, "reader_flags": m.reader_flags, "chapters": list, "next": next,
-            "expected": self.expected(&m, &chapters), "others": others }))
+            "expected": self.expected(&m, &chapters), "others": others, "groups": groups, "hidden": m.hidden, "begun": begun }))
     }
 
     /// A source's name and language. Files on the card have none: what they are called is up to the interface.
@@ -646,9 +669,9 @@ impl App {
         let found = self.stored_chapter(id).and_then(|(c, m)| {
             let whole = in_reading_order(self.library(|l| l.chapters(m.id))?, m.chapter_flags);
             let mut all = whole.clone();
-            // As in Mihon: hidden ones are left out unless the user wants them.
+            // As in Mihon: those the filter hides are left out unless the user wants them, and those by hidden groups always.
             let (read, hidden) = (self.is_on("skip_read"), self.settings["values"]["skip_hidden"] != false);
-            all.retain(|c| c.id == id || !(read && c.read || hidden && !shown(c, filters(&m))));
+            all.retain(|c| c.id == id || !(c.hidden || read && c.read || hidden && !shown(c, filters(&m))));
             let at = all.iter().position(|c| c.id == id).unwrap_or_default();
             let languages = self.languages();
             let beside = |forward| step(&all, at, forward, &languages).map(|i| &all[i]);
@@ -905,7 +928,7 @@ mod tests {
 
     fn chapter(id: i64, number: f64, read: bool, page: i64) -> Chapter {
         let info = ChapterInfo { url: id.to_string(), name: format!("c{id}"), scanlators: String::new(), number, date_upload: -id, memo: None };
-        Chapter { id, manga: 1, info, order: id, read, bookmark: false, last_page: page, date_fetch: 0, download: None }
+        Chapter { id, manga: 1, info, order: id, read, bookmark: false, last_page: page, date_fetch: 0, download: None, hidden: false }
     }
 
     #[test]
@@ -913,7 +936,7 @@ mod tests {
         const HOUR: i64 = 3600 * 1000;
         let now = 1_000_000 * HOUR;
         let manga = |initialized, chapters, asked_at| Manga { id: 1, source: 1, info: stored(Default::default()), favorite_at: None,
-            reader_flags: 0, chapter_flags: 0, initialized, chapters, unread: 0, asked_at };
+            reader_flags: 0, chapter_flags: 0, initialized, chapters, unread: 0, asked_at, hidden: 0 };
         assert!(!is_old(&manga(true, 5, now - 23 * HOUR), now));
         assert!(is_old(&manga(true, 5, now - 25 * HOUR), now));
         assert!(is_old(&manga(true, 0, now), now) && is_old(&manga(false, 5, now), now), "something is missing");
