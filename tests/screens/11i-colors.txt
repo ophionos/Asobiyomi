@@ -10,7 +10,7 @@ press A
 wait screen source: 2 after page 1
 sleep 500
 press A
-wait screen manga: 3 chapters
+wait screen manga: 4 chapters
 sleep 500
 press A
 wait reader: page 1 / 
