@@ -36,6 +36,8 @@ class LibraryTab : public Tab
     void change(Json request, std::function<void(const Json&)> after = nullptr);
 
     std::string query;
+    // What of it a source can be asked for.
+    std::string forSources;
     // Of the last answer: `id`, `name` and `count` of each, and which one is open.
     Json tabs     = Json::array();
     size_t tab    = 0;

@@ -328,6 +328,14 @@ impl Library {
             .collect()
     }
 
+    /// The descriptions of everything in the library, by the manga's id. Without those that are empty.
+    pub fn descriptions(&self) -> Result<HashMap<i64, String>> {
+        self.db
+            .prepare_cached("SELECT id, remote_description FROM manga WHERE user_favorite_at IS NOT NULL AND remote_description <> ''")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect()
+    }
+
     /// Of each manga in the library that has chapters: when its latest one was published, and when one was last found. Apart from
     /// [`Library::library`], because it looks at every chapter.
     pub fn latest_chapters(&self) -> Result<HashMap<i64, (i64, i64)>> {
