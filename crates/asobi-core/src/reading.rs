@@ -11,7 +11,7 @@
 //! | `reset_reading`: no manga is read in a way of its own any more | `done` |
 //! | `read` with `chapters` (ids), or `manga` (one id or several) for all their chapters, `on` | `done` |
 //! | `bookmark` with `chapters` (ids), `on` | `done` |
-//! | `library` with `sort`: `title`, `added`, `read`, `unread`, `chapters`, `latest` (its latest chapter), `found` (when one was found) or `random` with `seed`: the same number gives the same order; `down`, `query`, and perhaps `source`, `category` or `tab` (categories.rs), `downloaded`, `unread`, `started`, `bookmarked`, `completed`: true for only those, false for only the others | `library`: a list of `id`, `title`, `unread`, `last_read` (a chapter's name, or null), `started`, `downloaded` (how many chapters), `language` (of its source, or null); `total`: how many there are without `query` and the filters |
+//! | `library` with `sort`: `title`, `added`, `read`, `unread`, `chapters`, `latest` (its latest chapter), `found` (when one was found) or `random` with `seed`: the same number gives the same order; `down`, `query` (searching.rs), `local`: what the user calls the source of local files, and perhaps `source`, `category` or `tab` (categories.rs), `downloaded`, `unread`, `started`, `bookmarked`, `completed`: true for only those, false for only the others | `library`: a list of `id`, `title`, `unread`, `last_read` (a chapter's name, or null), `started`, `downloaded` (how many chapters), `language` (of its source, or null); `total`: how many there are without `query` and the filters; `for_sources`: what of `query` a source can be asked for |
 //! | `history` with `before`, and perhaps `query`: words in the manga's title | `history`: a list, newest first; `more` |
 //! | `forget` with `chapter`, or `manga`, or none for all | `done` |
 //! | `pages` with `chapter` | `pages` with `count`, and `chapter`, `previous`, `next`, `manga`, `online`; `skipped` in `chapter` and `next`: how many are missing before it |
@@ -35,6 +35,7 @@ use crate::downloads::ids;
 use crate::kept_lists::{send_list, Which};
 use crate::limits::{HISTORY, LIST_PART, MANGA_OLD};
 use crate::local::SOURCE;
+use crate::searching::Search;
 use crate::network::{get, spent, Stop};
 use crate::page_loads::Place;
 use crate::{chapter_names, lock, log, missing, titles, Fail, Reply};
@@ -577,11 +578,24 @@ impl App {
     fn library_facts(&mut self, r: &Value) -> Result<Value, Fail> {
         let mut all = self.library_of(r)?;
         let total = all.len();
-        let query = r["query"].as_str().unwrap_or_default().trim().to_lowercase();
-        if !query.is_empty() {
+        let mut sources = HashMap::new();
+        for e in &all {
+            if let Entry::Vacant(new) = sources.entry(e.manga.source) {
+                new.insert(self.library(|l| l.source_name(e.manga.source))?);
+            }
+        }
+        let search = Search::new(r["query"].as_str().unwrap_or_default());
+        if !search.is_empty() {
+            let descriptions = if search.needs_descriptions() { self.library(|l| l.descriptions())? } else { HashMap::new() };
+            let local = r["local"].as_str().unwrap_or_default();
             all.retain(|e| {
-                let i = &e.manga.info;
-                [&i.title, &i.author, &i.artist, &i.genre].iter().any(|t| t.to_lowercase().contains(&query))
+                let (source, language) = match &sources[&e.manga.source] {
+                    _ if e.manga.source == SOURCE => (local, ""),
+                    Some((name, language)) => (name.as_str(), language.as_str()),
+                    None => ("", ""),
+                };
+                let description = descriptions.get(&e.manga.id).map(String::as_str).unwrap_or_default();
+                search.fits(&e.manga.info, description, source, language)
             });
         }
         for (filter, fits) in FILTERS {
@@ -611,20 +625,15 @@ impl App {
         if r["down"] == true {
             all.reverse();
         }
-        let mut languages = HashMap::new();
-        for e in &all {
-            if let Entry::Vacant(new) = languages.entry(e.manga.source) {
-                new.insert(self.library(|l| l.source_name(e.manga.source))?.map(|(_, language)| language));
-            }
-        }
         let list: Value = all
             .iter()
             .map(|e| {
+                let language = sources[&e.manga.source].as_ref().map(|(_, language)| language);
                 json!({ "id": e.manga.id, "title": e.manga.info.title, "unread": e.manga.unread, "last_read": e.last_read,
-                    "started": started(e), "downloaded": e.downloaded, "language": languages[&e.manga.source] })
+                    "started": started(e), "downloaded": e.downloaded, "language": language })
             })
             .collect();
-        let mut facts = json!({ "library": list, "total": total });
+        let mut facts = json!({ "library": list, "total": total, "for_sources": search.for_sources() });
         if let (Value::Object(facts), Value::Object(tabs)) = (&mut facts, tabs) {
             facts.extend(tabs);
         }

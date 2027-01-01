@@ -85,3 +85,64 @@ fn several_manga_at_once() {
     app.ok("favorite", json!({ "manga": 1, "on": true }));
     assert_eq!(titles(&app, json!({})), "A");
 }
+
+#[test]
+fn searching() {
+    let app = filled("searching").restart_after(|dir| {
+        let db = asobi_db::connect(&dir.join("library.db").to_string_lossy(), asobi_db::vfs::NAME).unwrap();
+        db.execute_batch(
+            "UPDATE manga SET remote_author = 'Ödön Årsson', remote_genre = 'Action, Slice of Life' WHERE id = 1;
+             UPDATE manga SET remote_description = 'A ghost at a
+                SCHOOL. Élan, жизнь.', remote_genre = 'Action, Romance' WHERE id = 2;
+             UPDATE manga SET remote_description = 'School of a ghost', remote_artist = 'Romance Dawn', remote_title = 'C: Re' WHERE id = 3;
+             INSERT INTO manga (id, source_id, remote_url, remote_title, user_favorite_at) VALUES (6, 0, 'L', 'L', 1);",
+        )
+        .unwrap();
+    });
+    let all = "ABC: ReDL";
+    for (query, found) in [
+        // Every word, in any order and place.
+        ("ghost school", "BC: Re"), ("school, GHOST", "BC: Re"), ("action ghost", "B"), ("ghost nowhere", ""),
+        ("\"ghost at a school\"", "B"), ("\"at a school\" romance", "B"),
+        // Letters beyond A to Z.
+        ("öDÖN", "A"), ("ÅRS", "A"), ("éLAN ЖИЗНЬ", "B"), ("-ÖDÖN -ЖИЗНЬ", "C: ReDL"),
+        // Sources. Nobody knows that of D.
+        ("two", "C: Re"), ("src:one", "AB"), ("source:One -ghost", "A"), ("-src:one", "C: ReDL"), ("lang:pt", "C: Re"), ("lang:t", ""), ("files", "L"),
+        // Without these.
+        ("-ghost", "ADL"), ("action -romance", "A"), ("-action -school", "DL"), ("-\"slice of life\" action", "B"), ("ghost -ghost", ""),
+        // Only there.
+        ("romance", "BC: Re"), ("genre:romance", "B"), ("Artist:romance", "C: Re"), ("-genre:\"slice of life\" src:one", "B"), ("author:ödön", "A"),
+        ("title:a", "A"), ("desc:school", "BC: Re"), ("genre:school", ""),
+        // A colon that is no field's, and a hyphen inside a word.
+        ("c:", "C: Re"), ("pt-br", ""),
+        // Half typed.
+        ("", all), ("  ", all), ("-", all), ("--", all), ("\"", all), ("-\"", all), ("\"\"", all), (",", all), ("src:", all), ("-src:", all), ("genre:\"", all),
+        ("\"ghost at", "B"), ("genre:\"slice of", "A"), ("ghost -", "BC: Re"), ("ghost src:", "BC: Re"),
+        // Another keyboard.
+        ("ghost\u{3000}－romance", ""), ("“at a school”", "B"), ("src：two", "C: Re"),
+    ] {
+        assert_eq!(titles(&app, json!({ "query": query, "local": "Local files" })), found, "{query}");
+    }
+    for (query, asked) in [("One  Piece", "One Piece"), ("\"One Piece\" -Ghost src:x", "One Piece"), ("author:Oda genre:x", "Oda"), ("-x", "")] {
+        assert_eq!(app.ok("library", json!({ "query": query }))["for_sources"], asked, "{query}");
+    }
+}
+
+/// 1,000 manga, each with a description of 1,500 letters.
+#[test]
+fn searching_a_large_library() {
+    let app = filled("searching-large").restart_after(|dir| {
+        let db = asobi_db::connect(&dir.join("library.db").to_string_lossy(), asobi_db::vfs::NAME).unwrap();
+        db.execute_batch(
+            "WITH RECURSIVE n(i) AS (SELECT 10 UNION ALL SELECT i + 1 FROM n WHERE i < 1009)
+             INSERT INTO manga (id, source_id, remote_url, remote_title, remote_description, user_favorite_at)
+             SELECT i, 1, '/' || i, 'Many', replace(hex(zeroblob(250)), '00', 'Letter') || ' number' || i || '.', 1 FROM n;",
+        )
+        .unwrap();
+    });
+    let started = std::time::Instant::now();
+    assert_eq!(titles(&app, json!({ "query": "letter number1009 -nothing" })), "Many");
+    let took = started.elapsed();
+    println!("searched in {} ms", took.as_millis());
+    assert!(took.as_millis() < 500, "{took:?}");
+}

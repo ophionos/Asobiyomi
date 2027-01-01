@@ -1,0 +1,24 @@
+# after 02-reading: a search that excludes, one by source, and one that no source could be asked for.
+# library 20
+wait screen library: 21
+press right
+sleep 500
+type invented -19
+press X
+wait screen library: 19,
+sleep 1000
+picture without-one
+type -src:dex
+press X
+wait screen library: 0,
+sleep 500
+picture nothing
+# There is only "Show all".
+press A
+wait screen library: 21
+type 7 src:dex invented
+press X
+wait screen library: 2,
+sleep 1000
+picture by-source
+quit
