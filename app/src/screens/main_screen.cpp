@@ -63,6 +63,7 @@ void MainScreen::onContentAvailable()
         const std::string library = event.value("library", "ok");
         const std::string last    = event.value("last_run", "ok");
         const bool little         = event.value("little_memory", false);
+        incognito::load();
         settings::load([this, library, last, little] {
             addTabs();
             count();

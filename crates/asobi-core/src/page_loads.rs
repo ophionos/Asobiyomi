@@ -429,7 +429,7 @@ impl App {
                     let job = &mut self.loads.jobs[at];
                     (job.again, job.state) = (true, State::Waiting);
                 } else {
-                    log::line(&format!("page {} not shown: {} {}", job.index + 1, fail.code, log::named(&fail.detail)));
+                    log::line(&format!("page {} not shown: {} {}", job.index + 1, fail.code, self.named_of(job.place.source, &fail.detail)));
                     let job = self.loads.jobs.remove(at);
                     job.replies.iter().for_each(|r| r.fail(&fail));
                     if job.download {

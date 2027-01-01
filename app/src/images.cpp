@@ -4,6 +4,7 @@
 #include <chrono>
 #include <fstream>
 #include <iterator>
+#include <map>
 #ifdef __SWITCH__
 #include <switch.h>
 #endif
@@ -107,9 +108,17 @@ const snx::core::RuntimeProfile& profile()
     return all->profile;
 }
 
+static std::map<int64_t, int> changes;
+
 std::string cover(int64_t manga)
 {
-    return "cover/" + std::to_string(manga);
+    const auto changed = changes.find(manga);
+    return "cover/" + std::to_string(manga) + (changed == changes.end() ? "" : "/" + std::to_string(changed->second));
+}
+
+void coverChanged(int64_t manga)
+{
+    changes[manga]++;
 }
 
 std::string page(int64_t chapter, int index)

@@ -7,7 +7,7 @@ use crate::downloads::Downloads;
 use crate::kept_lists::KeptList;
 use crate::last_run::{LastRun, HEALTHY};
 use crate::local_source::Local;
-use crate::limits::{covers_and_pages, LITTLE_MEMORY, ON_CARD, POOL_THREADS};
+use crate::limits::{covers_and_pages, unpack_memory, LITTLE_MEMORY, ON_CARD, POOL_THREADS};
 use crate::network::{call_it, fit_agent, name_service, user_agent, MakeHost, Real, Stop, TestSites, USER_AGENT};
 use crate::own_file::OwnFile;
 use crate::page_loads::{List, Loads};
@@ -59,7 +59,7 @@ pub(crate) struct App {
     pub(crate) covers: Cache,
     pub(crate) pages_on_card: Cache,
     pub(crate) settings: Value,
-    /// Nothing that is read is remembered. Never stored: it ends with the app.
+    /// Nothing that is read is remembered. Never stored: it ends with the app. For single extensions: incognito.rs.
     pub(crate) incognito: bool,
     /// Installed sources, by id.
     pub(crate) sources: HashMap<i64, crate::extensions::Source>,
@@ -147,6 +147,7 @@ pub(crate) fn run(inbox: Receiver<Message>, to_self: Sender<Message>, news: Send
     app.workers.close();
     app.loads.pool.close();
     app.pool.close();
+    app.local.end();
     // What those had to say before they ended, such as a finished installation.
     for message in inbox.try_iter() {
         if let Message::Then(then) = message {
@@ -201,7 +202,9 @@ impl App {
         let (library, library_state) = open_library(&dir.join("library.db"));
         let cache = dir.join("cache");
         let settings = Some(read_json(&dir.join("settings.json"))).filter(Value::is_object).unwrap_or_default();
+        asobi_archive::limit_memory(unpack_memory((platform.memory_total)()));
         let (covers, pages) = covers_and_pages(room_on_card(&settings));
+        let local = Local::new(dir, &host);
         let mut app = App {
             dir: dir.into(),
             platform,
@@ -229,7 +232,7 @@ impl App {
             checks: Checks::new(dir),
             tracking: Tracking::new(dir),
             own: OwnFile::of((platform.own_file)(), dir),
-            local: Local::new(dir),
+            local,
             backup: Arc::default(),
             automatic: Automatic::new(dir),
             wake: None,
@@ -239,6 +242,7 @@ impl App {
         if library_state == "put_aside" {
             app.never_delete_older_backups();
         }
+        app.start_incognito();
         app.use_network_settings();
         app.load_extensions();
         app.start_downloads();
@@ -326,13 +330,7 @@ impl App {
             }
             Some("user_agent") => self.user_agent(reply, &request),
             Some("set") => self.set(reply, &request["values"]),
-            Some("incognito") => {
-                if let Some(on) = request["on"].as_bool() {
-                    self.incognito = on;
-                    log::leave_names_out(on);
-                }
-                reply.send("incognito", json!({ "on": self.incognito }));
-            }
+            Some("incognito") => self.incognito_request(reply, &request),
             Some("space") => {
                 let (covers, pages) = (self.covers.clone(), self.pages_on_card.clone());
                 let room = covers_and_pages(room_on_card(&self.settings));
@@ -367,6 +365,7 @@ impl App {
                     .and_then(|reply| self.update_request(name, reply, &request))
                     .and_then(|reply| self.tracking_request(name, reply, &request))
                     .and_then(|reply| self.expected_request(name, reply))
+                    .and_then(|reply| self.pictures_request(name, reply, &request))
                     .and_then(|reply| self.own_file_request(name, reply));
                 if let Some(reply) = left {
                     reply.error("unknown_request");

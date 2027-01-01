@@ -234,11 +234,6 @@ double stripHoldScroll(double screenHeight, double seconds);
 // How far a stick push `pushY` (-1 .. 1 on the reader's screen, + = down: see more below) scrolls in `seconds` (+ = down).
 double stripStickScroll(float pushY, double screenHeight, double seconds, float deadZone = 0.15f);
 
-// Where a tap lands in the strip (on the reader's screen): the top 30 % goes back, the bottom 30 % on (each a glide of
-// kStripGlideShare), the middle 40 % opens the menu (a double tap there zooms).
-enum class StripTapArea { Back, Middle, On };
-StripTapArea stripTapArea(float y, float height);
-
 // --- Zoom in the strip (WP-13d) ---
 // Zoom 1 = the strip at its width (stripWidth). Zoomed by z (up to RuntimeProfile::maxZoom), everything in the strip is drawn
 // z times as big: it is z x its width wide, and the screen shows its height / z strip units (StripLayout::setViewHeight).
@@ -269,10 +264,6 @@ struct StripPinchStart {
 };
 StripZoomView stripPinchView(const StripPinchStart& start, PointF a, PointF b, double stripWidth, double screenWidth,
                              float maxZoom);
-// A double tap in the strip (D48's rule with the strip's zones): the second touch went down within maxGapMs (250) of the
-// first tap's lift and within maxDistance (40) units of it, and both lie in the middle band (stripTapArea).
-bool isStripDoubleTap(PointF first, std::int64_t firstUpMs, PointF second, std::int64_t secondDownMs, float height,
-                      float maxDistance = 40, int maxGapMs = 250);
 // The pages that decode again for the zoom (sharper): the page items on screen (overlapping [top, bottom)), nearest the
 // middle line first (a page under it first; at the same distance the one below), at most `count`
 // (RuntimeProfile::stripZoomPages). Bands are left out.

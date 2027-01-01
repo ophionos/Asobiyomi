@@ -105,6 +105,29 @@ fn from_the_card_to_the_reader() {
     assert_eq!((kept, app.asked().len()), (0, 0));
 }
 
+/// Pages of a solid file are kept while it is open, and only then.
+#[test]
+fn a_packed_chapter() {
+    let app = with_files("local-packed");
+    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("../asobi-archive/tests/files/solid.rar");
+    std::fs::copy(file, app.dir.join("local/Another/2.cbr")).unwrap();
+    let id = list(&app, "another")[0]["id"].clone();
+    let facts = app.ok("manga", json!({ "id": id, "refresh": true }));
+    let chapter = facts["chapters"][0]["id"].clone();
+    assert_eq!(app.ok("pages", json!({ "chapter": chapter }))["count"], 4);
+    for (index, name) in [(3, "第3話.png"), (0, "page 1.png"), (2, "page 10.png")] {
+        assert!(bytes(&app, json!({ "kind": "page", "chapter": chapter, "index": index })).starts_with(&page(&name.replace("page ", "")).as_slice()[..5]));
+    }
+    let kept = || std::fs::read_dir(app.dir.join("cache/unpacked")).map_or(0, |f| f.count());
+    assert_eq!(kept(), 1);
+    app.ok("reading_ended", json!({}));
+    let started = std::time::Instant::now();
+    while kept() > 0 {
+        assert!(started.elapsed().as_secs() < 10);
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}
+
 #[test]
 fn no_downloads_but_updates() {
     let app = with_files("local-update");

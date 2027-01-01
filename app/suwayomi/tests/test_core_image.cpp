@@ -15,6 +15,14 @@
 using namespace snx::core;
 
 TEST_SUITE("core") {
+    TEST_CASE("ImageGeometry: fitAround leaves no part of the box empty, and never grows") {
+        CHECK(fitAround({1000, 1500}, {180, 270}) == ImageSize{180, 270});
+        CHECK(fitAround({1600, 1000}, {180, 270}) == ImageSize{432, 270});
+        CHECK(fitAround({800, 12000}, {180, 270}) == ImageSize{180, 2700});
+        CHECK(fitAround({100, 1000}, {180, 270}) == ImageSize{100, 1000});
+        CHECK(fitAround({0, 50}, {100, 100}) == ImageSize{0, 0});
+    }
+
     TEST_CASE("ImageGeometry: fitInside keeps the shape, never grows, 0 = no limit") {
         CHECK(fitInside({1000, 1500}, {1280, 720}) == ImageSize{480, 720});
         CHECK(fitInside({1000, 1500}, {2560, 1440}) == ImageSize{960, 1440});

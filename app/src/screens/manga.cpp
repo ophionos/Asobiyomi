@@ -9,6 +9,7 @@
 #include "../ui/moving.hpp"
 #include "browse.hpp"
 #include "categories.hpp"
+#include "cover.hpp"
 #include "downloads.hpp"
 #include "main_screen.hpp"
 #include "ui/TextFit.hpp"
@@ -49,15 +50,15 @@ static std::string fitted(brls::Label* label, const std::string& text, int lines
     return snx::ui::fitLines(text, width, label->getFont(), label->getFontSize(), 1.35f, lines).text;
 }
 
-// A text that searches the source when it is chosen.
-static void searches(brls::Label* label, std::function<void()> run)
+// A text or picture that does something when it is chosen.
+static void opens(brls::View* view, const std::string& what, std::function<void()> run)
 {
-    label->setFocusable(true);
-    label->registerAction("manga/search_source"_i18n, brls::BUTTON_A, [run](brls::View*) {
+    view->setFocusable(true);
+    view->registerAction(what, brls::BUTTON_A, [run](brls::View*) {
         run();
         return true;
     }, false, false, brls::SOUND_CLICK);
-    label->addGestureRecognizer(new brls::TapGestureRecognizer(label));
+    view->addGestureRecognizer(new brls::TapGestureRecognizer(view));
 }
 
 static brls::Button* wide(std::function<void()> run)
@@ -83,6 +84,10 @@ brls::View* MangaScreen::content()
     auto* top = new brls::Box(brls::Axis::ROW);
     cover       = new Picture(COVER, COVER * 1.5f);
     cover->setMarginRight(16);
+    opens(cover, "manga/cover"_i18n, [this] {
+        if (manga.is_object())
+            Screen::open(new CoverScreen(id, manga["title"], manga["own_cover"]));
+    });
     top->addView(cover);
     auto* beside = new brls::Box(brls::Axis::COLUMN);
     beside->addView(name = text(22, 0));
@@ -106,12 +111,15 @@ brls::View* MangaScreen::content()
     left->addView(keep = wide([this] { favorite(); }));
     next->setStyle(&brls::BUTTONSTYLE_PRIMARY);
     left->addView(expected = text(18, 16));
+    left->addView(notes = text(18, 16));
     left->addView(genres = text(18, 16));
     left->addView(about = text(18, 10));
     genres->setTextColor(faint);
     genres->setMinHeight(72); // for a finger
-    searches(people, [this] { choosePerson(); });
-    searches(genres, [this] { chooseGenre(); });
+    notes->setMinHeight(72);
+    opens(people, "manga/search_source"_i18n, [this] { choosePerson(); });
+    opens(notes, "manga/notes_change"_i18n, [this] { writeNotes(); });
+    opens(genres, "manga/search_source"_i18n, [this] { chooseGenre(); });
     // Focus on the text scrolls to it.
     about->setFocusable(true);
     left->setDefaultFocusedIndex(1);
@@ -320,6 +328,9 @@ void MangaScreen::show(const Json& event)
     expected->setVisibility(guessed ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
     genres->setText(joined(manga["genres"], ", "));
     genres->setVisibility(manga["genres"].empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
+    const std::string own = manga["notes_shown"];
+    notes->setText(fitted(notes, brls::getStr("manga/your_notes", own), 1000, TEXT));
+    notes->setVisibility(own.empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
     about->setText(fitted(about, manga["description"], 1000, TEXT));
 
     const bool favorite = manga["favorite"];
@@ -365,7 +376,7 @@ std::string MangaScreen::unreadable() const
     for (size_t i = 0; i < files.size() && i < MOST; i++)
     {
         const std::string name = files[i]["name"], why = files[i]["why"];
-        const bool known       = why == "novel_file" || why == "locked_file";
+        const bool known       = why == "novel_file" || why == "locked_file" || why == "file_memory";
         all += (i ? "\n" : "") + (known ? brls::getStr("manga/why/" + why, name) : name);
     }
     return files.size() > MOST ? all + "\n…" : all;
@@ -381,6 +392,8 @@ void MangaScreen::showChapters()
         words = brls::getStr("manga/filtered", shown, total);
     if (onlyDownloaded())
         words = brls::getStr("manga/chapter_facts", words, "manga/only_downloaded"_i18n);
+    if (manga["incognito"])
+        words = brls::getStr("manga/chapter_facts", words, "reader/incognito"_i18n);
     const int64_t hidden = manga["hidden"];
     if (hidden > 0)
         words = brls::getStr("manga/chapter_facts", words, words::amount("manga/hidden", hidden));
@@ -675,6 +688,16 @@ void MangaScreen::chooseGroups()
     });
 }
 
+void MangaScreen::writeNotes()
+{
+    if (!manga.is_object())
+        return;
+    popups::notes("manga/notes"_i18n, manga["notes"], [this, there = std::weak_ptr<bool>(alive)](const std::string& text) {
+        if (!there.expired())
+            change({ { "request", "notes" }, { "manga", id }, { "text", text } });
+    });
+}
+
 void MangaScreen::turnOrder()
 {
     // Not again before the list has turned: the second press would ask for the same order as the first.
@@ -736,6 +759,7 @@ void MangaScreen::menu()
                                    [] { Screen::open(new CategoriesScreen()); });
                            } });
     }
+    choices.push_back({ "manga/notes"_i18n, [this] { writeNotes(); } });
     choices.push_back({ "tracking/title"_i18n, [this] { Screen::open(new TrackingScreen(id, manga["title"])); } });
     if (manga["favorite"].get<bool>())
         choices.push_back({ "moving/title"_i18n, [this] { move(); } });

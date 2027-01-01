@@ -283,6 +283,8 @@ void MatchesScreen::move(bool both, bool downloads)
         };
         if (!failed(event))
         {
+            for (const Json& one : moves)
+                images::coverChanged(one[1]);
             const size_t stayed = event["failed"].size();
             core::log(fmt::format("moved {} manga, {} stayed", moves.size() - stayed, stayed));
             if (stayed == 0)

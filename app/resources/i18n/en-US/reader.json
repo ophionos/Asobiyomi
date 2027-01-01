@@ -11,9 +11,10 @@
   "next_chapter_short": "Next",
   "previous_chapter": "Previous chapter",
   "previous_chapter_short": "Previous",
+  "incognito": "Incognito",
+  "incognito_note": "Incognito mode is on. What you read here is not remembered.",
   "bookmark": "  Bookmark",
   "no_bookmark": "  Unbookmark",
-  "darker": "Extra dimming",
   "percent": "{} %",
   "pages_of": "{}–{} / {}",
   "page_of": "{} / {}",
@@ -39,5 +40,10 @@
   "this_manga": "This manga",
   "all_manga": "All manga",
   "from_settings": "{} (from Settings)",
-  "automatic": "{} (automatic)"
+  "automatic": "{} (automatic)",
+  "this_page": "This page",
+  "save_page": "Save page",
+  "as_cover": "Use as cover",
+  "which_page": "Which page?",
+  "page": "Page {}"
 }

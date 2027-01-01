@@ -36,10 +36,10 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Reading one version marks the others as read | A setting | No | Done: a setting (#11) |
 | Cut off empty borders | Yes | No | Done for pages (#11, D45) and for strips (#107): in a webtoon the same for the whole chapter, so that the picture doesn't break between two pages |
 | A strip with gaps between the pages | A reading mode | No | Done (#107) |
-| Darker than the console allows, colour filter, grey | Yes | No | Done: darker (#11). The rest when someone asks |
+| Darker than the console allows, colour filter, grey | Yes | No | Done: darker (#11); four tints with a strength, grayscale and inverted (#108). Not four sliders: tedious with a controller |
 | Two pages side by side | Not in 0.21.3; in its unreleased code | No | Done: a wide screen is where it helps most (#11, D46) |
-| Turning pages by touch zones | Five layouts | One | When someone asks |
-| Save or share a page | Yes | No | Later; the console has its own screenshots |
+| Turning pages by touch zones | Five layouts | One | Done (#108): the same, and swapped |
+| Save or share a page | Yes | No | Saving: done (#109). A Switch has nothing to share it with |
 | Next chapter, bookmark and a page slider in the reader's menu | Yes | No: only a list of page numbers | Done (#44) |
 | Say when chapters are missing | Between chapters, and in the manga's list | No | Done (#45). Ours doesn't count chapters as missing that the user's own filter hides |
 | Back to the general reading settings | For one manga, and for all | No: a choice for one manga stays | Done (#52) |
@@ -68,8 +68,9 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Leave out groups | Yes | No | Done (#100). Also in the list of new chapters, where Mihon has a switch that is off at first |
 | Warn when a manga is already there from another source | Yes | No | Done (#11) |
 | Move to another source | One, or many at once | No | Done (#19, #105), also when the extension is gone. Only a match with the same title is taken without asking |
-| Notes, own cover, statistics | Yes | No | Later, when someone asks |
-| Local files | Yes, also RAR, 7z and EPUB | No | Done for zip files and folders (#16), and EPUB (#115) |
+| Notes, own cover | Yes | No | Done (#109) |
+| Statistics | Yes | No | #111 |
+| Local files | Yes, also RAR, 7z and EPUB | No | Done for zip files and folders (#16), and RAR, 7z, tar and EPUB (#115) |
 | Several manga at once: read, download, remove | Yes | No | Done (#47), and their categories (#14) |
 | Sort by latest chapter, chapters in total or random; filters that exclude | Yes | No | Done (#48), and by the last check (#110): when we asked, where Mihon goes by when something changed |
 | Downloads and language on the cover, open a random manga | Yes | No | Done (#48) |
@@ -95,7 +96,7 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Hide single sources | Yes | Only languages | Done (#50) |
 | Search in all sources: pinned ones, or only those with results | Yes | All of them | Done (#50) |
 | Search by a genre or author from a manga's page | Yes | No | Done (#50) |
-| Incognito mode | For the app, or for single extensions | No | Done for the app (#51) |
+| Incognito mode | For the app, or for single extensions | No | Done for the app (#51), and for single extensions (#116) |
 | Light or dark, black, colours, how dates look | Settings | Light or dark as the console | Done, without other colours (#58, D50) |
 | Delete the cookies of an extension | Yes | No | Done (#59) |
 | Log in and pass checks in a browser | Yes | No | A trial: logins and looking at pages, not strict checks (#29) |

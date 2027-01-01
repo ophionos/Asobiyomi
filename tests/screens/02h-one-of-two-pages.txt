@@ -1,0 +1,42 @@
+# after 01-first-steps: of two pages side by side, the user says which one to save or to use as the cover.
+# awkward
+wait screen library
+repeat 3 press down
+wait screen browse
+press right
+press down
+press A
+wait screen source: 20
+sleep 2000
+repeat 6 press right
+press A
+wait screen manga: 6 chapters
+sleep 1000
+press right
+press A
+wait reader: page 1 / 8
+sleep 1000
+press -
+wait menu: Reading settings
+sleep 400
+choose Two pages side by side on a wide screen
+sleep 1000
+press A
+repeat 3 press left
+wait reader: page menu 4–5 / 8
+sleep 1000
+press A
+press -
+wait menu: Reading settings
+sleep 400
+choose Use as cover
+wait menu: Which page?
+sleep 500
+picture which
+choose Page 5
+wait message: This page is now the cover
+press B
+wait screen manga
+sleep 1500
+picture cover
+quit

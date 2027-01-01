@@ -12,6 +12,7 @@ description = "Everything behind Asobiyomi's screens: takes requests, sends even
 crate-type = ["rlib", "staticlib"]
 
 [dependencies]
+asobi-archive = { path = "../asobi-archive" }
 asobi-db = { path = "../asobi-db" }
 asobi-engine = { path = "../asobi-engine" }
 # The diagnostics screen's offline tests.
