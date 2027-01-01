@@ -50,6 +50,7 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | What | Mihon | We, in 0.1 | Plan |
 |---|---|---|---|
 | Sort, search | Yes | Yes | - |
+| Search the library by source or description, exclude words, look in one field only | Yes, also comparing numbers, "or" and brackets | No | Done (#104), without those three: hard to type on a console, and the filters do most of it |
 | Compact grid, comfortable grid, list | In the library and in sources | The comfortable grid | Done (#33, D49) |
 | Covers without titles, number of columns | In the library | No | When someone asks |
 | Filters: unread, started, bookmarked, completed, downloaded | Yes | No | Done (#11, #9) |

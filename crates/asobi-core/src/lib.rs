@@ -56,6 +56,7 @@ mod own_file;
 mod page_loads;
 mod pool;
 mod reading;
+mod searching;
 pub mod signature;
 pub mod stores;
 mod titles;
