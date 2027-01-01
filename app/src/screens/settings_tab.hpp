@@ -2,14 +2,44 @@
 
 #include "screen.hpp"
 
+// The settings: a short list of sections. Each opens a page.
 class SettingsTab : public Tab
 {
   public:
     SettingsTab();
-    ~SettingsTab() override;
-    void refresh() override;
+};
+
+class SettingsPage : public Screen
+{
+  public:
+    enum Section
+    {
+        Appearance,
+        Reader,
+        Library,
+        Downloads,
+        Sources,
+        Tracking, // AccountsScreen
+        Backups,
+        Privacy,
+        About
+    };
+
+    explicit SettingsPage(Section section);
+    brls::View* content() override;
+    void onContentAvailable() override;
+    void onResume() override;
 
   private:
+    void appearance();
+    void reader();
+    void library();
+    void downloads();
+    void sources();
+    void backups();
+    void privacy();
+    void about();
+
     void space();
     // The rows about categories. All but the first are there only if there are any.
     void sortCategories();
@@ -17,13 +47,13 @@ class SettingsTab : public Tab
     // Categories to include or leave out, for one of the two settings that need them.
     void chooseWhich(const std::string& title, const std::string& key);
     brls::View* lookCell();
-    static inline SettingsTab* open = nullptr;
-    brls::View* look;
-    brls::Box* box;
-    brls::DetailCell* used;
-    brls::DetailCell* downloads;
-    Json all = Json::array(); // the categories
-    brls::DetailCell *categories, *forNew, *checked, *fetched;
-    brls::View* numbers;
-    brls::Label* backups;
+
+    Section section;
+    brls::Box* box = nullptr;
+    Json all       = Json::array(); // the categories
+    // Each is only on its own page.
+    brls::DetailCell *used = nullptr, *fetchedSize = nullptr;
+    brls::DetailCell *categories = nullptr, *forNew = nullptr, *checked = nullptr, *fetched = nullptr;
+    brls::View* numbers      = nullptr;
+    brls::Label* lastBackup = nullptr;
 };

@@ -4,6 +4,7 @@
 
 #include "../core.hpp"
 #include "../incognito.hpp"
+#include "../screens/screen.hpp"
 #include "../script.hpp"
 #include "ui/TextFit.hpp"
 
@@ -12,9 +13,17 @@ using namespace brls::literals;
 namespace popups
 {
 
+static std::vector<std::string> offered;
+
+const std::vector<std::string>& entries()
+{
+    return offered;
+}
+
 void choose(const std::string& title, const std::vector<std::string>& values, int selected, std::function<void(int)> chosen)
 {
     core::log("menu: " + incognito::named(title));
+    offered = values;
     // The action waits until the menu is gone: it may open a screen, and the focus must have come back first.
     auto* dropdown = new brls::Dropdown(
         title, values, [](int) {}, selected, [chosen](int which) {
@@ -30,6 +39,40 @@ void menu(const std::string& title, std::vector<Choice> choices, int selected)
     for (const Choice& choice : choices)
         labels.push_back(choice.label);
     choose(title, labels, selected, [choices](int which) { choices[which].run(); });
+}
+
+class RowsScreen : public brls::Activity
+{
+  public:
+    RowsScreen(std::string title, std::vector<Row> rows)
+        : title(std::move(title))
+        , rows(std::move(rows))
+    {
+    }
+
+    brls::View* createContentView() override
+    {
+        brls::Box* box;
+        brls::ScrollingFrame* scroll = column(box);
+        for (const Row& row : rows)
+            if (row.run)
+                box->addView(cell(row.label, row.value, [run = row.run] { brls::Application::popActivity(brls::TransitionAnimation::FADE, run); }));
+            else
+                box->addView(heading(row.label));
+        auto* frame = new brls::AppletFrame(scroll);
+        frame->setTitle(title);
+        return frame;
+    }
+
+  private:
+    std::string title;
+    std::vector<Row> rows;
+};
+
+void menu(const std::string& title, std::vector<Row> rows)
+{
+    core::log("menu: " + incognito::named(title));
+    brls::Application::pushActivity(new RowsScreen(title, std::move(rows)));
 }
 
 static brls::View* cellFor(const std::string& label, std::vector<bool>& on, size_t i)
@@ -76,13 +119,13 @@ static brls::View* cellFor(const std::string& label, std::vector<Part>& parts, s
     return cell;
 }
 
-// A list of switches in a screen of its own. `Values`: what can be chosen for each, see `cellFor`. With `yes`, X takes
-// what was chosen and B doesn't; without it, B does.
+// A list of switches in a screen of its own. `Values`: what can be chosen for each, see `cellFor`. X, with the words `yes`, takes
+// what was chosen, and B leaves everything as it was.
 template <class Values>
 class ManyScreen : public brls::Activity
 {
   public:
-    ManyScreen(std::string title, std::vector<std::string> values, Values on, std::function<void(Values)> chosen, std::string yes = "")
+    ManyScreen(std::string title, std::vector<std::string> values, Values on, std::function<void(Values)> chosen, std::string yes)
         : title(std::move(title))
         , values(std::move(values))
         , on(std::move(on))
@@ -113,8 +156,6 @@ class ManyScreen : public brls::Activity
             brls::Application::popActivity(brls::TransitionAnimation::FADE, done);
             return true;
         };
-        if (yes.empty())
-            return void(registerAction("hints/back"_i18n, brls::BUTTON_B, take));
         registerAction(yes, brls::BUTTON_X, take);
         registerAction("hints/cancel"_i18n, brls::BUTTON_B, [](brls::View*) {
             brls::Application::popActivity();
@@ -134,14 +175,14 @@ void chooseMany(const std::string& title, const std::vector<std::string>& values
     std::function<void(std::vector<bool>)> chosen)
 {
     core::log("choices: " + incognito::named(title));
-    brls::Application::pushActivity(new ManyScreen<std::vector<bool>>(title, values, std::move(on), std::move(chosen)));
+    brls::Application::pushActivity(new ManyScreen<std::vector<bool>>(title, values, std::move(on), std::move(chosen), "hints/apply"_i18n));
 }
 
 void chooseStates(const std::string& title, const std::vector<std::string>& values, std::vector<int> states,
     std::function<void(std::vector<int>)> chosen)
 {
     core::log("choices: " + incognito::named(title));
-    brls::Application::pushActivity(new ManyScreen<std::vector<int>>(title, values, std::move(states), std::move(chosen)));
+    brls::Application::pushActivity(new ManyScreen<std::vector<int>>(title, values, std::move(states), std::move(chosen), "hints/apply"_i18n));
 }
 
 void chooseParts(const std::string& title, const std::vector<std::string>& values, std::vector<Part> parts, const std::string& yes,

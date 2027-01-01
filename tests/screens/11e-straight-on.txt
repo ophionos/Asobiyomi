@@ -30,8 +30,7 @@ press right
 wait reader: page 40 / 40
 # Without it: one.
 press -
-repeat 9 press down
-press A
+choose Always show a page between chapters
 sleep 1500
 press left
 wait reader: page 1 / 40
@@ -48,10 +47,9 @@ repeat 39 press left
 wait reader: page menu 40 / 40
 press A
 press -
-press A
+choose Reading mode
 sleep 500
-repeat 3 press down
-press A
+choose Long strip
 wait reader: strip 40 / 40
 sleep 2500
 repeat 2 press down
@@ -61,8 +59,7 @@ press up
 sleep 1500
 picture strip-straight-on
 press -
-repeat 5 press down
-press A
+choose Always show a page between chapters
 sleep 1500
 picture strip-between
 press B

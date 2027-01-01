@@ -7,19 +7,14 @@ press A
 wait screen manga: 500 chapters
 sleep 1000
 press -
-repeat 4 press down
-press A
+choose Download chapters…
 wait menu: Download
 sleep 400
 press down
 press A
 wait message: 5 chapters
 press -
-repeat 4 press down
-press A
-wait menu: Download
-repeat 6 press down
-press A
+choose Downloads
 wait screen downloads: 
 press X
 sleep 800
@@ -35,19 +30,14 @@ press A
 wait screen manga: 300 chapters
 sleep 1000
 press -
-repeat 4 press down
-press A
+choose Download chapters…
 wait menu: Download
 sleep 400
 press down
 press A
 wait message: 5 chapters
 press -
-repeat 4 press down
-press A
-wait menu: Download
-repeat 6 press down
-press A
+choose Downloads
 wait screen downloads: 
 sleep 800
 picture queue

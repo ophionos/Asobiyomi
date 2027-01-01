@@ -9,8 +9,7 @@ sleep 1000
 picture comfortable
 press -
 sleep 500
-repeat 3 press down
-press A
+choose View
 wait menu: View
 sleep 500
 picture choice
@@ -26,8 +25,7 @@ sleep 800
 picture compact-moved
 press -
 sleep 500
-repeat 3 press down
-press A
+choose View
 wait menu: View
 sleep 500
 repeat 2 press down
@@ -44,8 +42,7 @@ sleep 1000
 picture list-unread
 press -
 sleep 500
-repeat 3 press down
-press A
+choose View
 wait menu: View
 sleep 500
 repeat 2 press up
@@ -55,8 +52,7 @@ sleep 1500
 picture compact-unread
 press -
 sleep 500
-repeat 3 press down
-press A
+choose View
 wait menu: View
 sleep 500
 repeat 2 press down
@@ -73,8 +69,7 @@ press right
 picture source-comfortable
 press -
 sleep 500
-repeat 4 press down
-press A
+choose View
 wait menu: View
 sleep 500
 press down
@@ -84,8 +79,7 @@ sleep 1500
 picture source-list
 press -
 sleep 500
-repeat 4 press down
-press A
+choose View
 wait menu: View
 sleep 500
 repeat 2 press up

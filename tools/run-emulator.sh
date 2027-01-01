@@ -221,8 +221,8 @@ elif [ "$MODE" = update ]; then
         rm -f "$CARD/test-sites/slow" "$CARD/test-sites/slow-replacing"
         [ $at != fetching ] || echo 6000 > "$CARD/test-sites/slow"
         case $at in closing|half|done) touch "$CARD/test-sites/slow-replacing" ;; esac
-        printf '%s\n' "wait screen library" "repeat 5 press down" "wait screen settings" "press right" "repeat 60 press down" "sleep 500" \
-            "repeat 2 press up" "sleep 300" "press A" "wait screen app update: $NEW" "sleep 500" "press A" "wait screen app update: ready" \
+        printf '%s\n' "wait screen library" "repeat 5 press down" "wait screen settings" "press right" "choose About" \
+            "wait screen settings page" "sleep 500" "choose Look for a new version" "wait screen app update: $NEW" "sleep 500" "press A" "wait screen app update: ready" \
             "sleep 3000" "press A" > "$CARD/script"
         chmod -R a+rwX "$CARD/.."
         start_app asobiyomi.nro

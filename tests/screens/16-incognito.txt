@@ -8,10 +8,15 @@ wait screen history: 2
 repeat 3 press down
 wait screen settings
 press right
+choose Privacy and storage
+wait screen settings page
+sleep 500
 picture off
 press A
 wait incognito: on
 sleep 500
+press B
+sleep 800
 picture on
 press left
 repeat 2 press up

@@ -255,25 +255,32 @@ void LibraryTab::sort()
 void LibraryTab::menu()
 {
     std::vector<popups::Choice> choices = {
-        { "library/update"_i18n, [this] { updateLibrary(requests); } },
+        DownloadsScreen::entry(),
+        { "library/update"_i18n, [this] { update(); } },
         { "library/filter"_i18n, [this] { filter(); } },
-        { "downloads/title"_i18n, [] { Screen::open(new DownloadsScreen()); } },
-        { "views/title"_i18n, [this] { views::choose(views::LIBRARY, list); } },
-        { "library/marks"_i18n, [this] { chooseMarks(); } },
+        { "views/title"_i18n, [this] { views::choose(views::LIBRARY, list, popups::Choice { "library/marks"_i18n, [this] { chooseMarks(); } }); } },
     };
-    if (!tabs.empty())
-        choices.insert(choices.begin() + 1, { "categories/update"_i18n, [this, id = tabs[tab]["id"].get<int64_t>()] { updateLibrary(requests, id); } });
+    choices.push_back({ "categories/title"_i18n, [] { Screen::open(new CategoriesScreen()); } });
     if (!ids.empty())
     {
-        choices.push_back({ "library/any"_i18n, [this] { openAny(); } });
         choices.push_back({ "manga/choose_several"_i18n, [this, at = list->current()] {
                                choose(true);
                                if (at)
                                    pick(*at);
                            } });
+        choices.push_back({ "library/any"_i18n, [this] { openAny(); } });
     }
-    choices.push_back({ "categories/title"_i18n, [] { Screen::open(new CategoriesScreen()); } });
     popups::menu("library/more"_i18n, choices);
+}
+
+// With categories: all manga, or those in the open one.
+void LibraryTab::update()
+{
+    if (tabs.empty())
+        return updateLibrary(requests);
+    popups::menu("library/update"_i18n,
+        { { "library/update_all"_i18n, [this] { updateLibrary(requests); } },
+            { "categories/update"_i18n, [this, id = tabs[tab]["id"].get<int64_t>()] { updateLibrary(requests, id); } } });
 }
 
 void LibraryTab::filter()

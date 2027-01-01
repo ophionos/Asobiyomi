@@ -12,10 +12,9 @@ wait reader:
 sleep 1500
 # 02-reading left this manga as a strip. Back to pages.
 press -
-press A
+choose Reading mode
 sleep 500
-press up
-press A
+choose Right to left
 wait reader: page
 sleep 1500
 repeat 500 press L
@@ -23,10 +22,9 @@ sleep 1000
 picture after-500-turns
 # A strip again: in the emulator all scripts share their data, and later ones expect it.
 press -
-press A
+choose Reading mode
 sleep 500
-press down
-press A
+choose Long strip
 wait reader: strip
 sleep 500
 press B

@@ -4,12 +4,11 @@ wait screen library: 1
 repeat 5 press down
 wait screen settings
 press right
-# The row above how often, counted from the end.
-repeat 80 press down
-repeat 8 press up
+choose Backups
+wait screen settings page
 sleep 500
 picture row
-press A
+choose Make or restore a backup
 wait screen backups: 1
 sleep 500
 picture one
@@ -32,9 +31,20 @@ wait backups: made
 wait screen backups: 2
 sleep 800
 picture two
-press B
+# A missing extension leads to Extensions, over all screens in between. The row above the last has a name.
+press down
+press A
+wait screen backup: 4 manga
+sleep 500
+repeat 9 press down
+sleep 300
+picture missing
+press A
+wait screen extensions
+sleep 800
+picture to-extensions
 press left
-repeat 5 press up
+repeat 4 press up
 wait screen library: 3
 sleep 800
 picture library

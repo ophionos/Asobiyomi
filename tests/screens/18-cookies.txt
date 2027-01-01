@@ -20,9 +20,10 @@ press left
 press down
 wait screen settings
 press right
-repeat 80 press down
-repeat 4 press up
-press A
+choose Privacy and storage
+wait screen settings page
+sleep 500
+choose Delete all cookies
 wait question: Delete the cookies of all sites
 sleep 500
 picture all

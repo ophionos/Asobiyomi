@@ -8,8 +8,7 @@ press -
 wait menu
 sleep 500
 picture menu
-repeat 9 press down
-press A
+choose Expected chapters
 wait screen upcoming: 3
 sleep 1500
 picture list

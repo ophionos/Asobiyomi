@@ -23,8 +23,7 @@ press A
 wait screen manga: 500 chapters
 sleep 500
 press -
-repeat 4 press down
-press A
+choose Download chapters…
 wait menu: Download
 sleep 400
 picture menu
@@ -32,11 +31,7 @@ press down
 press A
 wait message: 2 chapters
 press -
-repeat 4 press down
-press A
-wait menu: Download
-repeat 6 press down
-press A
+choose Downloads
 wait screen downloads
 picture queue
 press X
@@ -84,6 +79,12 @@ press down
 press A
 sleep 300
 picture several
+# The buttons are those of the library: - turns it around, X takes all.
+press -
+sleep 500
+picture turned-around
+press -
+sleep 300
 press Y
 sleep 500
 picture several-menu
@@ -99,36 +100,34 @@ wait may sleep again
 press B
 wait screen library
 press -
-press down
-press A
+choose Filter
 wait choices
 sleep 500
 press A
 sleep 300
 picture filter
-press B
+press X
 wait screen library: 1
 sleep 500
 picture filtered
 press -
 wait menu: More
 sleep 400
-repeat 4 press down
-press A
+choose View
+choose Marks on covers
 wait choices: Marks
 sleep 500
 press A
-press B
+press X
 wait screen library: 1
 sleep 500
 picture mark
 press -
-press down
-press A
+choose Filter
 sleep 500
 # From "only these" over "not these" to both.
 press A
 press A
-press B
+press X
 wait screen library: 1
 quit

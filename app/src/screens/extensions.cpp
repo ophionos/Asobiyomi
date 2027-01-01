@@ -4,6 +4,7 @@
 
 #include "../images.hpp"
 #include "../settings.hpp"
+#include "downloads.hpp"
 #include "main_screen.hpp"
 #include "source.hpp"
 #include "source_settings.hpp"
@@ -241,7 +242,7 @@ void ExtensionsTab::search()
 
 void ExtensionsTab::menu()
 {
-    std::vector<popups::Choice> choices;
+    std::vector<popups::Choice> choices = { DownloadsScreen::entry() };
     if (std::any_of(all.begin(), all.end(), [](const Json& e) { return e["state"] == "update"; }))
         choices.push_back({ "extensions/update_all"_i18n, [this] { updateAll(); } });
     choices.push_back({ "extensions/refresh"_i18n, [this] { load(true); } });

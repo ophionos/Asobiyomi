@@ -13,14 +13,14 @@ press -
 wait menu
 sleep 500
 picture source-keep
-press A
+choose Add to library
 wait message: Added to your library
 sleep 800
 picture source-added
 press -
 wait menu
 sleep 500
-press A
+choose Remove from library
 wait question: Remove this manga
 sleep 500
 press right
@@ -29,7 +29,7 @@ wait message: Removed from your library
 press -
 wait menu
 sleep 500
-press A
+choose Add to library
 wait message: Added to your library
 # A genre: this source has a filter with that name.
 press A

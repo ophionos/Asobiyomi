@@ -16,12 +16,11 @@ repeat 4 press up
 wait screen library
 press right
 press -
-press down
-press A
+choose Filter
 wait choices
 sleep 500
 press A
-press B
+press X
 wait screen library: 1
 sleep 1000
 picture downloaded-only
@@ -29,13 +28,13 @@ press A
 wait screen manga
 sleep 1000
 press -
-repeat 3 press down
-press A
+choose Sort and filter chapters
+choose Filter chapters
 wait choices: Filter chapters
 sleep 500
 repeat 2 press down
 press A
-press B
+press X
 wait screen manga
 sleep 1000
 picture downloaded-chapters

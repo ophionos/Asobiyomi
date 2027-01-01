@@ -1,6 +1,8 @@
 // Presses buttons by itself, for tests on a PC and in the emulator: a file `script` in the app's folder (docs/TESTING.md).
 //
 //   press A            one button: A B X Y L R ZL ZR + - up down left right
+//   choose some words  the entry or setting with this name, in the menu or screen that is open: goes there with up and down, then A
+//   go to some words   the same without A
 //   type some text     what the next keyboard answers
 //   wait some words    until a line with these words is in the log, since the last press
 //   picture name       waits a moment, for whoever takes pictures of the screen

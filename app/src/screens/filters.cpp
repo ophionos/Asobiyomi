@@ -23,6 +23,7 @@ void FilterScreen::onContentAvailable()
     button("filters/apply"_i18n, brls::BUTTON_X, [this] {
         brls::Application::popActivity(brls::TransitionAnimation::FADE, [done = done, filters = filters] { done(filters); });
     });
+    button("hints/cancel"_i18n, brls::BUTTON_B, [] { brls::Application::popActivity(); });
     core::log("screen filters: " + std::to_string(filters.size()));
 }
 

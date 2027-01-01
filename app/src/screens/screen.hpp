@@ -104,6 +104,9 @@ inline void complain(const Json& event)
         popups::message(words::problem(event).title);
 }
 
+// Closes all screens above the first one, then runs `then`.
+void closeAll(std::function<void()> then);
+
 // The settings' rows are borealis's cells in a column.
 brls::ScrollingFrame* column(brls::Box*& inside);
 // A long text, in pieces that can have the focus one after the other, so that it can be read with the buttons.

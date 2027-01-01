@@ -39,10 +39,16 @@ While reading:
 In the menu, L and R go to the chapter before or after, left and right move the slider to another page, X sets a bookmark, and **−** opens the
 reading settings. A finger can do all of it too.
 
-The app picks pages or a strip by the shape of the pages. The reading settings change it for one manga, or for all of them in
-**Settings**.
+The app picks pages or a strip by the shape of the pages. The reading settings (**−**) have two parts: **This manga** is the reading mode and
+the page size of this one, **All manga** is the same as in **Settings > Reader**. There you show two pages side by side, cut off empty
+borders, or make the screen darker than the console allows. Each row says what is chosen now.
 
-More is under **−**: go to a page, show two pages side by side, cut off empty borders, or make the screen darker than the console allows.
+## The same everywhere
+
+- **−** opens more of what a screen can do. **Downloads** is always at the top of it.
+- In a list where several things can be chosen, **A** changes one, **X** applies all of it, and **B** leaves everything as it was.
+- While you select manga or chapters, **X** takes all, **−** turns the selection around, **Y** says what to do with them, and **B** ends it.
+- **Settings** is a list of sections. Press **A** on one to open its page.
 
 ## How manga are shown
 
@@ -51,7 +57,7 @@ list. The library has its own choice, and all sources share another. Both stay a
 
 ## How the app looks
 
-**Settings > Theme**: light, dark, black, or the same as the console. Black is for reading at night. Below it you choose how dates are written.
+**Settings > Appearance > Theme**: light, dark, black, or the same as the console. Black is for reading at night. Below it you choose how dates are written.
 
 ## Finding manga
 
@@ -62,15 +68,15 @@ the pinned ones, or hides those without results. On a manga's page, choose the a
 
 - **Y** sorts: by title, by what was added or read last, by unread chapters or all of them, by the latest chapter, by when the app last found a
   new one, or at random. Choosing "Random" again gives another order.
-- **− > Filter**: A goes from "Any" to "Include" and "Exclude". "Completed: Exclude" shows what is still running.
+- **− > Filter**: A goes from "Any" to "Include" and "Exclude", and **X** applies it. "Completed: Exclude" shows what is still running.
 - **X** searches titles, authors and genres. If nothing fits, it offers to search all sources.
-- **− > Marks on covers** can show how many chapters are downloaded, and the language of the source ("Multi": several).
+- **− > View > Marks on covers** can show how many chapters are downloaded, and the language of the source ("Multi": several).
 - **− > Open a random manga** picks one of those on the screen.
 
 ## Reading without a trace
 
-**Settings > Incognito mode**: while it is on, the app saves no history, no page and no read marks, and a line at the top of the first screen says so.
-It turns off when you close the app. Covers and pages are still saved on the SD card: **Settings > Storage** deletes them.
+**Settings > Privacy and storage > Incognito mode**: while it is on, the app saves no history, no page and no read marks, and a line at the top of the first screen says so.
+It turns off when you close the app. Covers and pages are still saved on the SD card: "Saved covers and pages" on the same page deletes them.
 
 ## Several manga at once
 
@@ -83,7 +89,7 @@ unread, downloads their next chapters, puts them into categories, or removes the
 one. To sort manga into them, select several, then **Y > Set categories**. A manga can be in more than one; those in none are under "Default".
 Adding a manga asks for its categories: **A** chooses, **X** adds it, **B** doesn't. Later you change them on its page, under **− > Set categories**.
 **Settings > Library** has one category for all new manga instead, and which categories a check for new chapters includes or leaves out: leaving
-out wins. Under **Downloads** there is the same choice for downloading new chapters. **− > Check this category for new chapters** asks only for what is in the open one, whatever that setting says. Deleting a category keeps its manga in your library.
+out wins. **Settings > Downloads** has the same choice for downloading new chapters. **− > Check for new chapters > Check this category** asks only for what is in the open one, whatever that setting says. Deleting a category keeps its manga in your library.
 
 ## To another source
 
@@ -96,7 +102,7 @@ then one manga after the other.
 
 ## Tracking
 
-If you keep a list at AniList or MyAnimeList, the app can mark in it what you read. **Settings > Tracking > Accounts** shows an address: open it on your phone, in the
+If you keep a list at AniList or MyAnimeList, the app can mark in it what you read. **Settings > Tracking** shows an address: open it on your phone, in the
 same Wi-Fi, and follow the two steps there. You enter your password only on the service's own site. The way from your phone to the console is not
 encrypted, so do this in a Wi-Fi you trust.
 
@@ -115,12 +121,12 @@ of them have an update. In the history, **X** searches and **−** removes one c
 
 ## Downloads and reading without a connection
 
-- In a manga, press **−** and choose "Download…", or press **Y** on a chapter. With Y you can also choose several.
+- In a manga, press **−** and choose "Download chapters…", or press **Y** on a chapter. With Y you can also choose several.
 - A small arrow marks a chapter that is on the SD card, a clock one that waits.
 - **Library > − > Downloads** shows what is left to fetch and what takes up space. X stops it for a while. A on a chapter that waits moves it, or all of its manga, to
   the top or the end; **−** sorts them all.
 - Downloads go on while you read or look around, but only while the app is open. Close it at any time: the rest comes at the next start.
-- They may take 5 GB. In **Settings** you allow more or less, fetch the next chapters while you read, or remove what was read.
+- They may take 5 GB. In **Settings > Downloads** you allow more or less, fetch the next chapters while you read, or remove what was read.
   You can also have every new chapter that **Updates** finds downloaded, and downloads deleted when you mark a chapter as read.
 - When you take a manga with downloads out of your library, the app asks whether to keep or delete them.
 - Each chapter is a `.cbz` file in `switch/asobiyomi/downloads`, which other readers open too.
@@ -142,7 +148,7 @@ The app never changes these files. But they are in the app's folder: **if you de
 
 ## A new version of the app
 
-**Settings > Look for a new version** asks GitHub whether there is one, and shows what is new in it. **Update** fetches and checks it, and
+**Settings > About > Look for a new version** asks GitHub whether there is one, and shows what is new in it. **Update** fetches and checks it, and
 **Restart now** starts it. If you go back and read on instead, the update happens when you close the app. The app never looks by itself.
 Your library and settings stay as they are.
 
@@ -165,7 +171,7 @@ in `switch/asobiyomi/backups`, as `asobiyomi_auto_` and the date. They are in th
 1. In Mihon: **More > Settings > Data and storage > Create backup**. It makes a file that ends in `.tachibk`.
 2. Copy the file to `switch/asobiyomi/backups` on the SD card, with a card reader, over USB or with an FTP app.
 3. Here: **Settings > Backups > Make or restore a backup**, choose the file, then "Restore this backup". Nothing you already have is removed.
-4. Install the extensions that the app names. The manga are there already, but only their extension can open them.
+4. Install the extensions that the app names: **A** on one goes to **Extensions**. The manga are there already, but only their extension can open them.
 
 The other way: press **X** on that screen, copy the new file to the phone, and choose "Restore backup" in Mihon. A backup shows everything you
 read, and has the settings of your sources, also passwords that you entered there. Be careful with whom you share it.
@@ -175,7 +181,7 @@ read, and has the settings of your sources, also passwords that you entered ther
 | Message or problem | Try |
 |---|---|
 | The source needs your username and password | Open the source, press − (More), then "Source settings". Enter them there |
-| A site no longer lets you in, or a login went wrong | **Extensions**: open the extension's menu with A, then "Delete cookies". **Settings > Delete all cookies** does it for all sites |
+| A site no longer lets you in, or a login went wrong | **Extensions**: open the extension's menu with A, then "Delete cookies". **Settings > Privacy and storage > Delete all cookies** does it for all sites |
 | The site wants you to log in with a browser | The app can't do this yet. Use another source, or a manga there that needs no account |
 | The site wants to check your browser | The app can't do this yet. Use another source |
 | A new chapter or manga is missing | The app asks a site again only after a while: a day for a manga, up to an hour for a list. In a manga or a source press − (More), then "Refresh" |

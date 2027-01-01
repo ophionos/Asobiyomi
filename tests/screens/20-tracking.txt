@@ -9,9 +9,8 @@ sleep 800
 press -
 wait menu: More
 sleep 400
-repeat 8 press down
 picture menu
-press A
+choose Tracking
 wait screen tracking: 0
 sleep 500
 press A
@@ -71,8 +70,7 @@ sleep 800
 press -
 wait menu: More
 sleep 400
-repeat 8 press down
-press A
+choose Tracking
 wait tracking: Reading · Chapter 487 of 500
 sleep 800
 picture read-on

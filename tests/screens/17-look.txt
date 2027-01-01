@@ -3,8 +3,8 @@ wait screen library: 1
 repeat 5 press down
 wait screen settings
 press right
-repeat 80 press down
-repeat 11 press up
+choose Appearance
+wait screen settings page
 sleep 500
 press A
 wait menu: Theme
@@ -12,7 +12,7 @@ sleep 500
 repeat 3 press down
 press A
 wait look: black
-wait first screen: made anew
+wait screen settings page: appearance
 sleep 800
 picture black-settings
 # The focus is on the same setting again.
@@ -23,7 +23,7 @@ picture black-menu
 press up
 press A
 wait look: dark
-wait first screen: made anew
+wait screen settings page: appearance
 sleep 800
 picture dark-settings
 press A
@@ -32,7 +32,7 @@ sleep 500
 press up
 press A
 wait look: light
-wait first screen: made anew
+wait screen settings page: appearance
 sleep 800
 picture light-settings
 press down
@@ -55,6 +55,8 @@ press A
 wait look: black
 sleep 800
 picture dates-chosen
+press B
+sleep 800
 press left
 repeat 3 press up
 wait screen history: 2

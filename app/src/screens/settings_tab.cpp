@@ -140,8 +140,8 @@ static std::string megabytes(int count)
 // lists: `_only` and `_not`.
 static constexpr const char *UPDATE = "update", *NEW = "downloads_new";
 
-// The whole screen is made anew in the other colors, and this tab with it.
-brls::View* SettingsTab::lookCell()
+// The first screen is made anew in the other colors, and then this page.
+brls::View* SettingsPage::lookCell()
 {
     std::vector<std::string> names;
     for (const char* name : { "console", "light", "dark", "black" })
@@ -155,18 +155,13 @@ brls::View* SettingsTab::lookCell()
             // Later: this belongs to what will be deleted.
             brls::sync([which] {
                 ::look::use(which);
-                MainScreen::rebuild(MainScreen::Settings);
-                if (open)
-                    brls::Application::giveFocus(open->look);
+                closeAll([] {
+                    MainScreen::rebuild(MainScreen::Settings);
+                    Screen::open(new SettingsPage(Appearance));
+                });
             });
         });
     });
-}
-
-SettingsTab::~SettingsTab()
-{
-    if (open == this)
-        open = nullptr;
 }
 
 // The language of the app's own texts. Nothing as long as there is only one.
@@ -198,84 +193,81 @@ static brls::View* languageCell()
     return cell;
 }
 
-void SettingsTab::refresh()
-{
-    space();
-    sortCategories();
-}
+static const char* const TITLES[] = { "settings/appearance", "settings/reader", "settings/library", "downloads/title", "settings/sources", "tracking/title",
+    "settings/backups", "settings/privacy_storage", "settings/about" };
+static const char* const ABOUT[] = { "appearance", "reader", "library", "downloads", "sources", "tracking", "backups", "privacy_storage", "about" };
 
 SettingsTab::SettingsTab()
 {
-    open = this;
+    brls::Box* box;
     addView(column(box));
-
-    box->addView(heading("settings/privacy"_i18n));
-    auto* hidden = new brls::BooleanCell();
-    hidden->init("settings/incognito"_i18n, incognito::on(), [](bool on) {
-        incognito::set(on);
-        MainScreen::sayIncognito();
-    });
-    hidden->setMinHeight(72);
-    box->addView(hidden);
-    box->addView(note("settings/incognito_note"_i18n));
-
-    box->addView(heading("settings/sources"_i18n));
-    box->addView(cell("stores/title"_i18n, "", [] { Screen::open(new StoresScreen()); }));
-    box->addView(cell("browse/languages"_i18n, "", [this] { chooseLanguages(requests, [] {}); }));
-    box->addView(toggle("adult", true));
-    box->addView(toggle("hide_in_library", false));
-
-    box->addView(heading("settings/reader"_i18n));
-    box->addView(choice("reader_direction", { "left_to_right", "right_to_left", "vertical" }, 1));
-    box->addView(choice("reader_fit", { "screen", "width", "height", "original" }, 0));
-    box->addView(choice("reader_split", { "portrait", "always", "never", "turn_left", "turn_right", "enlarge" }, 0));
-    box->addView(choice("reader_start", { "direction", "left", "right", "middle" }, 0));
-    box->addView(choice("reader_zoom_on_turn", { "reset", "keep" }, 0));
-    box->addView(choice("reader_background", { "black", "gray", "white" }, 0));
-    box->addView(toggle("reader_page_number", true));
-    box->addView(toggle("reader_auto_strip", true));
-    box->addView(choice("reader_strip_width", { "half", "three_quarters", "full" }, 0));
-    box->addView(toggle("reader_two_pages", false));
-    box->addView(toggle("reader_crop", false));
-    box->addView(toggle("reader_between", true));
-    box->addView(cell("settings/reader_reset"_i18n, "", [this] {
-        popups::ask("settings/reader_reset_question"_i18n, "settings/reader_reset_yes"_i18n, [this] {
-            requests.send({ { "request", "reset_reading" } },
-                [](const Json& event) { failed(event) ? complain(event) : popups::message("settings/reader_reset_done"_i18n); });
+    for (int i = SettingsPage::Appearance; i <= SettingsPage::About; i++)
+    {
+        const auto section = static_cast<SettingsPage::Section>(i);
+        auto* row          = cell(brls::getStr(TITLES[i]), brls::getStr("settings/about_" + std::string(ABOUT[i])), [section] {
+            // It is a page of its own already.
+            section == SettingsPage::Tracking ? Screen::open(new AccountsScreen()) : Screen::open(new SettingsPage(section));
         });
-    }));
-    box->addView(toggle("skip_read", false));
-    box->addView(toggle("skip_hidden", true));
-    box->addView(toggle("read_copies", false));
+        row->setDetailTextColor(brls::Application::getTheme()["asobi/faint"]);
+        box->addView(row);
+    }
+    core::log("screen settings");
+}
 
-    box->addView(heading("settings/library"_i18n));
-    box->addView(toggle("update_at_start", false));
-    box->addView(toggle("update_finished", false));
-    box->addView(toggle("hide_missing", false));
-    box->addView(categories = cell("categories/title"_i18n, "", [] { Screen::open(new CategoriesScreen()); }));
-    box->addView(forNew = cell("categories/for_new"_i18n, "", [this] { chooseForNew(); }));
-    box->addView(checked = cell("categories/checked"_i18n, "", [this] { chooseWhich("categories/checked"_i18n, UPDATE); }));
-    box->addView(numbers = toggle("category_numbers", false));
-    for (brls::View* row : { static_cast<brls::View*>(forNew), static_cast<brls::View*>(checked), numbers })
-        row->setVisibility(brls::Visibility::GONE);
+SettingsPage::SettingsPage(Section section)
+    : Screen(brls::getStr(TITLES[section]))
+    , section(section)
+{
+}
 
-    box->addView(heading("tracking/title"_i18n));
-    box->addView(cell("tracking/accounts"_i18n, "", [] { Screen::open(new AccountsScreen()); }));
+brls::View* SettingsPage::content()
+{
+    brls::View* scroll = column(box);
+    switch (section)
+    {
+        case Appearance:
+            appearance();
+            break;
+        case Reader:
+            reader();
+            break;
+        case Library:
+            library();
+            break;
+        case Downloads:
+            downloads();
+            break;
+        case Sources:
+            sources();
+            break;
+        case Backups:
+            backups();
+            break;
+        case Privacy:
+            privacy();
+            break;
+        default:
+            about();
+    }
+    return scroll;
+}
 
-    box->addView(heading("downloads/title"_i18n));
-    box->addView(downloads = cell("downloads/there"_i18n, "", [] { Screen::open(new DownloadsScreen()); }));
-    box->addView(number("downloads_megabytes", { 1000, 2000, 5000, 10000, 20000, 50000 }, 5000, megabytes));
-    box->addView(number("downloads_ahead", { 0, 1, 2, 3, 5, 10 }, 0,
-        [](int count) { return count == 0 ? "hints/off"_i18n : words::amount("manga/chapters", count); }));
-    box->addView(toggle("downloads_new", false));
-    box->addView(fetched = cell("categories/fetched"_i18n, "", [this] { chooseWhich("categories/fetched"_i18n, NEW); }));
-    fetched->setVisibility(brls::Visibility::GONE);
-    box->addView(toggle("downloads_new_unread", false));
-    box->addView(toggle("downloads_remove_read", false));
-    box->addView(toggle("downloads_remove_marked", false));
+void SettingsPage::onContentAvailable()
+{
+    onResume();
+    core::log("screen settings page: " + std::string(ABOUT[section]));
+}
 
-    box->addView(heading("settings/appearance"_i18n));
-    box->addView(look = lookCell());
+void SettingsPage::onResume()
+{
+    if (section == Library || section == Downloads)
+        sortCategories();
+    space();
+}
+
+void SettingsPage::appearance()
+{
+    box->addView(lookCell());
     if (brls::View* cell = languageCell())
         box->addView(cell);
     std::vector<int> forms;
@@ -287,12 +279,92 @@ SettingsTab::SettingsTab()
         return form == 0 ? brls::getStr("settings/date_by_language", words::date(now, form)) : words::date(now, form);
     }));
     box->addView(toggle("dates_by_name", true));
+}
 
-    box->addView(heading("settings/backups"_i18n));
+void SettingsPage::reader()
+{
+    box->addView(heading("settings/pages"_i18n));
+    box->addView(choice("reader_direction", { "left_to_right", "right_to_left", "vertical" }, 1));
+    box->addView(choice("reader_fit", { "screen", "width", "height", "original" }, 0));
+    box->addView(toggle("reader_two_pages", false));
+    box->addView(toggle("reader_crop", false));
+    box->addView(choice("reader_split", { "portrait", "always", "never", "turn_left", "turn_right", "enlarge" }, 0));
+    box->addView(choice("reader_start", { "direction", "left", "right", "middle" }, 0));
+    box->addView(choice("reader_zoom_on_turn", { "reset", "keep" }, 0));
+    box->addView(choice("reader_background", { "black", "gray", "white" }, 0));
+    box->addView(toggle("reader_page_number", true));
+    box->addView(heading("settings/reader_direction/vertical"_i18n));
+    box->addView(toggle("reader_auto_strip", true));
+    box->addView(choice("reader_strip_width", { "half", "three_quarters", "full" }, 0));
+    box->addView(heading("settings/chapters"_i18n));
+    box->addView(toggle("reader_between", true));
+    box->addView(toggle("skip_read", false));
+    box->addView(toggle("skip_hidden", true));
+    box->addView(toggle("read_copies", false));
+    box->addView(heading("reader/all_manga"_i18n));
+    box->addView(cell("settings/reader_reset"_i18n, "", [this] {
+        popups::ask("settings/reader_reset_question"_i18n, "settings/reader_reset_yes"_i18n, [this] {
+            requests.send({ { "request", "reset_reading" } },
+                [](const Json& event) { failed(event) ? complain(event) : popups::message("settings/reader_reset_done"_i18n); });
+        });
+    }));
+}
+
+void SettingsPage::library()
+{
+    box->addView(heading("settings/new_chapters"_i18n));
+    box->addView(toggle("update_at_start", false));
+    box->addView(toggle("update_finished", false));
+    box->addView(checked = cell("categories/checked"_i18n, "", [this] { chooseWhich("categories/checked"_i18n, UPDATE); }));
+    box->addView(heading("categories/title"_i18n));
+    box->addView(categories = cell("categories/title"_i18n, "", [] { Screen::open(new CategoriesScreen()); }));
+    box->addView(forNew = cell("categories/for_new"_i18n, "", [this] { chooseForNew(); }));
+    box->addView(numbers = toggle("category_numbers", false));
+    for (brls::View* row : { static_cast<brls::View*>(forNew), static_cast<brls::View*>(checked), numbers })
+        row->setVisibility(brls::Visibility::GONE);
+    box->addView(heading("settings/chapter_lists"_i18n));
+    box->addView(toggle("hide_missing", false));
+}
+
+void SettingsPage::downloads()
+{
+    box->addView(fetchedSize = cell("downloads/title"_i18n, "", [] { Screen::open(new DownloadsScreen()); }));
+    box->addView(number("downloads_megabytes", { 1000, 2000, 5000, 10000, 20000, 50000 }, 5000, megabytes));
+    box->addView(number("downloads_ahead", { 0, 1, 2, 3, 5, 10 }, 0,
+        [](int count) { return count == 0 ? "hints/off"_i18n : words::amount("manga/chapters", count); }));
+    box->addView(toggle("downloads_new", false));
+    box->addView(fetched = cell("categories/fetched"_i18n, "", [this] { chooseWhich("categories/fetched"_i18n, NEW); }));
+    fetched->setVisibility(brls::Visibility::GONE);
+    box->addView(toggle("downloads_new_unread", false));
+    box->addView(toggle("downloads_remove_read", false));
+    box->addView(toggle("downloads_remove_marked", false));
+}
+
+void SettingsPage::sources()
+{
+    box->addView(cell("stores/title"_i18n, "", [] { Screen::open(new StoresScreen()); }));
+    box->addView(cell("browse/languages"_i18n, "", [this] { chooseLanguages(requests, [] {}); }));
+    box->addView(toggle("adult", true));
+    box->addView(toggle("hide_in_library", false));
+}
+
+void SettingsPage::backups()
+{
     box->addView(cell("backups/open"_i18n, "", [] { Screen::open(new BackupsScreen()); }));
     box->addView(number("backup_hours", { 0, 6, 12, 24, 48, 168 }, 12, [](int hours) { return brls::getStr("settings/backup_every/" + std::to_string(hours)); }));
-    box->addView(backups = note(""));
+    box->addView(lastBackup = note(""));
+}
 
+void SettingsPage::privacy()
+{
+    auto* hidden = new brls::BooleanCell();
+    hidden->init("settings/incognito"_i18n, incognito::on(), [](bool on) {
+        incognito::set(on);
+        MainScreen::sayIncognito();
+    });
+    hidden->setMinHeight(72);
+    box->addView(hidden);
+    box->addView(note("settings/incognito_note"_i18n));
     box->addView(heading("settings/storage"_i18n));
     box->addView(number("card_megabytes", { 500, 1000, 2000, 5000 }, 1000, megabytes, [this] { space(); }));
     box->addView(used = cell("settings/cache"_i18n, "", [this] {
@@ -303,44 +375,46 @@ SettingsTab::SettingsTab()
             });
         });
     }));
-
     box->addView(cell("settings/delete_cookies"_i18n, "", [] { deleteCookies("settings/delete_cookies_question"_i18n); }));
-
-    box->addView(heading("settings/about"_i18n));
-    requests.send({ { "request", "ping" } }, [this](const Json& event) {
-        box->addView(cell("settings/version"_i18n, event.value("version", ""), [] {
-            // Hidden: nothing says so (docs/TESTING.md).
-            brls::Application::pushActivity(new DiagnosticsScreen());
-        }));
-        box->addView(cell("app_update/title"_i18n, "", [] { Screen::open(new AppUpdateScreen()); }));
-        box->addView(cell("settings/licences"_i18n, "", [] { Screen::open(new TextScreen("settings/licences"_i18n, readAll(BRLS_ASSET("licences.txt")))); }));
-        box->addView(cell("settings/notices"_i18n, "", [] { Screen::open(new NoticesScreen()); }));
-        box->addView(note("settings/note"_i18n));
-    });
-    space();
-    sortCategories();
-    core::log("screen settings");
 }
 
-void SettingsTab::space()
+void SettingsPage::about()
 {
-    requests.send({ { "request", "space" } }, [this](const Json& event) {
-        if (!failed(event))
-            used->setDetailText(words::size(event["covers"].get<uint64_t>() + event["pages"].get<uint64_t>()));
+    auto* version = cell("settings/version"_i18n, "", [] {
+        // Hidden: nothing says so (docs/TESTING.md).
+        brls::Application::pushActivity(new DiagnosticsScreen());
     });
-    requests.send({ { "request", "downloads" } }, [this](const Json& event) {
-        if (!failed(event))
-            downloads->setDetailText(words::size(event["bytes"]));
-    });
-    requests.send({ { "request", "automatic_backups" } }, [this](const Json& event) {
-        if (event.value("event", "") == "error")
-            return;
-        const int64_t at       = event.value("at", int64_t(0));
-        const std::string last = at > 0 ? brls::getStr("settings/backup_last", words::day(at), words::time(at)) : "settings/backup_none"_i18n;
-        const std::string how  = event.contains("error") ? brls::getStr("settings/backup_failed", words::problem(event).title) + "\n" : "";
-        backups->setText(how + last + "\n" + "settings/backup_note"_i18n);
-        core::log("automatic backups: " + std::string(at > 0 ? "made" : "none"));
-    });
+    box->addView(version);
+    requests.send({ { "request", "ping" } }, [version](const Json& event) { version->setDetailText(event.value("version", "")); });
+    box->addView(cell("app_update/title"_i18n, "", [] { Screen::open(new AppUpdateScreen()); }));
+    box->addView(cell("settings/licences"_i18n, "", [] { Screen::open(new TextScreen("settings/licences"_i18n, readAll(BRLS_ASSET("licences.txt")))); }));
+    box->addView(cell("settings/notices"_i18n, "", [] { Screen::open(new NoticesScreen()); }));
+    box->addView(note("settings/note"_i18n));
+}
+
+// The sizes and the last backup, where the page shows them.
+void SettingsPage::space()
+{
+    if (used)
+        requests.send({ { "request", "space" } }, [this](const Json& event) {
+            if (!failed(event))
+                used->setDetailText(words::size(event["covers"].get<uint64_t>() + event["pages"].get<uint64_t>()));
+        });
+    if (fetchedSize)
+        requests.send({ { "request", "downloads" } }, [this](const Json& event) {
+            if (!failed(event))
+                fetchedSize->setDetailText(words::size(event["bytes"]));
+        });
+    if (lastBackup)
+        requests.send({ { "request", "automatic_backups" } }, [this](const Json& event) {
+            if (event.value("event", "") == "error")
+                return;
+            const int64_t at       = event.value("at", int64_t(0));
+            const std::string last = at > 0 ? brls::getStr("settings/backup_last", words::day(at), words::time(at)) : "settings/backup_none"_i18n;
+            const std::string how  = event.contains("error") ? brls::getStr("settings/backup_failed", words::problem(event).title) + "\n" : "";
+            lastBackup->setText(how + last + "\n" + "settings/backup_note"_i18n);
+            core::log("automatic backups: " + std::string(at > 0 ? "made" : "none"));
+        });
 }
 
 // The numbers of the categories to choose from, as in the lists for the user: those in none come first.
@@ -371,23 +445,28 @@ static std::vector<int> statesOf(const std::string& key, const std::vector<int64
     return states;
 }
 
-void SettingsTab::sortCategories()
+void SettingsPage::sortCategories()
 {
     requests.send({ { "request", "categories" } }, [this](const Json& event) {
         if (failed(event))
             return;
         all = event["categories"];
-        categories->setDetailText(all.empty() ? "" : std::to_string(all.size()));
+        if (categories)
+            categories->setDetailText(all.empty() ? "" : std::to_string(all.size()));
         for (brls::View* row : { static_cast<brls::View*>(forNew), static_cast<brls::View*>(checked), static_cast<brls::View*>(fetched), numbers })
-            row->setVisibility(all.empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
+            if (row)
+                row->setVisibility(all.empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
         const std::vector<int64_t> ids       = numbersOf(all);
         const std::vector<std::string> names = namesOf(all);
         const auto at                        = std::find(ids.begin(), ids.end(), settings::get(categories::FOR_NEW, categories::ASK).get<int64_t>());
         // As much as fits beside the title.
         const auto fitted = [](const std::string& text) { return snx::ui::fitLines(text, 400, brls::Application::getDefaultFont(), 20, 1, 1).text; };
-        forNew->setDetailText(at == ids.end() ? "categories/always_ask"_i18n : fitted(names[at - ids.begin()]));
+        if (forNew)
+            forNew->setDetailText(at == ids.end() ? "categories/always_ask"_i18n : fitted(names[at - ids.begin()]));
         for (const auto& [row, key] : { std::pair { checked, UPDATE }, std::pair { fetched, NEW } })
         {
+            if (!row)
+                continue;
             const std::vector<int> states = statesOf(key, ids);
             std::string only, without;
             for (size_t i = 0; i < ids.size(); i++)
@@ -400,7 +479,7 @@ void SettingsTab::sortCategories()
     });
 }
 
-void SettingsTab::chooseForNew()
+void SettingsPage::chooseForNew()
 {
     std::vector<int64_t> ids       = numbersOf(all);
     std::vector<std::string> names = namesOf(all);
@@ -413,7 +492,7 @@ void SettingsTab::chooseForNew()
     });
 }
 
-void SettingsTab::chooseWhich(const std::string& title, const std::string& key)
+void SettingsPage::chooseWhich(const std::string& title, const std::string& key)
 {
     const std::vector<int64_t> ids = numbersOf(all);
     popups::chooseStates(title, namesOf(all), statesOf(key, ids), [this, ids, key](const std::vector<int>& states) {

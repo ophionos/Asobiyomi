@@ -6,9 +6,8 @@ sleep 500
 press -
 wait menu: More
 sleep 400
-repeat 6 press down
 picture menu
-press A
+choose Select several
 wait choosing manga
 sleep 300
 press right
@@ -34,8 +33,7 @@ picture read
 press -
 wait menu: More
 sleep 400
-repeat 6 press down
-press A
+choose Select several
 wait choosing manga
 sleep 300
 press left
@@ -57,8 +55,7 @@ picture unread
 press -
 wait menu: More
 sleep 400
-repeat 6 press down
-press A
+choose Select several
 wait choosing manga
 sleep 300
 press right
@@ -79,8 +76,7 @@ sleep 800
 press -
 wait menu: More
 sleep 400
-repeat 6 press down
-press A
+choose Select several
 wait choosing manga
 sleep 300
 press left
@@ -104,8 +100,7 @@ picture removed
 press -
 wait menu: More
 sleep 400
-repeat 6 press down
-press A
+choose Select several
 wait choosing manga
 sleep 300
 press X

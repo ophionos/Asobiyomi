@@ -7,6 +7,7 @@
 #include "../incognito.hpp"
 #include "../settings.hpp"
 #include "../ui/keeping.hpp"
+#include "downloads.hpp"
 #include "main_screen.hpp"
 #include "manga.hpp"
 #include "move.hpp"
@@ -69,7 +70,7 @@ static void leaveOut(const Json& source, bool on)
 
 void BrowseTab::menu()
 {
-    std::vector<popups::Choice> choices;
+    std::vector<popups::Choice> choices = { DownloadsScreen::entry() };
     if (const auto index = list->current(); index && sources[*index].is_object())
         choices.push_back({ brls::getStr("browse/hide", sources[*index]["name"].get<std::string>()), [this, source = sources[*index]] {
                                leaveOut(source, true);
@@ -366,7 +367,7 @@ void SearchAllScreen::showAll(bool on)
 
 void SearchAllScreen::menu()
 {
-    std::vector<popups::Choice> choices;
+    std::vector<popups::Choice> choices = { DownloadsScreen::entry() };
     if (const auto index = list->current(); index && places[*index].manga)
     {
         const Place at = places[*index];

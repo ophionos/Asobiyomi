@@ -10,6 +10,8 @@ class DownloadsScreen : public Screen
     brls::View* content() override;
     void onContentAvailable() override;
     void onResume() override { load(); }
+    // The first entry of every menu "More": Downloads has no tab.
+    static popups::Choice entry();
 
   private:
     void load();

@@ -28,10 +28,9 @@ sleep 500
 picture between-pages
 press -
 wait menu: Reading settings
-press A
+choose Reading mode
 sleep 500
-repeat 3 press down
-press A
+choose Long strip
 wait reader: a long strip
 sleep 2000
 # Up, towards the end of chapter 12.

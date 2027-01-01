@@ -7,8 +7,7 @@ sleep 500
 press -
 wait menu: More
 sleep 400
-repeat 7 press down
-press A
+choose Categories
 wait screen categories: 0
 sleep 500
 type Reading now

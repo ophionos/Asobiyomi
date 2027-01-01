@@ -5,8 +5,7 @@ sleep 1000
 picture grid
 press -
 sleep 500
-repeat 3 press down
-press A
+choose View
 wait menu: View
 sleep 500
 press down

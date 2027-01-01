@@ -3,7 +3,7 @@
   "download": "Download",
   "cancel": "Cancel download",
   "remove": "Delete from SD card",
-  "menu": "Download…",
+  "menu": "Download chapters…",
   "next_one": "Next chapter",
   "next_some": "Next {} chapters",
   "unread": "All unread chapters",
@@ -40,5 +40,5 @@
   "retry": "Retry failed downloads",
   "cancel_all": "Cancel all downloads",
   "empty": "No downloads",
-  "empty_hint": "To download chapters, open a manga and choose More, then “Download…”."
+  "empty_hint": "To download chapters, open a manga and choose More, then “Download chapters…”."
 }

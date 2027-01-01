@@ -66,5 +66,6 @@
   "to_extensions": "Go to Extensions",
   "welcome": "Welcome to Asobiyomi",
   "welcome_hint": "The app comes without any manga or sources.\nAdd the address of an extension store you trust, then install extensions from it.",
-  "add_store": "Add store"
+  "add_store": "Add store",
+  "update_all": "Check all manga"
 }

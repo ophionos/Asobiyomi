@@ -62,15 +62,18 @@ press down
 wait screen settings
 picture settings
 press right
-repeat 80 press down
-picture settings-end
-press A
+choose About
+wait screen settings page: about
+sleep 500
+picture settings-about
+choose Open-source notices
 wait screen notices
 press A
 sleep 800
 repeat 12 press down
 sleep 500
 picture notice
+press B
 press B
 press B
 quit

@@ -1,7 +1,6 @@
 {
-  "privacy": "Privacy",
   "incognito": "Incognito mode",
-  "incognito_note": "While this is on, your history, your page and read chapters are not saved. It turns off when you close the app. Covers and pages are still saved on the SD card. You can delete them under Storage.",
+  "incognito_note": "While this is on, your history, your page and read chapters are not saved. It turns off when you close the app. Covers and pages are still saved on the SD card. You can delete them below.",
   "sources": "Sources",
   "adult": "Show 18+ extensions",
   "hide_in_library": "Hide manga already in your library when browsing",
@@ -116,5 +115,19 @@
   "version": "Version",
   "licences": "Credits and licenses",
   "notices": "Open-source notices",
-  "note": "Asobiyomi is not affiliated with Nintendo, Mihon, or any site or extension."
+  "note": "Asobiyomi is not affiliated with Nintendo, Mihon, or any site or extension.",
+  "privacy_storage": "Privacy and storage",
+  "pages": "Pages",
+  "chapters": "Chapters",
+  "new_chapters": "New chapters",
+  "chapter_lists": "Chapter lists",
+  "about_appearance": "Theme and dates",
+  "about_reader": "Reading mode, pages, chapters",
+  "about_library": "New chapters, categories",
+  "about_downloads": "Space, automatic downloads",
+  "about_sources": "Stores, languages, 18+",
+  "about_tracking": "AniList, MyAnimeList",
+  "about_backups": "Make, restore, automatic",
+  "about_privacy_storage": "Incognito mode, saved pages, cookies",
+  "about_about": "Version, updates, licenses"
 }

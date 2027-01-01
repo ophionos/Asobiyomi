@@ -10,5 +10,6 @@
   "delete": "Delete",
   "save": "Save",
   "input": "Enter text",
-  "submit": "Done"
+  "submit": "Done",
+  "apply": "Apply"
 }
