@@ -62,10 +62,10 @@ fn perhaps(answer: Result<Value, Fail>) -> Result<Option<Value>, Fail> {
     }
 }
 
-/// The number of the list that the manga is in, and the chapter.
+/// The number of the list that the manga is in, and the chapter. Not listed is 404 in its description, but asked without a login it answered 200 and `{}`.
 fn listed(http: &mut Ask, id: i64) -> Result<Option<(i64, i64)>, Fail> {
     let item = perhaps(http.json("GET", &format!("{API}/lists/series/{id}"), JSON, None))?;
-    Ok(item.map(|item| (whole(&item["list_id"]), whole(&item["status"]["chapter"]))))
+    Ok(item.filter(|item| item["list_id"].is_number()).map(|item| (whole(&item["list_id"]), whole(&item["status"]["chapter"]))))
 }
 
 /// Of 100. 0: none.
