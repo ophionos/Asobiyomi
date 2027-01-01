@@ -45,6 +45,7 @@ class StripCanvas {
     // A gesture began or ended: "fling", "glide" (the activity measures its frames and writes "gesture" events).
     std::function<void(const char* kind, bool started)> onGesture;
     void setTextColor(NVGcolor color) { textColor_ = color; }
+    void setInverted(bool on) { inverted_ = on; }  // ours: the pages with their colors turned around
 
     // Once per frame, before draw(): the flick and the glide move on.
     void tick();
@@ -183,6 +184,7 @@ class StripCanvas {
     double drawnWidth() const;   // the strip's width x the zoom
     static std::int64_t nowMs();
 
+    bool inverted_ = false;
     StripModel& model_;
     image::TextureBudget& budget_;
     int tilesAround_;

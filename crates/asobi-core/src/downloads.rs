@@ -308,7 +308,9 @@ impl App {
     }
 
     fn stick(&mut self, fail: Fail) {
-        log::line(&format!("downloads stopped: {} {}", fail.code, log::named(&fail.detail)));
+        let source = self.loads.download.as_ref().map(|run| run.place.source);
+        let detail = source.map_or(log::named(&fail.detail), |s| self.named_of(s, &fail.detail));
+        log::line(&format!("downloads stopped: {} {detail}", fail.code));
         self.downloads.stuck = Some(fail);
         self.stop_download();
         self.tell_downloads();
@@ -384,7 +386,8 @@ impl App {
     }
 
     fn download_fails(&mut self, chapter: i64, fail: &Fail) {
-        log::line(&format!("a chapter was not downloaded: {} {}", fail.code, log::named(&fail.detail)));
+        let source = self.stored_chapter(chapter).map_or(0, |(_, manga)| manga.source);
+        log::line(&format!("a chapter was not downloaded: {} {}", fail.code, self.named_of(source, &fail.detail)));
         let error = json!({ "error": fail.code, "detail": fail.detail }).to_string();
         if let Err(fail) = self.library(|l| l.download_failed(chapter, &error)) {
             // Else it would be tried for ever.

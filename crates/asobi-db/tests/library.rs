@@ -535,3 +535,39 @@ fn tracking_passes_hidden_groups() {
     l.set_hidden_groups(id, &["Bad".into()]).unwrap();
     assert_eq!(l.read_up_to(id, &[]).unwrap(), 3.0);
 }
+
+#[test]
+fn notes_and_own_covers_move_along() {
+    let mut l = new("notes-move");
+    let old = l.remember(1, &[info("/old", "A")]).unwrap()[0].id;
+    let to = l.remember(2, &[info("/new", "A")]).unwrap()[0].id;
+    let has = |l: &Library, id| l.manga(id).unwrap().map(|m| (m.notes, m.own_cover)).unwrap();
+    let is = |notes: &str, cover: &str| (notes.to_string(), cover.to_string());
+    assert!(l.to_back_up().unwrap().is_empty());
+    l.set_notes(old, "Good").unwrap();
+    assert_eq!(l.to_back_up().unwrap(), [old], "also outside the library");
+    l.set_own_cover(old, "a.jpg").unwrap();
+    l.set_favorite(old, true).unwrap();
+    // The source knows nothing of them.
+    l.set_details(old, &info("/old", "A")).unwrap();
+    l.move_manga(old, to, false, |_| true).unwrap();
+    assert_eq!((has(&l, old), has(&l, to)), (is("Good", "a.jpg"), is("Good", "a.jpg")));
+    // Back again: what was changed meanwhile counts, not what stayed there.
+    l.set_notes(to, "Better").unwrap();
+    l.set_own_cover(to, "b.jpg").unwrap();
+    assert!(l.uses_cover("a.jpg").unwrap());
+    l.move_manga(to, old, false, |_| true).unwrap();
+    assert_eq!(has(&l, old), is("Better", "b.jpg"));
+    assert!(!l.uses_cover("a.jpg").unwrap());
+    // Both in the library: no note is lost, and the cover that is there stays.
+    l.set_favorite(to, true).unwrap();
+    l.set_notes(to, "There").unwrap();
+    l.set_own_cover(to, "c.jpg").unwrap();
+    l.move_manga(old, to, true, |_| true).unwrap();
+    assert_eq!(has(&l, to), is("Better\n\nThere", "c.jpg"));
+    // From one without any.
+    l.set_notes(old, "").unwrap();
+    l.set_own_cover(old, "").unwrap();
+    l.move_manga(old, to, true, |_| true).unwrap();
+    assert_eq!(has(&l, to), is("Better\n\nThere", "c.jpg"));
+}

@@ -2,6 +2,7 @@
 //! Only reads. Addresses are Mihon's, `Manga` and `Manga/Chapter.cbz`, so that a backup fits.
 
 use crate::epub::{Book, LOCKED};
+use crate::packed::Packed;
 use crate::limits::{LOCAL_ABOUT, LOCAL_PAGE};
 use crate::{chapter_names, network, Fail};
 use asobi_db::{ChapterInfo, MangaInfo};
@@ -28,15 +29,15 @@ pub struct Chapters {
     pub unreadable: Vec<(String, String)>,
 }
 
-struct Entry {
-    name: String,
-    folder: bool,
+pub(crate) struct Entry {
+    pub name: String,
+    pub folder: bool,
     /// Milliseconds since 1970.
     modified: i64,
 }
 
 /// What is in a folder, without hidden files, in the order people expect.
-fn entries(folder: &Path) -> std::io::Result<Vec<Entry>> {
+pub(crate) fn entries(folder: &Path) -> std::io::Result<Vec<Entry>> {
     let mut found = Vec::new();
     for file in std::fs::read_dir(folder)?.flatten() {
         let (Ok(name), Ok(about)) = (file.file_name().into_string(), file.metadata()) else { continue };
@@ -88,7 +89,7 @@ pub(crate) fn is_picture(name: &str) -> bool {
 }
 
 /// An address comes from the library, and that may come from someone else's backup: it must not lead out of the folder.
-fn inside(base: &Path, address: &str, parts: usize) -> Result<PathBuf, Fail> {
+pub(crate) fn inside(base: &Path, address: &str, parts: usize) -> Result<PathBuf, Fail> {
     let names: Vec<&str> = address.split('/').collect();
     let fine = |n: &&str| !n.is_empty() && !n.starts_with('.') && !n.contains(['\\', ':', '\0']);
     if names.len() != parts || !names.iter().all(fine) {
@@ -97,7 +98,7 @@ fn inside(base: &Path, address: &str, parts: usize) -> Result<PathBuf, Fail> {
     Ok(names.iter().fold(base.to_path_buf(), |path, name| path.join(name)))
 }
 
-fn missing(e: std::io::Error) -> Fail {
+pub(crate) fn missing(e: std::io::Error) -> Fail {
     if e.kind() == std::io::ErrorKind::NotFound { "not_found" } else { "storage" }.into()
 }
 
@@ -108,9 +109,11 @@ enum Pages {
     Zip(Box<ZipArchive<BufReader<File>>>),
     /// An EPUB, which is a zip too.
     Book(Box<ZipArchive<BufReader<File>>>, Book),
+    /// RAR, 7z or tar.
+    Packed(Box<Packed>),
 }
 
-const UNREADABLE: &str = "unreadable_file";
+pub(crate) const UNREADABLE: &str = "unreadable_file";
 
 pub(crate) fn zip_fault(e: ZipError) -> Fail {
     match e {
@@ -122,7 +125,7 @@ pub(crate) fn zip_fault(e: ZipError) -> Fail {
 }
 
 /// Macs add a hidden file for each one, with the same ending.
-fn is_page(name: &str) -> bool {
+pub(crate) fn is_page(name: &str) -> bool {
     is_picture(name) && !name.split(['/', '\\']).any(|part| part.starts_with('.') || part == "__MACOSX")
 }
 
@@ -132,7 +135,11 @@ impl Pages {
             return Ok(Pages::Folder(path.to_path_buf()));
         }
         // Whatever else it is called: many a .cbr is a zip.
-        let mut zip = ZipArchive::new(BufReader::new(File::open(path).map_err(missing)?)).map_err(|_| UNREADABLE)?;
+        let file = match Packed::open(path, File::open(path).map_err(missing)?)? {
+            Ok(packed) => return Ok(Pages::Packed(Box::new(packed))),
+            Err(file) => file,
+        };
+        let mut zip = ZipArchive::new(BufReader::new(file)).map_err(|_| UNREADABLE)?;
         // The names can be read without the password.
         let page = (0..zip.len()).find(|i| zip.name_for_index(*i).is_some_and(is_page));
         if page.is_some_and(|i| zip.by_index_raw(i).is_ok_and(|p| p.encrypted())) {
@@ -158,6 +165,12 @@ impl Pages {
                 Ok(names)
             }
             Pages::Book(zip, book) => book.pages(zip, most),
+            Pages::Packed(packed) => {
+                let mut names = packed.names()?;
+                names.sort_by(|a, b| natural(a, b));
+                names.truncate(most);
+                Ok(names)
+            }
         }
     }
 
@@ -167,6 +180,7 @@ impl Pages {
         let got = match self {
             Pages::Folder(path) => File::open(inside(path, name, 1)?).map_err(missing)?.take(most + 1).read_to_end(&mut bytes),
             Pages::Zip(zip) | Pages::Book(zip, _) => zip.by_name(name).map_err(zip_fault)?.take(most + 1).read_to_end(&mut bytes),
+            Pages::Packed(packed) => return packed.read(name, most),
         };
         match got {
             Ok(size) if size as u64 <= most => Ok(bytes),
@@ -283,8 +297,12 @@ pub struct Opened {
 }
 
 impl Opened {
-    pub fn new(base: &Path, chapter: &str) -> Result<Opened, Fail> {
+    /// `unpacked`: a folder of its own for pages of a file that can't be read from the middle. It is made only if needed, and removed again.
+    pub fn new(base: &Path, chapter: &str, unpacked: Option<PathBuf>) -> Result<Opened, Fail> {
         let mut pages = Pages::open(&inside(base, chapter, 2)?)?;
+        if let (Pages::Packed(packed), Some(folder)) = (&mut pages, unpacked) {
+            packed.keep(folder);
+        }
         Ok(Opened { names: pages.names(usize::MAX)?, pages })
     }
 

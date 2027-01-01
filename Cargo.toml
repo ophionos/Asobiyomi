@@ -2,7 +2,7 @@
 # another target with its own toolchain.
 [workspace]
 resolver = "2"
-members = ["crates/asobi-core", "crates/asobi-db", "crates/asobi-net", "crates/asobi-engine", "crates/asobi-testsites"]
+members = ["crates/asobi-archive", "crates/asobi-core", "crates/asobi-db", "crates/asobi-net", "crates/asobi-engine", "crates/asobi-testsites"]
 exclude = ["vendor", "switch"]
 
 [profile.release]

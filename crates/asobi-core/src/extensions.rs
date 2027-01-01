@@ -23,7 +23,7 @@
 
 use crate::app::{replace_file, App};
 use crate::limits::{EXTENSION_FILE, EXTENSION_STACK};
-use crate::network::{get, MakeHost, USER_AGENT};
+use crate::network::{get, user_agent, MakeHost};
 use crate::signature::{signer, Refused};
 use crate::stores::{self, is_package, Offer};
 use crate::{lock, log, Fail, Reply};
@@ -78,7 +78,7 @@ fn check(apk: Vec<u8>, expected_key: Option<&str>, host: MakeHost) -> Result<Che
     }
     let open = move || -> Result<(Manifest, Value), Fail> {
         set_host(host());
-        let extension = Extension::open(&apk, USER_AGENT)?;
+        let extension = Extension::open(&apk, &user_agent())?;
         let adult = extension.manifest.adult;
         let sources = extension.sources()?;
         let sources = sources.iter().map(|s| {
@@ -180,6 +180,9 @@ impl App {
                 let package = text("package");
                 let result = self.library(|l| l.remove_extension(&package));
                 if result.is_ok() {
+                    if self.keep_incognito_sources(&package) {
+                        let _ = self.save_settings();
+                    }
                     self.workers.remove(&package);
                     self.sources.retain(|_, s| s.package != package);
                     self.forget_answers();

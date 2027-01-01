@@ -129,6 +129,10 @@ snx::core::ReaderSettings reader()
     r.crop           = get("reader_crop", false).get<bool>();
     r.stripCrop      = get("reader_strip_crop", false).get<bool>();
     r.dim            = one("reader_dim", 0, 90);
+    r.tint           = one("reader_tint", 0, 4);
+    r.tintStrength   = one("reader_tint_strength", 50, 100);
+    r.gray           = get("reader_gray", false).get<bool>();
+    r.inverted       = get("reader_inverted", false).get<bool>();
     return r;
 }
 

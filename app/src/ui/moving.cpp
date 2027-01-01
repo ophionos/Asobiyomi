@@ -1,5 +1,6 @@
 #include "moving.hpp"
 
+#include "../images.hpp"
 #include "../screens/screen.hpp"
 
 using namespace brls::literals;
@@ -30,6 +31,7 @@ static void move(core::Requests& requests, const Plans& plan, int64_t to, bool b
         if (failed(event))
             return complain(event);
         popups::message(both ? "moving/both_kept"_i18n : "moving/moved"_i18n);
+        images::coverChanged(to);
         plan->moved(to);
         // Later: this answer belongs to one of the screens that close.
         brls::sync([until = plan->until] { goBack(until); });

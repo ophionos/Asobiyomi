@@ -39,8 +39,10 @@ The number that a service gave this app is in the code. It is public, and says o
   status is chosen here.
 - It names the newest chapter, not how many there will be, so the last chapter doesn't turn "reading" into "completed". It keeps no dates.
 - Adding, changing and scoring are separate requests. Only what is different there is sent, so a second try finishes what a refusal cut short.
-- Its rules (read on 2027-01-01 in a copy of its API description, because its own address couldn't be reached from where this was built): name it where
-  its data is shown, leave room between requests, keep answers, and don't deceive, spam or damage. So the login screen names it, and after each change
-  five seconds pass before the next.
+- Its rules (read on 2027-01-01 in https://api.mangaupdates.com/openapi.yaml): name it where its data is shown, with a link where possible, about
+  two searches a second, keep answers, wait after 429 and 503, name the app and how to reach its makers, and don't look like a browser. So the
+  login screen names it, the user agent is the app's name with the address of its GitHub page (never the one from the settings), and after each change five seconds pass before the next.
+- Compared with the real service on the same day, without an account: search, one manga, an unknown manga, a wrong login and a refused token
+  answer as the code expects. Lists and scores were compared only with its description.
 
 The tests use an invented AniList, MyAnimeList and MangaUpdates (`crates/asobi-testsites/src/tracking.rs`), also in the desktop app with test sites.

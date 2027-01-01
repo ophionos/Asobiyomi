@@ -153,7 +153,8 @@ fn into_a_library_that_has_some_of_it() {
         memo: Some(r#"{"a":1,"b":1}"#.into()),
         history: vec![History { url: "a".into(), read_at: 900, duration: 50 }],
         hidden_groups: vec!["A".into()],
-        rest: b"\xf2\x06\x04ours".to_vec(),
+        notes: "Our note".into(),
+        rest: b"\x92\x07\x04ours".to_vec(),
         links: vec![Link { service: 2, id: 1, read: 3.0, score: 70.0, status: 3, ..Default::default() }],
         ..one(vec![Chapter { read: true, last_page: 3, ..ch("a") }, Chapter { fetched_at: 5, ..ch("b") }, ch("ours")])
     };
@@ -169,7 +170,8 @@ fn into_a_library_that_has_some_of_it() {
             History { url: "gone".into(), read_at: 700, duration: 30 },
         ],
         hidden_groups: vec!["B".into(), "A".into(), "".into()],
-        rest: b"\xf2\x06\x06theirs".to_vec(),
+        notes: "Their note".into(),
+        rest: b"\x92\x07\x06theirs".to_vec(),
         links: vec![
             Link { service: 2, id: 1, read: 9.0, score: 20.0, status: 1, ..Default::default() },
             Link { service: 1, id: 4, status: 7, score: 9.0, ..Default::default() },
@@ -190,8 +192,8 @@ fn into_a_library_that_has_some_of_it() {
     let m = &all[0];
     assert_eq!((m.title.as_str(), m.reader_flags, m.favorite_at, m.memo.as_deref()), ("Ours", 5, Some(2000), Some(r#"{"b":1,"c":2,"a":1}"#)));
     assert_eq!(others.categories.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["One", "Two", "Three"]);
-    assert_eq!((&m.categories, m.rest.as_slice()), (&vec![1], b"\xf2\x06\x04ours".as_slice()));
-    assert_eq!(m.hidden_groups, ["A", "B"]);
+    assert_eq!((&m.categories, m.rest.as_slice()), (&vec![1], b"\x92\x07\x04ours".as_slice()));
+    assert_eq!((m.hidden_groups.as_slice(), m.notes.as_str()), (["A".to_string(), "B".into()].as_slice(), "Our note"));
     let links: Vec<_> = m.links.iter().map(|l| (l.service, l.id, l.read, l.score, l.status)).collect();
     assert_eq!(links, [(1, 4, 0.0, 9.0, 7), (2, 1, 9.0, 70.0, 3)]);
     // In our own numbers: reading again, and 9 of 10.

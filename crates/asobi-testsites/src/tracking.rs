@@ -167,7 +167,8 @@ fn mangaupdates(method: &str, path: &str, token: &str, body: &[u8], list: &Path)
     let said = match (method, parts.as_slice()) {
         ("GET", ["account", "profile"]) => json!({ "user_id": 1, "username": NAME }),
         ("GET", ["lists", "series", _]) => match &known["list"][&key] {
-            Value::Null => return wrong(404),
+            // Seen at the real one, without a login. Its description says 404.
+            Value::Null => json!({}),
             one => json!({ "series": { "id": id }, "list_id": one["list"], "status": { "volume": one["volume"], "chapter": one["chapter"] } }),
         },
         ("GET", ["series", _, "rating"]) => match &known["ratings"][&key] {

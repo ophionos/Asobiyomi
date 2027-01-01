@@ -70,6 +70,10 @@ class ImageLoader {
     // The decoded image if it is in memory right now, else nullptr.
     ImagePtr cached(const std::string& url, core::ImageSize box, ImageKind kind);
 
+    // Ours: pages that are asked for from now on come without color. That is done where they are decoded, beside the interface. Those
+    // that are there already have to be asked for again.
+    void setGray(bool on) { gray_ = on; }
+
     // For an animated page while it is on screen, else nothing. It must be gone before the loader is.
     std::unique_ptr<Player> play(const ImagePtr& image);
 
@@ -92,6 +96,7 @@ class ImageLoader {
     struct Waiter {
         core::ImageSize box;
         ImageKind kind;
+        bool gray;
         net::CancelToken cancel;
         LoadCallback done;
     };
@@ -117,6 +122,8 @@ class ImageLoader {
     };
 
     core::ImageSize clampBox(core::ImageSize box) const;
+    static std::string keyFor(const std::string& url, core::ImageSize box, bool gray) { return cacheKey(url, box) + (gray ? "g" : ""); }
+    bool grayFor(ImageKind kind) const { return gray_ && kind == ImageKind::Page; }
     MemoryCache& cacheFor(ImageKind kind) { return kind == ImageKind::Cover ? covers_ : pages_; }
     void startFetches();
     void fetched(const JobPtr& job, Fetcher::Answer answer);
@@ -126,6 +133,7 @@ class ImageLoader {
     Fetcher& fetcher_;
     core::RuntimeProfile profile_;
     core::ImageSize screen_;
+    bool gray_ = false;
     MemoryCache pages_;
     MemoryCache covers_;
     std::map<std::string, JobPtr> jobs_;  // to be fetched, by url

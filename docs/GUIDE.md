@@ -34,7 +34,7 @@ While reading:
 | ZL and ZR | Zoom out and in | Zoom out and in |
 | Right stick | Move a zoomed page | Scroll |
 | Y | Hold the console sideways | The same |
-| Touch | Sides turn, the middle opens the menu, two fingers zoom | Drag, or tap at the top or bottom; two fingers zoom |
+| Touch (you can change the zones) | Sides turn, the middle opens the menu, two fingers zoom | Drag, or tap at the top or bottom; two fingers zoom |
 
 In the menu, L and R go to the chapter before or after, left and right move the slider to another page, X sets a bookmark, and **−** opens the
 reading settings. A finger can do all of it too.
@@ -42,6 +42,10 @@ reading settings. A finger can do all of it too.
 The app picks pages or a strip by the shape of the pages. The reading settings (**−**) have two parts: **This manga** is the reading mode and
 the page size of this one, **All manga** is the same as in **Settings > Reader**. There you show two pages side by side, cut off empty
 borders, or make the screen darker than the console allows. Each row says what is chosen now.
+
+**Tint** lays a color over everything while you read, such as a warm one for the evening, as strong as you like. **Grayscale** takes the colors out of the
+pages, and **Inverted colors** makes white paper black. **Touch zones** shows pictures of the screen with what a tap does in each place; pages and long
+strips have a choice each, and at the end of the list the sides can be swapped.
 
 **Long strip with gaps** is for a manga that you like to scroll through although it isn't a webtoon: a narrow stripe divides its pages. A strip
 has its own setting for empty borders. In a webtoon only the left and the right are cut off, because empty space above and below is often meant.
@@ -92,7 +96,13 @@ the pinned ones, or hides those without results. On a manga's page, choose the a
 ## Reading without a trace
 
 **Settings > Privacy and storage > Incognito mode**: while it is on, the app saves no history, no page and no read marks, and a line at the top of the first screen says so.
-It turns off when you close the app. Covers and pages are still saved on the SD card: "Saved covers and pages" on the same page deletes them.
+It turns off when you close the app.
+
+For one extension only: **Extensions**, press **A** on it, then **Turn on incognito mode**. This one stays on until you turn it off in the same place, also after a restart and if you remove the
+extension. The list of extensions, a manga's page and the reader say "Incognito" then. What was saved before stays. The file `settings.json` on the SD card names the extension, but
+not what you read.
+
+In both, covers and pages are still saved on the SD card: "Saved covers and pages" on the same page deletes them.
 
 ## Hiding a group
 
@@ -126,6 +136,17 @@ then one manga, or many at once: **X** for all of them, or **Y** to select some 
 2. For each manga you see what was found, and how many chapters the old and the new one have. Those with a tick will move. If the app isn't sure, such as with another
    title, there is no tick: look at it, then press **A** to add it. **Y** searches by hand.
 3. **X** moves them, after one question for all.
+
+## Pictures, covers and notes
+
+While reading, **−** begins with the page you see: **Save page** puts it on the SD card as the site sent it, in `switch/asobiyomi/pictures`, in a folder for the
+manga. **Use as cover** makes it the manga's cover, everywhere in the app.
+
+**A** on the cover, on a manga's page, shows it in full. **X** saves it, and **Y** chooses another picture: one you saved of this manga, or any that you copied into
+`switch/asobiyomi/pictures` yourself. The source's cover is at the top of that list. Your own covers stay when saved covers are deleted, but they aren't in backups.
+
+**− > Notes** on a manga's page is for whatever you want to remember about it. The library's search finds it, or only there with `notes:word`.
+Notes are in backups, and Mihon shows them too. When you move a manga to another source, its notes and your cover go along.
 
 ## Tracking
 
@@ -186,11 +207,15 @@ Manga that you have as files can be read too, without an extension or a connecti
 
 1. On the SD card, open the folder `switch/asobiyomi/local`. The app makes it when it starts.
 2. Make a folder for each manga. Its name is the title.
-3. Put the chapters into it: a `.cbz`, `.zip` or `.epub` file, or a folder with pictures, for each one. A picture named `cover.jpg` becomes the cover.
+3. Put the chapters into it: a `.cbz`, `.cbr`, `.cb7`, `.cbt` or `.epub` file, or a folder with pictures, for each one. A picture named `cover.jpg` becomes the cover.
 
 They are in **Browse > Local files**. The app looks for new chapters each time you open the manga, and when it updates the library. It reads
-title, author and more from a `ComicInfo.xml`, if there is one. RAR and 7z files don't open, nor do novels and files that
-are locked with a password or by a shop: **− > Files that can't be opened** names them.
+title, author and more from a `ComicInfo.xml`, if there is one. Novels don't open, nor do files that are locked with a
+password or by a shop: **− > Files that can't be opened** names them.
+
+`.zip`, `.rar`, `.7z` and `.tar` files are the same under another name. `.cbz` is the best choice: every page in it is there at once. In a `.cb7`, and in some `.cbr` files, all pages before
+the one you want must be unpacked first. So a jump far ahead, or going on in the middle of a thick volume, can take a while. In these three kinds the app doesn't
+look for a `ComicInfo.xml`: put one into the manga's folder.
 
 The app never changes these files. But they are in the app's folder: **if you delete `switch/asobiyomi`, they are gone too.**
 
@@ -209,7 +234,7 @@ You can also copy a new `asobiyomi.nro` over the old one yourself.
 ## Your data
 
 Everything is in `switch/asobiyomi` on the SD card. The library is `library.db`: copy it while the app is closed to keep a backup.
-Deleting the folder removes everything, also your own files in `local`.
+Deleting the folder removes everything, also your own files in `local` and the pictures you saved.
 
 The app also backs up the library by itself while it is open, every 12 hours unless you choose otherwise in **Settings > Backups**. The last 4 are
 in `switch/asobiyomi/backups`, as `asobiyomi_auto_` and the date. They are in the format of Mihon. Older ones are deleted, but never a file that you put there.
@@ -224,6 +249,16 @@ in `switch/asobiyomi/backups`, as `asobiyomi_auto_` and the date. They are in th
 The other way: press **X** on that screen, copy the new file to the phone, and choose "Restore backup" in Mihon. A backup shows everything you
 read, and has the settings of your sources, also passwords that you entered there. Be careful with whom you share it.
 
+## When a site can't be reached
+
+**Settings > Network** has two settings that hardly anyone needs.
+
+- **DNS over HTTPS** helps where your internet provider blocks sites by their names. The service you choose looks the names up instead, so it sees which
+  sites the app asks for. It counts for everything in the app, and only there. Names in your own network, such as `nas.local`, are still looked up at home.
+  If your console has a DNS server of its own in the System Settings, the app goes around that one too.
+- **User agent** is how the app introduces itself to sites. If a site refuses the default, enter another one. **A > Use the default** brings ours back. Some
+  extensions use one of their own.
+
 ## When something goes wrong
 
 | Message or problem | Try |
@@ -233,6 +268,7 @@ read, and has the settings of your sources, also passwords that you entered ther
 | The site wants you to log in with a browser | The app can't do this yet. Use another source, or a manga there that needs no account |
 | The site wants to check your browser | The app can't do this yet. Use another source |
 | A new chapter or manga is missing | The app asks a site again only after a while: a day for a manga, up to an hour for a list. In a manga or a source press − (More), then "Refresh" |
+| "The DNS service doesn't answer" | Choose another one in Settings > Network, or turn it off |
 | Site errors | Wait, or look for an update of the extension |
 | Secure connections don't work | Set the console's date and time |
 | The app crashed | [Report it](https://github.com/ophionos/Asobiyomi/issues/new/choose), with `crash-last.txt` and `log.txt` from the app's folder. They name the extensions and manga you opened, and everyone can read a report: take out what you don't want to show |

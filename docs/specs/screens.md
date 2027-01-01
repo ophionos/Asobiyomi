@@ -14,16 +14,17 @@ buttons: X all, − turned around, Y what to do, B ends it.
 | Browse | Installed sources, by language, and local files | A open, X search all, Y pin, − hide a source, languages |
 | Source | Popular, Latest, Search with filters | A open, X search, Y filter, L and R switch list, − add to the library |
 | Search in all sources | A few results of each source | A open, − add to the library, only pinned sources, only those with results |
-| Manga | Cover, details, chapters | A read, X library, Y one or several chapters, L or R turn their order, A on the author or the genres searches the source, − download, sort and filter, hide groups, categories, move to another source, tracking |
+| Manga | Cover, details, chapters | A read, X library, Y one or several chapters, L or R turn their order, A on the author or the genres searches the source, − download, sort and filter, hide groups, categories, move to another source, notes, tracking |
+| Cover | All of it, as large as fits | X save, Y another picture or the source's. A on the cover of a manga opens it |
 | Downloads | What waits, and what is on the card | A what to do with it, X stop and go on, − sort, all of them |
-| Reader | One page, two pages, or a long strip | L and R turn, ZL and ZR zoom, Y rotate. A opens the menu: L and R another chapter, left and right the page slider, X bookmark. − has the settings, for this manga and for all, each with its value |
+| Reader | One page, two pages, or a long strip | L and R turn, ZL and ZR zoom, Y rotate. A opens the menu: L and R another chapter, left and right the page slider, X bookmark. − has what to do with the page (save it, use it as the cover), and the settings, for this manga and for all, each with its value |
 | Extensions | Installed, updates, available | A install or update, X search, Y remove |
 | Categories | Their names, in the user's order, and how many manga each has | A rename, move or delete, X add |
 | Source settings | What the extension offers | as the extension defines |
 | Login with a password | Username, password, log in: MangaUpdates only | A types or logs in |
 | Tracking | A manga at each service: status, chapters, score, dates, private | A change it, link or unlink it |
 | Backups | Those on the card, newest first; then what is in one, and which extensions are missing | A open, then restore, X make one, A on a missing extension goes to Extensions |
-| Settings | Sections: appearance, reader, library, downloads, sources, tracking, backups, privacy and storage, about | A opens the page of one, and there changes a setting |
+| Settings | Sections: appearance, reader, library, downloads, sources, tracking, backups, privacy and storage, network, about | A opens the page of one, and there changes a setting |
 
 The library's manga of one source are under **Browse > −**, to move them to another source: one after the other, all, or several. For many, a screen shows the
 match found for each: A ticks it, X moves those with a tick, Y searches by hand, − opens the old or the new one. The library's selection leads there too.

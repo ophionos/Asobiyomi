@@ -44,11 +44,11 @@ fn zipped(files: &[(&str, &[u8])], how: CompressionMethod) -> Vec<u8> {
 }
 
 fn pages(base: &Path, chapter: &str) -> Result<Vec<String>, asobi_core::Fail> {
-    local::Opened::new(base, chapter).map(|o| o.names().to_vec())
+    local::Opened::new(base, chapter, None).map(|o| o.names().to_vec())
 }
 
 fn page(base: &Path, chapter: &str, name: &str) -> Result<Vec<u8>, asobi_core::Fail> {
-    let mut opened = local::Opened::new(base, chapter)?;
+    let mut opened = local::Opened::new(base, chapter, None)?;
     let index = opened.names().iter().position(|n| n == name).unwrap_or(usize::MAX);
     opened.page(index)
 }
@@ -167,6 +167,67 @@ fn novels_and_locked_files() {
         assert_eq!(code(pages(&base, &format!("M/{file}"))), error, "{file}");
     }
     assert_eq!(pages(&base, "M/font.epub").unwrap(), ["O E/i/1.jpg"]);
+}
+
+/// From the tests of asobi-archive.
+fn packed_file(name: &str) -> Vec<u8> {
+    std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("../asobi-archive/tests/files").join(name)).unwrap()
+}
+
+#[test]
+fn rar_7z_and_tar() {
+    let f = Folder::new("packed");
+    let base = f.base();
+    let kept = f.0.join("kept");
+    for (i, name) in ["loose.rar", "solid.rar", "stored.rar", "plain.7z", "ppmd.7z", "pax.tar", "gnu.tar"].iter().enumerate() {
+        // What it is called doesn't matter.
+        let chapter = format!("M/Chapter {}.{}", i + 1, if i % 2 == 0 { "cbr" } else { "cb7" });
+        f.file(&chapter, &packed_file(name));
+        let mut opened = local::Opened::new(&base, &chapter, Some(kept.clone())).unwrap();
+        assert_eq!(opened.names(), ["page 1.png", "page 2.png", "page 10.png", "第3話.png"], "{name}");
+        let solid = ["solid.rar", "plain.7z", "ppmd.7z"].contains(name);
+        // Forwards, back, and far ahead.
+        for page in [2, 0, 1, 3, 2, 0, 3] {
+            let expected = [b"\x89PNG ", opened.names()[page].clone().as_bytes()].concat();
+            assert!(opened.page(page).unwrap().starts_with(&expected), "{name} {page}");
+            assert_eq!(kept.exists(), solid, "{name}");
+        }
+        assert_eq!(opened.page(9).unwrap_err().code, "not_found");
+        drop(opened);
+        assert!(!kept.exists(), "{name}: nothing stays");
+        assert!(page(&base, &chapter, "page 10.png").unwrap().starts_with(b"\x89PNG page 10.png"), "{name}");
+    }
+    let found = local::chapters(&base, "M", "M").unwrap();
+    assert_eq!((found.chapters.len(), found.chapters[6].number, found.unreadable.len()), (7, 1.0, 0));
+    assert!(local::cover(&base, "M").unwrap().starts_with(b"\x89PNG page 1.png"));
+}
+
+#[test]
+fn packed_files_that_cannot_be_read() {
+    let f = Folder::new("packed-wrong");
+    let base = f.base();
+    for name in ["password.rar", "names-too.rar", "password.7z", "names-too.7z", "old-password.rar"] {
+        f.file(&format!("M/{name}"), &packed_file(name));
+        assert_eq!(code(pages(&base, &format!("M/{name}"))), "locked_file", "{name}");
+    }
+    f.file("M/1.cbr", &packed_file("solid.rar")[..40]);
+    let found = local::chapters(&base, "M", "M").unwrap();
+    assert_eq!((found.chapters.len(), found.unreadable.iter().filter(|u| u.1 == "locked_file").count()), (0, 5));
+    assert!(why(&found).contains(&("1.cbr", "unreadable_file")));
+    // 80 MB of zeros: more than a page may have.
+    for name in ["zeros.rar", "zeros.7z"] {
+        f.file(&format!("Z/{name}"), &packed_file(name));
+        assert_eq!(code(page(&base, &format!("Z/{name}"), "zeros.png")), "unreadable_file", "{name}");
+    }
+    let whole = packed_file("solid.rar");
+    for at in (0..whole.len()).step_by(61) {
+        let mut damaged = whole.clone();
+        damaged[at] ^= 0xff;
+        f.file("D/1.cbr", &damaged);
+        for page_name in pages(&base, "D/1.cbr").unwrap_or_default() {
+            let _ = page(&base, "D/1.cbr", &page_name);
+        }
+    }
 }
 
 #[test]

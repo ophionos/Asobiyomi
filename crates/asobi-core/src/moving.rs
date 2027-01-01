@@ -139,13 +139,15 @@ impl App {
 
     fn move_manga(&mut self, from: i64, to: i64, both: bool, downloads: bool) -> Result<(), Fail> {
         self.stored_manga(from)?;
-        if !self.stored_manga(to)?.has_chapters() {
+        let before = self.stored_manga(to)?;
+        if !before.has_chapters() {
             return Err(Fail::new("empty"));
         }
         let languages = self.languages();
         let all = self.library(|l| l.move_manga(from, to, both, |c| languages.fits(c)))?;
         let count = |fits: fn(&asobi_db::Carried) -> bool| all.iter().filter(|c| fits(c)).count();
         log::line(&format!("a manga was moved: {} chapters, {} known, {} read", all.len(), count(|c| !c.from.is_empty()), count(|c| c.read)));
+        self.drop_own_cover(before.own_cover);
         if downloads { self.drop_downloads(&[from]) } else { Ok(()) }
     }
 }

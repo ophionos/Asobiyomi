@@ -1,0 +1,25 @@
+# after 02-reading: notes for a manga: written, seen on its page, found by the library's search, and deleted.
+wait screen library: 1
+sleep 500
+press right
+press A
+wait screen manga: 500 chapters
+sleep 500
+press -
+wait menu: More
+sleep 400
+picture menu
+type Lent volumes 1 to 3 to Anna. The second half is better than the first.
+choose Notes
+wait screen manga: 500 chapters
+sleep 800
+picture notes
+press B
+wait screen library: 1
+sleep 500
+type anna
+press X
+wait screen library: 1
+sleep 800
+picture found
+quit

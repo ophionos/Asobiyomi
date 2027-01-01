@@ -114,6 +114,7 @@ class ReaderModel {
 
     void setDirection(core::ReadingDirection direction);
     void setFit(core::PageFit fit);  // the pages load again, decoded for the new fit
+    void reload() { decodeAgain(); }  // ours: the loader gives other pictures now
     // The screen pages decode for, in real pixels (WP-22: turned to portrait, docked), and the orientation in effect (WP-13c:
     // it decides with the setting whether spreads split). If that changes the decode box, the pages load again, like setFit.
     // A spread that starts to split shows its first half.

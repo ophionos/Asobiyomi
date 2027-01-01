@@ -19,10 +19,6 @@ enum class Side { Left, Right };
 // Right to left: left is next (everything mirrored). Vertical (the vertical reader is WP-13) pages like left to right.
 int pageStep(Side side, ReadingDirection direction);
 
-// Where a tap lands (D16): the outer 30 % on each side turn pages, the middle opens the menu.
-enum class TapArea { Left, Middle, Right };
-TapArea tapArea(float x, float width);
-
 // The way a finished swipe turns, if it turns at all: it went at least minDistance sideways, and clearly more sideways than up
 // or down. The finger moving to the left shows what is on the right (Side::Right), like pushing the page away; dx > 0 = the
 // finger moved right. Nothing for a short or mostly vertical move (that one scrolls the page).
@@ -42,6 +38,22 @@ struct PointF {
     float x = 0;
     float y = 0;
 };
+
+// Ours: what a tap does, by where it lands. Standard: for pages the outer 30 % at the left and the right turn, for a strip the
+// outer 30 % at the top and the bottom scroll, and the middle opens the menu. The others are Mihon's, in thirds of the screen.
+enum class TapLayout { Standard, LShape, Reader, Edges, Sides, Off };
+// Which of its sides change places.
+enum class TapSwap { None, Sideways, UpDown, Both };
+// Left and Right are sides: what is there depends on the reading direction. Back and On don't. A strip knows only these two.
+enum class TapZone { Menu, Back, On, Left, Right };
+struct TapRules {
+    TapLayout layout = TapLayout::Standard;
+    TapSwap swap = TapSwap::None;
+    bool strip = false;
+};
+TapZone tapZone(TapRules rules, PointF at, SizeF screen);
+// The page such a tap goes to: +1 the next, -1 the one before, 0 none.
+int tapStep(TapZone zone, ReadingDirection direction);
 
 // How big a page of `image` (its size as stored) is drawn on `screen`. Screen: all of it fits. Width: as wide as the screen
 // (a tall page is then taller than the screen). Height: as tall as the screen (a very wide page is then wider). Original: the
@@ -141,8 +153,8 @@ struct ZoomView {
 ZoomView pinchView(const PinchStart& start, PointF a, PointF b, SizeF fit, SizeF screen, float maxZoom);
 
 // A double tap (WP-13): the second touch went down within maxGapMs (250) of the first tap's lift, within maxDistance (40)
-// units of it, and both lie in the middle zone (tapArea). Either tap may slide a little (isTap decides what a tap is).
-bool isDoubleTap(PointF first, std::int64_t firstUpMs, PointF second, std::int64_t secondDownMs, float width,
+// units of it, and both lie where a tap opens the menu (tapZone). Either tap may slide a little (isTap decides what a tap is).
+bool isDoubleTap(PointF first, std::int64_t firstUpMs, PointF second, std::int64_t secondDownMs, TapRules rules, SizeF screen,
                  float maxDistance = 40, int maxGapMs = 250);
 
 // Whether more of the page lies beyond the screen's edge toward `arrow` (up: above the screen's top edge, ...).

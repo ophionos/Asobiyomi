@@ -4,7 +4,7 @@
 //! At most [`OPEN_EXTENSIONS`] are open. A job for another one closes the one that was idle longest, or waits.
 
 use crate::limits::{extension_most, EXTENSION_GROWTH, EXTENSION_STACK, OPEN_EXTENSIONS};
-use crate::network::{spent, stop_with, Counted, MakeHost, Stop, USER_AGENT};
+use crate::network::{spent, stop_with, user_agent, Counted, MakeHost, Stop};
 use crate::signature::signer;
 use crate::{lock, log};
 use asobi_engine::{give_back, paused, set_host, set_memory_guard, thread_memory, Error, Extension};
@@ -86,6 +86,11 @@ impl Workers {
         lock(&self.0.state).installed.get(package).map(|i| i.preferences.clone()).unwrap_or_default()
     }
 
+    /// Each is opened anew for its next job.
+    pub fn open_anew(&self) {
+        lock(&self.0.state).open.clear();
+    }
+
     pub fn remove(&self, package: &str) {
         let mut state = lock(&self.0.state);
         state.open.remove(package);
@@ -162,10 +167,10 @@ impl Workers {
                     // Someone changed the file on the card after it was installed.
                     other => Err(Error::new("signature", format!("{other:?}"))),
                 })
-                .and_then(|apk| Extension::open_with(&apk, USER_AGENT, &installed.preferences));
+                .and_then(|apk| Extension::open_with(&apk, &user_agent(), &installed.preferences));
             match &extension {
                 Ok(_) => log::line(&format!("opened {}", log::named(&name))),
-                Err(e) => log::line(&format!("could not open {}: {}", log::named(&name), log::named(&e.to_string()))),
+                Err(e) => log::line(&format!("could not open {}: {}", log::named(&name), if log::named(&name) == log::HIDDEN { log::HIDDEN.into() } else { e.to_string() })),
             }
             for job in inbox {
                 if !job.stop.load(Ordering::Relaxed) {

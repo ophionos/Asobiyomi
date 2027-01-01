@@ -37,6 +37,10 @@ pub struct Manga {
     pub unread: i64,
     /// How many are by groups that the user hid.
     pub hidden: i64,
+    /// What the user wrote about it.
+    pub notes: String,
+    /// The name of the picture that the user chose as its cover. Empty: it has the source's.
+    pub own_cover: String,
     /// When the source last told us about it. 0: never, or before version 0.2.
     pub asked_at: i64,
 }
@@ -161,7 +165,8 @@ pub struct Extension {
 
 const MANGA: &str = "m.id, m.source_id, m.remote_url, m.remote_title, m.remote_author, m.remote_artist, m.remote_description, \
     m.remote_genre, m.remote_status, m.remote_cover, m.remote_update_strategy, m.remote_memo, m.user_favorite_at, \
-    m.user_reader_flags, m.user_chapter_flags, m.state_initialized, m.state_chapters, m.state_unread, m.state_asked_at, m.state_hidden";
+    m.user_reader_flags, m.user_chapter_flags, m.state_initialized, m.state_chapters, m.state_unread, m.state_asked_at, m.state_hidden, \
+    m.user_notes, m.user_cover";
 
 fn manga(r: &Row) -> Result<Manga> {
     Ok(Manga {
@@ -187,6 +192,8 @@ fn manga(r: &Row) -> Result<Manga> {
         unread: r.get(17)?,
         asked_at: r.get(18)?,
         hidden: r.get(19)?,
+        notes: r.get(20)?,
+        own_cover: r.get(21)?,
     })
 }
 
@@ -338,10 +345,10 @@ impl Library {
             .query_map([], |r| {
                 Ok(LibraryEntry {
                     manga: manga(r)?,
-                    last_read_at: r.get(20)?,
-                    bookmarked: r.get(21)?,
-                    downloaded: r.get(22)?,
-                    last_read: r.get(23)?,
+                    last_read_at: r.get(22)?,
+                    bookmarked: r.get(23)?,
+                    downloaded: r.get(24)?,
+                    last_read: r.get(25)?,
                 })
             })?
             .collect()
@@ -684,9 +691,9 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
-    /// A backup restored with version 6 left the hidden groups among what we didn't know.
+    /// A backup restored with version 6 left the hidden groups and notes among what we didn't know.
     #[test]
-    fn hidden_groups_of_an_earlier_restore_are_taken_over() {
+    fn what_an_earlier_restore_left_is_taken_over() {
         use crate::proto::{Message, Write};
         let dir = std::env::temp_dir().join(format!("asobi-db-groups-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -700,7 +707,8 @@ mod tests {
         ).unwrap();
         let (mut both, mut only) = (Vec::new(), Vec::new());
         both.put_bytes(GROUPS_IN_BACKUP, b"Bad");
-        both.put_bytes(110, b"A note");
+        both.put_bytes(114, b"Else");
+        both.put_bytes(NOTES_IN_BACKUP, b"A note");
         both.put_bytes(GROUPS_IN_BACKUP, b"Worse");
         only.put_bytes(GROUPS_IN_BACKUP, b"Worse");
         for (manga, bytes) in [(1, both), (2, only), (3, b"\xff".to_vec())] {
@@ -710,11 +718,11 @@ mod tests {
         let (library, _) = Library::open(&path).unwrap();
         assert_eq!(library.hidden_groups(1).unwrap(), ["Bad", "Worse"]);
         let m = library.manga(1).unwrap().unwrap();
-        assert_eq!((m.chapters, m.unread, m.hidden), (1, 1, 2));
+        assert_eq!((m.chapters, m.unread, m.hidden, m.notes.as_str()), (1, 1, 2, "A note"));
         let left = |manga| library.whole(manga).unwrap().unwrap().leftovers;
         let kept = left(1);
         let kept = Message::read(&kept).unwrap();
-        assert_eq!((kept.text(110).as_str(), kept.texts(GROUPS_IN_BACKUP).len()), ("A note", 0));
+        assert_eq!((kept.text(114).as_str(), kept.texts(GROUPS_IN_BACKUP).len(), kept.texts(NOTES_IN_BACKUP).len()), ("Else", 0, 0));
         assert_eq!((left(2), left(3), library.manga(2).unwrap().unwrap().chapters), (vec![], b"\xff".to_vec(), 1));
         drop(library);
         std::fs::remove_dir_all(&dir).unwrap();

@@ -1,5 +1,6 @@
 //! What a backup needs of the library, and how one is restored into it (docs/specs/backups.md).
 
+use crate::proto::Message;
 use crate::{Chapter, ChapterInfo, Library, Manga, MangaInfo, Result, Track};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::{Map, Value};
@@ -25,6 +26,7 @@ pub struct Restored {
     /// Its links at tracking services. `manga` in them doesn't count.
     pub tracks: Vec<Track>,
     pub hidden_groups: Vec<String>,
+    pub notes: String,
     pub leftovers: Vec<u8>,
 }
 
@@ -69,6 +71,26 @@ fn memos(ours: Option<String>, theirs: &Option<String>) -> Option<String> {
 fn earlier(ours: Option<i64>, theirs: Option<i64>) -> Option<i64> {
     let known = [ours, theirs].into_iter().flatten().filter(|t| *t > 0).min();
     known.or(ours).or(theirs)
+}
+
+/// For a step to a version that knows one more field of a manga in a backup: `take` gets each manga that has it among its leftovers.
+pub(crate) fn take_from_leftovers(db: &Connection, field: u64, take: impl Fn(i64, &Message) -> Result<()>) -> Result<()> {
+    let all: Vec<(i64, Vec<u8>)> =
+        db.prepare("SELECT manga_id, bytes FROM manga_leftovers")?.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_>>()?;
+    for (manga, bytes) in all {
+        let Some(m) = Message::read(&bytes) else { continue };
+        let rest = m.without(&[field]);
+        if rest.len() == bytes.len() {
+            continue;
+        }
+        take(manga, &m)?;
+        if rest.is_empty() {
+            db.execute("DELETE FROM manga_leftovers WHERE manga_id = ?1", [manga])?;
+        } else {
+            db.execute("UPDATE manga_leftovers SET bytes = ?2 WHERE manga_id = ?1", params![manga, rest])?;
+        }
+    }
+    Ok(())
 }
 
 /// The manga's id, and whether it is new here.
@@ -212,6 +234,7 @@ impl Library {
             restore_history(&change, id, &r.history)?;
             restore_tracks(&change, id, &r.tracks)?;
             crate::groups::hide(&change, id, &r.hidden_groups)?;
+            crate::personal::add_notes(&change, id, &r.notes)?;
             if !r.leftovers.is_empty() {
                 change.prepare_cached("INSERT OR IGNORE INTO manga_leftovers VALUES (?1, ?2)")?.execute(params![id, r.leftovers])?;
             }
@@ -225,11 +248,11 @@ impl Library {
         self.db.prepare_cached("INSERT OR IGNORE INTO source VALUES (?1, ?2, ?3)")?.execute(params![id, name, language]).map(drop)
     }
 
-    /// The manga that belong into a backup: the library, and those outside it that were read or have hidden groups.
+    /// The manga that belong into a backup: the library, and those outside it that were read or have hidden groups or notes.
     pub fn to_back_up(&self) -> Result<Vec<i64>> {
         self.db
             .prepare_cached(
-                "SELECT id FROM manga WHERE user_favorite_at IS NOT NULL OR state_unread < state_chapters
+                "SELECT id FROM manga WHERE user_favorite_at IS NOT NULL OR state_unread < state_chapters OR user_notes <> ''
                     OR id IN (SELECT manga_id FROM history) OR id IN (SELECT manga_id FROM hidden_group) ORDER BY id",
             )?
             .query_map([], |r| r.get(0))?

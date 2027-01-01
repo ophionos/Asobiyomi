@@ -120,6 +120,9 @@ void Player::decode(State& s) {
             }
             picture = std::move(shrunk).value();
         }
+        if (s.image->gray()) {
+            toGray(picture);
+        }
         ready.image = std::make_shared<const DecodedImage>(std::move(picture), s.maxTextureSide, s.image->format(),
                                                            s.image->sourceSize());
     }

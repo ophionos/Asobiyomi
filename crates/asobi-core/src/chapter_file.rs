@@ -11,7 +11,7 @@ use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 /// Makes a name out of any text. The card is FAT32 or exFAT, and people copy the files to a PC.
-fn name(text: &str, most: usize) -> String {
+pub(crate) fn name(text: &str, most: usize) -> String {
     let clean: String = text.chars().map(|c| if c.is_control() || "\\/:*?\"<>|".contains(c) { ' ' } else { c }).collect();
     let words = clean.split_whitespace().collect::<Vec<_>>().join(" ");
     let short: String = words.chars().take(most).collect();
@@ -28,7 +28,7 @@ pub fn place(source: &str, manga: &Manga, chapter: &Chapter) -> String {
     format!("{}/{}/{} {}.cbz", name(source, 40), name(&manga.info.title, 70), name(&chapter, 70), &code[..6])
 }
 
-fn ending(page: &[u8]) -> &'static str {
+pub(crate) fn ending(page: &[u8]) -> &'static str {
     match page {
         [0x89, b'P', b'N', b'G', ..] => "png",
         [b'G', b'I', b'F', ..] => "gif",

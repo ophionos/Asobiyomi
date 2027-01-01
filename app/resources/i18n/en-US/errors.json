@@ -11,16 +11,19 @@
   "no_library": "The library could not be opened.",
   "not_found": "This is no longer available.",
   "file_gone": "The file is no longer on the SD card. Put it back in switch/asobiyomi/local, or remove this from your library.",
-  "unreadable_file": "This file can't be opened. It is damaged, or not a .cbz, .zip or .epub file.",
+  "unreadable_file": "This file can't be opened. It is damaged, or not a .cbz, .cbr, .cb7, .cbt or .epub file.",
+  "file_memory": "Opening this file needs more memory than the app may use. Pack it again on a PC as .cbz or with a smaller dictionary, or start the app over a game.",
   "novel_file": "This is a book of text. Only books made of pictures can be read here.",
   "locked_file": "This file is locked, with a password or by the shop that sold it. It can't be opened here.",
   "no_pages": "There are no pictures in this file or folder.",
   "offline": "There is no internet connection.",
   "no_such_site": "The site could not be found.",
+  "name_service": "The DNS service doesn't answer, so no site can be found. Choose another one, or turn it off, in Settings > Network.",
   "certificate": "The site's identity could not be verified.",
   "clock": "The console's clock is wrong, so secure connections don't work. Set the date and time in the System Settings.",
   "timeout": "The site took too long to answer.",
   "connection": "The connection was lost.",
+  "bad_user_agent": "This can't be used. Enter letters, digits and common signs only, without accents. The user agent was not changed.",
   "too_large": "The answer is too large.",
   "bad_address": "This is not a valid address.",
   "unusable_release": "The newest version can't be installed from here. Copy it to the SD card yourself.",
@@ -51,5 +54,6 @@
   "unsigned": "The extension is not signed, so there is no way to tell who made it.",
   "wrong_signature": "The extension's signature is not valid: the file was changed after it was signed.",
   "other_signer": "The extension was signed by someone other than expected.",
-  "not_as_listed": "The file does not match the extension listed in the store."
+  "not_as_listed": "The file does not match the extension listed in the store.",
+  "not_shown": "The app can't show this picture."
 }
