@@ -87,8 +87,14 @@ files, so a change is never missed (D43). `ASOBI_CACHE=no` in front of a build d
 **Settings > Developer** has the switch (#29). An emulator has no such browser. Hold R while starting a game, and open Asobiyomi from there.
 
 1. In a source that needs a login: − (More), "Open the web page", A. Log in, then press "Done" on the page. The source must know you now.
-2. In a chapter's menu: "Open the web page", A. The site itself opens. Close it with the console's button for that.
-3. Open Asobiyomi from the Album. The same screen shows only the code. Read it with a phone.
+2. Open Asobiyomi from the Album. In a chapter's menu: "Open the web page". The screen shows only the code. Read it with a phone.
+
+With Chromium NX installed as the guide says (#156), and Asobiyomi opened from a game:
+
+3. In a chapter's menu: "Open the web page", "Open it in Chromium NX". Asobiyomi closes, and Chromium NX opens that page. Does a video play?
+4. The same in a source that needs a login. Log in, close Chromium NX with its menu, start Asobiyomi. It says that it took over the login, and the
+   source knows you.
+5. Open Asobiyomi from the Album, and do step 3: the screen says to start Chromium NX from the HOME menu. It opens the page.
 
 If the browser never closes, press HOME and close the game. `log.txt` says what the browser answered, without addresses.
 

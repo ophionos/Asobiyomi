@@ -1,4 +1,4 @@
-# after 03-sources: a site that checks the browser. The app's own way through it fails, so the page opens without the app in between.
+# after 03-sources: a site that checks the browser. The app's own way through it fails, so only the code for a phone is left.
 # check
 # nothing kept
 # only on a PC: the emulator has no browser.
@@ -9,7 +9,7 @@ press right
 choose Developer
 wait screen settings page: developer
 sleep 500
-choose Open web pages in the console's browser
+choose Open pages on the web
 sleep 500
 picture setting
 press B
@@ -31,8 +31,6 @@ press A
 wait login: failed, browser
 sleep 500
 picture failed
-press A
-wait web page: the browser opens
 press B
 sleep 800
 press B

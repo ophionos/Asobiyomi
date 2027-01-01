@@ -25,6 +25,7 @@
   "connection": "The connection was lost.",
   "bad_user_agent": "This can't be used. Enter letters, digits and common signs only, without accents. The user agent was not changed.",
   "too_large": "The answer is too large.",
+  "chromium": "Asobiyomi doesn't know this version of Chromium NX.",
   "bad_address": "This is not a valid address.",
   "unusable_release": "The newest version can't be installed from here. Copy it to the SD card yourself.",
   "damaged_download": "The download arrived damaged. Nothing was changed. Try again.",

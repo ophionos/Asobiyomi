@@ -7,5 +7,5 @@ publish = false
 description = "Asobiyomi's library: SQLite, its tables and what is done with them (docs/specs/library.md)"
 
 [dependencies]
-rusqlite = { version = "0.44", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled", "serialize"] }
 serde_json = { version = "1", features = ["preserve_order"] }

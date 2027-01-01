@@ -4,6 +4,7 @@
 #ifdef __SWITCH__
 #include <switch.h>
 extern "C" const char* asobi_own_file(void); // switch/nx.c
+extern "C" bool asobi_start_title(uint64_t title); // switch/chromium.c
 #endif
 
 #include "popups.hpp"
@@ -51,6 +52,7 @@ void usePlus()
 }
 
 static bool again = false;
+static uint64_t other = 0;
 
 bool canRestart()
 {
@@ -67,9 +69,17 @@ void restart()
     brls::Application::quit();
 }
 
+void startTitle(uint64_t title)
+{
+    other = title;
+    brls::Application::quit();
+}
+
 void startNext()
 {
 #ifdef __SWITCH__
+    if (other)
+        asobi_start_title(other);
     if (!again)
         return;
     std::string file = asobi_own_file();

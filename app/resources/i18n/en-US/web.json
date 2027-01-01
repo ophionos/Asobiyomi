@@ -4,13 +4,18 @@
   "in_reader": "  Open the web page",
   "scan": "Point your phone's camera at the code, or open this address:",
   "no_code": "Open this address on your phone. It is too long for a code:",
-  "here": "Open it here",
   "log_in": "Open it here, and keep the login",
   "keep": "A login on the phone stays on the phone. For Asobiyomi, log in here, then press \"Done\" on the page.",
   "done": "Done",
   "needs_login": "This source needs you to log in on its site.",
   "needs_browser": "This source wants you to open its site in a browser.",
-  "check_failed": "The site checks the browser in a way that Asobiyomi can't pass. You can still look at the page, here or on your phone.",
+  "check_failed": "The site checks the browser in a way that Asobiyomi can't pass. You can still look at the page on your phone. A complete browser for the console, Chromium NX, is described in the guide.",
+  "check_chromium": "The site checks the browser in a way that Asobiyomi can't pass. Chromium NX may pass it.",
   "over_a_game": "To open it here, the console's browser needs more memory: close Asobiyomi, hold R while starting a game, and open it from there.",
-  "no_browser": "The console's browser did not open. Use your phone."
+  "no_browser": "The console's browser did not open. To log in, install Chromium NX: the guide says how.",
+  "use_chromium": "The console's browser did not open. Use Chromium NX.",
+  "chromium": "Open it in Chromium NX",
+  "chromium_ready": "The page is ready. Close Asobiyomi, and start Chromium NX from the HOME menu: it opens the page.",
+  "keep_chromium": "A login on the phone stays on the phone. For Asobiyomi, log in in Chromium NX and close it there. Then start Asobiyomi again.",
+  "login_taken": "Took over the login from Chromium NX"
 }

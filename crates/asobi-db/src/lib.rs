@@ -2,6 +2,7 @@
 
 mod backups;
 mod categories;
+mod chromium;
 mod downloads;
 mod groups;
 mod library;
@@ -12,6 +13,7 @@ mod tracking;
 pub mod vfs;
 pub use backups::*;
 pub use categories::*;
+pub use chromium::*;
 pub use downloads::*;
 pub use groups::*;
 pub use library::*;

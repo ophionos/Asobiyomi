@@ -2,7 +2,7 @@
 //!
 //! | Request | Event |
 //! |---|---|
-//! | `web_page` with `source`, `manga` or `chapter` | `web_page` with `address`, and `code`: the same as a QR code, a text of 0 and 1 for each row, without the border. It is empty if the address is too long for one |
+//! | `web_page` with `source`, `manga` or `chapter` | `web_page` with `address`, and `code`: the same as a QR code, a text of 0 and 1 for each row, without the border. It is empty if the address is too long for one. `chromium`: whether Chromium NX is there to open it (chromium.rs) |
 //!
 //! Nothing here writes an address to the log.
 
@@ -34,7 +34,10 @@ impl App {
         if name != "web_page" {
             return Some(reply);
         }
-        self.find_page(reply, r, |_, reply, page| reply.send("web_page", json!({ "code": code(&page.address, MOST_SQUARES), "address": page.address })));
+        self.find_page(reply, r, |app, reply, page| {
+            let code = code(&page.address, MOST_SQUARES);
+            reply.send("web_page", json!({ "code": code, "address": page.address, "chromium": app.has_chromium() }));
+        });
         None
     }
 

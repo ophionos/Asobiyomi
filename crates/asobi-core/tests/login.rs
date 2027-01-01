@@ -197,6 +197,29 @@ fn where_things_are_on_the_web() {
     assert_eq!(app.error("web_page", json!({ "manga": 999 })), "not_found");
     assert_eq!(app.error("web_page", json!({ "source": 1 })), "not_installed");
 
+    // Chromium NX gets the page with its own line, as the last word.
+    let chromium = app.dir.join("test-sites/chromium-nx");
+    assert_eq!(app.ok("web_page", json!({ "chapter": chapter }))["chromium"], false);
+    std::fs::create_dir(&chromium).unwrap();
+    std::fs::write(chromium.join("chromium-full.ext4"), "").unwrap();
+    std::fs::write(chromium.join("chromium-nx.nro"), "no program").unwrap();
+    assert_eq!(app.ok("web_page", json!({ "chapter": chapter }))["chromium"], true);
+    assert_eq!(app.error("chromium", json!({ "chapter": chapter })), "chromium");
+    std::fs::write(chromium.join("chromium-nx.nro"), b"\0-w @chromium-full.ext4 chromium https://start.example/\0").unwrap();
+    app.ok("chromium", json!({ "source": source, "keep": true }));
+    assert_eq!(std::fs::read_to_string(chromium.join("launch.txt")).unwrap(), "-w @chromium-full.ext4 chromium https://mangapill.com\n");
+
+    // The login comes back once Chromium NX has run. Here its disk knows another site.
+    assert_eq!(app.ok("chromium_login", json!({}))["cookies"], 0);
+    assert!(app.dir.join("chromium.json").exists());
+    std::fs::remove_file(chromium.join("launch.txt")).unwrap();
+    let mut disk = std::fs::File::create(chromium.join("profile.ext4")).unwrap();
+    std::io::copy(&mut flate2::read::GzDecoder::new(&include_bytes!("chromium/profile.ext4.gz")[..]), &mut disk).unwrap();
+    std::fs::write(app.dir.join("chromium.json"), r#"{"site":"https://www.site.example/"}"#).unwrap();
+    assert_eq!(app.ok("chromium_login", json!({}))["cookies"], 3);
+    assert!(std::fs::read_to_string(app.dir.join("cookies.json")).unwrap().contains("secret"));
+    assert_eq!(app.ok("chromium_login", json!({}))["cookies"], 0);
+
     // A browser can begin at a chapter too.
     std::fs::write(app.dir.join("test-sites/login"), "").unwrap();
     let id = app.core.request(&json!({ "request": "login", "chapter": chapter, "done": "Done" }).to_string());
