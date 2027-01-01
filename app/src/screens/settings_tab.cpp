@@ -142,6 +142,8 @@ static std::string megabytes(int count)
 // Which categories an update asks for, and of which its new chapters are downloaded (crates/asobi-core/src/categories.rs). Each is two
 // lists: `_only` and `_not`.
 static constexpr const char *UPDATE = "update", *NEW = "downloads_new";
+// The categories whose downloads are never deleted by themselves.
+static constexpr const char* SPARED = "downloads_remove_not";
 
 // The first screen is made anew in the other colors, and then this page.
 brls::View* SettingsPage::lookCell()
@@ -180,6 +182,22 @@ brls::View* SettingsPage::whenToCheck()
     cell->init("settings/update_when/title"_i18n, labels, now, [](int which) {
         settings::set("update_at_start", which == 1);
         settings::set("update_hours", hours[which]);
+    });
+    cell->setMinHeight(72);
+    return cell;
+}
+
+// Never, at once, or all but the last few. Two settings, because the first one is older.
+static brls::View* whenToDelete()
+{
+    std::vector<std::string> labels = { "settings/downloads_remove_read/never"_i18n, "settings/downloads_remove_read/at_once"_i18n };
+    for (int kept = 1; kept <= 4; kept++)
+        labels.push_back(words::amount("settings/downloads_remove_read/keep", kept));
+    const int now = settings::get("downloads_remove_read", false).get<bool>() ? 1 + std::clamp(settings::get("downloads_keep_read", 0).get<int>(), 0, 4) : 0;
+    auto* cell    = new brls::SelectorCell();
+    cell->init("settings/downloads_remove_read/title"_i18n, labels, now, [](int which) {
+        settings::set("downloads_keep_read", std::max(which - 1, 0));
+        settings::set("downloads_remove_read", which > 0);
     });
     cell->setMinHeight(72);
     return cell;
@@ -256,8 +274,8 @@ static brls::View* languageCell()
 }
 
 static const char* const TITLES[] = { "settings/appearance", "settings/reader", "settings/library", "downloads/title", "settings/sources", "tracking/title",
-    "settings/backups", "settings/privacy_storage", "settings/about" };
-static const char* const ABOUT[] = { "appearance", "reader", "library", "downloads", "sources", "tracking", "backups", "privacy_storage", "about" };
+    "settings/backups", "settings/privacy_storage", "settings/network", "settings/about" };
+static const char* const ABOUT[] = { "appearance", "reader", "library", "downloads", "sources", "tracking", "backups", "privacy_storage", "network", "about" };
 
 SettingsTab::SettingsTab()
 {
@@ -307,6 +325,9 @@ brls::View* SettingsPage::content()
             break;
         case Privacy:
             privacy();
+            break;
+        case Network:
+            network();
             break;
         default:
             about();
@@ -398,6 +419,10 @@ void SettingsPage::library()
 void SettingsPage::downloads()
 {
     box->addView(fetchedSize = cell("downloads/title"_i18n, "", [] { Screen::open(new DownloadsScreen()); }));
+    auto* only = new brls::BooleanCell();
+    only->init("settings/downloaded_only"_i18n, settings::downloadedOnly(), [](bool on) { MainScreen::showOnlyDownloaded(on); });
+    only->setMinHeight(72);
+    box->addView(only);
     box->addView(number("downloads_megabytes", { 1000, 2000, 5000, 10000, 20000, 50000 }, 5000, megabytes));
     box->addView(number("downloads_ahead", { 0, 1, 2, 3, 5, 10 }, 0,
         [](int count) { return count == 0 ? "hints/off"_i18n : words::amount("manga/chapters", count); }));
@@ -405,8 +430,10 @@ void SettingsPage::downloads()
     box->addView(fetched = cell("categories/fetched"_i18n, "", [this] { chooseWhich("categories/fetched"_i18n, NEW); }));
     fetched->setVisibility(brls::Visibility::GONE);
     box->addView(toggle("downloads_new_unread", false));
-    box->addView(toggle("downloads_remove_read", false));
+    box->addView(whenToDelete());
     box->addView(toggle("downloads_remove_marked", false));
+    box->addView(spared = cell("categories/spared"_i18n, "", [this] { chooseSpared(); }));
+    spared->setVisibility(brls::Visibility::GONE);
 }
 
 void SettingsPage::sources()
@@ -445,6 +472,44 @@ void SettingsPage::privacy()
         });
     }));
     box->addView(cell("settings/delete_cookies"_i18n, "", [] { deleteCookies("settings/delete_cookies_question"_i18n); }));
+}
+
+void SettingsPage::network()
+{
+    // In the order of `name_service` in crates/asobi-core/src/network.rs.
+    box->addView(choice("dns", { "off", "cloudflare", "google", "controld" }, 0));
+    brls::Label* about = note("settings/dns_note"_i18n);
+    // The frame around the next row would cover its last line.
+    about->setMarginBottom(20);
+    box->addView(about);
+    box->addView(agent = cell("settings/user_agent/title"_i18n, "", [this] { chooseAgent(); }));
+    box->addView(note("settings/user_agent/note"_i18n));
+    requests.send({ { "request", "user_agent" } }, [this](const Json& event) { sayAgent(event); });
+}
+
+void SettingsPage::sayAgent(const Json& event)
+{
+    if (failed(event))
+        return complain(event);
+    agentText = event["text"];
+    ownAgent  = event["own"];
+    agent->setDetailText(ownAgent ? fitted(agentText) : "settings/user_agent/default"_i18n);
+    core::log("user agent: " + std::string(ownAgent ? "chosen" : "ours"));
+}
+
+// The core checks what was typed, and keeps the one before if it is no good.
+void SettingsPage::chooseAgent()
+{
+    const auto send = [this](const char* what, const Json& value) {
+        requests.send({ { "request", "user_agent" }, { what, value } }, [this](const Json& event) { sayAgent(event); });
+    };
+    const auto change = [this, send] {
+        popups::keyboard("settings/user_agent/title"_i18n, agentText, [send](const std::string& typed) { send("text", typed); });
+    };
+    if (!ownAgent)
+        return change();
+    popups::menu("settings/user_agent/title"_i18n,
+        { { "settings/user_agent/change"_i18n, change }, { "settings/user_agent/reset"_i18n, [send] { send("reset", true); } } });
 }
 
 void SettingsPage::about()
@@ -522,7 +587,7 @@ void SettingsPage::sortCategories()
         all = event["categories"];
         if (categories)
             categories->setDetailText(all.empty() ? "" : std::to_string(all.size()));
-        for (brls::View* row : { static_cast<brls::View*>(forNew), static_cast<brls::View*>(checked), static_cast<brls::View*>(fetched), numbers, orders })
+        for (brls::View* row : { static_cast<brls::View*>(forNew), static_cast<brls::View*>(checked), static_cast<brls::View*>(fetched), static_cast<brls::View*>(spared), numbers, orders })
             if (row)
                 row->setVisibility(all.empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
         const std::vector<int64_t> ids       = numbersOf(all);
@@ -530,6 +595,15 @@ void SettingsPage::sortCategories()
         const auto at                        = std::find(ids.begin(), ids.end(), settings::get(categories::FOR_NEW, categories::ASK).get<int64_t>());
         if (forNew)
             forNew->setDetailText(at == ids.end() ? "categories/always_ask"_i18n : fitted(names[at - ids.begin()]));
+        if (spared)
+        {
+            const Json chosen = settings::get(SPARED, Json::array());
+            std::string kept;
+            for (size_t i = 0; i < ids.size(); i++)
+                if (std::find(chosen.begin(), chosen.end(), ids[i]) != chosen.end())
+                    kept += (kept.empty() ? "" : ", ") + names[i];
+            spared->setDetailText(kept.empty() ? "categories/none"_i18n : fitted(kept));
+        }
         for (const auto& [row, key] : { std::pair { checked, UPDATE }, std::pair { fetched, NEW } })
         {
             if (!row)
@@ -555,6 +629,23 @@ void SettingsPage::chooseForNew()
     const auto at = std::find(ids.begin(), ids.end(), settings::get(categories::FOR_NEW, categories::ASK).get<int64_t>());
     popups::choose("categories/for_new"_i18n, names, at == ids.end() ? 0 : static_cast<int>(at - ids.begin()), [this, ids](int which) {
         settings::set(categories::FOR_NEW, ids[which]);
+        sortCategories();
+    });
+}
+
+void SettingsPage::chooseSpared()
+{
+    const std::vector<int64_t> ids = numbersOf(all);
+    const Json now                 = settings::get(SPARED, Json::array());
+    std::vector<bool> on;
+    for (const int64_t id : ids)
+        on.push_back(std::find(now.begin(), now.end(), id) != now.end());
+    popups::chooseMany("categories/spared"_i18n, namesOf(all), on, [this, ids](const std::vector<bool>& on) {
+        Json chosen = Json::array();
+        for (size_t i = 0; i < ids.size(); i++)
+            if (on[i])
+                chosen.push_back(ids[i]);
+        settings::set(SPARED, chosen);
         sortCategories();
     });
 }

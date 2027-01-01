@@ -336,7 +336,7 @@ struct Gathering {
 }
 
 impl App {
-    fn shift(&self) -> i64 {
+    pub(crate) fn shift(&self) -> i64 {
         self.settings["values"]["minutes_from_utc"].as_i64().unwrap_or(0).clamp(-24 * 60, 24 * 60) * 60 * 1000
     }
 

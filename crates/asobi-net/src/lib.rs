@@ -3,7 +3,9 @@
 //! Certificates are Mozilla's, brought along, so HTTPS doesn't depend on the console's firmware (D22).
 
 mod door;
+mod names;
 pub use door::Door;
+pub use names::{look_up_names, names, Names};
 
 use base64::Engine as _;
 use std::ffi::{c_char, c_int, c_long, c_void, CStr, CString};
@@ -61,6 +63,8 @@ pub enum Kind {
     Offline,
     /// No server has this name.
     NoSuchSite,
+    /// The service that the user chose for looking up names doesn't answer (names.rs).
+    NameService,
     /// The server can't prove who it is.
     Certificate,
     /// The same, and this device's clock is certainly wrong, which causes it.
@@ -79,6 +83,7 @@ impl Kind {
             Kind::Cancelled => "cancelled",
             Kind::Offline => "offline",
             Kind::NoSuchSite => "no_such_site",
+            Kind::NameService => "name_service",
             Kind::Certificate => "certificate",
             Kind::Clock => "clock",
             Kind::Timeout => "timeout",
@@ -159,6 +164,7 @@ struct Raw {
     body: Buffer,
     headers: Buffer,
     final_url: *mut c_char,
+    next_url: *mut c_char,
     error: [c_char; 256],
 }
 
@@ -179,6 +185,7 @@ extern "C" {
         limit: usize,
         fresh: c_int,
         stay: c_int,
+        resolved: *const c_char,
         stop: Stop,
         stop_data: *mut c_void,
         out: *mut Raw,
@@ -190,6 +197,8 @@ extern "C" {
 pub struct Client {
     raw: Option<std::ptr::NonNull<c_void>>,
     last_used: SystemTime,
+    /// How often the way to look up names had changed when this was opened.
+    changes: u64,
     /// Connections that nobody used for this long are not used again. By the clock on the wall, so that the time the device
     /// slept counts: after that they are dead, even if they don't look it.
     pub idle: Duration,
@@ -197,7 +206,7 @@ pub struct Client {
 
 impl Default for Client {
     fn default() -> Self {
-        Client { raw: None, last_used: SystemTime::UNIX_EPOCH, idle: Duration::from_secs(60) }
+        Client { raw: None, last_used: SystemTime::UNIX_EPOCH, changes: 0, idle: Duration::from_secs(60) }
     }
 }
 
@@ -220,9 +229,10 @@ impl Client {
 
     fn open(&mut self) -> Result<*mut c_void, Error> {
         // An error means that the clock was set back.
-        if self.last_used.elapsed().map_or(true, |unused| unused > self.idle) {
+        if self.last_used.elapsed().map_or(true, |unused| unused > self.idle) || self.changes != names::changes() {
             self.close();
         }
+        self.changes = names::changes();
         if self.raw.is_none() {
             static INIT: OnceLock<c_int> = OnceLock::new();
             let proxy = SETTINGS.get_or_init(Settings::default).proxy.as_deref().and_then(|p| CString::new(p).ok());
@@ -252,16 +262,45 @@ impl Client {
         if SETTINGS.get().and_then(|s| s.online).is_some_and(|online| !online()) {
             return Err(Error { kind: Kind::Offline, text: "no connection".into() });
         }
-        let result = self.once(request, stop, false);
-        match &result {
-            Err(e) if e.kind == Kind::Connection && matches!(request.method.as_str(), "" | "GET" | "HEAD") => {
-                self.once(request, stop, true)
+        let read = |r: &Request| matches!(r.method.as_str(), "" | "GET" | "HEAD");
+        if names::names().is_none() {
+            return Ok(self.again(request, stop, None, read(request))?.0);
+        }
+        // Step by step, because each may lead to another name.
+        let mut step = Request { stay: true, ..request.clone() };
+        for _ in 0..=10 {
+            let resolved = names::resolved(&step.url, stop)?;
+            let (answer, next) = self.again(&step, stop, resolved.as_deref(), read(&step))?;
+            match next {
+                Some(next) if !request.stay => onward(&mut step, answer.status, next),
+                _ => return Ok(answer),
             }
+        }
+        Err(Error { kind: Kind::Connection, text: "too many redirects".into() })
+    }
+
+    /// The answer, and the address that it names instead, if it was asked to stay. `twice`: once more if the connection is lost.
+    fn again(
+        &mut self,
+        request: &Request,
+        stop: &dyn Fn(usize) -> bool,
+        resolved: Option<&str>,
+        twice: bool,
+    ) -> Result<(Response, Option<String>), Error> {
+        let result = self.once(request, stop, resolved, false);
+        match &result {
+            Err(e) if e.kind == Kind::Connection && twice => self.once(request, stop, resolved, true),
             _ => result,
         }
     }
 
-    fn once(&mut self, request: &Request, stop: &dyn Fn(usize) -> bool, fresh: bool) -> Result<Response, Error> {
+    fn once(
+        &mut self,
+        request: &Request,
+        stop: &dyn Fn(usize) -> bool,
+        resolved: Option<&str>,
+        fresh: bool,
+    ) -> Result<(Response, Option<String>), Error> {
         extern "C" fn ask(data: *mut c_void, come: usize) -> c_int {
             // SAFETY: `data` is the pointer to `stop` below.
             c_int::from(unsafe { (*data.cast::<&dyn Fn(usize) -> bool>())(come) })
@@ -271,6 +310,7 @@ impl Client {
         };
         let method = c(if request.method.is_empty() { "GET" } else { &request.method })?;
         let url = c(&request.url)?;
+        let resolved = resolved.map(c).transpose()?;
         let lines = request
             .headers
             .iter()
@@ -297,6 +337,7 @@ impl Client {
                 limit,
                 fresh.into(),
                 request.stay.into(),
+                resolved.as_ref().map_or(std::ptr::null(), |r| r.as_ptr()),
                 ask,
                 (&raw mut stop).cast(),
                 raw.as_mut_ptr(),
@@ -304,13 +345,16 @@ impl Client {
             (code, raw.assume_init())
         };
         let result = if code == 0 {
-            Ok(Response {
+            // SAFETY: a C string from strdup, or null.
+            let next = unsafe { string(raw.next_url) };
+            let answer = Response {
                 status: raw.status as u16,
                 headers: parse_headers(&String::from_utf8_lossy(bytes(&raw.headers))),
                 body: bytes(&raw.body).to_vec(),
                 // SAFETY: a C string from strdup, or null.
                 final_url: unsafe { string(raw.final_url) },
-            })
+            };
+            Ok((answer, Some(next).filter(|next| !next.is_empty())))
         } else {
             // SAFETY: client.c ends it with a zero byte.
             let text = format!("{} (curl {code})", unsafe { string(raw.error.as_ptr()) }.trim().replace('\n', ", "));
@@ -321,6 +365,19 @@ impl Client {
         unsafe { asobi_net_free(&mut raw) };
         result
     }
+}
+
+/// Makes the request for the next address, as curl and browsers do.
+fn onward(r: &mut Request, status: u16, next: String) {
+    if status == 303 && r.method != "HEAD" || matches!(status, 301 | 302) && r.method == "POST" {
+        (r.method, r.body) = ("GET".into(), None);
+    }
+    let site = |url: &str| url.splitn(4, '/').take(3).collect::<Vec<_>>().join("/").to_ascii_lowercase();
+    if site(&r.url) != site(&next) {
+        // They are meant for the other site.
+        r.headers.retain(|(name, _)| !name.eq_ignore_ascii_case("authorization") && !name.eq_ignore_ascii_case("cookie"));
+    }
+    r.url = next;
 }
 
 fn kind(code: c_int) -> Kind {

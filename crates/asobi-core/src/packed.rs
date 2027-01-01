@@ -40,15 +40,16 @@ fn fail(fault: Fault) -> Fail {
 }
 
 impl Packed {
-    /// None if it is another kind of file. Looks only at the first file in it: a RAR has no list, and the way through all of it takes time.
-    pub fn open(path: &Path, mut file: File) -> Result<Option<Packed>, Fail> {
-        let Some(kind) = kind(&mut file).map_err(|_| UNREADABLE)? else { return Ok(None) };
+    /// Gives the file back if it is of another kind: the console can't have a second handle of one that is open (`try_clone`).
+    /// Looks only at the first file in it: a RAR has no list, and the way through all of it takes time.
+    pub fn open(path: &Path, mut file: File) -> Result<Result<Packed, File>, Fail> {
+        let Some(kind) = kind(&mut file).map_err(|_| UNREADABLE)? else { return Ok(Err(file)) };
         let mut archive = Archive::new(file);
         let locked = archive.next().map_err(fail)?.ok_or(UNREADABLE)?.locked;
         if locked {
             return Err(LOCKED.into());
         }
-        Ok(Some(Packed { path: path.into(), kind, pages: HashMap::new(), kept: None, now: None }))
+        Ok(Ok(Packed { path: path.into(), kind, pages: HashMap::new(), kept: None, now: None }))
     }
 
     /// Keeps pages in a folder, which goes when this does.

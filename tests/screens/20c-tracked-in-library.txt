@@ -1,0 +1,114 @@
+# after 20-tracking: changes the days of a link and hides it from others; then the library is filtered and sorted by what is tracked.
+# only on a PC
+# library 20
+wait screen library: 21
+press right
+sleep 500
+press A
+wait screen manga
+sleep 800
+press -
+wait menu: More
+sleep 400
+choose Tracking
+wait screen tracking: 1
+sleep 800
+press A
+wait menu: Listed manga 102
+sleep 400
+picture values
+choose Start date
+wait menu: Start date
+sleep 400
+picture day
+choose Another day
+wait menu: Start date
+sleep 400
+picture year
+choose 2024
+wait menu: Start date
+sleep 400
+choose Feb
+wait menu: Start date
+sleep 400
+go to 29
+sleep 300
+picture of-a-leap-year
+press A
+wait tracking: Reading
+sleep 800
+press A
+wait menu: Listed manga 102
+sleep 400
+choose Private entry
+wait · Private
+sleep 800
+press A
+wait menu: Listed manga 102
+sleep 400
+picture changed
+# Not before it was started.
+choose Finish date
+wait menu: Finish date
+sleep 400
+choose Another day
+wait menu: Finish date
+sleep 400
+choose 2023
+wait menu: Finish date
+sleep 400
+press A
+wait menu: Finish date
+sleep 400
+press A
+wait The start date can't be after
+sleep 800
+press B
+wait screen manga
+sleep 500
+press B
+wait screen library: 21
+sleep 500
+press -
+wait menu: More
+sleep 400
+choose Filter
+wait choices: Filter
+sleep 500
+repeat 5 press down
+press A
+sleep 300
+picture filter
+press X
+wait screen library: 1,
+sleep 800
+picture tracked
+press -
+wait menu: More
+sleep 400
+choose Filter
+wait choices: Filter
+sleep 500
+repeat 5 press down
+press A
+press X
+wait screen library: 20,
+sleep 300
+press Y
+wait menu: Sort
+sleep 400
+choose Tracking score
+wait screen library: 20, comfortable, by score
+press -
+wait menu: More
+sleep 400
+choose Filter
+wait choices: Filter
+sleep 500
+repeat 5 press down
+press A
+press X
+wait screen library: 21, comfortable, by score
+sleep 800
+picture by-score
+quit
