@@ -10,33 +10,45 @@ QrView::QrView(float size)
     setShrink(0);
 }
 
+QrView::~QrView()
+{
+    show({});
+}
+
 void QrView::show(std::vector<std::string> rows)
 {
-    this->rows = std::move(rows);
-    setVisibility(this->rows.empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
+    NVGcontext* vg = brls::Application::getNVGContext();
+    const int old  = picture;
+    picture        = 0;
+    squares        = static_cast<int>(rows.size());
+    if (squares > 0)
+    {
+        // As a picture, because each square drawn by itself is a command for the graphics chip: a large code has thousands, and the app
+        // closes when a frame has more of them than deko3d has room for.
+        std::vector<uint8_t> pixels(static_cast<size_t>(squares) * squares * 4, 255);
+        for (int row = 0; row < squares; row++)
+            for (int column = 0; column < std::min(squares, static_cast<int>(rows[row].size())); column++)
+                if (rows[row][column] == '1')
+                    std::fill_n(&pixels[(static_cast<size_t>(row) * squares + column) * 4], 3, 0);
+        picture = nvgCreateImageRGBA(vg, squares, squares, NVG_IMAGE_NEAREST, pixels.data());
+    }
+    if (old != 0)
+        nvgDeleteImage(vg, old);
+    setVisibility(picture == 0 ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
 }
 
 void QrView::draw(NVGcontext* vg, float x, float y, float, float, brls::Style, brls::FrameContext*)
 {
-    if (rows.empty())
+    if (picture == 0)
         return;
     // Dark squares on white, in any theme: that is what a camera looks for. The border of four squares belongs to the code.
-    const float square = std::floor(size / (rows.size() + 8)), edge = std::floor((size - square * rows.size()) / 2);
+    const float whole = std::floor(size / (squares + 8)) * squares, edge = std::floor((size - whole) / 2);
     nvgBeginPath(vg);
     nvgRoundedRect(vg, x, y, size, size, 8);
     nvgFillColor(vg, nvgRGB(255, 255, 255));
     nvgFill(vg);
-    // Smooth edges would leave light lines between the squares.
-    nvgShapeAntiAlias(vg, 0);
     nvgBeginPath(vg);
-    for (size_t row = 0; row < rows.size(); row++)
-        for (size_t from = rows[row].find('1'); from != std::string::npos;)
-        {
-            const size_t end = std::min(rows[row].find('0', from), rows[row].size());
-            nvgRect(vg, x + edge + from * square, y + edge + row * square, (end - from) * square, square);
-            from = rows[row].find('1', end);
-        }
-    nvgFillColor(vg, nvgRGB(0, 0, 0));
+    nvgRect(vg, x + edge, y + edge, whole, whole);
+    nvgFillPaint(vg, nvgImagePattern(vg, x + edge, y + edge, whole, whole, 0, picture, 1));
     nvgFill(vg);
-    nvgShapeAntiAlias(vg, 1);
 }

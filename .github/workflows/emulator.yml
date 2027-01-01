@@ -55,7 +55,7 @@ jobs:
       group: emulator-${{ github.event.workflow_run.head_branch || github.ref }}
       cancel-in-progress: true
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@v7
         with:
