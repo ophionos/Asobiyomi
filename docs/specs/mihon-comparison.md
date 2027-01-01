@@ -67,7 +67,8 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Leave out groups | Yes | No | Done (#100). Also in the list of new chapters, where Mihon has a switch that is off at first |
 | Warn when a manga is already there from another source | Yes | No | Done (#11) |
 | Move to another source | One, or many at once | No | Done (#19, #105), also when the extension is gone. Only a match with the same title is taken without asking |
-| Notes, own cover, statistics | Yes | No | Later, when someone asks |
+| Notes, own cover | Yes | No | Later, when someone asks |
+| Statistics | Yes | No | Done (#111), from the history |
 | Local files | Yes, also RAR, 7z and EPUB | No | Done for zip files and folders (#16) |
 | Several manga at once: read, download, remove | Yes | No | Done (#47), and their categories (#14) |
 | Sort by latest chapter, chapters in total or random; filters that exclude | Yes | No | Done (#48), and by the last check (#110): when we asked, where Mihon goes by when something changed |

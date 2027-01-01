@@ -35,7 +35,6 @@ use std::time::Instant;
 
 /// As Mihon calls them.
 const COMPLETED: i64 = 2;
-const ONLY_ONCE: &str = "ONLY_FETCH_ONCE";
 
 /// What the list of new chapters can be narrowed down to.
 type Filter = (&'static str, fn(&NewChapter) -> bool);
@@ -161,6 +160,16 @@ impl App {
         None
     }
 
+    /// What an update leaves out as the settings say, without asking when the next chapter is expected.
+    pub(crate) fn skipped(&self) -> impl Fn(&LibraryEntry) -> bool {
+        let (finished, unread, unstarted) =
+            (!self.is_on("update_finished"), self.is_on("update_skip_unread"), self.is_on("update_skip_unstarted"));
+        move |e| {
+            let m = &e.manga;
+            m.has_chapters() && (finished && m.info.status == COMPLETED || unread && m.unread > 0 || unstarted && !started(e))
+        }
+    }
+
     /// Without a `reply`, the app does it by itself.
     pub(crate) fn start_update(&mut self, r: &Value, reply: Option<Reply>) {
         let all = match self.to_update(r) {
@@ -173,14 +182,9 @@ impl App {
                 return;
             }
         };
-        let (finished, unread, unstarted) =
-            (!self.is_on("update_finished"), self.is_on("update_skip_unread"), self.is_on("update_skip_unstarted"));
-        let skip = |e: &LibraryEntry| {
-            let m = &e.manga;
-            m.has_chapters() && (finished && m.info.status == COMPLETED || unread && m.unread > 0 || unstarted && !started(e))
-        };
+        let skip = self.skipped();
         // Those that never change aren't the user's choice, so nobody counts them.
-        let all: Vec<_> = all.into_iter().filter(|e| !e.manga.has_chapters() || e.manga.info.update_strategy != ONLY_ONCE).collect();
+        let all: Vec<_> = all.into_iter().filter(|e| !e.manga.never_changes()).collect();
         let count = all.len();
         let left: VecDeque<Manga> = all.into_iter().filter(|e| !skip(e)).map(|e| e.manga).collect();
         self.update = Update {

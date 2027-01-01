@@ -76,7 +76,7 @@ const FILTERS: &[(&str, Fits)] = &[
     ("bookmarked", |e| e.bookmarked),
     ("completed", |e| e.manga.info.status == COMPLETED),
 ];
-const COMPLETED: i64 = 2;
+pub(crate) const COMPLETED: i64 = 2;
 
 pub(crate) fn started(e: &LibraryEntry) -> bool {
     e.manga.unread < e.manga.chapters || e.last_read_at.is_some()
@@ -415,9 +415,10 @@ impl App {
             // Nothing is downloaded ahead or removed then either.
             "progress" if self.incognito => done(Ok(()), &reply),
             "progress" => {
-                let (page, seconds) = (id("page"), id("seconds"));
+                // With a fraction: the rest of a second at each save adds up.
+                let (page, milliseconds) = (id("page"), (r["seconds"].as_f64().unwrap_or_default() * 1000.0).round() as i64);
                 let (chapter, finished) = (id("chapter"), r["finished"] == true);
-                let saved = self.library(|l| l.save_progress(chapter, page, finished, seconds * 1000));
+                let saved = self.library(|l| l.save_progress(chapter, page, finished, milliseconds));
                 let saved = saved.and_then(|()| if finished { self.mark_copies(chapter).and_then(|()| self.track_read(&[chapter], &[])) } else { Ok(()) });
                 done(saved.and_then(|()| self.download_while_reading(chapter, finished)), &reply);
             }
