@@ -2,58 +2,85 @@
 
 # Asobiyomi
 
-A standalone manga reader for Nintendo Switch homebrew (Atmosphère), compatible with Mihon extensions. No server and no
-Android needed.
+Read manga on your Nintendo Switch, with the same extensions that Mihon uses on Android. Asobiyomi is a homebrew app for consoles with
+Atmosphère. It runs entirely on the Switch: you need no server, no PC and no Android phone.
 
-*Asobiyomi* is "play-reading": *asobi* (play) + *yomi* (reading).
+**[Download](https://github.com/ophionos/Asobiyomi/releases/latest)** · **[User guide](docs/GUIDE.md)** ·
+**[Report a problem](https://github.com/ophionos/Asobiyomi/issues/new/choose)**
 
-**Status:** 0.2 is the first release, and an early one. It has stores, extensions, browsing, library, categories, reader, downloads, checks for new
-chapters, tracking, moving between sources, backups that fit Mihon's, and your own files. It is tested in an emulator and on a Linux PC. One person has
-used it on a real Switch so far, in the hand and not on a TV. [A list of checks](https://github.com/ophionos/Asobiyomi/issues/13) says what nobody has
-tried on a console yet: reports from other consoles help most on the way to 1.0.
+The name means "play-reading": *asobi* (play) + *yomi* (reading).
 
-[User guide](docs/GUIDE.md) · [What comes when](https://github.com/ophionos/Asobiyomi/milestones) ·
-[Issues](https://github.com/ophionos/Asobiyomi/issues) · [Architecture](docs/ARCHITECTURE.md) · [Decisions](docs/DECISIONS.md) ·
-[Compared with Mihon](docs/specs/mihon-comparison.md)
+## What you can do with it
 
-## What it aims at
+- **Find manga:** install Mihon extensions, browse their sources, or search all of them at once.
+- **Read your way:** single pages, two side by side, or a long strip for webtoons. Use the buttons or the touch screen, and turn
+  the console on its side for tall pages.
+- **Keep a library:** sort it into categories, filter it, and check for new chapters.
+- **Read offline:** download chapters, or open your own CBZ, CBR, CB7 and EPUB files (EPUB with pictures, not novels).
+- **Bring your library from Mihon:** backups work in both directions.
+- **Keep your lists up to date:** AniList, MyAnimeList and MangaUpdates.
 
-A reader that runs entirely on the Switch, uses Mihon's extensions unchanged, and covers what most people do in Mihon.
+Asobiyomi comes without manga, sources or store addresses. You add an extension store yourself.
 
-Left out on purpose:
+## Install
 
-- Getting past Cloudflare checks. About 3 to 4 % of extensions open a browser, for that or for a login. A trial in **Settings > Developer**
-  opens such pages in Chromium NX, a browser that you install yourself, or on a phone.
-- Updates while the app is closed. The Switch doesn't allow it.
-- Any built-in source or store address.
+You need a Switch that runs homebrew with Atmosphère.
 
-## How it works
+1. Download `asobiyomi-….zip` from the [latest release](https://github.com/ophionos/Asobiyomi/releases/latest), and unpack it onto the SD card.
+   The app is then `/switch/asobiyomi.nro`.
+2. Hold **R** while you start any game. This opens the Homebrew Menu with all of the console's memory.
+3. Start Asobiyomi there.
 
-| Part | What it is |
-|---|---|
-| Extensions | Mihon's own extension files, run by [dexvm](vendor/dexvm), a small interpreter written in Rust |
-| Core | Library, stores, network, downloads, tracking, backups and settings, in Rust |
-| Interface | C++ with borealis |
+It also starts from the Album, but gets little memory there and may close by itself.
 
-## Run the tests on a PC
+**Did you have a test version from before 0.2?** Copy the folder `/switch/asobiyomi` to a PC first. Your library is in it.
 
-Needs Rust. The first command downloads four test extensions, which are not part of this repository.
+## First steps
+
+1. Open **Extensions**, press **−**, choose **Stores**, then press **X** and type the address of an extension store that you trust.
+2. Back in **Extensions**, press **A** on an extension to install it.
+3. Open **Browse**, choose a source and a manga, and start reading. **X** on a manga's page adds it to your library.
+
+The bar at the bottom of the screen always shows what the buttons do. The [user guide](docs/GUIDE.md) explains everything else.
+
+## How far along it is
+
+Version 0.2 is the first release. The app has been used on a real Switch in handheld mode. A good part of
+[our checklist](https://github.com/ophionos/Asobiyomi/issues/13) was tried there informally, and the only trouble was with the trial for opening web
+pages. The boxes on that list are for the formal round before 1.0, so many are still empty. Automatic tests also run on a PC and in an emulator.
+
+It hasn't been tried on a TV yet, or on many different consoles. If you use it on yours, [tell us how it went](https://github.com/ophionos/Asobiyomi/issues/13),
+also when everything worked.
+
+Good to know before you start:
+
+- Sites behind a Cloudflare check don't work, and some sources that need a login in a browser don't either. About 3 to 4 % of extensions open a
+  browser for one of these. **Settings > Developer** has a trial that opens such pages on your phone, or in
+  Chromium NX, a browser that you install yourself.
+- New chapters are checked and downloaded only while the app is open. The Switch doesn't allow more.
+- The app is in English only for now. [Translations](https://github.com/ophionos/Asobiyomi/issues/20) are planned for 1.0.
+
+## When something goes wrong
+
+The guide has a [list of common problems](docs/GUIDE.md#when-something-goes-wrong). If yours isn't there,
+[report it](https://github.com/ophionos/Asobiyomi/issues/new/choose) and add the file `/switch/asobiyomi/log.txt`.
+
+Everyone can read a report, and the log names the extensions and manga you opened. Take out what you don't want to show.
+
+## For developers
+
+Mihon's own extension files run in [dexvm](vendor/dexvm), a small interpreter written in Rust. The library, network, downloads and everything
+else behind the screens are in Rust too. The interface is C++ with borealis.
+
+To run the tests on a PC you need Rust. The first command downloads four test extensions, which are not part of this repository.
 
 ```sh
 tools/fetch-fixtures.sh
 tools/test-core.sh
 ```
 
-## Try the app on a Switch
-
-1. Download the zip from the [releases](https://github.com/ophionos/Asobiyomi/releases), and unpack it onto the SD card. The app is `/switch/asobiyomi.nro`.
-2. Was there an older one? Copy the folder `/switch/asobiyomi` to a PC first: your library is in it.
-3. Hold **R** while starting a game to open the Homebrew Menu with full memory, then start the app. **Settings > Developer > Benchmarks and tests**
-   measures how it runs there.
-4. Something fails? [Report it](https://github.com/ophionos/Asobiyomi/issues/new/choose) with `/switch/asobiyomi/log.txt`. It names the
-   extensions and manga you opened, and everyone can read a report: take out what you don't want to show.
-
-[docs/TESTING.md](docs/TESTING.md) explains what to check, and how to use an emulator.
+[Architecture](docs/ARCHITECTURE.md) · [Decisions](docs/DECISIONS.md) · [Testing](docs/TESTING.md) ·
+[Compared with Mihon](docs/specs/mihon-comparison.md) · [What comes when](https://github.com/ophionos/Asobiyomi/milestones)
 
 ## Independent project
 
