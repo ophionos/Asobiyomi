@@ -13,10 +13,6 @@ permissions:
   actions: read
   contents: read
 
-concurrency:
-  group: switch-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   changed:
     if: github.event_name == 'schedule'
@@ -41,6 +37,10 @@ jobs:
     if: >-
       !cancelled() && (github.event_name == 'workflow_dispatch' || needs.changed.outputs.build == 'true' ||
       contains(github.event.head_commit.message, '[nro]'))
+    # Here and not for the whole workflow: there, a push without [nro] would end a build that is going, also the nightly one.
+    concurrency:
+      group: switch-${{ github.ref }}
+      cancel-in-progress: true
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     # devkitPro's own image: its package server refuses GitHub's machines. It includes libnx, deko3d, curl and cmake.
