@@ -8,6 +8,7 @@ import sys
 
 folder = pathlib.Path(__file__).parent.parent / "tests/screens"
 texts = {path.stem: path.read_text() for path in sorted(folder.glob("*.txt"))}
+texts = {name: text for name, text in texts.items() if "\n# only in the emulator" not in text}
 if sys.argv[1] == "few":
     shared = [name for name, text in texts.items() if "\n# also for drafts\n" in text]
 else:

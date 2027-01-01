@@ -1,5 +1,6 @@
 # after 03-sources: a source whose site wants a login in a browser. The browser is tests/screens/browser/xdg-open.
 # login
+# only on a PC: the emulator has no browser. 18b-login-no-browser is for that.
 # not in the log: 127.0.0.1
 wait screen library
 press down

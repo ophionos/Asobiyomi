@@ -42,7 +42,7 @@ if [ -n "${ASOBI_XVFB:-}" ]; then
 fi
 
 if [ $# = 0 ]; then
-    if [ -n "${SHARE:-}" ]; then chosen="$(tools/share-scripts.py "$SHARE")"; else chosen="$(ls tests/screens/*.txt)"; fi
+    if [ -n "${SHARE:-}" ]; then chosen="$(tools/share-scripts.py "$SHARE")"; else chosen="$(grep -L '^# only in the emulator' tests/screens/*.txt)"; fi
     [ -n "$chosen" ] || { echo "WRONG no scripts for SHARE=$SHARE"; exit 1; }
     set -- $chosen
 fi
