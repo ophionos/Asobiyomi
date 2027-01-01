@@ -1,5 +1,6 @@
-# after 02-reading: a manga's page on the web, and a chapter that its site shows only to a browser. The browser is tests/screens/browser/xdg-open.
+# after 02-reading: a manga's page on the web, and a chapter that its site shows only to a browser. Chromium NX is invented, and the browser that stands in for it is tests/screens/browser/xdg-open.
 # only on the web
+# chromium
 # nothing kept
 # only on a PC: the emulator has no browser.
 # not in the log: mangadex.org
@@ -10,7 +11,7 @@ press right
 choose Developer
 wait screen settings page: developer
 sleep 500
-choose Open web pages in the console's browser
+choose Open pages on the web
 sleep 500
 picture setting
 press B
@@ -40,7 +41,7 @@ wait screen web page
 sleep 500
 picture chapter-page
 press A
-wait web page: the browser opens
+wait web page: Chromium opens
 press B
 sleep 800
 press B

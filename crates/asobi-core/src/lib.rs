@@ -39,6 +39,7 @@ mod cache;
 mod categories;
 mod chapter_file;
 mod chapter_names;
+mod chromium;
 mod diagnostics;
 mod door;
 mod downloads;

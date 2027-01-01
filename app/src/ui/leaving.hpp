@@ -1,6 +1,8 @@
 // Closing the app, which asks first, and starting it again.
 #pragma once
 
+#include <cstdint>
+
 namespace leaving
 {
 
@@ -13,7 +15,9 @@ void usePlus();
 bool canRestart();
 // Closes the app without a question, and starts it again if that is possible.
 void restart();
-// When everything is closed: tells the loader what to start, if `restart` was called.
+// Closes the app without a question, and starts another title of the HOME menu.
+void startTitle(uint64_t title);
+// When everything is closed: starts what one of these two wanted.
 void startNext();
 
 } // namespace leaving

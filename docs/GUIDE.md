@@ -310,14 +310,25 @@ You can also copy a new `asobiyomi.nro` over the old one yourself.
 
 ### Pages on the web
 
-Some sources need a browser: for a login, for a check, or for a chapter that is a video. This is a trial: turn on **Settings > Developer > Open web
-pages in the console's browser**. Then such an error has the button "Open the web page", and so have the menus (−) of sources, manga and chapters.
+Some sources need a browser: for a login, for a check, or for a chapter that is a video. This is a trial: turn on **Settings > Developer > Open
+pages on the web**. Then such an error has the button "Open the web page", and so have the menus (−) of sources, manga and chapters.
 
 - **On your phone:** point its camera at the code. What you do there stays on the phone: a login there doesn't count for Asobiyomi.
-- **Here:** press A. The console's browser needs the memory of a game: hold R while starting one, and open Asobiyomi from there. Opened from
-  a source or from a message about a login, the page goes through Asobiyomi: log in, then press "Done" on the page, and the source knows you.
-- Some consoles say "This feature is not available." instead. The app can't change that. Use your phone.
-- Checks like Cloudflare's can't be passed for the app. You can only look at the page.
+- **In Chromium NX,** if it is installed: see below.
+- **A login, here:** opened from a source or from a message about a login, the page can also go through Asobiyomi and the console's own browser.
+  Log in, then press "Done" on the page, and the source knows you. This needs the memory of a game: hold R while starting one, and open
+  Asobiyomi from there. Some consoles say "This feature is not available." instead. The app can't change that.
+
+[Chromium NX](https://github.com/shodowlo/chromium-nx) is a complete browser, made by others and still an experiment. To install it:
+
+1. Copy its `chromium-nx.nro` to `/switch/chromium-nx/` on the SD card.
+2. In Sphaira, press X on it, choose "Install Forwarder", and set the address space to 39-bit. Without that it doesn't start.
+3. Start it once from the HOME menu, and let it download the rest (about 400 MB).
+
+"Open it in Chromium NX" then closes Asobiyomi and opens the page there. If Asobiyomi was opened from the Album, or can't find the forwarder, start
+Chromium NX yourself from the HOME menu: the page is ready. After a login, close Chromium NX with its own menu (+), and start Asobiyomi: it takes the
+login over for the source from which you opened the page. That doesn't work with sites that forget you when the browser closes, and a site's check
+may still refuse Asobiyomi afterwards.
 
 ### When a site can't be reached
 

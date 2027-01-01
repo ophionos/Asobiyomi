@@ -18,6 +18,12 @@ if grep -qE '^# (slow|offline|awkward|big)' "$1" && [ -d "$2/cache/pages" ]; the
 fi
 if grep -q '^# login' "$1"; then touch "$2/test-sites/login"; else rm -f "$2/test-sites/login"; fi
 if grep -q '^# check' "$1"; then touch "$2/test-sites/check"; else rm -f "$2/test-sites/check"; fi
+if grep -q '^# chromium' "$1"; then
+    mkdir -p "$2/test-sites/chromium-nx" && touch "$2/test-sites/chromium-nx/chromium-full.ext4"
+    printf 'x\0-w @chromium-full.ext4 =profile.ext4 chromium https://www.start.example/\0' > "$2/test-sites/chromium-nx/chromium-nx.nro"
+else
+    rm -rf "$2/test-sites/chromium-nx"
+fi
 if grep -q '^# only on the web' "$1"; then touch "$2/test-sites/only-web"; else rm -f "$2/test-sites/only-web"; fi
 if grep -q '^# from 0.1' "$1"; then tools/make-old-library.py "$2"; fi
 if grep -q '^# two groups' "$1"; then

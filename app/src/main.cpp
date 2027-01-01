@@ -15,6 +15,7 @@ extern "C" void asobi_give_up(const char* why); // switch/crash.c
 #include "letters.hpp"
 #include "screens/diagnostics.hpp"
 #include "screens/main_screen.hpp"
+#include "screens/web_page.hpp"
 #include "script.hpp"
 #include "ui/button_bar.hpp"
 #include "ui/leaving.hpp"
@@ -174,6 +175,7 @@ int main(int, char**)
                 nvgCreateImageRGBA(brls::Application::getNVGContext(), 2048, 2048, 0, pixels.data());
         else if (!autorun.empty())
             brls::Application::pushActivity(new DiagnosticsScreen(autorun));
+        web::takeLogin();
         script::start(dataFolder() + "/script");
     }));
 

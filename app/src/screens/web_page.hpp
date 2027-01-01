@@ -1,5 +1,5 @@
 // The page of a source, a manga or a chapter on the web, for what an extension leaves to a browser: as a QR code for a phone, and in a
-// browser that isn't ours: the console's, or on a PC the user's. (crates/asobi-core/src/web.rs and login.rs)
+// browser that isn't ours: the console's for a login, or Chromium NX if it is installed. (crates/asobi-core/src/web.rs, login.rs and chromium.rs)
 #pragma once
 
 #include <functional>
@@ -21,6 +21,8 @@ bool asked(const std::string& error);
 // `what`: a `source`, a `manga` or a `chapter`, each with its id. With `keep`, the browser goes through the app, so that a login there counts
 // for the extension; `done` runs when it has closed.
 void open(const Json& what, bool keep = false, std::function<void()> done = nullptr);
+// When the app starts: what the user did in Chromium NX meanwhile counts for the extension (crates/asobi-core/src/chromium.rs).
+void takeLogin();
 // Adds a button for that to an error that is already shown.
 void offer(StatusView* status, const Json& event, const Json& what, bool keep, std::function<void()> retry);
 
