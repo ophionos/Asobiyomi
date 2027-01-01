@@ -177,7 +177,7 @@ A manga's first list of chapters is not news. If a chapter only moved to another
 
 **D45. Empty borders are found on the decoded page.** (2026-12-31) A line of pixels is empty when it is white or black from one end to the
 other, except for specks. What is left is drawn bigger, and the page is then decoded once more with enough pixels. The page is never cut to less than a
-quarter of its width or height, and not at all as a long strip or as halves of a double page.
+quarter of its width or height, and not at all as halves of a double page. Long strips: [a decision of their own](decisions/2027-01-01-borders-of-a-strip.md).
 
 **D46. Two pages side by side go by simple rules.** (2026-12-31) The first page is the cover and stands alone, then two at a time; a double page stands
 alone too. Only when the screen is wide and pages fit as a whole. The second page is waited for, so that nothing jumps, unless

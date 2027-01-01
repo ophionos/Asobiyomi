@@ -23,6 +23,8 @@ StripOptions stripOptionsFrom(const core::RuntimeProfile& profile, const core::R
     StripOptions options;
     options.width = reader.stripWidth;
     options.between = reader.between;
+    options.gaps = reader.gaps;
+    options.crop = reader.stripCrop;
     options.screensBehind = profile.stripScreensBehind;
     options.screensAhead = profile.stripScreensAhead;
     options.pagesAheadOnCard = profile.pagesAheadOnCard;
@@ -234,7 +236,74 @@ core::ImageSize StripModel::zoomBox() const {
                                     options_.maxDecodeScale);
 }
 
+core::ImageSize StripModel::sharpBox(int item) const {
+    return core::stripCutBox(zoomBox(), cutAt(item));
+}
+
+// --- Empty borders ---
+
+core::StripCut StripModel::cutAt(int item) const {
+    const Slot* slot = slotAt(item);
+    return slot != nullptr ? slot->cut : core::StripCut{};
+}
+
+void StripModel::fitCuts(Part& part) {
+    core::StripCut common;
+    if (options_.crop && !options_.gaps) {
+        std::vector<std::optional<core::StripSides>> sides;
+        for (const Slot& slot : part.slots) {
+            sides.push_back(slot.sides);
+        }
+        common = core::commonCut(sides);
+        part.cut = common;
+    } else if (!options_.crop) {
+        part.cut = {};
+    }
+    const int first = layout_.find(part.chapter.id, 0);
+    for (std::size_t i = 0; i < part.slots.size(); ++i) {
+        Slot& slot = part.slots[i];
+        if (slot.source && !slot.seen) {
+            slot.cut = options_.crop && options_.gaps ? slot.content : common;
+        }
+        if (const int item = first + static_cast<int>(i); first >= 0) {
+            if (const double height = heightFor(part, slot); layout_.item(item).height != height) {
+                layout_.setHeight(item, height);
+            }
+        }
+    }
+}
+
+void StripModel::fitAllCuts() {
+    for (Part& part : parts_) {
+        for (Slot& slot : part.slots) {
+            slot.seen = false;
+        }
+        fitCuts(part);
+    }
+}
+
+void StripModel::noteSeen() {
+    const auto [first, last] = layout_.overlapping(layout_.top(), layout_.bottom());
+    for (int item = first; item < last; ++item) {
+        const core::StripItem& it = layout_.item(item);
+        Part* part = it.kind == core::StripItemKind::Page ? partOf(it.chapterId) : nullptr;
+        if (part != nullptr && part->slots[static_cast<std::size_t>(it.page)].source) {
+            part->slots[static_cast<std::size_t>(it.page)].seen = true;
+        }
+    }
+}
+
 // --- Heights ---
+
+double StripModel::pictureHeight(int item) const {
+    const core::StripItem& it = layout_.item(item);
+    if (it.kind == core::StripItemKind::Band) {
+        return it.height > core::kStripGap ? it.height : 0;
+    }
+    const Part* part = partOf(it.chapterId);
+    const bool gap = options_.gaps && part != nullptr && it.page + 1 < static_cast<int>(part->slots.size());
+    return it.height - (gap ? core::kStripGap : 0);
+}
 
 core::StripItem StripModel::bandItem() const {
     core::StripItem band;
@@ -248,9 +317,11 @@ double StripModel::bandHeight(int k) const {
     if (options_.between || k <= 0 || k >= static_cast<int>(parts_.size())) {
         return full;
     }
+    const double gap = options_.gaps ? core::kStripGap : 0;
     const Part& below = parts_[static_cast<std::size_t>(k)];
     const std::optional<Chapter>& next = parts_[static_cast<std::size_t>(k - 1)].next;
-    return below.chapter.skipped > 0 || (next && next->missing) || below.slots.empty() ? full : 0;
+    return below.chapter.skipped > 0 || (next && next->missing) || below.slots.empty() ? full
+                                                                                                   : gap;
 }
 
 // A band that isn't needed goes once nobody looks at it. The place on the screen stays.
@@ -269,13 +340,15 @@ void StripModel::fitBands(bool alsoOnScreen) {
 }
 
 double StripModel::heightFor(const Part& part, const Slot& slot) const {
+    const double gap = options_.gaps && &slot != &part.slots.back() ? core::kStripGap : 0;
     if (slot.page.state == ReaderPage::State::Failed) {
-        return options_.units.height;  // the failed band: one screen, with the reason and the retry
+        return options_.units.height + gap;  // the failed band: one screen, with the reason and the retry
     }
     if (slot.source) {
-        return core::stripPageHeight(*slot.source, stripWidth());
+        return core::stripPageHeight(*slot.source, slot.cut, stripWidth()) + gap;
     }
-    return core::estimatedPageHeight(part.shape, stripWidth());
+    return (part.shape ? core::stripPageHeight(*part.shape, part.cut, stripWidth())
+                       : core::estimatedPageHeight(part.shape, stripWidth())) + gap;
 }
 
 std::vector<core::StripItem> StripModel::itemsFor(const Part& part) const {
@@ -307,7 +380,7 @@ void StripModel::relayout() {
     for (int item = 0; item < layout_.size(); ++item) {
         const core::StripItem& it = layout_.item(item);
         if (it.kind == core::StripItemKind::Band) {
-            if (it.height != band.height && it.height > 0) {
+            if (it.height != band.height && it.height > core::kStripGap) {
                 layout_.setHeight(item, band.height);
             }
         } else if (Part* part = partOf(it.chapterId)) {
@@ -453,6 +526,7 @@ void StripModel::update() {
     do {
         again_ = false;
         fitBands();
+        noteSeen();
         followMiddle();
         updateWindow();
         dropSharpOffScreen();
@@ -550,7 +624,8 @@ void StripModel::resetSlot(Slot& slot) {
 
 void StripModel::startLoad(Part& part, int index, net::Priority priority) {
     Slot& slot = part.slots[static_cast<std::size_t>(index)];
-    const core::ImageSize box = decodeBox();
+    // As wide as the strip will most likely show it.
+    const core::ImageSize box = core::stripCutBox(decodeBox(), slot.source ? slot.cut : part.cut);
     if (image::ImagePtr hit = images_.cached(slot.url, box, image::ImageKind::Page)) {
         arrived(part, index, std::move(hit));
         return;
@@ -575,19 +650,20 @@ void StripModel::arrived(Part& part, int index, image::ImagePtr image) {
     slot.page.state = ReaderPage::State::Ready;
     slot.page.image = std::move(image);
     slot.page.error = image::ImageError{};
-    slot.source = source;
     slot.fresh = false;
-    const bool newShape = !part.shape || *part.shape != source;
-    part.shape = source;
-    if (newShape) {
-        // The pages not known yet take the chapter's last known shape.
-        for (std::size_t i = 0; i < part.slots.size(); ++i) {
-            if (!part.slots[i].source) {
-                refreshHeight(part, static_cast<int>(i));
-            }
+    if (!slot.source) {
+        // A page that comes again, perhaps in another size, keeps the borders that were found first.
+        slot.sides = slot.page.image->sides();
+        const core::TileRect inside = slot.page.image->content();
+        const double width = slot.page.image->size().width, height = slot.page.image->size().height;
+        slot.content = {inside.x / width, inside.y / height, inside.width / width, inside.height / height};
+        if (options_.gaps && options_.crop) {
+            part.cut = slot.content;
         }
     }
-    refreshHeight(part, index);
+    slot.source = source;
+    part.shape = source;  // the pages not known yet take the chapter's last known shape
+    fitCuts(part);
     if (updating_) {
         again_ = true;  // a cached page found by updateWindow: the layout changed under it
     }
@@ -841,6 +917,29 @@ void StripModel::setBetween(bool always) {
     changed();
 }
 
+void StripModel::setGaps(bool on) {
+    if (on == options_.gaps) {
+        return;
+    }
+    options_.gaps = on;
+    fitAllCuts();
+    if (state_ == State::Ready) {
+        fitBands(true);
+    }
+    update();
+    changed();
+}
+
+void StripModel::setCrop(bool on) {
+    if (on == options_.crop) {
+        return;
+    }
+    options_.crop = on;
+    fitAllCuts();
+    update();
+    changed();
+}
+
 void StripModel::setStripWidth(core::StripWidth width) {
     if (width == options_.width) {
         return;
@@ -908,10 +1007,9 @@ void StripModel::sharpenOnScreen() {
     if (state_ != State::Ready) {
         return;
     }
-    const core::ImageSize box = zoomBox();
     std::set<std::pair<std::int64_t, int>> keep;  // (chapter, page)
     bool any = false;
-    if (core::isZoomed(zoom_)) {
+    if (core::isZoomed(zoom_) || options_.crop) {
         for (const int item : core::stripSharpPages(layout_, options_.zoomPages)) {
             const core::StripItem& it = layout_.item(item);
             Part* part = partOf(it.chapterId);
@@ -924,6 +1022,7 @@ void StripModel::sharpenOnScreen() {
                 continue;  // still loading: it is sharpened by a later call (the activity calls this while settled)
             }
             const core::ImageSize source = own->sourceSize();
+            const core::ImageSize box = sharpBox(item);
             if (core::isSharp(own->size(), source, box)) {
                 continue;  // its own decode has all the detail the zoom wants (the source has no more): nothing again
             }

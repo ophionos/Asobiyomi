@@ -153,6 +153,7 @@ void CoverGrid::onLayout() {
 }
 
 void CoverGrid::measure() {
+    metrics_ = metricsFor(layoutWidth_, metrics_);
     if (fillWidth_) {
         metrics_.cellWidth = layoutWidth_ - 2 * metrics_.padding;
     }

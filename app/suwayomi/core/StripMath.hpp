@@ -43,6 +43,30 @@ double estimatedPageHeight(std::optional<ImageSize> lastKnownShape, double strip
 // The band between two chapters (and above the first, below the last): a third of the reader's screen.
 double stripBandHeight(double readerScreenHeight);
 
+// Ours: the empty stripe below each page of a strip with gaps.
+inline constexpr double kStripGap = 16;
+// Ours: the part of a page that is shown, as shares of its picture: the rest is an empty border that is cut off.
+struct StripCut {
+    double left = 0;
+    double top = 0;
+    double width = 1;
+    double height = 1;
+    bool whole() const { return width >= 1 && height >= 1; }
+    bool operator==(const StripCut& o) const { return left == o.left && top == o.top && width == o.width && height == o.height; }
+    bool operator!=(const StripCut& o) const { return !(*this == o); }
+};
+// How tall that part is at the strip's width.
+double stripPageHeight(ImageSize source, StripCut cut, double stripWidth);
+// The box for a picture of which only that part is as wide as `box`. At most twice as wide.
+ImageSize stripCutBox(ImageSize box, StripCut cut);
+// The same borders for pages that follow each other without a gap, or what runs on over the edge of a page would be broken
+// there: the narrowest of all. At least half of the width stays. A page that is empty has no say (nothing).
+struct StripSides {
+    double left = 0;
+    double right = 0;
+};
+StripCut commonCut(const std::vector<std::optional<StripSides>>& pages);
+
 // --- The layout ---
 
 enum class StripItemKind { Band, Page };

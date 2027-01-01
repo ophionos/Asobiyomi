@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cmath>
 #include <optional>
 #include "list.hpp"
 
@@ -10,20 +11,28 @@
 using snx::ui::GridCell;
 using snx::ui::GridMetrics;
 
-static constexpr float COVER_WIDTH = 136, COVER_HEIGHT = 204;
+// A cover, unless the user wants another number of columns.
+static constexpr float COVER_WIDTH = 136;
+static constexpr float SPACING = 18, PADDING = 20;
 static constexpr float TITLE_SIZE = 18, TITLE_LINE = 1.2f, TITLE_GAP = 8, TITLE_HEIGHT = 46;
 // Around a cover with its title, inside the mark of the focus.
 static constexpr float ROOM = 8;
 
-static GridMetrics metrics(List::Shape shape)
+static float heightOf(float cover)
+{
+    return cover * 1.5f;
+}
+
+static GridMetrics metrics(List::Shape shape, float cover = COVER_WIDTH, int columns = 0)
 {
     switch (shape)
     {
         case List::CompactGrid:
-            return { COVER_WIDTH, COVER_HEIGHT, 18, 20, 0 };
+        case List::CoversGrid:
+            return { cover, heightOf(cover), SPACING, PADDING, columns };
         case List::ComfortableGrid:
             // The covers are where the compact grid has them.
-            return { COVER_WIDTH + 2 * ROOM, COVER_HEIGHT + TITLE_GAP + TITLE_HEIGHT + 2 * ROOM, 18 - 2 * ROOM, 20 - ROOM, 0 };
+            return { cover + 2 * ROOM, heightOf(cover) + TITLE_GAP + TITLE_HEIGHT + 2 * ROOM, SPACING - 2 * ROOM, PADDING - ROOM, columns };
         case List::RowsWithCovers:
         case List::MangaRows:
             return { 0, 112, 4, 24, 1 };
@@ -62,22 +71,22 @@ class Shade : public brls::Box
     }
 };
 
-// A manga in any of the three ways. One class for all, so that a cell with the focus can stay when the user changes the view. It makes
+// A manga in any of the ways. One class for all, so that a cell with the focus can stay when the user changes the view. It makes
 // only the parts that it needs: a screenful of new cells must fit into one frame.
 class MangaCell : public GridCell
 {
   public:
-    explicit MangaCell(List::Shape shape)
+    MangaCell(List::Shape shape, float cover)
     {
-        picture = new Picture(COVER_WIDTH, COVER_HEIGHT);
+        picture = new Picture(cover, heightOf(cover));
         addView(picture);
-        arrange(shape);
+        arrange(shape, cover);
     }
 
-    void show(const Item& item, List::Shape shape)
+    void show(const Item& item, List::Shape shape, float cover)
     {
-        if (shape != this->shape)
-            arrange(shape);
+        if (shape != this->shape || cover != width)
+            arrange(shape, cover);
         picture->show(item.picture);
         const auto fit = [&](brls::Label* title, float width, int lines) {
             return snx::ui::fitLines(item.title, width, title->getFont(), TITLE_SIZE, TITLE_LINE, lines);
@@ -91,22 +100,22 @@ class MangaCell : public GridCell
         }
         else if (shape == List::CompactGrid)
         {
-            snx::ui::setFitted(onCover, fit(onCover, COVER_WIDTH - 2 * SHADE_PADDING, 2).text);
+            snx::ui::setFitted(onCover, fit(onCover, width - 2 * SHADE_PADDING, 2).text);
             shade->invalidate(); // a detached view lays itself out
         }
-        else
+        else if (shape == List::ComfortableGrid)
         {
             // The mark of the focus ends where the title ends.
-            auto fitted    = fit(below, COVER_WIDTH, 1);
+            auto fitted    = fit(below, width, 1);
             const bool one = !fitted.cut;
             if (!one)
-                fitted = fit(below, COVER_WIDTH, 2);
+                fitted = fit(below, width, 2);
             snx::ui::setFitted(below, fitted.text);
             const float title = one ? TITLE_HEIGHT - TITLE_SIZE * TITLE_LINE : TITLE_HEIGHT;
             below->setHeight(title);
             // The label gave it up if the cell had one line before, and this has two.
             below->setIsWrapping(true);
-            setHeight(COVER_HEIGHT + TITLE_GAP + title + 2 * ROOM);
+            setHeight(heightOf(width) + TITLE_GAP + title + 2 * ROOM);
         }
         const std::string number = item.badge > 0 ? std::to_string(item.badge) : "";
         // Always in the same corner. The title may take the place at the bottom of the cover.
@@ -129,9 +138,10 @@ class MangaCell : public GridCell
         brls::Label* text = nullptr;
     };
 
-    void arrange(List::Shape shape)
+    void arrange(List::Shape shape, float cover)
     {
         this->shape      = shape;
+        width            = cover;
         const bool row   = shape == List::MangaRows;
         const float room = shape == List::ComfortableGrid ? ROOM : 0;
         setAxis(row ? brls::Axis::ROW : brls::Axis::COLUMN);
@@ -140,13 +150,24 @@ class MangaCell : public GridCell
         setCornerRadius(row ? 6 : 4);
         setHighlightCornerRadius(room > 0 ? 10 : 6);
         // A whole cover in a row too, as in the history.
-        picture->resize(row ? ROW_WIDTH : COVER_WIDTH, row ? ROW_HEIGHT : COVER_HEIGHT);
+        picture->resize(row ? ROW_WIDTH : width, row ? ROW_HEIGHT : heightOf(width));
         if (shape == List::CompactGrid && !shade)
             makeShade();
         if (shape == List::ComfortableGrid && !below)
             makeBelow();
         if (row && !beside)
             makeBeside();
+        if (shade)
+        {
+            shade->setDetachedPosition(0, heightOf(width) - SHADE_HEIGHT);
+            shade->setWidth(width);
+            onCover->setWidth(width - 2 * SHADE_PADDING);
+        }
+        if (below)
+            below->setWidth(width);
+        for (Tag* tag : { &badge, &note })
+            if (tag->box)
+                tag->box->setMaxWidth(width - 12);
         put(shade, shape == List::CompactGrid);
         put(below, shape == List::ComfortableGrid);
         put(texts, row);
@@ -156,13 +177,10 @@ class MangaCell : public GridCell
     {
         shade = new Shade();
         shade->detach();
-        shade->setDetachedPosition(0, COVER_HEIGHT - SHADE_HEIGHT);
-        shade->setWidth(COVER_WIDTH);
         shade->setHeight(SHADE_HEIGHT);
         shade->setPadding(0, SHADE_PADDING, 6, SHADE_PADDING);
         shade->setJustifyContent(brls::JustifyContent::FLEX_END);
         onCover = label(TITLE_SIZE);
-        onCover->setWidth(COVER_WIDTH - 2 * SHADE_PADDING);
         onCover->setLineHeight(TITLE_LINE);
         onCover->setIsWrapping(true);
         onCover->setTextColor(nvgRGB(255, 255, 255));
@@ -173,7 +191,6 @@ class MangaCell : public GridCell
     void makeBelow()
     {
         below = label(TITLE_SIZE);
-        below->setWidth(COVER_WIDTH);
         below->setMarginTop(TITLE_GAP);
         below->setLineHeight(TITLE_LINE);
         below->setIsWrapping(true);
@@ -198,7 +215,7 @@ class MangaCell : public GridCell
         addView(texts);
     }
 
-    // A tick on the cover, in all three ways.
+    // A tick on the cover, in all of the ways.
     void choose(bool on)
     {
         if (!veil)
@@ -223,8 +240,8 @@ class MangaCell : public GridCell
         }
         put(veil, on);
         const bool row = shape == List::MangaRows;
-        veil->setWidth(row ? ROW_WIDTH : COVER_WIDTH);
-        veil->setHeight(row ? ROW_HEIGHT : COVER_HEIGHT);
+        veil->setWidth(row ? ROW_WIDTH : width);
+        veil->setHeight(row ? ROW_HEIGHT : heightOf(width));
         veil->invalidate(); // a detached view lays itself out
     }
 
@@ -252,7 +269,7 @@ class MangaCell : public GridCell
             if (top)
             {
                 tag.box->detach(); // before it is added
-                tag.box->setMaxWidth(COVER_WIDTH - 12);
+                tag.box->setMaxWidth(width - 12);
             }
             else
                 tag.box->setMarginLeft(14);
@@ -266,6 +283,7 @@ class MangaCell : public GridCell
     }
 
     List::Shape shape;
+    float width; // of the cover in a grid
     Picture* picture;
     Shade* shade         = nullptr;
     brls::Box* veil      = nullptr;
@@ -360,6 +378,7 @@ class RowCell : public GridCell
 List::List(Shape shape)
     : CoverGrid(metrics(shape))
     , shape(shape)
+    , cover(COVER_WIDTH)
 {
     setGrow(1);
     setSource(this);
@@ -377,6 +396,22 @@ void List::reshape(Shape shape)
         return;
     this->shape = shape;
     setMetrics(metrics(shape));
+}
+
+void List::setColumns(int columns)
+{
+    if (columns == this->columns)
+        return;
+    this->columns = columns;
+    setMetrics(metrics(shape));
+}
+
+GridMetrics List::metricsFor(float width, const GridMetrics& now)
+{
+    if (!showsManga() || shape == MangaRows)
+        return now;
+    cover = columns == 0 ? COVER_WIDTH : std::floor((width - 2 * PADDING + SPACING) / columns - SPACING);
+    return metrics(shape, cover, columns);
 }
 
 void List::leap(int by)
@@ -476,14 +511,14 @@ std::optional<size_t> List::current()
 GridCell* List::makeCell()
 {
     if (showsManga())
-        return new MangaCell(shape);
+        return new MangaCell(shape, cover);
     return new RowCell(shape);
 }
 
 void List::bind(GridCell& cell, size_t index)
 {
     if (showsManga())
-        static_cast<MangaCell&>(cell).show(items[index], shape);
+        static_cast<MangaCell&>(cell).show(items[index], shape, cover);
     else
         static_cast<RowCell&>(cell).show(items[index]);
 }

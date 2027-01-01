@@ -396,13 +396,18 @@ bool StripCanvas::upload(NVGcontext* vg, const Key& key, const image::ImagePtr& 
     return true;
 }
 
+core::StripPageTiles StripCanvas::tilesOf(int item, core::ImageSize decoded, const std::vector<core::TileRect>& tiles) const {
+    const core::StripCut cut = model_.cutAt(item);
+    const double height = model_.pictureHeight(item) / cut.height;
+    return {item, model_.layout().itemTop(item) - cut.top * height, height, decoded, tiles};
+}
+
 bool StripCanvas::swapTo(NVGcontext* vg, HeldPage& held, const image::ImagePtr& image, int item) {
     // A sharper decode of a page (WP-13d): its tiles on screen are made first, while the old ones stay drawn; only when all
     // of them are in do the old ones go (S7: both are reserved for that moment). No room: the old ones stay, blurrier.
     const core::StripLayout& layout = model_.layout();
     const std::vector<core::StripTile> onScreen = core::stripTileWindow(
-        {{item, layout.itemTop(item), layout.item(item).height, image->size(), image->tiles()}}, layout.top(),
-        layout.bottom(), 0);
+        {tilesOf(item, image->size(), image->tiles())}, layout.top(), layout.bottom(), 0);
     const auto started = std::chrono::steady_clock::now();
     HeldPage fresh;
     fresh.decoded = image->size();
@@ -473,7 +478,7 @@ void StripCanvas::updateTextures(NVGcontext* vg) {
             ++swaps_;
             sources[item] = want;
         }
-        pages.push_back({item, layout.itemTop(item), it.height, held.decoded, held.rects});
+        pages.push_back(tilesOf(item, held.decoded, held.rects));
     }
     // The pages the model let go (or that left the strip): their textures go.
     for (auto it = held_.begin(); it != held_.end();) {
@@ -656,20 +661,40 @@ void StripCanvas::drawItem(NVGcontext* vg, int item, float left, float top, floa
     }
     // Drawn from the decode its textures come from (the page's own, or a sharper one).
     const HeldPage& held = found->second;
-    const float sx = held.decoded.width > 0 ? width / static_cast<float>(held.decoded.width) : 1;
-    const float sy = held.decoded.height > 0 ? height / static_cast<float>(held.decoded.height) : 1;
+    // With its borders cut off, the picture is bigger than its place, and each tile is cut to that.
+    const core::StripCut cut = model_.cutAt(item);
+    const float whole = width / static_cast<float>(cut.width), tall = height / static_cast<float>(cut.height);
+    const float fromLeft = left - whole * static_cast<float>(cut.left), fromTop = top - tall * static_cast<float>(cut.top);
+    const float sx = held.decoded.width > 0 ? whole / static_cast<float>(held.decoded.width) : 1;
+    const float sy = held.decoded.height > 0 ? tall / static_cast<float>(held.decoded.height) : 1;
     for (std::size_t i = 0; i < held.rects.size(); ++i) {
         const core::TileRect& rect = held.rects[i];
-        const float tx = left + static_cast<float>(rect.x) * sx;
-        const float ty = top + static_cast<float>(rect.y) * sy;
+        const float tx = fromLeft + static_cast<float>(rect.x) * sx;
+        const float ty = fromTop + static_cast<float>(rect.y) * sy;
         const float tw = static_cast<float>(rect.width) * sx;
         const float th = static_cast<float>(rect.height) * sy;
         if (ty > y + screen.height || ty + th < y || tx > x + screen.width || tx + tw < x) {
             continue;  // off screen
         }
+        float x0 = tx, y0 = ty, x1 = tx + tw, y1 = ty + th;
+        if (!cut.whole()) {
+            // Not at the screen's edge: a cut there would draw a faint line.
+            x0 = left > x ? std::max(x0, left) : x0;
+            y0 = top > y ? std::max(y0, top) : y0;
+            x1 = left + width < x + screen.width ? std::min(x1, left + width) : x1;
+            y1 = top + height < y + screen.height ? std::min(y1, top + height) : y1;
+            if (x1 <= x0 || y1 <= y0) {
+                continue;
+            }
+        }
         const auto tile = held.tiles.find(static_cast<int>(i));
         nvgBeginPath(vg);
-        nvgRect(vg, tx, ty, tw, th);
+        // Edges on whole pixels (the picture stays in its place): between two of them the background would shine through.
+        const float scale = brls::Application::windowScale;
+        for (float* edge : {&x0, &y0, &x1, &y1}) {
+            *edge = std::round(*edge * scale) / scale;
+        }
+        nvgRect(vg, x0, y0, x1 - x0, y1 - y0);
         if (tile == held.tiles.end()) {
             nvgFillColor(vg, faded(kPlaceholder));  // not uploaded yet (or no room): a placeholder this frame
             waiting = true;
@@ -696,7 +721,7 @@ void StripCanvas::draw(NVGcontext* vg, float x, float y, core::SizeF screen, flo
     bool waiting = false;
     for (int item = first; item < last; ++item) {
         const float top = y + static_cast<float>((layout.itemTop(item) - layout.top()) * zoom);
-        const float height = static_cast<float>(layout.item(item).height * zoom);
+        const float height = static_cast<float>(model_.pictureHeight(item) * zoom);
         drawItem(vg, item, left, top, width, height, screen, x, y, waiting);
     }
     waitingNow_ = waiting;

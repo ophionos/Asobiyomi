@@ -71,6 +71,20 @@ TEST_SUITE("core") {
         CHECK(stripBandHeight(1280) == doctest::Approx(1280.0 / 3));
     }
 
+    TEST_CASE("empty borders: the narrowest of a chapter, at most half, and the size that is left") {
+        CHECK(commonCut({}).whole());
+        CHECK(commonCut({std::nullopt, std::nullopt}).whole());
+        CHECK(commonCut({StripSides{0.2, 0.1}, std::nullopt, StripSides{0.125, 0.25}}) == StripCut{0.125, 0, 0.775, 1});
+        const StripCut narrow = commonCut({StripSides{0.6, 0.2}});
+        CHECK(narrow.width == doctest::Approx(0.5));
+        CHECK(narrow.left == doctest::Approx(0.375));
+        CHECK(stripPageHeight({800, 1600}, {0.25, 0, 0.5, 1}, 640) == doctest::Approx(2560));
+        CHECK(stripPageHeight({800, 1600}, {0.25, 0.25, 0.5, 0.5}, 640) == doctest::Approx(1280));
+        CHECK(stripCutBox({640, 0}, {}).width == 640);
+        CHECK(stripCutBox({640, 0}, {0.1, 0, 0.8, 1}).width == 800);
+        CHECK(stripCutBox({640, 0}, {0.4, 0, 0.25, 1}).width == 1280);
+    }
+
     TEST_CASE("StripLayout: items, tops, itemAt at the edges, overlapping") {
         const StripLayout layout = gammaLayout();
         REQUIRE(layout.size() == 5);
