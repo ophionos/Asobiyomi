@@ -29,6 +29,7 @@
 mod app;
 pub mod app_update;
 mod automatic_backups;
+mod automatic_updates;
 pub mod backup;
 mod backups;
 mod cache;

@@ -97,3 +97,9 @@ pub const BACKUPS_KEPT: usize = 4;
 /// It looks whether it is time for one so long after the start, when the first screens are there, and then again and again.
 pub const BACKUP_FIRST_LOOK: std::time::Duration = std::time::Duration::from_secs(60);
 pub const BACKUP_LOOK: std::time::Duration = std::time::Duration::from_secs(10 * 60);
+/// It looks so often whether it is time to ask for new chapters. Short, because a console that was asleep is soon put away again.
+pub const UPDATE_LOOK: std::time::Duration = std::time::Duration::from_secs(60);
+/// The same after the user stopped an update, or when nobody answered.
+pub const UPDATE_LATER: std::time::Duration = std::time::Duration::from_secs(60 * 60);
+/// Manga whose chapters are looked at before others get an answer.
+pub const GUESSES_AT_ONCE: usize = 20;

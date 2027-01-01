@@ -36,6 +36,6 @@ void updateLibrary(core::Requests& requests, std::optional<int64_t> category)
         else if (event.value("already", false))
             popups::ask("new/stop_question"_i18n, "new/stop"_i18n, [] { core::lasting().send({ { "request", "stop_update" } }, [](const core::Json&) {}); });
         else if (event["total"] == 0)
-            popups::message("new/nothing_to_ask"_i18n);
+            popups::message(event["skipped"] == 0 ? "new/nothing_to_ask"_i18n : "new/all_skipped"_i18n);
     });
 }

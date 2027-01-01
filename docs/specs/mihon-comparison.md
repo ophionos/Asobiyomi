@@ -16,6 +16,8 @@ console differ: a controller, a large screen, one program at a time, and an SD c
 | Answers of sites | 5 MB on disk | 8 MB in memory, until the extension closes | Done our own way: the finished lists are on the card (#7, D42) |
 | A manga that was open before | Shows what is stored; asks the site only when told, or if something is missing | Shows what is stored, but asks the site at each visit | Done: as Mihon, and also after a day (#7) |
 | Library updates | 5 sources at once, the one with the most manga first, one manga at a time in each | None | Done: 3 at once, one manga at a time in each (#10, D44) |
+| Updates without being asked | Every 12 hours to every week, also in the background | No | Done, while the app is open (#102) |
+| Skip manga in an update | Completed, with unread chapters, not started, not expected yet: all on at first | Completed | Done, the last three off unless chosen (#103) |
 | Search in all sources | 5 at once | 4 at once | - |
 | Downloads | 5 sources and 5 pages at once | None | Done: one chapter at a time, 5 pages at once (#8, D48) |
 | Library's counts | Counted at each look | Kept up to date by the database | Ours should be faster |
@@ -74,7 +76,7 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Chapter filters together, and defaults for all manga | Yes | One at a time, for each manga | Done (#52) |
 | Search the history, remove one entry | Yes | Only all of a manga | Done (#49) |
 | Filter the updates, counts on the tabs | Yes | No | Done (#49) |
-| When the next chapter is expected, and a calendar of them | Yes | No | Done (#57), as a list by day. Ours says nothing for a manga that stopped, and doesn't skip manga in an update |
+| When the next chapter is expected, and a calendar of them | Yes | No | Done (#57), as a list by day. Ours says nothing for a manga that stopped |
 | Tracking | 12 services | AniList, MyAnimeList | #18 |
 
 ## Sources and the rest
