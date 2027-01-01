@@ -91,7 +91,16 @@
   "downloads_ahead": "Download ahead while reading",
   "downloads_new": "Download new chapters",
   "downloads_new_unread": "Skip new chapters whose number was already read",
-  "downloads_remove_read": "Delete downloads after reading",
+  "downloads_remove_read": {
+    "title": "Delete downloads after reading",
+    "never": "Never",
+    "at_once": "Right after reading",
+    "keep": {
+      "one": "Keep the last chapter read",
+      "other": "Keep the last {} chapters read"
+    }
+  },
+  "downloaded_only": "Show only what is downloaded",
   "downloads_remove_marked": "Delete downloads after marking as read",
   "appearance": "Appearance",
   "look": {

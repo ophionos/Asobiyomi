@@ -59,7 +59,8 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Filters: unread, started, bookmarked, completed, downloaded | Yes | No | Done (#11, #9) |
 | New chapters | A list, and updates | No | Done (#10) |
 | Downloads, reading offline | Yes | No | Done (#8, #9) |
-| Download ahead while reading, remove after reading | Yes | No | Done, off unless chosen (#8) |
+| Download ahead while reading, remove after reading | Yes | No | Done, off unless chosen (#8). Keeps the last few, and some categories (#114) |
+| Show only what is downloaded, in the whole app | A switch | No | Done (#114) |
 | Categories | Yes | No | Done (#14), each with its own order if wanted (#110) |
 | Backups | Yes | Yes, both ways, without Mihon's app settings | Done (#15) |
 | Automatic backups | Every 12 hours, keeps 4 | The same, while the app is open | Done (#31) |
@@ -68,7 +69,7 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Warn when a manga is already there from another source | Yes | No | Done (#11) |
 | Move to another source | One, or many at once | No | Done (#19, #105), also when the extension is gone. Only a match with the same title is taken without asking |
 | Notes, own cover, statistics | Yes | No | Later, when someone asks |
-| Local files | Yes, also RAR, 7z and EPUB | No | Done for zip files and folders (#16) |
+| Local files | Yes, also RAR, 7z and EPUB | No | Done for zip files and folders (#16), and EPUB (#115) |
 | Several manga at once: read, download, remove | Yes | No | Done (#47), and their categories (#14) |
 | Sort by latest chapter, chapters in total or random; filters that exclude | Yes | No | Done (#48), and by the last check (#110): when we asked, where Mihon goes by when something changed |
 | Downloads and language on the cover, open a random manga | Yes | No | Done (#48) |
@@ -81,6 +82,7 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Filter the updates, counts on the tabs | Yes | No | Done (#49) |
 | When the next chapter is expected, and a calendar of them | Yes | No | Done (#57), as a list by day. Ours says nothing for a manga that stopped |
 | Tracking | 12 services | No | Done (#18, #113): AniList, MyAnimeList, MangaUpdates. Most others need a secret key, which a public app can't keep |
+| Filter and sort the library by tracking, edit dates, private entries | Yes | No | Done (#112). MyAnimeList's dates can be changed, not removed, as in Mihon |
 
 ## Sources and the rest
 

@@ -27,6 +27,7 @@ const SORTS: &[(&str, i64)] = &[
     ("latest", 0x14),
     ("found", 0x18),
     ("added", 0x1C),
+    ("score", 0x20),
     ("random", 0x3C),
 ];
 const SORT: i64 = 0x3C;
@@ -58,6 +59,12 @@ fn order_of(flags: i64) -> Option<(&'static str, bool)> {
 /// What a backup by Mihon says about a category.
 pub(crate) fn from_mihon(flags: i64) -> i64 {
     if flags == 0 { CHOSEN } else { flags }
+}
+
+/// Of all services that have one.
+pub(crate) fn mean_score(links: &[(i64, i64)]) -> Option<f64> {
+    let scores: Vec<i64> = links.iter().map(|(_, score)| *score).filter(|score| *score > 0).collect();
+    (!scores.is_empty()).then(|| scores.iter().sum::<i64>() as f64 / scores.len() as f64)
 }
 
 fn wish(r: &Value) -> Result<(&str, bool), Fail> {
@@ -126,6 +133,16 @@ impl App {
         }
         if down {
             all.reverse();
+        }
+        if sort == "score" {
+            // Turned around too, those without one come last.
+            let scores = self.library(|l| l.scores())?;
+            let of = |e: &LibraryEntry| scores.get(&e.manga.id).and_then(|links| mean_score(links));
+            all.sort_by(|a, b| match (of(a), of(b)) {
+                (Some(a), Some(b)) if down => a.total_cmp(&b),
+                (Some(a), Some(b)) => b.total_cmp(&a),
+                (a, b) => b.is_some().cmp(&a.is_some()),
+            });
         }
         Ok((sort.into(), down))
     }

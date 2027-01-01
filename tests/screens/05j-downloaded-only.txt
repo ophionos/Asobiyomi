@@ -1,0 +1,66 @@
+# after 05b-downloads: the whole app shows only what is on the card, and says so. Switched off where nothing is left. No network is needed.
+# library 3
+# offline
+wait screen library: 4
+repeat 5 press down
+wait screen settings
+press right
+choose Downloads
+wait screen settings page
+sleep 800
+choose Show only what is downloaded
+wait only downloaded: on
+sleep 500
+picture setting
+choose Delete downloads after reading
+sleep 800
+picture when-to-delete
+press B
+sleep 500
+press B
+sleep 800
+press left
+repeat 5 press up
+wait screen library: 1
+sleep 1000
+picture library
+press right
+press A
+wait screen manga: 
+sleep 1000
+picture manga
+press right
+press A
+wait reader: strip 1
+sleep 1000
+press B
+wait screen manga: 
+sleep 800
+press -
+wait menu: More
+sleep 400
+choose Download chapters…
+wait menu: Download
+sleep 400
+choose Delete all downloads of this manga
+wait question: Delete all
+sleep 500
+press right
+press A
+wait screen manga: 0 chapters
+sleep 800
+picture nothing-left
+press B
+wait screen library: 0
+sleep 800
+picture library-empty
+press right
+press A
+wait only downloaded: off
+wait screen library: 4
+sleep 800
+picture all-again
+press A
+wait screen manga: 
+sleep 800
+quit

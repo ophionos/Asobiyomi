@@ -75,6 +75,7 @@ the pinned ones, or hides those without results. On a manga's page, choose the a
   new one, or at random. Choosing "Random" again gives another order.
   With **Settings > Library > Sort each category in its own way**, this changes only the category that is open. A Mihon backup brings such orders along.
 - **− > Filter**: A goes from "Any" to "Include" and "Exclude", and **X** applies it. "Completed: Exclude" shows what is still running.
+- While you are logged in at a tracking service, **− > Filter** also has "Tracked at…", and **Y** sorts by your score: the mean if several services have one.
 - **X** searches titles, authors, artists, genres, descriptions and the names of sources. Each word must be found, in any order.
   The table below says what else you can type. If nothing fits, it offers to search all sources.
 - **− > View > Marks on covers** can show how many chapters are downloaded, and the language of the source ("Multi": several).
@@ -138,6 +139,7 @@ there stays in it while you read.
 
 Then, on a manga's page: **− > Tracking**, and choose the manga there. From then on each chapter you finish goes into your list. The app never
 takes chapters away by reading an older one. Choose the manga there again to change the status, the number of chapters or the score, or to unlink it.
+At AniList and MyAnimeList you can also set the days on which you started and finished. AniList can keep an entry private: then only you see it in your list.
 Without a connection it is sent later. In incognito mode nothing is sent.
 
 ## New chapters
@@ -161,7 +163,9 @@ of them have an update. In the history, **X** searches and **−** removes one c
 - **Library > − > Downloads** shows what is left to fetch and what takes up space. X stops it for a while. A on a chapter that waits moves it, or all of its manga, to
   the top or the end; **−** sorts them all.
 - Downloads go on while you read or look around, but only while the app is open. Close it at any time: the rest comes at the next start.
-- They may take 5 GB. In **Settings > Downloads** you allow more or less, fetch the next chapters while you read, or remove what was read.
+- They may take 5 GB. In **Settings > Downloads** you allow more or less, or fetch the next chapters while you read.
+- **Delete downloads after reading**, in the same place, removes a chapter right after you finish it, or keeps the last 1 to 4 that you read. Bookmarked chapters always stay, and
+  so does everything in the **categories whose downloads are never deleted automatically**. What you delete by hand goes all the same.
   You can also have every new chapter that **Updates** finds downloaded, and downloads deleted when you mark a chapter as read.
 - When you take a manga with downloads out of your library, the app asks whether to keep or delete them.
 - Each chapter is a `.cbz` file in `switch/asobiyomi/downloads`, which other readers open too.
@@ -170,16 +174,20 @@ of them have an update. In the history, **X** searches and **−** removes one c
 
 Without a connection the library, the history and downloaded chapters work as always. **Library > − > Filter** finds the manga with downloads.
 
+**Settings > Downloads > Show only what is downloaded** does it for the whole app: the library, the chapters of each manga, and the next chapter while you read. A line at the top
+says so while it is on, and it stays on after a restart. Sources, the history and the list of new chapters still show everything.
+
 ## Your own files
 
 Manga that you have as files can be read too, without an extension or a connection:
 
 1. On the SD card, open the folder `switch/asobiyomi/local`. The app makes it when it starts.
 2. Make a folder for each manga. Its name is the title.
-3. Put the chapters into it: a `.cbz` or `.zip` file, or a folder with pictures, for each one. A picture named `cover.jpg` becomes the cover.
+3. Put the chapters into it: a `.cbz`, `.zip` or `.epub` file, or a folder with pictures, for each one. A picture named `cover.jpg` becomes the cover.
 
 They are in **Browse > Local files**. The app looks for new chapters each time you open the manga, and when it updates the library. It reads
-title, author and more from a `ComicInfo.xml`, if there is one. RAR, 7z and EPUB files don't open: **− > Files that can't be opened** names them.
+title, author and more from a `ComicInfo.xml`, if there is one. RAR and 7z files don't open, nor do novels and files that
+are locked with a password or by a shop: **− > Files that can't be opened** names them.
 
 The app never changes these files. But they are in the app's folder: **if you delete `switch/asobiyomi`, they are gone too.**
 

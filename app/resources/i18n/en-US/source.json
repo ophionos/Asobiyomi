@@ -2,7 +2,7 @@
   "local": "Local files",
   "all_files": "All",
   "no_files": "No files yet",
-  "no_files_hint": "On the SD card, put each manga in its own folder in switch/asobiyomi/local. In it, each chapter is a .cbz file or a folder with pictures.",
+  "no_files_hint": "On the SD card, put each manga in its own folder in switch/asobiyomi/local. In it, each chapter is a .cbz or .epub file, or a folder with pictures.",
   "popular": "Popular",
   "latest": "Latest",
   "search": "Search",

@@ -57,6 +57,118 @@ fn code<T: std::fmt::Debug>(result: Result<T, asobi_core::Fail>) -> String {
     result.unwrap_err().code
 }
 
+fn why(found: &local::Chapters) -> Vec<(&str, &str)> {
+    found.unreadable.iter().map(|(name, why)| (name.as_str(), why.as_str())).collect()
+}
+
+/// The files of an EPUB: each document with its text, and pictures, whose content is their name. They are listed in another order than read.
+fn book(documents: &[(&str, &str)], pictures: &[&str]) -> Vec<(String, Vec<u8>)> {
+    let mut files: Vec<(String, Vec<u8>)> = vec![
+        ("mimetype".into(), b"application/epub+zip".to_vec()),
+        ("META-INF/container.xml".into(), b"<container><rootfiles><rootfile full-path='O%20E/book.opf' media-type='x'/></rootfiles></container>".to_vec()),
+    ];
+    let (mut items, mut order) = (String::new(), String::new());
+    for (i, name) in pictures.iter().enumerate() {
+        items += &format!("<opf:item id=\"p{i}\" href=\"{}\" media-type=\"image/jpeg\"/>", name.replace(' ', "%20"));
+        files.push((format!("O E/{name}"), name.as_bytes().to_vec()));
+    }
+    for (i, (name, text)) in documents.iter().enumerate() {
+        items.insert_str(0, &format!("<opf:item href='{name}' id='d{i}' media-type='application/xhtml+xml'/>"));
+        order += &format!("<opf:itemref idref='d{i}'/>");
+        files.push((format!("O E/{name}"), format!("<html><body>{text}</body></html>").into_bytes()));
+    }
+    let list = format!(
+        "<?xml version='1.0'?><opf:package><opf:metadata><dc:title>A Title</dc:title><dc:creator>One</dc:creator><dc:creator>Two</dc:creator>\
+         <dc:description>&lt;p&gt;It &lt;b&gt;begins&lt;/b&gt;.&lt;/p&gt;</dc:description></opf:metadata>\
+         <opf:manifest><opf:item id='gone' href='gone.html'/>{items}</opf:manifest><opf:spine><opf:itemref idref='gone'/>{order}</opf:spine></opf:package>"
+    );
+    files.push(("O E/book.opf".into(), list.into_bytes()));
+    files
+}
+
+fn packed(files: &[(String, Vec<u8>)]) -> Vec<u8> {
+    let files: Vec<(&str, &[u8])> = files.iter().map(|(name, bytes)| (name.as_str(), bytes.as_slice())).collect();
+    zipped(&files, CompressionMethod::Deflated)
+}
+
+#[test]
+fn books_of_pictures() {
+    let f = Folder::new("books");
+    let base = f.base();
+    let documents = [
+        ("t/cover.xhtml", "<svg><image xlink:href='../i/z.jpg'/></svg>"),
+        // The same one again is a closer look at a part of it.
+        ("t/2.xhtml", "<img alt='>' src=\"../i/b%202.jpg\"/><img src='../i/b%202.jpg'/><img src='../i/a.jpg'/>"),
+        ("t/3.xhtml", "<!-- <img src='../i/a.jpg'/> --><p>Nothing</p><img src='../i/gone.jpg'/>"),
+        ("t/4.xhtml", "<img src='../i/c.jpg'/>"),
+    ];
+    let pictures = ["i/a.jpg", "i/b 2.jpg", "i/c.jpg", "i/z.jpg"];
+    let whole = book(&documents, &pictures);
+    f.file("M/Volume 1.epub", &packed(&whole));
+    // What it is called doesn't matter, and nor does one without documents that we understand.
+    f.file("M/Volume 2.zip", &packed(&book(&[("t/1.xhtml", "<div style='background: url(i/a.jpg)'/>")], &pictures)));
+    let found = local::chapters(&base, "M", "M").unwrap();
+    assert_eq!(found.chapters.iter().map(|c| (c.name.as_str(), c.number)).collect::<Vec<_>>(), [("Volume 2", 2.0), ("Volume 1", 1.0)]);
+    assert_eq!(pages(&base, "M/Volume 1.epub").unwrap(), ["O E/i/z.jpg", "O E/i/b 2.jpg", "O E/i/a.jpg", "O E/i/c.jpg"]);
+    assert_eq!(page(&base, "M/Volume 1.epub", "O E/i/b 2.jpg").unwrap(), b"i/b 2.jpg");
+    assert_eq!(pages(&base, "M/Volume 2.zip").unwrap(), pictures.map(|p| format!("O E/{p}")));
+    assert_eq!(local::cover(&base, "M").unwrap(), b"i/z.jpg");
+    let info = local::details(&base, "M").unwrap();
+    assert_eq!((info.title.as_str(), info.author.as_str(), info.description.as_str()), ("M", "One, Two", "It begins."));
+    let mut with_about = whole.clone();
+    with_about.push(("ComicInfo.xml".into(), b"<ComicInfo><Series>S</Series><Number>7</Number></ComicInfo>".to_vec()));
+    f.file("M/Volume 1.epub", &packed(&with_about));
+    assert_eq!(local::details(&base, "M").unwrap().title, "S");
+    assert_eq!(local::chapters(&base, "M", "M").unwrap().chapters[1].number, 7.0);
+
+    // Damaged anywhere: an error or another list, never the end of the app.
+    for (i, (name, bytes)) in whole.iter().enumerate().filter(|(_, file)| file.0.ends_with("ml") || file.0.ends_with("opf")) {
+        for at in (0..bytes.len()).step_by(7) {
+            let mut damaged = whole.clone();
+            damaged[i].1.truncate(at);
+            f.file("D/1.epub", &packed(&damaged));
+            let _ = (local::chapters(&base, "D", ""), pages(&base, "D/1.epub"), name);
+        }
+    }
+}
+
+#[test]
+fn novels_and_locked_files() {
+    let f = Folder::new("novels");
+    let base = f.base();
+    let text = "Once upon a time. ".repeat(1000);
+    let long: Vec<String> = (0..9).map(|i| format!("t/{i}.xhtml")).collect();
+    let chapters: Vec<(&str, &str)> = long.iter().map(|name| (name.as_str(), text.as_str())).collect();
+    f.file("M/no pictures.epub", &packed(&book(&[("t/1.xhtml", "short")], &[])));
+    let mut novel = vec![("t/cover.xhtml", "<img src='../i/1.jpg'/>")];
+    novel.extend(&chapters);
+    f.file("M/novel.epub", &packed(&book(&novel, &["i/1.jpg", "i/2.jpg"])));
+    // The document in the middle has a picture, so the list of chapters doesn't notice.
+    novel.insert(5, ("t/picture.xhtml", "<img src='../i/2.jpg'/>"));
+    f.file("M/missed.epub", &packed(&book(&novel, &["i/1.jpg", "i/2.jpg"])));
+
+    let lock = |file: &str| format!("<encryption><enc:CipherReference URI='{file}'/></encryption>").into_bytes();
+    let mut shop = book(&[("t/1.xhtml", "<img src='../i/1.jpg'/>")], &["i/1.jpg"]);
+    shop.push(("META-INF/encryption.xml".into(), lock("O%20E/font.ttf")));
+    f.file("M/font.epub", &packed(&shop));
+    shop.last_mut().unwrap().1 = lock("O%20E/i/1.jpg");
+    f.file("M/shop.epub", &packed(&shop));
+    // The mark that a zip's file needs a password, in both places that have it.
+    let mut secret = zipped(&[("1.jpg", b"page")], CompressionMethod::Stored);
+    let second = secret.windows(4).position(|w| w == b"PK\x01\x02").unwrap();
+    secret[6] |= 1;
+    secret[second + 8] |= 1;
+    f.file("M/secret.cbz", &secret);
+
+    let found = local::chapters(&base, "M", "M").unwrap();
+    assert_eq!(found.chapters.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["missed", "font"]);
+    assert_eq!(why(&found), [("shop.epub", "locked_file"), ("secret.cbz", "locked_file"), ("novel.epub", "novel_file"), ("no pictures.epub", "novel_file")]);
+    for (file, error) in [("novel.epub", "novel_file"), ("missed.epub", "novel_file"), ("shop.epub", "locked_file"), ("secret.cbz", "locked_file")] {
+        assert_eq!(code(pages(&base, &format!("M/{file}"))), error, "{file}");
+    }
+    assert_eq!(pages(&base, "M/font.epub").unwrap(), ["O E/i/1.jpg"]);
+}
+
 #[test]
 fn a_manga_of_folders_and_zips() {
     let f = Folder::new("kinds");
@@ -70,7 +182,7 @@ fn a_manga_of_folders_and_zips() {
     f.zip("Beta/chapter 1.cbr", &[("1.jpg", b"really a zip")]);
     f.file("Beta/Chapter 3.cbr", b"Rar!\x1a\x07\x01\x00");
     f.file("Beta/Chapter 4.cbz", b"PK\x03\x04 cut off");
-    f.zip("Beta/Book.epub", &[("1.jpg", b"x")]);
+    f.file("Beta/Book.epub", b"no zip");
     f.file("Beta/readme.txt", b"");
     f.file("alpha 10/1/1.jpg", b"");
     f.file("Alpha 9/1/1.jpg", b"");
@@ -84,7 +196,7 @@ fn a_manga_of_folders_and_zips() {
         ("Beta/Chapter 10.cbz", "Chapter 10", 10.0), ("Beta/Chapter 2", "Chapter 2", 2.0), ("Beta/chapter 1.cbr", "chapter 1", 1.0),
     ]);
     assert!(found.chapters.iter().all(|c| c.date_upload > 1_700_000_000_000));
-    assert_eq!(found.unreadable, ["Chapter 4.cbz", "Chapter 3.cbr", "Book.epub"]);
+    assert_eq!(why(&found), [("Chapter 4.cbz", "unreadable_file"), ("Chapter 3.cbr", "unreadable_file"), ("Book.epub", "unreadable_file")]);
 
     assert_eq!(pages(&base, "Beta/Chapter 2").unwrap(), ["9.PNG", "10.png"]);
     assert_eq!(page(&base, "Beta/Chapter 2", "10.png").unwrap(), b"ten");

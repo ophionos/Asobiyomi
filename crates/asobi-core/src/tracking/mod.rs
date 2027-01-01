@@ -7,15 +7,15 @@
 //! | `track_door` with `service` and `words` (`title`, `open`, `paste`, `button`, `sent`): a page for a phone in the same Wi-Fi, until someone has logged in there or this is cancelled | `part` with `address`, to be typed on the phone; `part` with `error` for each login that is no good; `done` with `user` |
 //! | `track_logout` with `service`: the links stay | `done` |
 //! | `track_find` with `service`, `query` | `found`: a list of `id`, `title`, `cover`, `kind`, `year`, `chapters` (0: nobody knows) |
-//! | `tracks` with `manga`, perhaps `refresh`: ask the services | `tracks`: a list of `service`, `name`, `title`, `url`, `total`, `status`, `read`, `score` (of 100), `waiting` |
+//! | `tracks` with `manga`, perhaps `refresh`: ask the services | `tracks`: a list of `service`, `name`, `title`, `url`, `total`, `status`, `read`, `score` (of 100), `waiting`; `started` and `finished`, days like `2026-12-31`, or null, both missing where the service has none; `undated`: it lets a day be taken back; `private`, missing where the service has no such thing |
 //! | `track` with `manga`, `service`, `id`: links them. What was read more, here or there, counts | `tracks` |
-//! | `track_set` with `manga`, `service` and `status`, `read` or `score` | `tracks` |
+//! | `track_set` with `manga`, `service` and `status`, `read`, `score`, `started`, `finished` (a day, or null to remove it) or `private` | `tracks` |
 //! | `untrack` with `manga`, `service`, perhaps `there`: takes it out of the list at the service too | `tracks` |
 //!
 //! By itself: `tracked` with `manga` when a service was told.
 //!
 //! A `status` is `reading`, `completed`, `on_hold`, `dropped`, `planned` or `rereading`.
-//! Errors of their own: `not_logged_in`, `login_ended`, `no_wifi`, `no_door`.
+//! Errors of their own: `bad_days` (finished before it was started), `not_logged_in`, `login_ended`, `no_wifi`, `no_door`.
 
 mod accounts;
 mod anilist;
@@ -121,6 +121,27 @@ impl Service {
             // It can't be renewed.
             Service::AniList | Service::MangaUpdates => Err(Fail::new("login_ended")),
             Service::MyAnimeList => myanimelist::renew(http, refresh),
+        }
+    }
+    /// Whether its list says when someone started and finished.
+    fn has_dates(self) -> bool {
+        match self {
+            Service::AniList | Service::MyAnimeList => true,
+            Service::MangaUpdates => false,
+        }
+    }
+    /// Whether others can be kept from seeing an entry.
+    fn has_private(self) -> bool {
+        match self {
+            Service::AniList => true,
+            Service::MyAnimeList | Service::MangaUpdates => false,
+        }
+    }
+    /// Whether a day can be taken back. MyAnimeList doesn't say how, and Mihon can't either.
+    fn can_undate(self) -> bool {
+        match self {
+            Service::AniList => true,
+            Service::MyAnimeList | Service::MangaUpdates => false,
         }
     }
     /// In the library: Mihon's number.
@@ -320,6 +341,21 @@ pub(crate) fn to_backup(t: &Track) -> Option<Link> {
     })
 }
 
+/// "2026-12-31" for a time.
+fn day_text(ms: i64) -> Option<String> {
+    let (year, month, day) = day(ms);
+    (ms != 0).then(|| format!("{year:04}-{month:02}-{day:02}"))
+}
+
+/// The time for such a text, and 0 for null. `None`: it is no day that exists.
+fn time_of(day: &Value) -> Option<i64> {
+    let Some(text) = day.as_str() else { return day.is_null().then_some(0) };
+    let parts: Vec<i64> = text.split('-').map_while(|p| p.parse().ok()).collect();
+    let [year, month, day] = parts[..] else { return None };
+    let ms = (1..=12).contains(&month).then(|| from_day(year, month, day))?;
+    (day_text(ms).as_deref() == Some(text)).then_some(ms)
+}
+
 /// The start of a day, as a time.
 fn from_day(year: i64, month: i64, day: i64) -> i64 {
     let year = if month <= 2 { year - 1 } else { year };
@@ -360,19 +396,19 @@ fn adopt(t: &mut Track, found: &Found, entry: Option<&Entry>) {
 }
 
 /// Someone read up to `number`. False if that is nothing new.
-fn read_up_to(t: &mut Track, number: f64) -> bool {
+fn read_up_to(t: &mut Track, number: f64, today: i64) -> bool {
     let number = number.floor();
     if number <= t.read {
         return false;
     }
     t.read = number;
     if t.started_at == 0 {
-        t.started_at = now_ms();
+        t.started_at = today;
     }
     if t.total > 0 && number >= t.total as f64 {
         t.status = COMPLETED;
         if t.finished_at == 0 {
-            t.finished_at = now_ms();
+            t.finished_at = today;
         }
     } else if t.status == PLANNED {
         t.status = READING;
@@ -381,6 +417,12 @@ fn read_up_to(t: &mut Track, number: f64) -> bool {
 }
 
 impl App {
+    /// Who is logged in, also if the service ended that: what the library can be narrowed down to. Each with its key, name and number.
+    pub(crate) fn tracked_at(&self) -> Vec<(&'static str, &'static str, i64)> {
+        let all = SERVICES.iter().filter(|s| !self.tracking.accounts.get(**s)["user"].is_null());
+        all.map(|s| (s.key(), s.name(), s.number())).collect()
+    }
+
     /// Gives the request back when it isn't one of these.
     pub(crate) fn tracking_request(&mut self, name: &str, reply: Reply, r: &Value) -> Option<Reply> {
         let manga = r["manga"].as_i64().unwrap_or_default();
@@ -547,12 +589,25 @@ impl App {
         });
     }
 
+    /// The user's day. Services know days only, and count them as in UTC.
+    fn today(&self) -> i64 {
+        (now_ms() + self.shift()).div_euclid(DAY) * DAY
+    }
+
     fn tracks_facts(&mut self, manga: i64) -> Result<Value, Fail> {
         let all = self.library(|l| l.tracks(manga))?;
         let one = |t: &Track| {
             let s = SERVICES.into_iter().find(|s| s.number() == t.service)?;
-            Some(json!({ "service": s.key(), "name": s.name(), "title": t.title, "url": t.url, "total": t.total,
-                "status": STATUSES[(t.status.clamp(1, 6) - 1) as usize], "read": t.read, "score": t.score, "waiting": t.pending != Pending::Nothing }))
+            let mut facts = json!({ "service": s.key(), "name": s.name(), "title": t.title, "url": t.url, "total": t.total,
+                "status": STATUSES[(t.status.clamp(1, 6) - 1) as usize], "read": t.read, "score": t.score, "waiting": t.pending != Pending::Nothing });
+            if s.has_dates() {
+                (facts["started"], facts["finished"]) = (day_text(t.started_at).into(), day_text(t.finished_at).into());
+                facts["undated"] = s.can_undate().into();
+            }
+            if s.has_private() {
+                facts["private"] = t.private.into();
+            }
+            Some(facts)
         };
         Ok(json!({ "tracks": all.iter().filter_map(one).collect::<Vec<_>>() }))
     }
@@ -603,7 +658,7 @@ impl App {
         let read = self.library(|l| l.read_up_to(manga, &[]))?;
         let mut t = Track { manga, service: service.number(), remote: found.id, status: PLANNED, ..Default::default() };
         adopt(&mut t, found, entry);
-        let further = read_up_to(&mut t, read);
+        let further = read_up_to(&mut t, read, self.today());
         t.pending = match entry {
             None => Pending::Chosen,
             Some(_) if further => Pending::Read,
@@ -614,10 +669,11 @@ impl App {
 
     fn track_set(&mut self, manga: i64, service: Service, r: &Value) -> Result<(), Fail> {
         let mut t = self.library(|l| l.track(manga, service.number()))?.ok_or_else(|| Fail::new("not_found"))?;
+        let today = self.today();
         if let Some(read) = r["read"].as_f64() {
             // Going back is allowed here, and only here.
             t.read = 0.0;
-            if !read_up_to(&mut t, read.max(0.0)) {
+            if !read_up_to(&mut t, read.max(0.0), today) {
                 t.read = 0.0;
             }
         }
@@ -631,9 +687,22 @@ impl App {
                 return Err(Fail::new("bad_request"));
             }
             if t.status == COMPLETED {
-                t.finished_at = if t.finished_at == 0 { now_ms() } else { t.finished_at };
+                t.finished_at = if t.finished_at == 0 { today } else { t.finished_at };
                 t.read = t.read.max(t.total as f64);
             }
+        }
+        if service.has_dates() {
+            for (name, at) in [("started", &mut t.started_at), ("finished", &mut t.finished_at)] {
+                if let Some(day) = r.get(name) {
+                    *at = time_of(day).filter(|at| *at != 0 || service.can_undate()).ok_or_else(|| Fail::new("bad_request"))?;
+                }
+            }
+            if (r["started"].is_string() || r["finished"].is_string()) && t.finished_at != 0 && day(t.started_at) > day(t.finished_at) {
+                return Err(Fail::new("bad_days"));
+            }
+        }
+        if let Some(private) = r["private"].as_bool().filter(|_| service.has_private()) {
+            t.private = private;
         }
         t.pending = Pending::Chosen;
         self.library(|l| l.save_track(&t))
@@ -669,10 +738,11 @@ impl App {
         if let Some(first) = chapters.first() {
             all.push(self.stored_chapter(*first)?.1.id);
         }
+        let today = self.today();
         for id in all {
             for mut t in self.library(|l| l.tracks(id))? {
                 let read = self.library(|l| l.read_up_to(id, if manga.is_empty() { chapters } else { &[] }))?;
-                if read_up_to(&mut t, read) {
+                if read_up_to(&mut t, read, today) {
                     t.pending = if t.pending == Pending::Chosen { Pending::Chosen } else { Pending::Read };
                     self.library(|l| l.save_track(&t))?;
                 }
@@ -695,9 +765,10 @@ impl App {
         });
         let Some((service, sent)) = next else { return };
         self.tracking.sending = true;
+        let today = self.today();
         let (back, accounts) = (self.back.clone(), self.tracking.accounts.clone());
         self.pool.run(self.tracking.stop.clone(), move |host| {
-            let told = asked(host, service, &accounts, |http| tell(http, service, sent.clone()));
+            let told = asked(host, service, &accounts, |http| tell(http, service, sent.clone(), today));
             back.run(move |app| {
                 app.tracking.sending = false;
                 app.track_told(service, sent, told);
@@ -758,14 +829,14 @@ fn asked<T>(host: &mut dyn Host, service: Service, accounts: &Accounts, what: im
 }
 
 /// Tells a service about one manga. What is known afterwards.
-fn tell(http: &mut Ask, service: Service, mut t: Track) -> Result<Track, Fail> {
+fn tell(http: &mut Ask, service: Service, mut t: Track, today: i64) -> Result<Track, Fail> {
     if t.pending == Pending::Read {
         let (found, entry) = service.entry(http, t.remote)?;
         if let Some(there) = &entry {
             let read = t.read;
             // Only the number goes there: the rest may have been changed on the site.
             adopt(&mut t, &found, entry.as_ref());
-            if there.read >= read || !read_up_to(&mut t, read) {
+            if there.read >= read || !read_up_to(&mut t, read, today) {
                 t.pending = Pending::Nothing;
                 return Ok(t);
             }
@@ -789,6 +860,15 @@ mod tests {
     }
 
     #[test]
+    fn days_as_text() {
+        assert_eq!((day_text(0), day_text(951_782_400_000).as_deref()), (None, Some("2000-02-29")));
+        assert_eq!((time_of(&json!("2000-02-29")), time_of(&Value::Null)), (Some(951_782_400_000), Some(0)));
+        for wrong in [json!("2001-02-29"), json!("2001-13-01"), json!("2001-00-01"), json!("2001-01"), json!("x"), json!(5)] {
+            assert_eq!(time_of(&wrong), None, "{wrong}");
+        }
+    }
+
+    #[test]
     fn what_was_copied() {
         for text in ["abc.def", " abc.\n def ", "https://anilist.co/api/v2/oauth/pin#access_token=abc.def&token_type=Bearer"] {
             assert_eq!(value_in(text, "access_token"), "abc.def");
@@ -799,9 +879,9 @@ mod tests {
     #[test]
     fn reading_on() {
         let mut t = Track { status: PLANNED, total: 12, ..Default::default() };
-        assert!(!read_up_to(&mut t, 0.5));
-        assert!(read_up_to(&mut t, 3.5) && t.read == 3.0 && t.status == READING && t.started_at > 0 && t.finished_at == 0);
-        assert!(!read_up_to(&mut t, 2.0), "a list never loses chapters");
-        assert!(read_up_to(&mut t, 12.0) && t.status == COMPLETED && t.finished_at > 0);
+        assert!(!read_up_to(&mut t, 0.5, DAY));
+        assert!(read_up_to(&mut t, 3.5, DAY) && t.read == 3.0 && t.status == READING && t.started_at > 0 && t.finished_at == 0);
+        assert!(!read_up_to(&mut t, 2.0, DAY), "a list never loses chapters");
+        assert!(read_up_to(&mut t, 12.0, DAY) && t.status == COMPLETED && t.finished_at > 0);
     }
 }

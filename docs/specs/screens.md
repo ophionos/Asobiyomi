@@ -21,7 +21,7 @@ buttons: X all, − turned around, Y what to do, B ends it.
 | Categories | Their names, in the user's order, and how many manga each has | A rename, move or delete, X add |
 | Source settings | What the extension offers | as the extension defines |
 | Login with a password | Username, password, log in: MangaUpdates only | A types or logs in |
-| Tracking | A manga at each service: status, chapters, score | A change it, link or unlink it |
+| Tracking | A manga at each service: status, chapters, score, dates, private | A change it, link or unlink it |
 | Backups | Those on the card, newest first; then what is in one, and which extensions are missing | A open, then restore, X make one, A on a missing extension goes to Extensions |
 | Settings | Sections: appearance, reader, library, downloads, sources, tracking, backups, privacy and storage, network, about | A opens the page of one, and there changes a setting |
 
@@ -37,6 +37,8 @@ they come from what the last check found.
 The library and the lists of a source show manga as a compact grid, a comfortable grid or a list (− > View, D49), the library also as covers only. Its grids have 3 to 8 columns, or as many as fit:
 with fewer a cover is higher than the screen, with more no word of a title fits below one.
 A filter of the library is open, wanted or unwanted, and a line above the covers says what is on. The marks for downloads and language are off at first.
+With "Show only what is downloaded" (Settings > Downloads) the library, the lists of chapters and the reader leave out the rest. A line over all tabs says so, and
+where nothing is left, a button switches it off.
 In the library, the list also names the chapter that was read last. Titles are sorted with their numbers by value: 2 comes before 10.
 
 All categories are sorted the same way until a setting gives each its own order ([why so](../decisions/2027-01-01-an-order-for-each-category.md)).
