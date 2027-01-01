@@ -2,7 +2,7 @@
 
 mod app;
 use app::*;
-use asobi_testsites::tracking::{put, CODE, TOKEN};
+use asobi_testsites::tracking::{put, CODE, NAME, PASSWORD, TOKEN};
 use serde_json::{json, Value};
 use std::io::{Read, Write};
 use std::time::{Duration, Instant};
@@ -290,4 +290,99 @@ fn a_login_is_renewed() {
 
     let log = std::fs::read_to_string(app.dir.join("log.txt")).unwrap_or_default();
     assert!(!log.contains(TOKEN) && !log.contains(CODE) && !log.contains("refresh-"), "a login is in the log");
+}
+
+#[test]
+fn a_name_and_a_password_log_in() {
+    let (app, _) = opened("mangaupdates", DEX);
+    let file = app.dir.join("test-sites/mu.json");
+    let known = |app: &App| -> Value {
+        std::fs::read(app.dir.join("test-sites/mu.json")).map_or(json!({}), |b| serde_json::from_slice(&b).unwrap())
+    };
+    let source = app.ok("sources", json!({}))["sources"].as_array().unwrap().iter().find(|s| s["language"] == "en").unwrap()["id"].clone();
+    let manga = app.ok("browse", json!({ "source": source, "list": "popular" }))["manga"][0]["id"].clone();
+    let mut chapters: Vec<Value> = app.ok("manga", json!({ "id": manga }))["chapters"].as_array().unwrap().iter().map(|c| c["id"].clone()).collect();
+    chapters.reverse();
+    let read = |app: &App, n: usize| drop(app.ok("progress", json!({ "chapter": chapters[n - 1], "page": 39, "finished": true, "seconds": 1 })));
+    let one = |facts: Value| {
+        let mut all = json!({ "manga": manga, "service": "mangaupdates" });
+        all.as_object_mut().unwrap().extend(facts.as_object().unwrap().clone());
+        all
+    };
+    let mu = |a: &App| a.ok("trackers", json!({}))["trackers"][2].clone();
+    let id = 70_000_000_302_i64;
+    let there = |app: &App| {
+        let item = known(app)["list"][id.to_string()].clone();
+        (item["list"].as_i64(), item["chapter"].as_i64())
+    };
+    let with = |change: &dyn Fn(&mut Value)| {
+        let mut now = known(&app);
+        change(&mut now);
+        put(&file, &now);
+    };
+
+    // Its password must not go through the page for a phone.
+    assert_eq!(app.error("track_door", json!({ "service": "mangaupdates", "words": {} })), "bad_request");
+    assert_eq!((&mu(&app)["password"], &mu(&app)["rereads"]), (&json!(true), &json!(false)));
+    let login = |user: &str, password: &str| json!({ "service": "mangaupdates", "user": user, "password": password });
+    for (user, password) in [(NAME, "wrong"), (NAME, PASSWORD.trim()), ("", PASSWORD), (NAME, "")] {
+        assert_eq!(app.error("track_login", login(user, password)), "login_ended");
+    }
+    assert_eq!(app.ok("track_login", login("Reader ", PASSWORD))["user"], NAME);
+    let found = app.ok("track_find", json!({ "service": "mangaupdates", "query": "a \"b\"" }))["found"].clone();
+    assert_eq!(found[1], json!({ "id": id, "title": "Manga \"302\"", "cover": "https://cdn.example/cover.jpg", "kind": "manhwa", "year": 2003, "chapters": 0 }));
+    assert_eq!(app.error("track", one(json!({ "id": 999 }))), "not_found");
+
+    // Not in a list yet: added with what was read. Nobody gave it a score, so none is sent.
+    read(&app, 2);
+    app.ok("track", one(json!({ "id": id })));
+    until(&app, "added", |a| there(a) == (Some(0), Some(2)));
+    until(&app, "told", |a| mu(a)["waiting"] == 0);
+    assert_eq!(known(&app)["changes"], json!(["POST lists/series"]));
+
+    // In a list of the user's own, and given a score on the site: both stay. The next change waits five seconds.
+    with(&|now| {
+        now["list"][id.to_string()]["list"] = 101.into();
+        now["ratings"] = json!({ id.to_string(): 7.5 });
+    });
+    let started = Instant::now();
+    read(&app, 3);
+    until(&app, "read on", |a| there(a) == (Some(101), Some(3)));
+    assert!(started.elapsed() > Duration::from_secs(3), "too quick for the site");
+    let t = app.ok("tracks", json!({ "manga": manga, "refresh": true }))["tracks"][0].clone();
+    assert_eq!((&t["status"], &t["score"], &t["read"], &t["total"]), (&json!("reading"), &json!(75), &json!(3.0), &json!(0)));
+    assert_eq!(known(&app)["changes"], json!(["POST lists/series", "POST lists/series/update"]));
+
+    // By hand: another list, and another score.
+    assert_eq!(app.error("track_set", one(json!({ "status": "rereading" }))), "bad_request");
+    app.ok("track_set", one(json!({ "status": "on_hold", "score": 80 })));
+    until(&app, "set by hand", |a| known(a)["ratings"][id.to_string()] == 8.0);
+    assert_eq!(there(&app), (Some(4), Some(3)));
+    app.ok("track_set", one(json!({ "status": "dropped", "score": 0 })));
+    until(&app, "no score", |a| known(a)["ratings"][id.to_string()].is_null());
+    assert_eq!(there(&app), (Some(3), Some(3)));
+
+    // Too quick: it waits, and is not dropped.
+    with(&|now| now["quick"] = true.into());
+    let app = app.restart();
+    read(&app, 4);
+    until(&app, "refused", |a| known(a)["refused"] == true);
+    assert_eq!((&mu(&app)["waiting"], there(&app)), (&json!(1), (Some(3), Some(3))));
+
+    // The login ends. What was read is sent after the next one.
+    let mut now = known(&app);
+    (now["quick"], now["expired"]) = (false.into(), true.into());
+    put(&app.dir.join("test-sites/mu.json"), &now);
+    let app = app.restart();
+    until(&app, "ended", |a| mu(a)["ended"] == true);
+    app.ok("track_login", login(NAME, PASSWORD));
+    until(&app, "sent after all", |a| there(a) == (Some(3), Some(4)));
+    until(&app, "told", |a| mu(a)["waiting"] == 0);
+    app.ok("untrack", one(json!({ "there": true })));
+    assert_eq!(there(&app), (None, None));
+
+    for file in ["log.txt", "accounts.json"] {
+        let text = std::fs::read_to_string(app.dir.join(file)).unwrap_or_default();
+        assert!(!text.contains(PASSWORD.trim()) && (file != "log.txt" || !text.contains(TOKEN)), "a login is in {file}");
+    }
 }

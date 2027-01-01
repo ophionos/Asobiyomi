@@ -20,7 +20,8 @@ buttons: X all, − turned around, Y what to do, B ends it.
 | Extensions | Installed, updates, available | A install or update, X search, Y remove |
 | Categories | Their names, in the user's order, and how many manga each has | A rename, move or delete, X add |
 | Source settings | What the extension offers | as the extension defines |
-| Tracking | A manga at each service: status, chapters, score | A change it, link or unlink it |
+| Login with a password | Username, password, log in: MangaUpdates only | A types or logs in |
+| Tracking | A manga at each service: status, chapters, score, dates, private | A change it, link or unlink it |
 | Backups | Those on the card, newest first; then what is in one, and which extensions are missing | A open, then restore, X make one, A on a missing extension goes to Extensions |
 | Settings | Sections: appearance, reader, library, downloads, sources, tracking, backups, privacy and storage, about | A opens the page of one, and there changes a setting |
 

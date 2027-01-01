@@ -75,6 +75,7 @@ the pinned ones, or hides those without results. On a manga's page, choose the a
   new one, or at random. Choosing "Random" again gives another order.
   With **Settings > Library > Sort each category in its own way**, this changes only the category that is open. A Mihon backup brings such orders along.
 - **− > Filter**: A goes from "Any" to "Include" and "Exclude", and **X** applies it. "Completed: Exclude" shows what is still running.
+- While you are logged in at a tracking service, **− > Filter** also has "Tracked at…", and **Y** sorts by your score: the mean if several services have one.
 - **X** searches titles, authors, artists, genres, descriptions and the names of sources. Each word must be found, in any order.
   The table below says what else you can type. If nothing fits, it offers to search all sources.
 - **− > View > Marks on covers** can show how many chapters are downloaded, and the language of the source ("Multi": several).
@@ -128,12 +129,17 @@ then one manga, or many at once: **X** for all of them, or **Y** to select some 
 
 ## Tracking
 
-If you keep a list at AniList or MyAnimeList, the app can mark in it what you read. **Settings > Tracking** shows an address: open it on your phone, in the
+If you keep a list at AniList, MyAnimeList or MangaUpdates, the app can mark in it what you read. For the first two, **Settings > Tracking** shows an address: open it on your phone, in the
 same Wi-Fi, and follow the two steps there. You enter your password only on the service's own site. The way from your phone to the console is not
 encrypted, so do this in a Wi-Fi you trust.
 
+MangaUpdates asks for your username and password on the console instead. They go only to MangaUpdates, encrypted. The password is not saved, so you type
+it again when the login ends. MangaUpdates doesn't say how many chapters a manga has, so you set it to "Completed" yourself. A manga in a list of your own
+there stays in it while you read.
+
 Then, on a manga's page: **− > Tracking**, and choose the manga there. From then on each chapter you finish goes into your list. The app never
 takes chapters away by reading an older one. Choose the manga there again to change the status, the number of chapters or the score, or to unlink it.
+At AniList and MyAnimeList you can also set the days on which you started and finished. AniList can keep an entry private: then only you see it in your list.
 Without a connection it is sent later. In incognito mode nothing is sent.
 
 ## New chapters
@@ -224,4 +230,4 @@ read, and has the settings of your sources, also passwords that you entered ther
 | An update was cut short, and Asobiyomi is missing in the Homebrew Menu | Open `asobiyomi-before-update.nro` there. It puts the new version in its place |
 | It crashes at every start | After two times it clears its stored pictures and offers to reset the settings. The library stays |
 
-Not there yet: tracking with other services.
+Not there: tracking with services other than these three.
