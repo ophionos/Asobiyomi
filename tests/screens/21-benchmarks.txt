@@ -12,6 +12,9 @@ wait screen diagnostics
 sleep 500
 picture start
 press A
+# In steps, because each wait has an end and a slow machine needs longer than one of them for everything.
+wait decoding AVIF
+wait animated AVIF
 wait drawing covers
 wait benchmarks finished: benchmark-
 sleep 500
