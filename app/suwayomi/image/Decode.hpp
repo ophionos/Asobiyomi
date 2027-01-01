@@ -41,6 +41,7 @@ struct RgbaImage {
     core::ImageSize size;
     std::vector<std::uint8_t> pixels;
     bool hasAlpha = false;  // false: every A is 255
+    bool gray = false;      // ours: toGray was here
 };
 
 struct DecodeLimits {

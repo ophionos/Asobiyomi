@@ -505,19 +505,6 @@ double stripStickScroll(float pushY, double screenHeight, double seconds, float 
     return sign * speed * screenHeight / kStripStickCrossSeconds * std::max(0.0, seconds);
 }
 
-StripTapArea stripTapArea(float y, float height) {
-    if (height <= 0) {
-        return StripTapArea::Middle;
-    }
-    if (y < height * 0.3f) {
-        return StripTapArea::Back;
-    }
-    if (y >= height * 0.7f) {
-        return StripTapArea::On;
-    }
-    return StripTapArea::Middle;
-}
-
 // --- Zoom in the strip (WP-13d) ---
 
 double clampStripLeft(double left, double drawnWidth, double screenWidth) {
@@ -572,13 +559,6 @@ StripZoomView stripPinchView(const StripPinchStart& start, PointF a, PointF b, d
     const PointF from{(start.a.x + start.b.x) / 2, (start.a.y + start.b.y) / 2};
     const PointF now{(a.x + b.x) / 2, (a.y + b.y) / 2};
     return viewFor(stripPointAt(start.view, from), now, zoom, stripWidth, screenWidth);
-}
-
-bool isStripDoubleTap(PointF first, std::int64_t firstUpMs, PointF second, std::int64_t secondDownMs, float height,
-                      float maxDistance, int maxGapMs) {
-    const std::int64_t gap = secondDownMs - firstUpMs;
-    return gap >= 0 && gap <= maxGapMs && fingerDistance(first, second) <= maxDistance &&
-           stripTapArea(first.y, height) == StripTapArea::Middle && stripTapArea(second.y, height) == StripTapArea::Middle;
 }
 
 std::vector<int> stripSharpPages(const StripLayout& layout, int count) {
