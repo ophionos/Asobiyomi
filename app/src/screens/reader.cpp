@@ -145,7 +145,7 @@ class FromCore : public Backend
         core::log(fmt::format("progress: chapter {} page {}{}", p.chapter, p.page, p.finished ? ", finished" : ""));
         // It saves while closing.
         core::lasting().send({ { "request", "progress" }, { "chapter", p.chapter }, { "page", p.page }, { "finished", p.finished },
-                         { "seconds", p.milliseconds / 1000 } },
+                         { "seconds", p.milliseconds / 1000.0 } },
             complain);
     }
 

@@ -1,0 +1,22 @@
+# after 20-tracking: the statistics, opened from the history.
+# only on a PC
+# library 20
+wait screen library: 21
+repeat 2 press down
+wait screen history:
+sleep 500
+press right
+press -
+wait menu: More
+sleep 400
+picture menu
+choose Statistics
+wait screen statistics: 21 manga,
+sleep 800
+picture top
+repeat 11 press down
+sleep 800
+picture bottom
+press B
+wait screen history:
+quit

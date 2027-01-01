@@ -50,6 +50,11 @@ impl Manga {
     pub fn has_chapters(&self) -> bool {
         self.chapters + self.hidden > 0
     }
+
+    /// The source says so: its chapters are asked for only once.
+    pub fn never_changes(&self) -> bool {
+        self.has_chapters() && self.info.update_strategy == "ONLY_FETCH_ONCE"
+    }
 }
 
 /// A manga as lists show it.
@@ -540,6 +545,11 @@ impl Library {
             .filter(|h| h.as_ref().map_or(true, &fits))
             .take(count)
             .collect()
+    }
+
+    /// How long all that is in the history was read, in milliseconds.
+    pub fn reading_time(&self) -> Result<i64> {
+        self.db.query_row("SELECT coalesce(sum(read_duration), 0) FROM history", [], |r| r.get(0))
     }
 
     /// Forgets when a manga was read, not what was read. `None` means all manga.

@@ -301,6 +301,25 @@ TEST_SUITE("reader") {
         CHECK(saved[1].page == 2);
     }
 
+    TEST_CASE("a night asleep isn't counted as hours of reading") {
+        Paged r;
+        r.open(2, 0);
+        r.now += 20 * 1000;
+        r.model.step(1);
+        r.model.saveNow();  // as the app does when it loses the focus
+        r.now += 8 * 3600 * 1000;
+        r.model.step(1);
+        r.now += 10 * 1000;
+        r.model.step(1);
+        r.model.saveNow();
+        std::int64_t all = 0;
+        for (const auto& one : r.saved) {
+            all += one.milliseconds;
+        }
+        CHECK(all <= (20 + 5 * 60 + 10) * 1000);
+        CHECK(all >= 30 * 1000);
+    }
+
     TEST_CASE("a page that failed is asked for again, not from the card") {
         Paged r;
         r.broken = {"1/0", "1/1", "1/2", "1/3"};

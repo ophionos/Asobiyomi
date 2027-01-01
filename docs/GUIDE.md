@@ -177,6 +177,9 @@ There is a filter under **−** too, for chapters that are unread, started, down
 The number beside **Updates** says how many chapters were found since you last looked at the list, and the one beside **Extensions** how many
 of them have an update. In the history, **X** searches and **−** removes one chapter, or all of a manga.
 
+**History > − > Statistics** says how much you have read: manga and chapters, the time, and the mean score if you use a tracking service. The time
+belongs to the history, so what you remove there no longer counts. One page counts for five minutes at most, in case you put the console to sleep.
+
 ## Downloads and reading without a connection
 
 - In a manga, press **−** and choose "Download chapters…", or press **Y** on a chapter. With Y you can also choose several.

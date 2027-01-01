@@ -10,7 +10,7 @@ buttons: X all, − turned around, Y what to do, B ends it.
 |---|---|---|
 | Library | Covers in a grid, unread count | A open, X search, Y sort, − downloads, update, filter, view and marks on covers, a random one, several at once, L and R from one category to the next |
 | Updates | New chapters, grouped by day | A read, X look for more, Y the manga, − filter, what failed, when the next ones are expected |
-| History | Last read first, grouped by day | A continue, X search, Y the manga, − remove a chapter or a manga |
+| History | Last read first, grouped by day | A continue, X search, Y the manga, − statistics, remove a chapter or a manga |
 | Browse | Installed sources, by language, and local files | A open, X search all, Y pin, − hide a source, languages |
 | Source | Popular, Latest, Search with filters | A open, X search, Y filter, L and R switch list, − add to the library |
 | Search in all sources | A few results of each source | A open, − add to the library, only pinned sources, only those with results |
