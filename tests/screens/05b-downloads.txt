@@ -68,8 +68,7 @@ sleep 500
 picture removed
 # Several at once: this one and the three below are read.
 press Y
-repeat 4 press down
-press A
+choose Select several
 wait choosing chapters
 press down
 press A
