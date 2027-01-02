@@ -1113,6 +1113,8 @@ pub enum Native {
         /// `decodeElementIndex` call, awaiting element decode.
         cur_field: Option<u32>,
         cur_val: Option<WireValue>,
+        /// Elements that `decodeElementIndex` has returned.
+        seen: Vec<i32>,
     },
     /// kotlinx.serialization PluginGeneratedSerialDescriptor.
     SerialDescriptor {

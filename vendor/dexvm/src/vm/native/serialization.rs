@@ -935,7 +935,7 @@ fn enum_descriptor_get_kind(vm: &mut Vm, _args: &[JValue]) -> R {
 // wasm: SerialDescriptor.getElementDescriptor(index); handles host markers
 // (PrimitiveSerializer / EnumSerializer / NullableSerializer) without calling
 // guest childSerializers() on them.
-fn descriptor_get_element_descriptor(vm: &mut Vm, args: &[JValue]) -> R {
+pub(crate) fn descriptor_get_element_descriptor(vm: &mut Vm, args: &[JValue]) -> R {
     let idx = int_of(vm, args[1]);
     let owner = descriptor_owner(vm, args[0]);
     enum Source {
