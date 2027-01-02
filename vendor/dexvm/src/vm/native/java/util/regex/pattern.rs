@@ -1,5 +1,6 @@
 //! java.util.regex.Pattern host shims.
 
+use crate::vm::native::java::util::regex::blocks::BLOCKS;
 use crate::vm::native::*;
 
 // java.util.regex.Pattern / Matcher
@@ -57,12 +58,34 @@ fn push_unquoted(out: &mut String, source: &str) {
             let close = quoted.find("\\E").unwrap_or(quoted.len());
             out.push_str(&fancy_regex::escape(&quoted[..close]));
             rest = quoted.get(close + 2..).unwrap_or("");
+        } else if let Some((class, after)) = block(&rest[at..]) {
+            out.push_str(&class);
+            rest = after;
         } else {
             out.push_str(&rest[at..end]);
             rest = &rest[end..];
         }
     }
     out.push_str(rest);
+}
+
+/// `\p{In...}` or `\P{In...}` at the start of `text`, a block of Unicode, as a class of its characters; and what follows it.
+/// A class can stand alone or inside another one.
+fn block(text: &str) -> Option<(String, &str)> {
+    let (not, inner) = match text.strip_prefix("\\p{In") {
+        Some(inner) => ("", inner),
+        None => ("^", text.strip_prefix("\\P{In")?),
+    };
+    let (name, after) = inner.split_once('}')?;
+    let name = name.replace([' ', '-', '_'], "").to_lowercase();
+    let found = BLOCKS.binary_search_by(|(known, ..)| (*known).cmp(&name)).ok()?;
+    let (_, first, last) = BLOCKS[found];
+    // Half of a pair: no text here holds one.
+    if (0xD800..=0xDFFF).contains(&first) {
+        let class = if not.is_empty() { r"[^\x{0}-\x{10FFFF}]" } else { r"[\x{0}-\x{10FFFF}]" };
+        return Some((class.into(), after));
+    }
+    Some((format!(r"[{not}\x{{{first:X}}}-\x{{{last:X}}}]"), after))
 }
 
 /// `Pattern.quote` / `Regex.escape`.
