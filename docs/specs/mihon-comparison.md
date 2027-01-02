@@ -9,7 +9,8 @@ console differ: a controller, a large screen, one program at a time, and an SD c
 ## What is still missing
 
 - Languages other than English (#20).
-- Logins and checks in a browser: there is a trial, which a console has yet to show (#29). Strict checks, such as Cloudflare's, can't be passed.
+- Pages that need a browser open on a phone, or in Chromium NX, a program of its own (#156). Taking a login over from there has yet to be shown on a
+  console. Strict checks, such as Cloudflare's, can't be passed for the app.
 - Tracking at the other nine services. Most need a secret key, which a public app can't keep.
 - In the library's search: comparing numbers, "or", and brackets.
 - What a Switch doesn't allow, or doesn't need: work while the app is closed, notifications, widgets, sharing, app lock, volume keys.
@@ -107,7 +108,7 @@ of 18,000 manga takes 2.1 seconds the first time and 0.04 the second.
 | Incognito mode | For the app, or for single extensions | Yes for the app (#51), and for single extensions (#116) |
 | Light or dark, black, colours, how dates look | Settings | Yes, without other colours (#58, D50) |
 | Delete the cookies of an extension | Yes | Yes (#59) |
-| Log in and pass checks in a browser | Yes | A trial: logins and looking at pages, not strict checks (#29) |
+| Log in and pass checks in a browser | Yes | Pages open on a phone or in Chromium NX, which the user installs. A login there is taken over, but not tried on a console (#156). Not strict checks |
 | DNS over HTTPS, own user agent | 12 services | Yes (#117), with the three services that are known to take HTTP/1.1 |
 | App lock, widgets, notifications, updates in the background | Yes | Never: not on a Switch, or the console does it |
 | Languages | Dozens | English (#20) |

@@ -5,20 +5,6 @@
 # only on a PC: the emulator has no browser.
 # not in the log: mangadex.org
 wait screen library
-repeat 5 press down
-wait screen settings
-press right
-choose Developer
-wait screen settings page: developer
-sleep 500
-choose Open pages on the web
-sleep 500
-picture setting
-press B
-sleep 800
-press left
-repeat 5 press up
-wait screen library
 press right
 press A
 wait screen manga

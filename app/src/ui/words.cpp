@@ -32,8 +32,6 @@ Problem problem(const core::Json& event)
     const std::string detail = event.value("detail", "");
     if (code == "http")
         return { brls::getStr("errors/http", detail), "" };
-    if (settings::get("browser", false).get<bool>() && (code == "login" || code == "browser"))
-        return { brls::getStr("web/needs_" + code), detail };
     std::string title = find("errors/" + code);
     if (title.empty())
         title = brls::getStr("errors/unknown", code);

@@ -55,8 +55,8 @@ also when everything worked.
 Good to know before you start:
 
 - Sites behind a Cloudflare check don't work, and some sources that need a login in a browser don't either. About 3 to 4 % of extensions open a
-  browser for one of these. **Settings > Developer** has a trial that opens such pages on your phone, or in
-  Chromium NX, a browser that you install yourself.
+  browser for one of these. Asobiyomi opens such pages on your phone, or in [Chromium NX](docs/GUIDE.md#chromium-nx), a browser
+  that you install yourself.
 - New chapters are checked and downloaded only while the app is open. The Switch doesn't allow more.
 - The app is in English only for now. [Translations](https://github.com/ophionos/Asobiyomi/issues/20) are planned for 1.0.
 

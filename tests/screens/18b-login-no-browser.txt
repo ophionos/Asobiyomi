@@ -8,7 +8,7 @@ press right
 choose Developer
 wait screen settings page: developer
 sleep 500
-choose Open pages on the web
+choose Log in with the console's browser
 sleep 500
 picture setting
 press B
