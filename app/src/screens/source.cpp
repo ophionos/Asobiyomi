@@ -185,6 +185,8 @@ void SourceScreen::show(const Json& event)
         if (ids.empty())
         {
             place->status()->error("source", event, [this] { start(mode); });
+            if (source.value("local", false))
+                return;
             return web::offer(place->status(), event, { { "source", source["id"] } }, true, [this] { start(mode, true); });
         }
         // What is there stays. Scrolling asks again.
@@ -348,7 +350,7 @@ void SourceScreen::menu()
                                byGenre.clear();
                                start(mode);
                            } });
-    if (web::offered())
+    if (!source.value("local", false))
         choices.push_back({ "web/open"_i18n, [this] { web::open({ { "source", source["id"] } }, true, [this] { start(mode, true); }); } });
     choices.push_back({ "source/reload"_i18n, [this] { start(mode, true); } });
     choices.push_back({ "views/title"_i18n, [this] { views::choose(views::SOURCES, list); } });

@@ -84,7 +84,7 @@ files, so a change is never missed (D43). `ASOBI_CACHE=no` in front of a build d
 
 ## The console's browser
 
-**Settings > Developer** has the switch (#29). An emulator has no such browser. Hold R while starting a game, and open Asobiyomi from there.
+**Settings > Developer** has the switch for step 1 (#29). Chromium NX needs none. An emulator has no such browser. Hold R while starting a game, and open Asobiyomi from there.
 
 1. In a source that needs a login: − (More), "Open the web page", A. Log in, then press "Done" on the page. The source must know you now.
 2. Open Asobiyomi from the Album. In a chapter's menu: "Open the web page". The screen shows only the code. Read it with a phone.

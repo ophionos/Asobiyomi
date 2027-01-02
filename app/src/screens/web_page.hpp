@@ -10,10 +10,9 @@
 namespace web
 {
 
-// The switch in Settings > Developer. Off until it has been tried on a console (#29).
+// The switch in Settings > Developer for a login in the console's own browser. Off: no console is known where that works (#29).
 inline const std::string SETTING = "browser";
-bool offered();
-// It is on, and a browser may help where this went wrong.
+// A browser may help where this went wrong.
 bool helps(const std::string& error);
 // What extensions ask for in so many words, and not a fault.
 bool asked(const std::string& error);

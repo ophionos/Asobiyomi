@@ -14,3 +14,5 @@ NX where it is installed, and only the code for a phone where it isn't. All of t
   safe place for passwords, so that is no protection we go around.
 - Cookies that end with the browser are not in the image. Such a login can't be taken over.
 - Reading needs the libraries `ext4-view` and `aes` (MIT or Apache-2.0). Chromium NX has parts under the GPL: it is only started.
+- (2027-01-02) On a console, Chromium NX opened a page from Asobiyomi. Since then "Open the web page" is there for everyone. Only a login in the
+  console's own browser is still a trial in Settings > Developer. Taking over a login is not tried on a console yet.

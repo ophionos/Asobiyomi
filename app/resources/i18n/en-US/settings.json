@@ -208,7 +208,7 @@
   "about_about": "Version, updates, licenses",
   "developer": "Developer",
   "about_developer": "Trials and tests",
-  "browser": "Open pages on the web",
-  "browser_note": "A trial. Where a source wants a browser, and in the menus of sources, manga and chapters, \"Open the web page\" shows a code for your phone, or opens the page in Chromium NX if that is installed. For a login it also tries the console's own browser. That only works if Asobiyomi was started from a game, not from the Album.",
+  "browser": "Log in with the console's browser",
+  "browser_note": "A trial. On the page of a source that needs a login, a button opens it in the console's own browser. Many consoles refuse that. It only works if Asobiyomi was started from a game, not from the Album. Chromium NX doesn't need this switch.",
   "tests": "Tests"
 }

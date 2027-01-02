@@ -115,8 +115,9 @@ class WebPageScreen : public Screen
             constexpr size_t MOST = 160;
             address->setText(url.size() > MOST ? url.substr(0, MOST) + "…" : url);
             chromium->setVisibility(event["chromium"] ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
-            offerHere(keep && hasBrowser());
-            say(!keep ? "" : hasBrowser() ? "web/keep"_i18n : event["chromium"] ? "web/keep_chromium"_i18n : "web/over_a_game"_i18n);
+            const bool trial = keep && settings::get(web::SETTING, false).get<bool>();
+            offerHere(trial && hasBrowser());
+            say(!keep ? "" : trial && hasBrowser() ? "web/keep"_i18n : event["chromium"] ? "web/keep_chromium"_i18n : trial ? "web/over_a_game"_i18n : "web/keep_phone"_i18n);
             core::log("screen web page: " + std::to_string(squares));
             place->showContent();
         });
@@ -229,11 +230,6 @@ class WebPageScreen : public Screen
 namespace web
 {
 
-bool offered()
-{
-    return settings::get(SETTING, false);
-}
-
 bool asked(const std::string& error)
 {
     return error == "login" || error == "browser";
@@ -241,7 +237,7 @@ bool asked(const std::string& error)
 
 bool helps(const std::string& error)
 {
-    return offered() && (asked(error) || error == "source" || error == "empty" || error == "http" || error == "not_a_picture");
+    return asked(error) || error == "source" || error == "empty" || error == "http" || error == "not_a_picture";
 }
 
 void open(const Json& what, bool keep, std::function<void()> done)

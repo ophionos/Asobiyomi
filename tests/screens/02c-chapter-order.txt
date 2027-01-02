@@ -23,8 +23,7 @@ press right
 press down
 press Y
 sleep 500
-repeat 4 press down
-press A
+choose Select several
 wait choosing chapters
 sleep 500
 press L

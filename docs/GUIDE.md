@@ -8,7 +8,7 @@ For version 0.2. Asobiyomi reads manga from the sources you add. It brings none 
 - **Your library:** [Finding something in the library](#finding-something-in-the-library) · [Several manga at once](#several-manga-at-once) · [Categories](#categories) · [To another source](#to-another-source) · [Tracking](#tracking)
 - **New chapters, downloads and your own files:** [New chapters](#new-chapters) · [Downloads and reading without a connection](#downloads-and-reading-without-a-connection) · [Your own files](#your-own-files)
 - **The app and your data:** [Your data](#your-data) · [A new version of the app](#a-new-version-of-the-app)
-- **Problems:** [When something goes wrong](#when-something-goes-wrong) · [Pages on the web](#pages-on-the-web) · [When a site can't be reached](#when-a-site-cant-be-reached)
+- **Problems:** [When something goes wrong](#when-something-goes-wrong) · [Pages on the web](#pages-on-the-web) · [Chromium NX](#chromium-nx) · [When a site can't be reached](#when-a-site-cant-be-reached)
 
 ## Start
 
@@ -297,8 +297,8 @@ You can also copy a new `asobiyomi.nro` over the old one yourself.
 |---|---|
 | The source needs your username and password | Open the source, press − (More), then "Source settings". Enter them there |
 | A site no longer lets you in, or a login went wrong | **Extensions**: open the extension's menu with A, then "Delete cookies". **Settings > Privacy and storage > Delete all cookies** does it for all sites |
-| The site wants you to log in with a browser | See [Pages on the web](#pages-on-the-web). Or use another source, or a manga there that needs no account |
-| The site wants you to open it in a browser | See [Pages on the web](#pages-on-the-web). If the site checks browsers strictly, only another source helps |
+| A source needs you to log in on its site | See [Pages on the web](#pages-on-the-web). Or use another source, or a manga there that needs no account |
+| A source wants you to open its site in a browser | See [Pages on the web](#pages-on-the-web). If the site checks browsers strictly, only another source helps |
 | A new chapter or manga is missing | The app asks a site again only after a while: a day for a manga, up to an hour for a list. In a manga or a source press − (More), then "Refresh" |
 | "The DNS service doesn't answer" | Choose another one in Settings > Network, or turn it off |
 | Site errors | Wait, or look for an update of the extension under **Extensions** |
@@ -310,25 +310,51 @@ You can also copy a new `asobiyomi.nro` over the old one yourself.
 
 ### Pages on the web
 
-Some sources need a browser: for a login, for a check, or for a chapter that is a video. This is a trial: turn on **Settings > Developer > Open
-pages on the web**. Then such an error has the button "Open the web page", and so have the menus (−) of sources, manga and chapters.
+Some sources need a browser: for a login, for a check, or for a chapter that is a video. Such an error has the button "Open the web page", and so
+have the menus (−) of sources, manga and chapters.
 
 - **On your phone:** point its camera at the code. What you do there stays on the phone: a login there doesn't count for Asobiyomi.
-- **In Chromium NX,** if it is installed: see below.
-- **A login, here:** opened from a source or from a message about a login, the page can also go through Asobiyomi and the console's own browser.
-  Log in, then press "Done" on the page, and the source knows you. This needs the memory of a game: hold R while starting one, and open
-  Asobiyomi from there. Some consoles say "This feature is not available." instead. The app can't change that.
+- **On the console:** in [Chromium NX](#chromium-nx), if you have installed it.
 
-[Chromium NX](https://github.com/shodowlo/chromium-nx) is a complete browser, made by others and still an experiment. To install it:
+**Settings > Developer** has a trial for logins without Chromium NX: with "Log in with the console's browser", a page that you open from a source or
+from a message about a login goes through Asobiyomi and the console's own browser. Log in, then press "Done" on the page. It needs the memory of a
+game: hold R while starting one, and open Asobiyomi from there. Some consoles say "This feature is not available." instead. The app can't change that.
 
-1. Copy its `chromium-nx.nro` to `/switch/chromium-nx/` on the SD card.
-2. In Sphaira, press X on it, choose "Install Forwarder", and set the address space to 39-bit. Without that it doesn't start.
+### Chromium NX
+
+[Chromium NX](https://github.com/shodowlo/chromium-nx) is a complete browser for the Switch. Others make it, and they call it experimental. Asobiyomi
+works without it, and finds it by itself once it is installed. These steps are for the first Switch: for a Switch 2 it has another program and another
+start, which Asobiyomi doesn't know.
+
+**Install it**
+
+1. Download `chromium-nx.nro` from its [latest release](https://github.com/shodowlo/chromium-nx/releases/latest), and copy it to
+   `/switch/chromium-nx/` on the SD card. It must have this name and be in this folder.
+2. In Sphaira, press X on it and choose "Install Forwarder". Set the address space to **39-bit**: without that, it doesn't start.
 3. Start it once from the HOME menu, and let it download the rest (about 400 MB).
 
-"Open it in Chromium NX" then closes Asobiyomi and opens the page there. If Asobiyomi was opened from the Album, or can't find the forwarder, start
-Chromium NX yourself from the HOME menu: the page is ready. After a login, close Chromium NX with its own menu (+), and start Asobiyomi: it takes the
-login over for the source from which you opened the page. That doesn't work with sites that forget you when the browser closes, and a site's check
-may still refuse Asobiyomi afterwards.
+**Open a page**
+
+1. Start Asobiyomi from a game (hold R), not from the Album.
+2. Choose "Open the web page" in the menu (−) of a source, a manga or a chapter, or on an error. Then "Open it in Chromium NX".
+3. Asobiyomi closes, and the page opens. It takes a while to start.
+4. When you are done, press + there, and choose "Quit". Then start Asobiyomi again.
+
+**Log in to a source**
+
+Open the page from the source's menu or from the message that wants a login, and log in there. Close Chromium NX with + and "Quit", so that it saves the
+login, and start Asobiyomi. It takes the login over for that one source, and says so. Nobody has reported this from a console yet. It can't work with
+sites that forget you when the browser closes.
+
+**If it doesn't work**
+
+| What you see | What to do |
+|---|---|
+| No button "Open it in Chromium NX" | Look at the folder and the name in step 1, and start Chromium NX once, so that it has downloaded everything |
+| "The page is ready. Close Asobiyomi, and start Chromium NX from the HOME menu" | Asobiyomi was opened from the Album, or didn't find the forwarder. Do what it says: the page waits there |
+| It says that it needs a 39-bit address space | Install the forwarder again, with that setting |
+| "Asobiyomi doesn't know this version of Chromium NX" | [Report it](https://github.com/ophionos/Asobiyomi/issues/new/choose), with the version |
+| The source still wants a login or a check | The site may refuse Asobiyomi all the same. Use another source |
 
 ### When a site can't be reached
 
