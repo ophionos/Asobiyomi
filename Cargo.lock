@@ -85,7 +85,7 @@ dependencies = [
 
 [[package]]
 name = "asobi-core"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "aes 0.9.4",
  "asobi-archive",
