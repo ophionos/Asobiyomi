@@ -45,9 +45,9 @@ The bar at the bottom of the screen always shows what the buttons do. The [user 
 
 ## How far along it is
 
-Version 0.2 is the first release. The app has been used on a real Switch in handheld mode. A good part of
-[our checklist](https://github.com/ophionos/Asobiyomi/issues/13) was tried there informally, and the only trouble was with the trial for opening web
-pages. The boxes on that list are for the formal round before 1.0, so many are still empty. Automatic tests also run on a PC and in an emulator.
+Version 0.3 is an early version. The app has been used on a real Switch in handheld mode. A good part of
+[our checklist](https://github.com/ophionos/Asobiyomi/issues/13) was tried there informally, and the only trouble was with opening web pages in the
+console's own browser. Chromium NX takes its place since 0.3. It opened a page on that Switch, but nobody has tried a login with it there. The boxes on that list are for the formal round before 1.0, so many are still empty. Automatic tests also run on a PC and in an emulator.
 
 It hasn't been tried on a TV yet, or on many different consoles. If you use it on yours, [tell us how it went](https://github.com/ophionos/Asobiyomi/issues/13),
 also when everything worked.
