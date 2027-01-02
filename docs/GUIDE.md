@@ -1,6 +1,6 @@
 # User guide
 
-For version 0.2. Asobiyomi reads manga from the sources you add. It brings none along.
+For version 0.3. Asobiyomi reads manga from the sources you add. It brings none along.
 
 - **Start:** [Install and start](#install-and-start) · [First steps](#first-steps) · [Extensions](#extensions) · [Buttons](#buttons) · [The same everywhere](#the-same-everywhere)
 - **Find and look:** [Finding manga](#finding-manga) · [How manga are shown](#how-manga-are-shown) · [How the app looks](#how-the-app-looks)
