@@ -55,6 +55,7 @@ The behaviour to match is [Mihon](https://github.com/mihonapp/mihon)'s (Apache-2
 - `vendor/dexvm/src/vm/native/java/util/arraydeque.rs`: `ArrayDeque` (Java and Kotlin) and `LinkedList` are full lists.
 - `vendor/dexvm/src/vm/native/serialization/encoder.rs` and `decoder.rs`: `AbstractEncoder` and the rest of `AbstractDecoder`, for
   extensions with a format of their own.
+- `vendor/dexvm/src/vm/native/proto.rs`: protobuf fields that are raw bytes, and null or an empty list for what a message doesn't have.
 - `vendor/dexvm/src/vm/native/okio/buffer.rs`: the calls of okio's `Buffer`, `BufferedSink` and `BufferedSource` that were missing.
 - `vendor/dexvm/src/vm/native/okio/utf8.rs`: okio's `Utf8`, the number of bytes that a text takes.
 - `vendor/dexvm/src/vm/native/serialization.rs`: a sealed class falls back on the default that the module gives for unknown kinds.

@@ -179,14 +179,6 @@ fn field_index_for(vm: &Vm, descriptor: JValue, field_no: u32) -> Option<i32> {
 // decoder payload plumbing
 // ---------------------------------------------------------------------------
 
-/// Immutable view of the decoder's wire state.
-fn dec_state(vm: &Vm, decoder: JValue) -> Option<(Vec<(u32, WireValue)>, usize)> {
-    match payload(vm, decoder) {
-        Some(Native::ProtoDecoder { fields, cursor, .. }) => Some((fields.clone(), *cursor)),
-        _ => None,
-    }
-}
-
 /// Mutable cursor access.
 fn dec_cursor(vm: &mut Vm, decoder: JValue) -> Option<&mut usize> {
     match payload_mut(vm, decoder) {
@@ -206,22 +198,6 @@ fn take_current(vm: &mut Vm, decoder: JValue) -> Option<(u32, WireValue)> {
         }) => {
             let field = (*cur_field)?;
             let value = cur_val.take()?;
-            Some((field, value))
-        }
-        _ => None,
-    }
-}
-
-/// Peeks the current value without consuming it.
-fn peek_current(vm: &Vm, decoder: JValue) -> Option<(u32, WireValue)> {
-    match payload(vm, decoder) {
-        Some(Native::ProtoDecoder {
-            cur_field,
-            cur_val,
-            ..
-        }) => {
-            let field = (*cur_field)?;
-            let value = cur_val.clone()?;
             Some((field, value))
         }
         _ => None,
@@ -297,13 +273,12 @@ pub(crate) fn p_decode_sequentially(_vm: &mut Vm, _args: &[JValue]) -> PR {
 pub(crate) fn p_decode_element_index(vm: &mut Vm, args: &[JValue]) -> PR {
     let descriptor = args[1];
     loop {
-        let Some((fields, cursor)) = dec_state(vm, args[0]) else {
+        let Some(cursor) = dec_cursor(vm, args[0]).map(|cursor| *cursor) else {
             return Err(npe(vm));
         };
-        if cursor >= fields.len() {
-            return Ok(JValue::Int(-1));
-        }
-        let (field_no, value) = fields[cursor].clone();
+        let Some((field_no, value)) = fields_at(vm, args[0], cursor) else {
+            return next_absent(vm, args[0], descriptor);
+        };
         match field_index_for(vm, descriptor, field_no) {
             Some(index) => {
                 if let Some(cursor) = dec_cursor(vm, args[0]) {
@@ -314,9 +289,13 @@ pub(crate) fn p_decode_element_index(vm: &mut Vm, args: &[JValue]) -> PR {
                 if let Some(Native::ProtoDecoder {
                     cur_field,
                     cur_val,
+                    seen,
                     ..
                 }) = payload_mut(vm, args[0])
                 {
+                    if !seen.contains(&index) {
+                        seen.push(index);
+                    }
                     *cur_field = Some(field_no);
                     *cur_val = Some(value.clone());
                 }
@@ -348,6 +327,36 @@ pub(crate) fn p_decode_element_index(vm: &mut Vm, args: &[JValue]) -> PR {
             }
         }
     }
+}
+
+/// At the end of a message: the next element that was not in it, but that the serializer must be told about, or -1. As in
+/// kotlinx-protobuf, that is a nullable one without a default (it becomes null) and a list (it becomes empty).
+fn next_absent(vm: &mut Vm, decoder: JValue, descriptor: JValue) -> PR {
+    if let Some(Native::ProtoDecoder { cur_field, cur_val, .. }) = payload_mut(vm, decoder) {
+        *cur_field = None;
+        *cur_val = None;
+    }
+    let optional: Vec<bool> = match payload(vm, descriptor) {
+        Some(Native::SerialDescriptor { optional, .. }) => optional.to_vec(),
+        _ => Vec::new(),
+    };
+    for (index, optional) in optional.into_iter().enumerate() {
+        let index = index as i32;
+        let seen = matches!(payload(vm, decoder), Some(Native::ProtoDecoder { seen, .. }) if seen.contains(&index));
+        if optional || seen {
+            continue;
+        }
+        if let Some(Native::ProtoDecoder { seen, .. }) = payload_mut(vm, decoder) {
+            seen.push(index);
+        }
+        let element = descriptor_get_element_descriptor(vm, &[descriptor, JValue::Int(index)])?;
+        let is_list = matches!(payload(vm, element), Some(Native::SerialDescriptor { owner, .. })
+            if matches!(payload(vm, *owner), Some(Native::ArrayListSerializer { .. })));
+        if is_list || matches!(payload(vm, element), Some(Native::NullableSerialDescriptor { .. })) {
+            return Ok(JValue::Int(index));
+        }
+    }
+    Ok(JValue::Int(-1))
 }
 
 fn p_decode_int_element(vm: &mut Vm, args: &[JValue]) -> PR {
@@ -447,6 +456,7 @@ fn proto_child_decoder(vm: &mut Vm, bytes: Vec<u8>) -> PR {
             cursor: 0,
             cur_field: None,
             cur_val: None,
+            seen: Vec::new(),
         },
     )
 }
@@ -469,7 +479,9 @@ fn proto_list_deserialize_inner(
     decoder: JValue,
     child_serializer: JValue,
 ) -> PR {
-    let (field_no, first) = peek_current(vm, decoder).ok_or_else(|| npe(vm))?;
+    let Some((field_no, first)) = take_current(vm, decoder) else {
+        return list_alloc(vm, Vec::new());
+    };
 
     let mut items: Vec<WireValue> = vec![first];
     let total = fields_len(vm, decoder);
@@ -516,6 +528,10 @@ fn fields_at(vm: &Vm, decoder: JValue, index: usize) -> Option<(u32, WireValue)>
 /// Converts one wire value into a JVM value using the given child serializer:
 /// builtins are converted directly; message serializers recurse.
 fn wire_value_as(vm: &mut Vm, v: &WireValue, serializer: JValue) -> PR {
+    if let Some(Native::NullableSerializer { inner }) = payload(vm, serializer) {
+        let inner = *inner;
+        return wire_value_as(vm, v, inner);
+    }
     match payload(vm, serializer) {
         Some(Native::PrimitiveSerializer(kind)) => {
             let kind = *kind;
@@ -562,8 +578,22 @@ fn wire_value_as(vm: &mut Vm, v: &WireValue, serializer: JValue) -> PR {
         WireValue::Bytes(b) => b.clone(),
         _ => return Err(npe(vm)),
     };
+    // A `ByteArray` is those bytes, not a message.
+    if vm.class_desc_str(obj_class(vm, serializer.as_obj())) == BYTE_ARRAY_SERIALIZER {
+        return alloc_arr(vm, "B", bytes.len(), move || {
+            ArrayData::Byte(bytes.into_iter().map(|b| b as i8).collect())
+        });
+    }
     let child_decoder = proto_child_decoder(vm, bytes)?;
     invoke_deserialize(vm, serializer, child_decoder)
+}
+
+/// `decodeNullableSerializableElement`: null for what the message didn't have.
+fn p_decode_nullable_element(vm: &mut Vm, args: &[JValue]) -> PR {
+    if matches!(payload(vm, args[0]), Some(Native::ProtoDecoder { cur_val: None, .. })) {
+        return Ok(JValue::Null);
+    }
+    p_decode_serializable_element(vm, args)
 }
 
 /// `CompositeDecoder.decodeSerializableElement(descriptor, index,
@@ -581,38 +611,22 @@ pub(crate) fn p_decode_serializable_element(vm: &mut Vm, args: &[JValue]) -> PR 
         eprintln!("PROTO serializable element kind={kind}");
     }
 
+    if let Some(Native::NullableSerializer { inner }) = payload(vm, serializer) {
+        let inner = *inner;
+        return p_decode_serializable_element(vm, &[args[0], args[1], args[2], inner]);
+    }
+
     // Repeated field driven by ArrayListSerializer: consume all consecutive
     // entries sharing the pending field number.
-    if matches!(payload(vm, serializer), Some(Native::ArrayListSerializer { .. })) {
-        return proto_list_deserialize_inner(vm, args[0], {
-            match payload(vm, serializer) {
-                Some(Native::ArrayListSerializer { child }) => *child,
-                _ => return Err(npe(vm)),
-            }
-        });
+    if let Some(Native::ArrayListSerializer { child }) = payload(vm, serializer) {
+        let child = *child;
+        return proto_list_deserialize_inner(vm, args[0], child);
     }
 
-    // Scalar builtin: convert the pending value directly.
-    if matches!(
-        payload(vm, serializer),
-        Some(Native::PrimitiveSerializer(_))
-    ) {
-        let Some((_, v)) = take_current(vm, args[0]) else {
-            return Err(npe(vm));
-        };
-        return wire_value_as(vm, &v, serializer);
-    }
-
-    // Message-typed field: recurse with a child decoder over its bytes.
     let Some((_, v)) = take_current(vm, args[0]) else {
         return Err(npe(vm));
     };
-    let bytes = match v {
-        WireValue::Bytes(b) => b,
-        _ => return Err(npe(vm)),
-    };
-    let child_decoder = proto_child_decoder(vm, bytes)?;
-    invoke_deserialize(vm, serializer, child_decoder)
+    wire_value_as(vm, &v, serializer)
 }
 
 // ---------------------------------------------------------------------------
@@ -669,6 +683,7 @@ pub(crate) fn pb_decode_buffered_source_static(vm: &mut Vm, args: &[JValue]) -> 
             cursor: 0,
             cur_field: None,
             cur_val: None,
+            seen: Vec::new(),
         },
     )?;
     invoke_deserialize(vm, serializer, decoder)
@@ -760,6 +775,7 @@ fn pb_decode(vm: &mut Vm, args: &[JValue]) -> PR {
             cursor: 0,
             cur_field: None,
             cur_val: None,
+            seen: Vec::new(),
         },
     )?;
 
@@ -1083,6 +1099,7 @@ fn pb_encode(vm: &mut Vm, args: &[JValue]) -> PR {
 
 pub(crate) const PROTO_ENCODER: &str = "Lkotlinx/serialization/protobuf/ProtoEncoder;";
 pub(crate) const PROTO_DECODER: &str = "Lkotlinx/serialization/protobuf/ProtoDecoder;";
+const BYTE_ARRAY_SERIALIZER: &str = "kotlinx.serialization.internal.ByteArraySerializer";
 pub(crate) const PROTO_BUF: &str = "Lkotlinx/serialization/protobuf/ProtoBuf;";
 
 pub(crate) static PROTO_TABLE: &[NativeEntry] = &[
@@ -1161,7 +1178,7 @@ pub(crate) static PROTO_TABLE: &[NativeEntry] = &[
         true,
         p_decode_bytes_element
     ),
-    ne!(PROTO_DECODER, "decodeNullableSerializableElement", "(Lkotlinx/serialization/descriptors/SerialDescriptor;ILkotlinx/serialization/DeserializationStrategy;Ljava/lang/Object;)Ljava/lang/Object;", true, p_decode_serializable_element),
+    ne!(PROTO_DECODER, "decodeNullableSerializableElement", "(Lkotlinx/serialization/descriptors/SerialDescriptor;ILkotlinx/serialization/DeserializationStrategy;Ljava/lang/Object;)Ljava/lang/Object;", true, p_decode_nullable_element),
     ne!(
         PROTO_DECODER,
         "decodeSerializableElement",
